@@ -24,7 +24,6 @@ public struct More: View {
 
     public var body: some View {
         let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
-        let bills = semuaBills.filter { $0.jenis == .bills }
         VStack(spacing: 0) {
             HeaderLayar(judul: "More", kanan: { TombolNotifikasi() })
             ScrollView {
@@ -43,7 +42,7 @@ public struct More: View {
                     KartuMenu {
                         baris(
                             "bell", "Pengingat Bills",
-                            bills.isEmpty ? nil : "\(bills.filter(\.pengingat).count) dari \(bills.count) aktif", .pengingat)
+                            semuaBills.isEmpty ? nil : "\(semuaBills.filter(\.pengingat).count) dari \(semuaBills.count) aktif", .pengingat)
                         baris(
                             "faceid20", "Face ID", pengaturan.first?.faceID == true ? "Aktif" : "Nonaktif", .faceID,
                             pemisah: false)
@@ -203,7 +202,7 @@ private struct PengaturanPengingat: View {
 
     var body: some View {
         let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
-        let daftar = urutBills(semua.filter { $0.jenis == .bills }, periode: periode, hariIni: hariIni)
+        let daftar = urutBills(semua, periode: periode, hariIni: hariIni)
         HalamanIsian("Pengingat Bills", kembali: { tutup() }) {
             if ditolak {
                 Banner("Notifikasi belum diizinkan", pesan: "Pengingat tidak bisa dikirim.", nada: .peringatan)
@@ -217,7 +216,7 @@ private struct PengaturanPengingat: View {
                     ForEach(daftar, id: \.bills.id) { d in
                         Toggle(isOn: Binding(get: { d.bills.pengingat }, set: { atur(d.bills, $0) })) {
                             HStack(spacing: Spasi.s12) {
-                                Ubin(ikon: "calendar", ukuran: .baris)
+                                Ubin(ikon: d.bills.jenis == .bills ? "calendar" : "subs", ukuran: .baris)
                                 VStack(alignment: .leading, spacing: Spasi.s2) {
                                     Text(d.bills.nama).gaya(.body)
                                     Text("\(Tanggal.tanpaHari(d.tempo)) · \(Rupiah.teks(d.bills.nominal))")

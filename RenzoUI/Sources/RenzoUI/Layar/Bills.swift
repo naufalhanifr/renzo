@@ -11,6 +11,7 @@ extension JenisBills: @retroactive Identifiable {
     public var id: Self { self }
 
     var nama: String { self == .bills ? "Bills" : "Subs" }
+    var ikon: String { self == .bills ? "bills" : "subs" }
 }
 
 extension Bills {
@@ -61,7 +62,7 @@ struct DaftarBills: View {
         HalamanIsian(jenis.nama, kembali: { tutup() }) {
             if daftar.isEmpty {
                 EmptyState(
-                    ikon: jenis == .bills ? "bills" : "subs", judul: "Belum ada \(jenis.nama)",
+                    ikon: jenis.ikon, judul: "Belum ada \(jenis.nama)",
                     isi: "Tambahkan \(jenis == .bills ? "tagihan rutin" : "langganan") supaya diingatkan sehari sebelum jatuh tempo.")
                 .containerRelativeFrame(.vertical) { tinggi, _ in tinggi * 0.8 }
             } else {
@@ -95,7 +96,7 @@ struct DaftarBills: View {
 
     private func kartu(_ item: (bills: Bills, tempo: Date, status: StatusBills), pemisah: Bool) -> BarisTransaksi {
         var baris = BarisTransaksi(
-            ikon: "bills", judul: item.bills.nama, subjudul: Tanggal.tanpaHari(item.tempo),
+            ikon: item.bills.jenis.ikon, judul: item.bills.nama, subjudul: Tanggal.tanpaHari(item.tempo),
             nominal: Rupiah.teks(item.bills.nominal), warna: Warna.teksPrimary, pemisah: pemisah)
         baris.lencana = item.status.lencana
         return baris
@@ -363,7 +364,7 @@ struct BillsStats: View {
     let hariIni: Date
 
     var body: some View {
-        let baris = urutBills(semua.filter { $0.jenis == .bills }, periode: periode, hariIni: hariIni)
+        let baris = urutBills(semua, periode: periode, hariIni: hariIni)
         VStack(spacing: Spasi.s8) {
             Text("Bills").gaya(.subtitle).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
@@ -396,7 +397,7 @@ struct BillsStats: View {
         case .lunas: "Lunas"
         }
         return HStack(spacing: Spasi.s12) {
-            Ubin(ikon: "bills", ukuran: .baris)
+            Ubin(ikon: item.bills.jenis.ikon, ukuran: .baris)
             VStack(alignment: .leading, spacing: Spasi.s2) {
                 Text(item.bills.nama).gaya(.body)
                 Text(Tanggal.tanpaHari(item.tempo)).gaya(.label, Warna.teksSecondary)
