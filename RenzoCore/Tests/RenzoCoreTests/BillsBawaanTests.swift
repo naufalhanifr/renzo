@@ -1,0 +1,82 @@
+import Foundation
+import SwiftData
+import Testing
+
+@testable import RenzoCore
+
+@MainActor struct BillsBawaanTests {
+    let wadah = try! RenzoStore.container(inMemory: true)
+    var context: ModelContext { wadah.mainContext }
+    let pocket = Pocket(nama: "Uji", jenis: .bank)
+
+    init() throws {
+        try RenzoStore.isiAwal(context)
+        context.insert(pocket)
+    }
+
+    private func tgl(_ bulan: Int, _ hari: Int, _ tahun: Int = 2026) -> Date {
+        Calendar.renzo.date(from: DateComponents(year: tahun, month: bulan, day: hari))!
+    }
+
+    private func bills(_ pertama: Date, ulang: Ulang = .bulanan) throws -> Bills {
+        let kategori = try #require(try context.fetch(FetchDescriptor<Kategori>()).first { $0.jenis == .pengeluaran })
+        return try KelolaBills.simpan(
+            IsianBills(
+                jenis: .bills, nama: "Iuran Uji", nominal: 100_000, jatuhTempoPertama: pertama, ulang: ulang,
+                pocket: pocket, kategori: kategori), context)
+    }
+
+    private func ditagih(_ b: Bills, _ hariIni: Date, mulai: Int = 1) -> [Date] {
+        Hitung.jatuhTempoDitagih(b, di: Periode(tanggalMulai: mulai, memuat: hariIni), hariIni: hariIni)
+    }
+
+    @Test func dibayarSesudahGantiPeriodeMelunasiYangLama() throws {
+        let b = try bills(tgl(11, 30))
+        let desember = Periode(tanggalMulai: 1, memuat: tgl(12, 2))
+        #expect(ditagih(b, tgl(12, 2)) == [tgl(11, 30), tgl(12, 30)])
+        #expect(Hitung.billsBelumLunas([b], di: desember, hariIni: tgl(12, 2)) == 200_000)
+        let bayar = Transaksi(
+            jenis: .pengeluaran, nominal: 100_000, judul: "Iuran Uji", tanggal: tgl(12, 2), pocket: pocket,
+            namaTerbaca: "Iuran Uji")
+        context.insert(bayar)
+        try KelolaBills.hubungkan(bayar, context)
+        try context.save()
+        #expect(Calendar.renzo.isDate(try #require(bayar.jatuhTempoDibayar), inSameDayAs: tgl(11, 30)))
+        #expect(ditagih(b, tgl(12, 2)) == [tgl(12, 30)])
+        #expect(Hitung.billsBelumLunas([b], di: desember, hariIni: tgl(12, 2)) == 100_000)
+    }
+
+    @Test func palingJauhSatuPeriode() throws {
+        let b = try bills(tgl(9, 10))
+        #expect(ditagih(b, tgl(12, 2)) == [tgl(11, 10), tgl(12, 10)])
+        // Periode yang bukan berjalan tidak membawa apa pun.
+        let oktober = Periode(tanggalMulai: 1, memuat: tgl(10, 1))
+        #expect(Hitung.jatuhTempoDitagih(b, di: oktober, hariIni: tgl(12, 2)) == [tgl(10, 10)])
+        try KelolaBills.tandaiLunas(b, jatuhTempo: tgl(12, 10), tanggal: tgl(12, 2), context)
+        #expect(Hitung.statusBills(b, jatuhTempo: tgl(11, 10), hariIni: tgl(12, 2)) == .terlewat)
+    }
+
+    @Test func periodeMulai25Dan31() throws {
+        let b = try bills(tgl(9, 28))
+        #expect(ditagih(b, tgl(11, 26), mulai: 25) == [tgl(10, 28), tgl(11, 28)])
+        // Mulai 31: Periode berjalan 30 Nov–30 Des, sebelumnya 31 Okt–29 Nov.
+        #expect(ditagih(b, tgl(12, 2), mulai: 31) == [tgl(11, 28), tgl(12, 28)])
+    }
+
+    @Test func tahunanDanBaruBulanIni() throws {
+        let tahunan = try bills(tgl(11, 30, 2025), ulang: .tahunan)
+        #expect(ditagih(tahunan, tgl(12, 2)) == [tgl(11, 30)])
+        #expect(ditagih(tahunan, tgl(1, 2, 2027)) == [])
+        let baru = try bills(tgl(12, 5))
+        #expect(ditagih(baru, tgl(12, 2)) == [tgl(12, 5)])
+    }
+
+    @Test func kabarMenyebutTemponyaDanTidakLebihDariSatuPeriode() throws {
+        _ = try bills(tgl(9, 30))
+        try Kabar.perbarui(context, hariIni: tgl(12, 29))
+        try Kabar.perbarui(context, hariIni: tgl(12, 29))
+        let kabar = try context.fetch(FetchDescriptor<Pemberitahuan>(sortBy: [SortDescriptor(\.tanggal)]))
+        #expect(kabar.map(\.jenis) == [.billsTerlewat, .billsBesok])
+        #expect(kabar.map { Kabar.jatuhTempo($0) } == [tgl(11, 30), tgl(12, 30)])
+    }
+}

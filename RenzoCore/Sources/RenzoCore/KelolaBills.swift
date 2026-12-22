@@ -79,7 +79,8 @@ public enum KelolaBills {
         return transaksi
     }
 
-    /// Pengeluaran dengan nama terbaca dan nominal sama persis melunasi jatuh tempo di Periodenya.
+    /// Pengeluaran dengan nama terbaca dan nominal sama persis melunasi jatuh tempo belum Lunas yang terlama,
+    /// termasuk bawaan dari Periode sebelumnya.
     static func hubungkan(_ transaksi: Transaksi, _ context: ModelContext) throws {
         guard transaksi.jenis == .pengeluaran, let nama = transaksi.namaTerbaca else { return }
         let periode = Periode(
@@ -88,7 +89,7 @@ public enum KelolaBills {
             $0.nominal == transaksi.nominal && NamaTeks.sama($0.nama, nama)
         }
         guard calon.count == 1, let bills = calon.first,
-            let jatuhTempo = Hitung.jatuhTempo(bills, di: periode).first(where: {
+            let jatuhTempo = Hitung.jatuhTempoDitagih(bills, di: periode, hariIni: transaksi.tanggal).first(where: {
                 Hitung.statusBills(bills, jatuhTempo: $0, hariIni: transaksi.tanggal) != .lunas
             })
         else { return }

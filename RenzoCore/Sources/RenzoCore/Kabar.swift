@@ -21,28 +21,24 @@ public enum Kabar {
         }
         let awalHari = kalender.startOfDay(for: hariIni)
         let besok = kalender.date(byAdding: .day, value: 1, to: awalHari)!
+        let tanggalMulai = try RenzoStore.pengaturan(context).tanggalMulaiPeriode
+        let periode = Periode(tanggalMulai: tanggalMulai, memuat: hariIni, kalender: kalender)
+        // Besok bisa sudah masuk Periode berikutnya.
+        let periodeBesok = Periode(tanggalMulai: tanggalMulai, memuat: besok, kalender: kalender)
         for bills in try context.fetch(FetchDescriptor<Bills>()) {
-            // Jatuh tempo sebulan ke belakang sampai besok yang belum Lunas.
-            var bulan = kalender.date(byAdding: .month, value: -1, to: awalHari)!
-            var dilihat: Set<Date> = []
             let isi = "\(bills.nama) · \(Rupiah.teks(bills.nominal))"
-            while bulan <= kalender.date(byAdding: .month, value: 1, to: awalHari)! {
-                let periode = Periode(tanggalMulai: 1, memuat: bulan, kalender: kalender)
-                for tempo in Hitung.jatuhTempo(bills, di: periode, kalender: kalender)
-                where tempo <= besok && dilihat.insert(tempo).inserted
-                    && Hitung.statusBills(bills, jatuhTempo: tempo, hariIni: hariIni, kalender: kalender) != .lunas
-                {
-                    if tempo == besok {
-                        tambah(
-                            .billsBesok, "Bills jatuh tempo besok", isi, sasaran: bills.id,
-                            tanggal: jamSembilan(tempo, geser: -1))
-                    } else if tempo < awalHari {
-                        tambah(
-                            .billsTerlewat, "Bills terlewat", isi, sasaran: bills.id,
-                            tanggal: jamSembilan(tempo, geser: 1))
-                    }
-                }
-                bulan = kalender.date(byAdding: .month, value: 1, to: bulan)!
+            func belumLunas(_ tempo: Date) -> Bool {
+                Hitung.statusBills(bills, jatuhTempo: tempo, hariIni: hariIni, kalender: kalender) != .lunas
+            }
+            // Terlewat: sama jangkauannya dengan daftar Bills.
+            for tempo in Hitung.jatuhTempoDitagih(bills, di: periode, hariIni: hariIni, kalender: kalender)
+            where tempo < awalHari && belumLunas(tempo) {
+                tambah(.billsTerlewat, "Bills terlewat", isi, sasaran: bills.id, tanggal: jamSembilan(tempo, geser: 1))
+            }
+            if Hitung.jatuhTempo(bills, di: periodeBesok, kalender: kalender).contains(besok), belumLunas(besok) {
+                tambah(
+                    .billsBesok, "Bills jatuh tempo besok", isi, sasaran: bills.id,
+                    tanggal: jamSembilan(besok, geser: -1))
             }
         }
         // Hasil baca yang tidak diselesaikan di kartu.
@@ -52,6 +48,17 @@ public enum Kabar {
             tambah(.perluDicek, "Transaksi perlu dicek", isi, sasaran: p.id, tanggal: p.tanggal)
         }
         try context.simpanAtauBatal()
+    }
+
+    /// Jatuh tempo yang dimaksud kabar Bills: waktunya selalu sehari sebelum atau sesudah tempo itu.
+    public static func jatuhTempo(_ kabar: Pemberitahuan, kalender: Calendar = .renzo) -> Date? {
+        let geser: Int
+        switch kabar.jenis {
+        case .billsBesok: geser = 1
+        case .billsTerlewat: geser = -1
+        default: return nil
+        }
+        return kalender.date(byAdding: .day, value: geser, to: kalender.startOfDay(for: kabar.tanggal))
     }
 
     public struct Pengingat: Equatable, Sendable {

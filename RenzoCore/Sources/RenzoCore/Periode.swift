@@ -19,6 +19,7 @@ public struct Periode: Hashable, Sendable {
     public let batas: Date
     /// `1 Des – 31 Des 2026`, atau `25 Des 2026 – 24 Jan 2027` bila berganti tahun.
     public let label: String
+    let tanggalMulai: Int
 
     /// Bila tanggal mulai tidak ada di suatu bulan, Periode mulai di hari terakhir bulan itu.
     public init(tanggalMulai: Int, memuat tanggal: Date, kalender: Calendar = .renzo) {
@@ -26,6 +27,7 @@ public struct Periode: Hashable, Sendable {
         func awal(_ geser: Int) -> Date {
             kalender.tanggal(tanggalMulai, diBulan: kalender.date(byAdding: .month, value: geser, to: bulanIni)!)
         }
+        self.tanggalMulai = tanggalMulai
         let sudahMulai = tanggal >= awal(0)
         mulai = sudahMulai ? awal(0) : awal(-1)
         batas = sudahMulai ? awal(1) : awal(0)

@@ -66,6 +66,17 @@ public enum Hitung {
         return hasil
     }
 
+    /// Yang ditagih di Periode itu, terlama dulu. Periode berjalan juga membawa yang belum Lunas dari satu
+    /// Periode sebelumnya; yang lebih lama tidak ditagih lagi.
+    public static func jatuhTempoDitagih(
+        _ bills: Bills, di periode: Periode, hariIni: Date = .now, kalender: Calendar = .renzo
+    ) -> [Date] {
+        let sendiri = jatuhTempo(bills, di: periode, kalender: kalender)
+        guard periode.memuat(hariIni) else { return sendiri }
+        let lalu = Periode(tanggalMulai: periode.tanggalMulai, memuat: periode.mulai - 1, kalender: kalender)
+        return jatuhTempo(bills, di: lalu, kalender: kalender).filter { !dibayar(bills, $0, kalender) } + sendiri
+    }
+
     /// Jatuh tempo pertama yang belum dibayar mulai `sejak`. Dipakai saat Periode ini tidak punya jatuh tempo.
     public static func jatuhTempoBerikutnya(_ bills: Bills, sejak: Date, kalender: Calendar = .renzo) -> Date {
         let awalHari = kalender.startOfDay(for: sejak)
@@ -87,10 +98,14 @@ public enum Hitung {
         return kalender.startOfDay(for: jatuhTempo) < kalender.startOfDay(for: hariIni) ? .terlewat : .akanDatang
     }
 
-    /// Jumlah nominal jatuh tempo di Periode ini yang belum Lunas, termasuk Subscription dan yang Terlewat.
-    public static func billsBelumLunas(_ bills: [Bills], di periode: Periode, kalender: Calendar = .renzo) -> Int {
+    /// Jumlah nominal `jatuhTempoDitagih` yang belum Lunas, termasuk Subscription dan yang Terlewat.
+    public static func billsBelumLunas(
+        _ bills: [Bills], di periode: Periode, hariIni: Date = .now, kalender: Calendar = .renzo
+    ) -> Int {
         bills.reduce(0) { jumlah, b in
-            jumlah + b.nominal * jatuhTempo(b, di: periode, kalender: kalender).filter { !dibayar(b, $0, kalender) }.count
+            let belum = jatuhTempoDitagih(b, di: periode, hariIni: hariIni, kalender: kalender)
+                .filter { !dibayar(b, $0, kalender) }
+            return jumlah + b.nominal * belum.count
         }
     }
 
