@@ -115,18 +115,41 @@ import Testing
         #expect(pertama(b) == tgl(1, 5, 2027))
     }
 
-    @Test func gantiKeTanggal31DanFebruari() throws {
-        let b = try bills(tgl(9, 29))
-        // September tidak punya tanggal 31: asalnya mundur ke Agustus.
-        try ubah(b, tempo: tgl(12, 29), jadi: tgl(12, 31))
-        #expect(pertama(b) == tgl(8, 31))
-        #expect(ditagih(b, tgl(12, 2)) == [tgl(11, 30), tgl(12, 31)])
-        let feb = try bills(tgl(1, 31))
-        try ubah(feb, tempo: tgl(2, 28), jadi: tgl(2, 27))
-        #expect(pertama(feb) == tgl(1, 27))
-        let kabisat = try bills(tgl(2, 28, 2026), ulang: .tahunan)
-        try ubah(kabisat, tempo: tgl(2, 28, 2028), jadi: tgl(2, 29, 2028))
-        #expect(pertama(kabisat) == tgl(2, 29, 2024))
+    private func lunasi(_ b: Bills, _ tempo: Date) throws {
+        try KelolaBills.tandaiLunas(b, jatuhTempo: tempo, tanggal: min(tempo, tgl(12, 23)), context)
+    }
+
+    @Test(arguments: [1, 25])
+    func ubahKe31SudahLunasTidakMemunculkanTagihan(mulai: Int) throws {
+        let b = try bills(tgl(11, 3))
+        try lunasi(b, tgl(11, 3))
+        try lunasi(b, tgl(12, 3))
+        try ubah(b, tempo: tgl(12, 3), jadi: tgl(12, 31))
+        #expect(pertama(b) == tgl(12, 31))
+        let periode = Periode(tanggalMulai: mulai, memuat: tgl(12, 23))
+        let tagihan = ditagih(b, tgl(12, 23), mulai: mulai)
+        #expect(tagihan.allSatisfy { $0 >= tgl(12, 1) })
+        #expect(Hitung.billsBelumLunas([b], di: periode, hariIni: tgl(12, 23)) == 0)
+    }
+
+    @Test(arguments: [1, 25])
+    func ubahKe31BulanAsalBelumLunasMajuJuga(mulai: Int) throws {
+        let b = try bills(tgl(11, 3))
+        try ubah(b, tempo: tgl(12, 3), jadi: tgl(12, 31))
+        #expect(pertama(b) == tgl(12, 31))
+        let tagihan = ditagih(b, tgl(12, 26), mulai: mulai)
+        #expect(tagihan.contains(tgl(12, 31)))
+        #expect(tagihan.allSatisfy { $0 >= tgl(12, 1) })
+    }
+
+    @Test func februari() throws {
+        let b = try bills(tgl(1, 31))
+        try ubah(b, tempo: tgl(2, 28), jadi: tgl(2, 27))
+        #expect(pertama(b) == tgl(1, 27))
+        let tahunan = try bills(tgl(2, 28, 2026), ulang: .tahunan)
+        try ubah(tahunan, tempo: tgl(2, 28, 2028), jadi: tgl(2, 29, 2028))
+        #expect(pertama(tahunan) == tgl(2, 29, 2028))
+        #expect(Hitung.jatuhTempo(tahunan, di: Periode(tanggalMulai: 1, memuat: tgl(2, 1, 2028))) == [tgl(2, 29, 2028)])
     }
 
     @Test func pengingatTigaTempoBelumLunas() throws {

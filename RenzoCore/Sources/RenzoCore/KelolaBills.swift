@@ -69,11 +69,17 @@ public enum KelolaBills {
             kalender.isDate(baru, equalTo: tempoDiedit, toGranularity: .month)
         else { return baru }
         if kalender.isDate(baru, inSameDayAs: tempoDiedit) { return bills.jatuhTempoPertama }
+        let pertama = bills.jatuhTempoPertama
+        if bills.ulang == .tahunan, kalender.component(.month, from: pertama) != kalender.component(.month, from: baru) {
+            return baru
+        }
         let hari = kalender.component(.day, from: baru)
-        var bulan = kalender.dateInterval(of: .month, for: bills.jatuhTempoPertama)!.start
-        // Bulan asal tidak punya tanggal itu (31, atau 29 Februari): mundur, supaya harinya tidak terpotong.
+        var bulan = kalender.dateInterval(of: .month, for: pertama)!.start
+        // Bulan asal tidak punya tanggal itu (31, atau 29 Februari): maju ke yang punya. Paling jauh bulan `baru`,
+        // yang pasti punya, jadi tempo yang sedang diedit tetap ada.
+        // shortcut: tagihan bulan asal yang belum dibayar tidak dibawa; menyimpannya butuh kolom hari terpisah.
         while kalender.range(of: .day, in: .month, for: bulan)!.count < hari {
-            bulan = kalender.date(byAdding: .month, value: bills.ulang == .tahunan ? -12 : -1, to: bulan)!
+            bulan = kalender.date(byAdding: .month, value: bills.ulang == .tahunan ? 12 : 1, to: bulan)!
         }
         return kalender.tanggal(hari, diBulan: bulan)
     }
