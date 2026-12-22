@@ -81,6 +81,7 @@ struct RiwayatKalender: View {
     let buka: (PerluDicek) -> Void
     let lihat: (Transaksi) -> Void
     @Binding var diketuk: Date?
+    @Environment(\.accessibilityReduceMotion) private var diam
 
     private let kalender = Calendar.renzo
 
@@ -104,6 +105,8 @@ struct RiwayatKalender: View {
             }
             .id(terpilih)
             .transition(.ganti)
+            // Baris yang dihapus memudar dan sisanya menutup celah.
+            .animation(diam ? nil : Gerak.pindah, value: perHari[terpilih]?.baris.map(\.id))
         }
     }
 
