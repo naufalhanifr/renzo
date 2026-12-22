@@ -68,7 +68,7 @@ public struct Stats: View {
         VStack(spacing: 0) {
             HeaderLayar(judul: "Stats", kanan: {
                 TombolIkon(ikon: "search20", label: "Cari") { cari = true }
-                TombolNotifikasi(hariIni: hariIni)
+                TombolNotifikasi()
             })
             ScrollView {
                 VStack(spacing: Spasi.s12) {
@@ -89,6 +89,10 @@ public struct Stats: View {
             }
         }
         .background(Warna.page)
+        .onChange(of: hariIni) { lama, _ in
+            // Periode berjalan yang dipilih lewat ketukan ikut pindah, sama seperti yang belum dipilih.
+            if let d = dipilih, Periode(tanggalMulai: tanggalMulai, memuat: d).memuat(lama) { dipilih = nil }
+        }
         .fullScreenCover(isPresented: $cari) { Cari() }
         .detailBills($detailBills, hariIni: hariIni)
         .detailPocket($detailPocket)

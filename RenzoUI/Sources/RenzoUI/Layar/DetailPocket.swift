@@ -15,12 +15,13 @@ struct DetailPocket: View {
     @State private var dialog = false
     @State private var dilihat: Transaksi?
     @State private var pesan: PesanToast?
+    @Environment(\.hariIni) private var hariIni
     let pocket: Pocket
     /// Disembunyikan atau dihapus dilakukan setelah layar ini tertutup.
     let buang: () -> Void
 
     var body: some View {
-        let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: .now)
+        let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
         let sembunyi = pengaturan.first?.saldoDisembunyikan ?? false
         let milik = semua.filter { $0.pocket === pocket || $0.pocketTujuan === pocket }
         let riwayat = RiwayatHari.susun(milik, [], di: periode)

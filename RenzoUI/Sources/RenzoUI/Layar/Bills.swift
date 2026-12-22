@@ -233,7 +233,7 @@ private struct DetailBills: View {
 
     private func lunas(_ tempo: Date) {
         do {
-            try KelolaBills.tandaiLunas(bills, jatuhTempo: tempo, tanggal: hariIni, context)
+            try KelolaBills.tandaiLunas(bills, jatuhTempo: tempo, tanggal: Jam.sekarang(), context)
             billsBerubah()
             pesan = PesanToast("\(bills.jenis.nama) ditandai lunas")
         } catch {
@@ -271,7 +271,8 @@ struct FormBills: View {
 
     let jenis: JenisBills
     let ubah: Bills?
-    let tempoAwal: Date
+    /// Disimpan sebagai state: hari atau Periode bisa berganti selagi form terbuka.
+    @State private var tempoAwal: Date
     let tersimpan: (PesanToast) -> Void
 
     init(
@@ -280,7 +281,7 @@ struct FormBills: View {
     ) {
         self.jenis = jenis
         self.ubah = ubah
-        tempoAwal = tempo ?? hariIni
+        _tempoAwal = State(initialValue: tempo ?? hariIni)
         self.tersimpan = tersimpan
         _nama = State(initialValue: ubah?.nama ?? "")
         _nominal = State(initialValue: ubah?.nominal)

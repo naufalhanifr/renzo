@@ -26,7 +26,7 @@ public struct More: View {
         let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
         let bills = semuaBills.filter { $0.jenis == .bills }
         VStack(spacing: 0) {
-            HeaderLayar(judul: "More", kanan: { TombolNotifikasi(hariIni: hariIni) })
+            HeaderLayar(judul: "More", kanan: { TombolNotifikasi() })
             ScrollView {
                 VStack(spacing: Spasi.s12) {
                     JudulBagian("Transaksi")

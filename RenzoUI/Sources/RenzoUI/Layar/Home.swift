@@ -45,7 +45,7 @@ public struct Home: View {
         VStack(spacing: 0) {
             HeaderLayar(sub: "Periode", judul: periode.label, ketukJudul: { pilihPeriode = true }) {
                 TombolIkon(ikon: "search20", label: "Cari") { cari = true }
-                TombolNotifikasi(hariIni: hariIni)
+                TombolNotifikasi()
             }
             ScrollView {
                 LazyVStack(spacing: Spasi.s12) {
@@ -76,6 +76,10 @@ public struct Home: View {
             }
         }
         .background(Warna.page)
+        .onChange(of: hariIni) { lama, _ in
+            // Periode berjalan yang dipilih lewat ketukan ikut pindah, sama seperti yang belum dipilih.
+            if let d = dipilih, Periode(tanggalMulai: tanggalMulai, memuat: d).memuat(lama) { dipilih = nil }
+        }
         .onChange(of: tanggalKalender, initial: true) {
             guard let tanggal = tanggalKalender else { return }
             (tampilan, dipilih, diketuk) = (.calendar, tanggal, tanggal)

@@ -25,7 +25,9 @@ struct CatatManual: View {
     @State private var tujuan: Pocket?
     @State private var kategori: Kategori?
     @State private var judul = ""
-    @State private var tanggal = Date.now
+    /// `nil` selama tidak diganti: yang disimpan jam saat tombol diketuk.
+    @State private var tanggalDipilih: Date?
+    private var tanggal: Date { tanggalDipilih ?? Jam.sekarang() }
     @State private var lembar: Lembar?
     @State private var galat: String?
     @State private var pesan: PesanToast?
@@ -47,7 +49,7 @@ struct CatatManual: View {
         _tujuan = State(initialValue: t.pocketTujuan)
         _kategori = State(initialValue: t.kategori)
         _judul = State(initialValue: t.judul)
-        _tanggal = State(initialValue: t.tanggal)
+        _tanggalDipilih = State(initialValue: t.tanggal)
     }
 
     init(transferDari: Pocket? = nil, tersimpan: @escaping (PesanToast) -> Void) {
@@ -67,7 +69,7 @@ struct CatatManual: View {
         _pocket = State(initialValue: isi.pocket)
         _kategori = State(initialValue: isi.kategori)
         _judul = State(initialValue: isi.judul)
-        _tanggal = State(initialValue: isi.tanggal)
+        _tanggalDipilih = State(initialValue: isi.tanggal)
     }
 
     var body: some View {
@@ -149,7 +151,7 @@ struct CatatManual: View {
                 lembar = nil
             }
         case .tanggal:
-            LembarTanggal(tanggal) { tanggal = $0; lembar = nil }
+            LembarTanggal(tanggal) { tanggalDipilih = $0; lembar = nil }
         }
     }
 
@@ -176,7 +178,7 @@ struct CatatManual: View {
             case .pemasukan: ketik.isEmpty ? "Pemasukan" : ketik
             case .pengeluaran: ketik.isEmpty ? "Bayar \(kategori?.nama.lowercased() ?? "")" : ketik
             }
-        let tanggal = Pencatat.tanggalSah(tanggal)
+        let tanggal = Pencatat.tanggalSah(self.tanggal)
         let ke = jenis == .transfer ? tujuan : nil
         let golongan = jenis == .transfer ? nil : kategori
         if let milik {

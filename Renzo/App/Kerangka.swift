@@ -9,6 +9,8 @@ struct Kerangka: View {
     @State private var kartu: PerluDicek?
     @State private var bagianStats = BagianStats.ringkasan
     @State private var tanggalKalender: Date?
+    @State private var hariIni = Jam.sekarang()
+    @Environment(\.scenePhase) private var fase
 
     var body: some View {
         TabView(selection: $tab) {
@@ -24,6 +26,12 @@ struct Kerangka: View {
         }
         .menuCatat(tampil: $catat, kartu: $kartu)
         .kartuKonfirmasi($kartu)
+        .environment(\.hariIni, hariIni)
+        // Tengah malam, ganti jam, atau ganti zona waktu; kembali dari latar lewat `fase`.
+        .onChange(of: fase) { if fase == .active { hariIni = Jam.sekarang() } }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            hariIni = Jam.sekarang()
+        }
     }
 
     @ViewBuilder private func layar(_ item: TabRenzo) -> some View {
@@ -39,10 +47,4 @@ struct Kerangka: View {
         }
     }
 
-    private var hariIni: Date {
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-contoh") { return ContohData.hariIni }
-        #endif
-        return .now
-    }
 }

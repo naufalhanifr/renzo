@@ -4,13 +4,13 @@ import SwiftUI
 
 /// Lonceng di header; titik merah selama ada yang belum dibaca.
 struct TombolNotifikasi: View {
-    var hariIni = Date.now
+    @Environment(\.hariIni) private var hariIni
     @Query(filter: #Predicate<Pemberitahuan> { !$0.dibaca }) private var belumDibaca: [Pemberitahuan]
     @State private var buka = false
 
     var body: some View {
         TombolIkon(ikon: "bell", label: "Notifikasi", titik: !belumDibaca.isEmpty) { buka = true }
-            .fullScreenCover(isPresented: $buka) { DaftarNotifikasi(hariIni: hariIni) }
+            .fullScreenCover(isPresented: $buka) { DaftarNotifikasi() }
     }
 }
 
@@ -24,7 +24,7 @@ private struct DaftarNotifikasi: View {
     @State private var kartu: PerluDicek?
     @State private var pesan: PesanToast?
 
-    let hariIni: Date
+    @Environment(\.hariIni) private var hariIni
 
     var body: some View {
         let kelompok = Dictionary(grouping: semua) { Calendar.renzo.startOfDay(for: $0.tanggal) }
