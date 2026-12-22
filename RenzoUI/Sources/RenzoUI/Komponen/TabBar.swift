@@ -44,8 +44,8 @@ public struct TabBar: View {
         }
         .padding(.horizontal, 9)
         .padding(.vertical, Spasi.s6)
-        .glassEffect(.regular.tint(.white.opacity(0.4)), in: .capsule)
-        .padding(.horizontal, 25)
+        .glassEffect(.regular.tint(.white.opacity(0.85)), in: .capsule)
+        .padding(.horizontal, Spasi.s16)
         // Batang tetap satu ukuran seperti tab bar bawaan; huruf besar dilihat lewat tekan lama.
         .dynamicTypeSize(...DynamicTypeSize.large)
     }
