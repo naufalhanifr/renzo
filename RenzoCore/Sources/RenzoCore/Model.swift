@@ -1,0 +1,233 @@
+import Foundation
+import SwiftData
+
+public enum JenisPocket: String, Codable, CaseIterable, Sendable { case tunai, bank, ewallet }
+public enum JenisKategori: String, Codable, CaseIterable, Sendable { case pengeluaran, pemasukan }
+public enum JenisTransaksi: String, Codable, CaseIterable, Sendable {
+    case pengeluaran, pemasukan, transfer, penyesuaian, refund
+}
+public enum Sumber: String, Codable, CaseIterable, Sendable { case notifikasi, screenshot, struk, manual }
+public enum JenisBills: String, Codable, CaseIterable, Sendable { case bills, subs }
+public enum Ulang: String, Codable, CaseIterable, Sendable { case bulanan, tahunan }
+public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
+    case perluDicek, billsBesok, billsTerlewat
+}
+
+@Model public final class Pocket {
+    @Attribute(.unique) public var id: UUID
+    public var nama: String
+    public var jenis: JenisPocket
+    public var saldoAwal: Int
+    public var disembunyikan: Bool
+    public var urutan: Int
+    public var dibuat: Date
+
+    @Relationship(inverse: \Transaksi.pocket) public var transaksi: [Transaksi] = []
+    @Relationship(inverse: \Transaksi.pocketTujuan) public var transferMasuk: [Transaksi] = []
+    @Relationship(deleteRule: .cascade, inverse: \AplikasiNotifikasi.pocket)
+    public var aplikasi: [AplikasiNotifikasi] = []
+    // Pasangan relasi, supaya SwiftData mengosongkan rujukan saat Pocket dihapus.
+    @Relationship(inverse: \PerluDicek.pocket) var perluDicek: [PerluDicek] = []
+    @Relationship(inverse: \PerluDicek.pocketTujuan) var perluDicekTujuan: [PerluDicek] = []
+    @Relationship(inverse: \Bills.pocket) var bills: [Bills] = []
+
+    public init(nama: String, jenis: JenisPocket, saldoAwal: Int = 0, urutan: Int = 0) {
+        id = UUID()
+        self.nama = nama
+        self.jenis = jenis
+        self.saldoAwal = saldoAwal
+        disembunyikan = false
+        self.urutan = urutan
+        dibuat = .now
+    }
+}
+
+/// Baris ada berarti app dicentang. Satu app hanya milik satu Pocket.
+@Model public final class AplikasiNotifikasi {
+    @Attribute(.unique) public var namaApp: String
+    public var pocket: Pocket?
+
+    public init(namaApp: String, pocket: Pocket) {
+        self.namaApp = namaApp
+        self.pocket = pocket
+    }
+}
+
+@Model public final class Kategori {
+    @Attribute(.unique) public var id: UUID
+    public var nama: String
+    public var jenis: JenisKategori
+    /// Nama aset di RenzoUI, misalnya "katMakan".
+    public var ikon: String
+    /// Hanya "Lainnya": tidak bisa dihapus atau diganti nama.
+    public var bawaan: Bool
+    public var urutan: Int
+
+    @Relationship(inverse: \Transaksi.kategori) public var transaksi: [Transaksi] = []
+    @Relationship(deleteRule: .cascade, inverse: \Budget.kategori) public var budget: Budget?
+    @Relationship(inverse: \PerluDicek.kategori) var perluDicek: [PerluDicek] = []
+    @Relationship(inverse: \Bills.kategori) var bills: [Bills] = []
+
+    public init(nama: String, jenis: JenisKategori, ikon: String, bawaan: Bool = false, urutan: Int = 0) {
+        id = UUID()
+        self.nama = nama
+        self.jenis = jenis
+        self.ikon = ikon
+        self.bawaan = bawaan
+        self.urutan = urutan
+    }
+}
+
+@Model public final class Transaksi {
+    #Index<Transaksi>([\.tanggal])
+
+    @Attribute(.unique) public var id: UUID
+    public var jenis: JenisTransaksi
+    /// Rupiah penuh, selalu positif. Hanya penyesuaian yang boleh negatif.
+    public var nominal: Int
+    public var judul: String
+    public var namaTerbaca: String?
+    public var tanggal: Date
+    public var pocket: Pocket?
+    /// Hanya untuk transfer.
+    public var pocketTujuan: Pocket?
+    public var kategori: Kategori?
+    public var bills: Bills?
+    public var jatuhTempoDibayar: Date?
+    /// Pengeluaran asal, hanya untuk refund.
+    public var refundDari: Transaksi?
+    @Relationship(inverse: \Transaksi.refundDari) public var refund: [Transaksi] = []
+    @Relationship(inverse: \PerluDicek.refundDari) var perluDicekRefund: [PerluDicek] = []
+    public var sumber: Sumber
+    /// Transfer ini sudah membuang satu notifikasi pasangannya.
+    public var notifikasiDibuang: Bool
+    public var dibuat: Date
+
+    public init(
+        jenis: JenisTransaksi, nominal: Int, judul: String, tanggal: Date, pocket: Pocket?,
+        pocketTujuan: Pocket? = nil, kategori: Kategori? = nil, namaTerbaca: String? = nil,
+        bills: Bills? = nil, jatuhTempoDibayar: Date? = nil, refundDari: Transaksi? = nil,
+        sumber: Sumber = .manual
+    ) {
+        id = UUID()
+        self.jenis = jenis
+        self.nominal = nominal
+        self.judul = judul
+        self.namaTerbaca = namaTerbaca
+        self.tanggal = tanggal
+        self.pocket = pocket
+        self.pocketTujuan = pocketTujuan
+        self.kategori = kategori
+        self.bills = bills
+        self.jatuhTempoDibayar = jatuhTempoDibayar
+        self.refundDari = refundDari
+        self.sumber = sumber
+        notifikasiDibuang = false
+        dibuat = .now
+    }
+}
+
+/// Hasil baca yang menunggu konfirmasi. Tidak ikut hitungan apa pun. Isian `nil` berarti tidak terbaca.
+@Model public final class PerluDicek {
+    @Attribute(.unique) public var id: UUID
+    public var sumber: Sumber
+    public var nominal: Int?
+    public var jenis: JenisTransaksi
+    public var namaTerbaca: String?
+    public var judul: String
+    public var tanggal: Date
+    public var pocket: Pocket?
+    public var pocketTujuan: Pocket?
+    public var kategori: Kategori?
+    public var refundDari: Transaksi?
+    public var dibuat: Date
+
+    public init(
+        sumber: Sumber, nominal: Int?, jenis: JenisTransaksi, judul: String, tanggal: Date,
+        pocket: Pocket?, pocketTujuan: Pocket? = nil, kategori: Kategori? = nil,
+        namaTerbaca: String? = nil, refundDari: Transaksi? = nil
+    ) {
+        id = UUID()
+        self.sumber = sumber
+        self.nominal = nominal
+        self.jenis = jenis
+        self.namaTerbaca = namaTerbaca
+        self.judul = judul
+        self.tanggal = tanggal
+        self.pocket = pocket
+        self.pocketTujuan = pocketTujuan
+        self.kategori = kategori
+        self.refundDari = refundDari
+        dibuat = .now
+    }
+}
+
+@Model public final class Bills {
+    @Attribute(.unique) public var id: UUID
+    public var jenis: JenisBills
+    public var nama: String
+    public var nominal: Int
+    public var jatuhTempoPertama: Date
+    public var ulang: Ulang
+    public var pocket: Pocket?
+    public var kategori: Kategori?
+    public var pengingat: Bool
+
+    @Relationship(inverse: \Transaksi.bills) public var pembayaran: [Transaksi] = []
+
+    public init(
+        jenis: JenisBills, nama: String, nominal: Int, jatuhTempoPertama: Date, ulang: Ulang = .bulanan,
+        pocket: Pocket?, kategori: Kategori?, pengingat: Bool = true
+    ) {
+        id = UUID()
+        self.jenis = jenis
+        self.nama = nama
+        self.nominal = nominal
+        self.jatuhTempoPertama = jatuhTempoPertama
+        self.ulang = ulang
+        self.pocket = pocket
+        self.kategori = kategori
+        self.pengingat = pengingat
+    }
+}
+
+/// Batas Pengeluaran satu Kategori per Periode. Satu Kategori paling banyak satu Budget.
+@Model public final class Budget {
+    public var kategori: Kategori?
+    public var nominal: Int
+
+    public init(kategori: Kategori, nominal: Int) {
+        self.kategori = kategori
+        self.nominal = nominal
+    }
+}
+
+@Model public final class Pemberitahuan {
+    @Attribute(.unique) public var id: UUID
+    public var jenis: JenisPemberitahuan
+    public var judul: String
+    public var isi: String
+    public var tanggal: Date
+    public var dibaca: Bool
+
+    public init(jenis: JenisPemberitahuan, judul: String, isi: String, tanggal: Date) {
+        id = UUID()
+        self.jenis = jenis
+        self.judul = judul
+        self.isi = isi
+        self.tanggal = tanggal
+        dibaca = false
+    }
+}
+
+/// Selalu satu baris, dibuat oleh `RenzoStore.isiAwal`.
+@Model public final class Pengaturan {
+    public var tanggalMulaiPeriode: Int = 1
+    public var faceID: Bool = false
+    public var saldoDisembunyikan: Bool = false
+    /// `Pocket.id`, bukan relasi, supaya Pocket bisa dihapus tanpa menyentuh Pengaturan.
+    public var pocketTerakhir: UUID?
+    public var pembukaanSelesai: Bool = false
+
+    public init() {}
+}

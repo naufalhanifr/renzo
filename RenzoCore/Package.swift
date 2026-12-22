@@ -3,7 +3,8 @@ import PackageDescription
 
 let package = Package(
     name: "RenzoCore",
-    platforms: [.iOS(.v27)],
+    // macOS hanya supaya `swift test` jalan tanpa simulator; app tetap khusus iPhone.
+    platforms: [.iOS(.v27), .macOS(.v27)],
     products: [.library(name: "RenzoCore", targets: ["RenzoCore"])],
     targets: [
         .target(name: "RenzoCore"),
