@@ -339,3 +339,25 @@ extension PencatatTests {
         #expect(p.jenis == .pemasukan)
     }
 }
+
+extension PencatatTests {
+    @Test func transferKeRekeningSendiriFormatBankSesudahNama() throws {
+        let bca = Pocket(nama: "BCA", jenis: .bank, urutan: 4)
+        context.insert(bca)
+        context.insert(AplikasiNotifikasi(namaApp: "BCA mobile", pocket: bca))
+        try context.save()
+        _ = try terima("Transfer Rp200.000 ke BUDI CONTOH - BCA 0000123456 berhasil.", app: "Livin' by Mandiri")
+        let p = try #require(
+            try terima("Transfer masuk Rp200.000 dari BUDI CONTOH berhasil.", app: "BCA mobile", menit: 1))
+        #expect(p.jenis == .transfer && p.pocket === mandiri && p.pocketTujuan === bca)
+    }
+
+    @Test func jenisBelumPastiHarusDipilihDulu() throws {
+        let p = try #require(try terima("Transfer Rp200.000 berhasil."))
+        #expect(p.belumPasti && p.judul == "")
+        #expect(throws: GalatCatat.jenisBelumPasti) { try Pencatat.konfirmasi(p, context) }
+        try Pencatat.ubahJenis(p, menjadi: .pemasukan, context)
+        #expect(!p.belumPasti && p.kategori?.jenis == .pemasukan && p.judul == "Pemasukan")
+        #expect(try Pencatat.konfirmasi(p, context).jenis == .pemasukan)
+    }
+}

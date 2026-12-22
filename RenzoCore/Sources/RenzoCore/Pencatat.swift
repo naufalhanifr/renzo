@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 public enum GalatCatat: Error, Equatable {
-    case nominalKosong, pocketKosong, pocketTujuanKosong, kategoriKosong, pengeluaranAsalKosong
+    case jenisBelumPasti, nominalKosong, pocketKosong, pocketTujuanKosong, kategoriKosong, pengeluaranAsalKosong
 }
 
 /// Mengubah hasil baca menjadi Perlu dicek, lalu menjadi Transaksi setelah dikonfirmasi pemilik.
@@ -88,12 +88,25 @@ public enum Pencatat {
         let ke = jenis == .transfer ? (masuk ? pocket : lawan) : nil
         let perluDicek = PerluDicek(
             sumber: sumber, nominal: hasil.nominal, jenis: jenis,
-            judul: judul(hasil, jenis, dari: dari, ke: ke, kategori), tanggal: hasil.tanggal, pocket: dari,
+            judul: !hasil.pasti && jenis == .pengeluaran
+                ? nama ?? "" : judul(hasil, jenis, dari: dari, ke: ke, kategori),
+            tanggal: hasil.tanggal, pocket: dari,
             pocketTujuan: ke, kategori: kategori, namaTerbaca: nama, refundDari: asal)
         simpan(perluDicek, app: app, pocket, context)
         perluDicek.gantikan = gantikan
+        perluDicek.belumPasti = !hasil.pasti && jenis == .pengeluaran
         try context.simpanAtauBatal()
         return perluDicek
+    }
+
+    /// `nil` bila judulnya bergantung pada Kategori (Pengeluaran tanpa nama).
+    private static func judulPilihan(_ jenis: JenisTransaksi, _ nama: String?) -> String? {
+        switch jenis {
+        case .pengeluaran: nama.map { "Bayar " + $0 }
+        case .pemasukan: nama.map { "Transfer dari " + $0 } ?? "Pemasukan"
+        case .refund: nama.map { "Refund " + $0 } ?? "Refund"
+        case .transfer, .penyesuaian: "Transfer"
+        }
     }
 
     private static func simpan(_ perluDicek: PerluDicek, app: String, _ pengirim: Pocket?, _ context: ModelContext) {
@@ -112,6 +125,41 @@ public enum Pencatat {
         guard ada.isEmpty else { return }
         context.insert(
             Pemberitahuan(jenis: .tidakTerbaca, judul: "Notifikasi tidak terbaca", isi: isi, tanggal: tanggal))
+        try context.simpanAtauBatal()
+    }
+
+    /// Jenis dipilih atau dibetulkan pemilik. Isian yang tidak berlaku untuk jenis baru dikosongkan.
+    /// Pocket yang sudah ada jadi sisi asal; untuk Transfer yang uangnya masuk, tukar lewat baris Dari dan Ke.
+    public static func ubahJenis(_ perluDicek: PerluDicek, menjadi jenis: JenisTransaksi, _ context: ModelContext) throws {
+        // Judul yang sudah diubah pemilik tidak ditimpa.
+        let nama = perluDicek.namaTerbaca
+        let otomatis = ["", nama, judulPilihan(perluDicek.jenis, nama)].contains(perluDicek.judul)
+        perluDicek.belumPasti = false
+        defer {
+            if otomatis {
+                perluDicek.judul = judulPilihan(jenis, nama)
+                    ?? "Bayar \(perluDicek.kategori?.nama.lowercased() ?? "lainnya")"
+                try? context.save()
+            }
+        }
+        guard jenis != perluDicek.jenis else { return try context.simpanAtauBatal() }
+        // Transfer yang uangnya masuk menyimpan Pocket pengirim notifikasi di tujuan.
+        let milik = perluDicek.pocket ?? perluDicek.pocketTujuan
+        perluDicek.jenis = jenis
+        perluDicek.pocket = milik
+        perluDicek.pocketTujuan = nil
+        perluDicek.refundDari = nil
+        perluDicek.gantikan = nil
+        switch jenis {
+        case .pengeluaran, .pemasukan:
+            let golongan: JenisKategori = jenis == .pemasukan ? .pemasukan : .pengeluaran
+            perluDicek.kategori = try kategoriDisarankan(
+                nama: nama, jenis: golongan, tebakan: nil, context)
+        case .transfer, .penyesuaian:
+            perluDicek.kategori = nil
+        case .refund:
+            perluDicek.kategori = nil
+        }
         try context.simpanAtauBatal()
     }
 
@@ -155,6 +203,7 @@ public enum Pencatat {
         if let ada = try context.fetch(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == id })).first {
             return ada
         }
+        guard !perluDicek.belumPasti else { throw GalatCatat.jenisBelumPasti }
         guard let nominal = perluDicek.nominal, nominal > 0, nominal <= Rupiah.maksimum else { throw GalatCatat.nominalKosong }
         guard let pocket = perluDicek.pocket else { throw GalatCatat.pocketKosong }
         let jenis = perluDicek.jenis
@@ -166,7 +215,8 @@ public enum Pencatat {
         if jenis == .pengeluaran || jenis == .pemasukan, kategori == nil { throw GalatCatat.kategoriKosong }
 
         let transaksi = Transaksi(
-            jenis: jenis, nominal: nominal, judul: perluDicek.judul, tanggal: perluDicek.tanggal, pocket: pocket,
+            jenis: jenis, nominal: nominal,
+            judul: perluDicek.judul == "Transfer" ? tujuan.map { "\(pocket.nama) ke \($0.nama)" } ?? "Transfer" : perluDicek.judul, tanggal: perluDicek.tanggal, pocket: pocket,
             pocketTujuan: tujuan, kategori: kategori, namaTerbaca: perluDicek.namaTerbaca, refundDari: asal,
             sumber: perluDicek.sumber)
         transaksi.id = perluDicek.id

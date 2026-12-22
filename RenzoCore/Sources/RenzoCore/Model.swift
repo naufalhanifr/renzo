@@ -148,6 +148,8 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     public var namaApp: String?
     /// Catatan pertama dari transfer antar rekening sendiri; digantikan saat Transfer ini dikonfirmasi.
     public var gantikan: UUID?
+    /// Arah uangnya tidak jelas: belum bisa dikonfirmasi sebelum pemilik memilih jenis.
+    public var belumPasti: Bool = false
 
     public init(
         sumber: Sumber, nominal: Int?, jenis: JenisTransaksi, judul: String, tanggal: Date,

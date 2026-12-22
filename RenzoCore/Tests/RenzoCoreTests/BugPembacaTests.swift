@@ -58,6 +58,21 @@ private let laporan: [Laporan] = [
     k(28, "Pembayaran Rp50.000 ke Toko Karangan sudah lewat batas waktu", nil),
     k(28, "Transfer Rp50.000 ke Dodi Karangan tertunda, dana sudah dipotong", nil),
     k(28, "Transaksi Rp50.000 GAGAL. Dana telah dikembalikan ke rekening Anda", nil),
+    k(57, "Pembelian Token Listrik Rp100.000 berhasil. No. Token 0000 0000 0000 0000 0000", .pengeluaran, 100_000),
+    k(58, "Dana Rp75.000 telah dikredit ke rekening Anda", .pemasukan, 75_000),
+    k(58, "Incoming transfer of IDR 75,000 from ANDI KARANGAN", .pemasukan, 75_000),
+    k(58, "Rp75.000 sudah sampai di GoPay kamu", .pemasukan, 75_000),
+    k(58, "Rp75.000 dari Andi Karangan udah nyampe", .pemasukan, 75_000),
+    k(58, "Saldo nambah Rp75.000 dari Andi Karangan", .pemasukan, 75_000),
+    k(59, "Pesanan dibatalkan, Rp27.000 kembali ke ShopeePay kamu", .refund, 27_000),
+    k(59, "Reversal transaksi Rp27.000 telah dikreditkan ke rekening Anda", .refund, 27_000),
+    k(60, "Setujui transaksi Rp500.000 di Toko Karangan", nil),
+    k(60, "Autodebet Rp385.000 dijadwalkan tanggal 20", nil),
+    k(60, "Deposito Rp10.000.000 sudah diperpanjang", nil),
+    k(60, "Kamu sudah bayar tagihan? Bayar sekarang dan hemat Rp20.000", nil),
+    k(60, "Transaksi Rp500.000 di Toko Karangan berhadiah payung. Sudah ribuan yang menerima!", nil),
+    k(60, "Rp100.000 dipindahkan dari Kantong Utama ke Kantong Liburan", nil),
+    k(61, "Rp50.000 udah dikirim ke BCA 0000123456 BUDI CONTOH.", .pengeluaran, 50_000),
     k(9, "Kamu bisa menerima Rp75.000 dengan ajak teman. Sudah coba?", nil),
     k(29, "Masukkan PIN untuk pembayaran Rp500.000 yang sudah dibuat", nil),
     k(29, "Gunakan kode 123456 untuk transaksi Rp500.000 di Toko Karangan. Kode dikirim BRI.", nil),
@@ -110,4 +125,19 @@ func laporanQADisisihkan(l: Laporan) { #expect(!meleset(l)) }
     let hasil = Pembaca.baca(
         judul: "Pembayaran berhasil", isi: "Rp50.000 Rp40.000 di Toko Karangan", app: "GoPay", diterima: .now)
     #expect(hasil != nil && hasil?.nominal == nil)
+}
+
+@Test(arguments: ["Transfer Rp200.000 berhasil.", "Rp75.000 Andi Karangan berhasil", "Transaksi Rp50.000 berhasil"])
+func arahTidakJelas(isi: String) {
+    #expect(Pembaca.baca(judul: "", isi: isi, app: "GoPay", diterima: .now)?.pasti == false)
+}
+
+/// Berapa bagian kalimat uji yang jatuh ke "belum pasti".
+@Test func bagianBelumPasti() {
+    let hasil = laporan.compactMap { Pembaca.baca(judul: "", isi: $0.isi, app: "Livin' by Mandiri", diterima: .now) }
+    let ragu = laporan.filter {
+        Pembaca.baca(judul: "", isi: $0.isi, app: "Livin' by Mandiri", diterima: .now)?.pasti == false
+    }
+    print("BELUM PASTI \(ragu.count) dari \(hasil.count): \(ragu.map(\.isi))")
+    #expect(ragu.count * 100 <= hasil.count * 15)
 }
