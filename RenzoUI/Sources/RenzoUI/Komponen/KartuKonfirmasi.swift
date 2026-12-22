@@ -24,12 +24,13 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     let pocketTujuan: String?
     let pengeluaranAsal: PengeluaranAsal?
     let mirip: Mirip?
+    let ringkas: Bool
     let tombol: (AksiKartu, AnyView) -> Tombol
 
     public init(
         nominal: Int?, jenis: JenisTransaksi, judul: String, kategori: String?, pocket: String?, tanggal: Date,
         pocketTujuan: String? = nil, pengeluaranAsal: PengeluaranAsal? = nil, mirip: Mirip? = nil,
-        @ViewBuilder tombol: @escaping (AksiKartu, AnyView) -> Tombol
+        ringkas: Bool = false, @ViewBuilder tombol: @escaping (AksiKartu, AnyView) -> Tombol
     ) {
         self.nominal = nominal
         self.jenis = jenis
@@ -40,11 +41,12 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         self.pocketTujuan = pocketTujuan
         self.pengeluaranAsal = pengeluaranAsal
         self.mirip = mirip
+        self.ringkas = ringkas
         self.tombol = tombol
     }
 
     public var body: some View {
-        VStack(spacing: Spasi.s8) {
+        VStack(spacing: ringkas ? Spasi.s4 : Spasi.s8) {
             Text(kepala).gaya(.label, Warna.teksSecondary).accessibilityAddTraits(.isHeader)
             isian(.nominal) {
                 Text(nominal.map(jenis.teks) ?? "Rp –")
@@ -61,21 +63,23 @@ public struct KartuKonfirmasi<Tombol: View>: View {
             if let mirip {
                 Banner(
                     "Mirip transaksi lain",
-                    pesan: "\(mirip.judul) \(Rupiah.teks(mirip.nominal)) sudah tercatat jam \(Tanggal.jam(mirip.tanggal)).",
-                    nada: .peringatan, radius: Radius.isi)
+                    pesan: ringkas
+                        ? "\(Rupiah.teks(mirip.nominal)) sudah tercatat jam \(Tanggal.jam(mirip.tanggal))."
+                        : "\(mirip.judul) \(Rupiah.teks(mirip.nominal)) sudah tercatat jam \(Tanggal.jam(mirip.tanggal)).",
+                    nada: .peringatan, radius: Radius.isi, jarak: ringkas ? Spasi.s8 : 13)
             }
             switch jenis {
             case .transfer:
-                isian(.pocket) { BarisIsian("Dari", nilai: pocket ?? "–", menonjol: true) }
-                isian(.pocketTujuan) { BarisIsian("Ke", nilai: pocketTujuan ?? "–", pemisah: true) }
+                isian(.pocket) { BarisIsian("Dari", nilai: pocket ?? "–", menonjol: true, ringkas: ringkas) }
+                isian(.pocketTujuan) { BarisIsian("Ke", nilai: pocketTujuan ?? "–", pemisah: true, ringkas: ringkas) }
             case .refund:
-                isian(.pengeluaranAsal) { BarisIsian("Pengeluaran asal", nilai: asal ?? "–", menonjol: true) }
-                isian(.pocket) { BarisIsian("Pocket", nilai: pocket ?? "–", pemisah: true) }
+                isian(.pengeluaranAsal) { BarisIsian("Pengeluaran asal", nilai: asal ?? "–", menonjol: true, ringkas: ringkas) }
+                isian(.pocket) { BarisIsian("Pocket", nilai: pocket ?? "–", pemisah: true, ringkas: ringkas) }
             case .pengeluaran, .pemasukan, .penyesuaian:
-                isian(.kategori) { BarisIsian("Kategori", nilai: kategori ?? "–", menonjol: true) }
-                isian(.pocket) { BarisIsian("Pocket", nilai: pocket ?? "–", pemisah: true) }
+                isian(.kategori) { BarisIsian("Kategori", nilai: kategori ?? "–", menonjol: true, ringkas: ringkas) }
+                isian(.pocket) { BarisIsian("Pocket", nilai: pocket ?? "–", pemisah: true, ringkas: ringkas) }
             }
-            isian(.tanggal) { BarisIsian("Tanggal", nilai: Tanggal.lengkap(tanggal)) }
+            isian(.tanggal) { BarisIsian("Tanggal", nilai: Tanggal.lengkap(tanggal), ringkas: ringkas) }
             HStack(spacing: Spasi.s12) {
                 tombol(mirip == nil ? .nanti : .samaLewati, AnyView(Text(mirip == nil ? "Nanti" : "Sama, lewati")))
                     .buttonStyle(.kedua)
@@ -84,7 +88,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                     .disabled(!lengkap)
             }
         }
-        .padding(13)
+        .padding(ringkas ? Spasi.s8 : 13)
         .permukaan(Warna.card, garis: Warna.garisSubtle, elevasi: .tiga)
     }
 

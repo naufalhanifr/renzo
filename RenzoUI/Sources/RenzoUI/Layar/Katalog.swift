@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Semua komponen dan variannya untuk dibandingkan dengan Figma. Tidak ikut rilis.
 public struct Katalog: View {
-    public enum Bagian: String, CaseIterable { case komponen, lapisan, kartu, mirip, belum, transfer, refund, dialog, sheet }
+    public enum Bagian: String, CaseIterable { case komponen, lapisan, kartu, mirip, belum, transfer, refund, dialog, sheet, ringkas }
 
     let bagian: Bagian
     @State private var teks = ""
@@ -30,6 +30,16 @@ public struct Katalog: View {
                     Button("Hapus") {}.buttonStyle(.utama)
                 }
             }
+        case .ringkas:
+            ScrollView {
+                VStack(spacing: Spasi.s4) {
+                    Diukur { kartu(mirip: ("Bayar Warung Sederhana", 45_000, waktu), ringkas: true) }
+                    Diukur { kartu(nominal: 500_000, jenis: .transfer, ringkas: true) }
+                    Diukur { kartu(nominal: 27_000, jenis: .refund, ringkas: true) }
+                }
+                .padding(.horizontal, Spasi.s16)
+            }
+            .background(Warna.page)
         case .sheet:
             Warna.page.ignoresSafeArea().bottomSheet(tampil: $tampil) {
                 VStack(alignment: .leading, spacing: Spasi.s12) {
@@ -48,12 +58,13 @@ public struct Katalog: View {
     }
 
     private func kartu(
-        nominal: Int? = 45_000, jenis: JenisTransaksi = .pengeluaran, mirip: KartuKonfirmasi<Button<AnyView>>.Mirip? = nil
+        nominal: Int? = 45_000, jenis: JenisTransaksi = .pengeluaran, mirip: KartuKonfirmasi<Button<AnyView>>.Mirip? = nil,
+        ringkas: Bool = false
     ) -> some View {
         KartuKonfirmasi(
             nominal: nominal, jenis: jenis, judul: jenis == .refund ? "Refund Minimarket Harapan" : "Bayar Warung Sederhana",
             kategori: "Makan", pocket: jenis == .transfer ? "Mandiri" : "GoPay", tanggal: waktu, pocketTujuan: "Jago",
-            pengeluaranAsal: (waktu, 127_000), mirip: mirip
+            pengeluaranAsal: (waktu, 127_000), mirip: mirip, ringkas: ringkas
         ) { _, label in Button {} label: { label } }
     }
 
@@ -96,6 +107,19 @@ public struct Katalog: View {
         .padding(Spasi.s16)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Warna.page)
+    }
+}
+
+/// Menulis tinggi isinya, untuk batas tinggi snippet.
+private struct Diukur<Isi: View>: View {
+    @ViewBuilder let isi: Isi
+    @State private var tinggi: CGFloat = 0
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text("\(Int(tinggi)) pt").gaya(.label)
+            isi.onGeometryChange(for: CGFloat.self, of: \.size.height) { tinggi = $0 }
+        }
     }
 }
 

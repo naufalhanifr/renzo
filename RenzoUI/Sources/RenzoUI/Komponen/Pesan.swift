@@ -27,8 +27,10 @@ public struct Banner: View {
     let pesan: String
     let nada: Nada
     var radius = Radius.kartu
+    var jarak: CGFloat = 13
 
-    public init(_ judul: String, pesan: String, nada: Nada, radius: CGFloat = Radius.kartu) {
+    public init(_ judul: String, pesan: String, nada: Nada, radius: CGFloat = Radius.kartu, jarak: CGFloat = 13) {
+        self.jarak = jarak
         self.judul = judul
         self.pesan = pesan
         self.nada = nada
@@ -40,11 +42,11 @@ public struct Banner: View {
             Image(ikon: nada.ikon).foregroundStyle(nada.warna)
             VStack(alignment: .leading, spacing: Spasi.s2) {
                 Text(judul).gaya(.label, nada.warna)
-                Text(pesan).gaya(.label)
+                Text(pesan).gaya(.label).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(13)
+        .padding(jarak)
         .permukaan(nada.latar, radius: radius, garis: nada.warna)
         .accessibilityElement(children: .combine)
     }
