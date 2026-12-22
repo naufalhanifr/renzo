@@ -140,3 +140,31 @@ func namaDiBentukLain(isi: String, nama: String) {
     #expect(hasil != nil && hasil?.nominal == nil && hasil?.jenis == .pengeluaran)
     #expect(baca("Trx Rp40.000 rek 1111 BERHASIL")?.pasti == false)
 }
+
+/// Transaksi dengan ekor promo, peringatan, atau ajakan tidak boleh dibuang.
+@Test(arguments: [
+    ("Transaksi QRIS", "QRIS Rp27.500 di WARUNG KARANGAN 19/12/26 12:30 BERHASIL. Jangan bagikan PIN dan OTP Anda.", 27_500),
+    ("Uang masuk", "Budi Karangan transfer Rp20.000 buat patungan makan.", 20_000),
+    ("Pembayaran berhasil", "Rp60.000 dibayar ke Toko Karangan. Dapatkan cashback s.d. Rp5.000 di transaksi berikutnya.", 60_000),
+    ("", "Transfer Rp10.000 ke Tono Uji berhasil. Ayo ajak teman dan menangkan hadiah!", 10_000),
+    ("", "Rp15.000 berhasil dibayar. Pengeluaranmu bulan ini makin rapi.", 15_000),
+    ("", "Pembayaran Rp12.000 sukses. Jika gagal tercatat, hubungi kami.", 12_000),
+    ("", "Rp9.000 didebet untuk paket data, pesanan diproses.", 9_000),
+    ("Kliring", "Dana masuk Rp750.000 dr SITI KARANGAN ket: bayar utang", 750_000),
+])
+func ekorTidakMembuang(judul: String, isi: String, nominal: Int) {
+    let hasil = Pembaca.baca(judul: judul, isi: isi, app: "Uji", diterima: .now)
+    #expect(hasil?.nominal == nominal)
+}
+
+@Test func valasDanNama() {
+    let asing = Pembaca.baca(judul: "Card transaction", isi: "USD 9.99 charged at KARANGAN STORE.", app: "Uji", diterima: .now)
+    #expect(asing != nil && asing?.nominal == nil && asing?.masuk == false)
+    let kliring = baca("Dana masuk Rp750.000 dr SITI KARANGAN ket: bayar utang")
+    #expect(kliring?.masuk == true && kliring?.pasti == true && kliring?.namaTerbaca == "Siti Karangan")
+    #expect(baca("Pembayaran Rp75.000 diterima.")?.namaTerbaca == nil)
+}
+
+@Test func kodeTransaksiTidakMembuang() {
+    #expect(baca("QRIS Rp10.000 di Toko Karangan, kode transaksi 123456")?.nominal == 10_000)
+}

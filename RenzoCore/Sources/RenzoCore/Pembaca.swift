@@ -33,8 +33,10 @@ public enum Pembaca {
         let semua = rapikan(String(String.UnicodeScalarView((judul + "\n" + isi).unicodeScalars.prefix(1_000))))
         // Catatan bebas dari pengirim tidak boleh menentukan jenis, nama, atau nominal.
         // "Top-up", "Rp1.500 .000", "50.000 rupiah", dan "Transfer 50.000 ke" disamakan dulu.
-        let teks = semua.ganti(#"\b(catatan|pesan|berita|keterangan|note)\s*:[^\n]*"#, "")
+        let teks = semua.ganti(#"\b(catatan|pesan|berita|keterangan|ket|note)\s*:[^\n]*"#, "")
             .ganti(#"\btop-up\b"#, "top up")
+            .ganti(#"\bs\.d\."#, "sd")
+            .ganti(#"((?:Rp|IDR)\.? ?\d[\d.,]*) dr "#, "$1 dari ")
             .ganti(#"(\d) ([.,]\d{3})(?!\d)"#, "$1$2")
             .ganti(#"(?<![\d.,]|Rp|Rp |IDR |Rp\.|Rp\. )(\d{1,3}(?:\.\d{3})+) rupiah\b"#, "Rp$1")
             .ganti(#"\b(transfer|trf|sebesar) (\d{1,3}(?:\.\d{3})+)(?![\d.])"#, "$1 Rp$2")
@@ -52,10 +54,10 @@ public enum Pembaca {
         // Semua angkanya Rp0: tidak ada uang yang berpindah.
         guard !daftarAngka(teks).isEmpty || !teks.memuat(polaNominal) else { return nil }
         // Mata uang asing tetap masuk Perlu dicek, nominalnya diisi pemilik.
-        let valas =
-            teks.memuat(#"\b(USD|SGD|EUR|JPY|MYR|AUD|CNY|THB|GBP|SAR) ?\d"#)
-            && teks.memuat(#"\b(paid|payment|purchase|spent|bayar|pembayaran|transaksi|debit)\b"#)
-        guard adaAngka(teks) || valas || tanpaNominal.memuat(transaksiTegas) else { return nil }
+        let asing =
+            teks.memuat(valas)
+            && teks.memuat(#"\b(paid|payment|purchase|spent|charged|transaction|bayar|pembayaran|transaksi|debit)\b"#)
+        guard adaAngka(teks) || asing || tanpaNominal.memuat(transaksiTegas) else { return nil }
 
         let tanpaAngka = tanpaNominal.ganti(#"(?<![A-Za-z0-9])(?=[x-]*[\d*•])[\dx*•-]{4,}"#, "¤")
         let tunai = tarikTunai || setorTunai
@@ -117,7 +119,7 @@ public enum Pembaca {
         "via", "melalui", "dengan", "akun", "dipotong", "terpotong", "didebit", "autodebet", "nambah",
         "ditambahkan", "mendarat", "belanja", "menggunakan", "trx", "dikredit", "credited", "debited", "paid",
         "purchase", "incoming", "kiriman", "pemasukan", "pengeluaran", "penarikan", "terpakai", "kepakai", "dipakai",
-        "digunakan", "terdebet", "kedebet", "kepotong", "sent", "received", "payment", "from", "to", "you", "your", "successful",
+        "digunakan", "charged", "terdebet", "kedebet", "kepotong", "sent", "received", "payment", "from", "to", "you", "your", "successful",
     ]
 
     /// `nil` bila kata yang tersisa kurang dari tiga: terlalu umum untuk diingat.
@@ -174,7 +176,7 @@ public enum Pembaca {
         let calon = daftarAngka(teks).filter { !bukanUang($0.sebelum) }
         // Keterangan yang paling dekat dengan angkanya yang berlaku.
         let sampingan = { (sebelum: String) in
-            berlabel(sebelum, "biaya|biaya administrasi|admin|fee|cashback|diskon|hemat|potongan|voucher|bonus|ongkir|ongkos kirim")
+            berlabel(sebelum, "biaya|biaya administrasi|admin|fee|cashback|diskon|hemat|potongan|voucher|bonus|ongkir|ongkos kirim|hingga|sd|s/d")
                 && !sebelum.memuat(#"\b(bayar|dibayar|membayar|transfer|top ?up|sebesar)\b[^.!?\n]{0,12}$"#)
         }
         let dibayar = calon.filter { $0.sebelum.memuat(#"\b(dibayar|total bayar|total pembayaran)\b[^.!?\n]{0,12}$"#) }
@@ -202,46 +204,73 @@ public enum Pembaca {
     private static let polaRefund =
         #"\brefund\b|\bpengembalian dana\b|\bdikembali(kan|in)\b|\bdana (telah |sudah |udah )?kembali\b|\breversal\b|\bdibatalkan\b[^\n]{0,80}\bkembali\b|\bretur\b[^\n]{0,80}\b(balik|kembali)\b|\bbalik ke\b[^\n]{0,30}\b(kamu|anda)\b"#
 
+    private static let valas = #"\b(USD|SGD|EUR|JPY|MYR|AUD|CNY|THB|GBP|SAR) ?\d"#
+
+    /// Ada nominal dan tanda transaksi tegas di kalimat yang bukan ekor promo, peringatan, atau ringkasan.
+    /// Pesan seperti ini tidak boleh dibuang hanya karena kata penyaring: pemilik tidak akan pernah tahu.
+    private static func mantap(_ kalimat: String) -> Bool {
+        // Nominalnya pun harus ada di luar ekor itu.
+        let inti = kalimat.components(separatedBy: CharacterSet(charactersIn: ".!?,\n")).filter {
+            !$0.memuat(
+                #"\b(dapatkan|dapetin|promo|diskon|voucher|kupon|gratis|hadiah|buruan|hingga|investasi|yuk|ayo|ajak|bisa|nikmati|sekarang|tiap hari|per orang|mulai|(minggu|bulan|tahun) ini|target|konfirmasi untuk|pesanan|paket(?! data| internet)|kurir|resi|kiriman kamu|jangan|akan|setelah|agar|supaya|jika|kalau|apabila)\b"#)
+        }.joined(separator: "\n")
+        return (inti.contains("¤") || inti.memuat(valas))
+            && inti.memuat(
+                #"\b(berhasil|sukses|successful|masuk|didebet|didebit|dibayar|charged|debited|credited|diterima|dikirim|terkirim|terpotong|dipotong|berkurang|bertambah|terpakai|kepakai|mendarat|cair)\b"#)
+    }
+
     /// Hanya tanda yang jelas. Kalimat yang tidak dikenal tetap masuk Perlu dicek.
     private static func bukanTransaksi(_ teks: String) -> Bool {
         let kalimat = teks.ganti(polaNominal, "¤")
         let tegas = kalimat.memuat(transaksiSelesai)
-        // OTP, PIN, dan kode.
+        let mantap = mantap(kalimat)
+        // Pesan yang benar-benar mengirim kode.
         if teks.memuat(#"\b(otp|kode (verifikasi|rahasia|keamanan|akses|pembayaran)|verification code|security code)\b"#),
-            !tegas || teks.memuat(#"\b(otp|kode|code)\b[^.\n]{0,40}(?<![\d.,])\d{4,8}(?![\d.,]*\d)"#)
+            teks.memuat(#"\b(otp|kode|code)\b[^.\n]{0,40}(?<![\d.,])\d{4,8}(?![\d.,]*\d)"#)
         {
             return true
         }
-        if teks.memuat(#"\b(masukkan|input|enter) (pin|kode|otp)\b|\b(kode|token)\s+\d{4,8}\b"#), !tegas { return true }
-        if teks.memuat(#"\bjangan (bagikan|beritahu|kasih tahu|berikan)\b"#) { return true }
+        if teks.memuat(#"\b(gunakan|masukkan|input|enter) (pin|kode|otp)\s+\d{4,8}\b"#) { return true }
+        // OTP, PIN, dan kode. Peringatan "jangan bagikan OTP" di ujung bukti transaksi tidak ikut membuang.
+        if !mantap,
+            teks.memuat(#"\b(otp|kode (verifikasi|rahasia|keamanan|akses|pembayaran)|verification code|security code)\b"#)
+                || teks.memuat(#"\b(masukkan|input|enter) (pin|kode|otp)\b|\b(kode|token)\s+\d{4,8}\b"#)
+                || teks.memuat(#"\bjangan (bagikan|beritahu|kasih tahu|berikan)\b[^\n]{0,30}(?<![\d.,])\d{4,8}(?![\d.,]*\d)"#)
+        {
+            return true
+        }
         // Pengingat, ringkasan, dan target menabung.
-        if teks.memuat(#"\bjangan lupa\b|\bbesok ada\b"#), !tegas { return true }
+        if teks.memuat(#"\bjangan lupa\b|\bbesok ada\b"#), !tegas, !mantap { return true }
         if teks.memuat(
-            #"\b(pengeluaran|pemasukan)(mu| kamu)?\b[^\n]{0,20}\b(minggu|bulan|tahun) ini\b|\btarget\b[^\n]{0,30}\b(tercapai|terkumpul)\b|\bkantong\b[^\n]{0,30}\b(sudah|udah) (rp|idr)"#)
+            #"\b(pengeluaran|pemasukan)(mu| kamu)?\b[^\n]{0,20}\b(minggu|bulan|tahun) ini\b|\btarget\b[^\n]{0,30}\b(tercapai|terkumpul)\b|\bkantong\b[^\n]{0,30}\b(sudah|udah) (rp|idr)"#), !mantap
         {
             return true
         }
         // Gagal, tertunda, atau belum terjadi.
-        if teks.memuat(
+        // "Jika gagal, hubungi kami" bukan kabar gagal.
+        let tanpaSyarat = teks.ganti(#"\b(jika|kalau|apabila|bila)\b[^.!?\n]*"#, "")
+        if tanpaSyarat.memuat(
             #"\b(gagal|ditolak|failed|declined|kedaluwarsa|kadaluarsa|expired|tertunda|terjadwal|lewat batas waktu)\b|\b(tidak|belum|nggak|ngga|gak|ga|tak) (ber?hasil|sukses)\b|\bbelum (di)?bayar\b"#)
         {
             return true
         }
         if teks.memuat(#"\b(dibatalkan|cancell?ed)\b"#), !teks.memuat(polaRefund) { return true }
         if teks.memuat(
-            #"\bakan (di)?(lakukan|kirim|debet|terima|potong)|\bsegera\b[^.\n]{0,30}\b(bayar|pembayaran)\b|\bbayar sebelum\b|\bsaatnya bayar\b|\bsudah terbit\b|\bsiapkan pembayaran\b|\bdijadwalkan\b|\bsetujui (transaksi|pembayaran|transfer)\b|\bminta dibayar\b|\bdiperpanjang\b|\bdari kantong\b[^\n]{0,60}\bke kantong\b|\bberhadiah\b|\bbayar sekarang\b|\bselesaikan (sebelum|pembayaran|transaksi)\b"#)
+            #"\bakan (di)?(lakukan|kirim|debet|terima|potong)|\bsegera\b[^.\n]{0,30}\b(bayar|pembayaran)\b|\bbayar sebelum\b|\bsaatnya bayar\b|\bsiapkan pembayaran\b|\bdijadwalkan\b|\bsetujui (transaksi|pembayaran|transfer)\b|\bminta dibayar\b|\bdari kantong\b[^\n]{0,60}\bke kantong\b|\bselesaikan (sebelum|pembayaran|transaksi)\b"#)
         {
             return true
         }
+        if teks.memuat(#"\bberhadiah\b|\bbayar sekarang\b|\bdiperpanjang\b|\bsudah terbit\b"#), !mantap { return true }
         // Kata ini sering menyertai pembayaran yang sudah beres ("pesanan sedang diproses").
-        if teks.memuat(#"\b(menunggu|diproses|jatuh tempo|pending|processing|due)\b"#), !tegas { return true }
+        if teks.memuat(#"\b(menunggu|diproses|jatuh tempo|pending|processing|due)\b"#), !tegas, !mantap { return true }
         // Permintaan uang, tagihan masuk, dan ajakan patungan belum memindahkan uang.
         if teks.memuat(
-            #"\b(menerima|terima) (tagihan|permintaan)\b|\bpermintaan (uang|dana|pembayaran|bayar|transfer)\b|\b(me)?minta\b|\btagihan (baru|dari)\b|\b(patungan|split bill|request(ed|s)?)\b"#),
+            #"\b(menerima|terima) (tagihan|permintaan)\b|\bpermintaan (uang|dana|pembayaran|bayar|transfer)\b|\b(me)?minta\b|\btagihan (baru|dari)\b|\brequest(ed|s)?\b"#),
             !teks.memuat(#"\b(berhasil|sukses|successful|dibayar)\b"#), !teks.memuat(dibayarKeKamu)
         {
             return true
         }
+        if teks.memuat(#"\b(patungan|split bill)\b"#), !mantap, !teks.memuat(dibayarKeKamu) { return true }
         // Paylater dan kartu kredit.
         if teks.memuat(
             #"\b(paylater|pay later|(gopay|spay|shopee|traveloka|home) ?(pay ?)?later|kredivo|akulaku|kartu kredit|credit card|KK|pinjaman (online|tunai)|pencairan pinjaman)\b"#)
@@ -250,20 +279,20 @@ public enum Pembaca {
         }
         // Promo. Yang kuat selalu ditolak, yang lemah kalah oleh tanda transaksi sudah jalan.
         if teks.memuat(
-            #"\b(bisa (hemat|dapat|menerima|terima)|cek sekarang|pakai sekarang|ajak teman|menang(kan)?|mulai dari|mulai (?=rp)|per orang|tiap hari|terima koin|undian|klaim|claim)\b|\bsekarang!"#)
+            #"\b(bisa (hemat|dapat|menerima|terima)|cek sekarang|pakai sekarang|ajak teman|menang(kan)?|mulai dari|mulai (?=rp)|per orang|tiap hari|terima koin|undian|klaim|claim)\b|\bsekarang!"#), !mantap
         {
             return true
         }
         if teks.memuat(
             #"\b(promo|diskon|cashback|voucher|kupon|gratis|dapatkan|dapetin|hadiah|buruan|penawaran|hingga|s/d|min\.|minimal|investasi|discount|reward|free|win|offer|off|yuk|ayo|lho|loh|nganggur|bisa jadi)\b"#),
-            !kalimat.memuat(sudahJalan)
+            !kalimat.memuat(sudahJalan), !mantap
         {
             return true
         }
         // Info, bukan transaksi.
-        if teks.memuat(#"\b(bulan ini|dari target|konfirmasi untuk)\b|\blimit\b[^\n]*\b(diubah|menjadi)\b"#) { return true }
+        if teks.memuat(#"\b(bulan ini|dari target|konfirmasi untuk)\b|\blimit\b[^\n]*\b(diubah|menjadi)\b"#), !mantap { return true }
         // Kabar pengiriman barang dari Shopee atau Gojek juga memakai kata "dikirim" dan "diterima".
-        return teks.memuat(#"\b(pesanan|paket|kurir|resi|kiriman kamu)\b"#)
+        return !mantap && teks.memuat(#"\b(pesanan|paket|kurir|resi|kiriman kamu)\b"#)
             && !teks.memuat(
                 #"\b(pembayaran|bayar|dibayar|pembelian|dibeli|transfer|berkurang|autodebet|paid)\b|"# + polaRefund)
     }
@@ -328,7 +357,7 @@ public enum Pembaca {
             || (teks.memuat(#"\b(transfer|uang|dana)\b[^.!?\n]{0,24}\bdari\b"#) && !adaTujuan)
         // Tanda keluar yang kuat: uang jelas meninggalkan pemilik.
         let pastiKeluar = teks.memuat(
-            #"\b(pembayaran|bayar|dibayar|membayar|belanja|pembelian|membeli|qris|didebet|didebit|debit|autodebet|berkurang|terpotong|dipotong|beli|dibeli|paid|payment|purchase|debited|pengeluaran|penarikan|terdebet|kedebet|kepotong|biaya (admin|administrasi))\b|"# + terpakai + #"|\bditransfer (ke|kepada)\b(?! (rekening |saldo )?(kamu|anda))|\bdari (kantong|rekening|saldo)\b"#)
+            #"\b(pembayaran|bayar|dibayar|membayar|belanja|pembelian|membeli|qris|didebet|didebit|debit|autodebet|berkurang|terpotong|dipotong|beli|dibeli|paid|payment|purchase|debited|charged|pengeluaran|penarikan|terdebet|kedebet|kepotong|biaya (admin|administrasi))\b|"# + terpakai + #"|\bditransfer (ke|kepada)\b(?! (rekening |saldo )?(kamu|anda))|\bdari (kantong|rekening|saldo)\b"#)
         let keluar = pastiKeluar || teks.memuat(
             #"\b(dikirim|terkirim|sent|menggunakan|keluar)\b|\b(kirim|transfer|trf|mentransfer)\b[^\n]{0,80}\b(ke|to)\b|¤[^.!?\n]{0,16}\b(ke|to)\b"#)
         // "Transfer ke rekening Anda" tidak membantah tanda masuk yang tegas.
@@ -384,7 +413,7 @@ public enum Pembaca {
         nama = nama.trimmingCharacters(in: .whitespaces.union(.punctuationCharacters))
         if nama.count < 2
             || !usaha && nama.memuat(
-                #"^(paket|pulsa|tagihan|cicilan|pesanan|order|you|your|kamu|anda|mu|nya|(teman|total)( (kamu|anda|mu|tagihan|pembayaran|belanja|transaksi))?$|ini|itu|sini|dana|uang|transfer|berhasil|sukses|telah|sudah|udah|qris|tunai|aplikasi|app|transaksi|pembayaran|nominal|tujuan|penerima|pengirim|dompet)\b"#)
+                #"^(paket|pulsa|tagihan|cicilan|pesanan|order|you|your|kamu|anda|mu|nya|(teman|total)( (kamu|anda|mu|tagihan|pembayaran|belanja|transaksi))?$|ini|itu|sini|dana|uang|transfer|berhasil|sukses|telah|sudah|udah|qris|tunai|aplikasi|app|transaksi|pembayaran|diterima|dibayar|diproses|nominal|tujuan|penerima|pengirim|dompet)\b"#)
         {
             // "DANA" juga nama e-wallet, jadi hanya boleh saat Top up.
             if !(simpanBank && nama.lowercased() == "dana") { return nil }
