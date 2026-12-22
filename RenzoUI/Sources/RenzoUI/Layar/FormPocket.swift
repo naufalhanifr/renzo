@@ -1,0 +1,115 @@
+import RenzoCore
+import SwiftData
+import SwiftUI
+
+/// Isian Pocket baru, dipakai "Tambah Pocket" dan pembukaan.
+struct IsianPocket {
+    var jenis = JenisPocket.bank
+    var nama = ""
+    var saldoAwal: Int?
+    var aplikasi: Set<String> = []
+    var galat: GalatPocket?
+
+    var lengkap: Bool { !nama.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    var keteranganAplikasi: String { aplikasi.isEmpty ? "Pilih app" : "\(aplikasi.count) terhubung" }
+
+    var pesanGalat: String? {
+        switch galat {
+        case nil: nil
+        case .namaKosong: "Isi nama dulu."
+        case .namaSudahDipakai: "Nama ini sudah dipakai."
+        case .saldoAwalNegatif: "Saldo awal tidak boleh minus."
+        case .tunaiTanpaAplikasi: "Pocket Tunai tidak bisa disambungkan ke app."
+        case .aplikasiDipakai(let app, let pocket): "\(app) sudah dipakai \(pocket)."
+        }
+    }
+
+    /// Mengembalikan `true` bila tersimpan.
+    mutating func simpan(_ context: ModelContext) -> Bool {
+        do {
+            try KelolaPocket.buat(
+                nama: nama, jenis: jenis, saldoAwal: saldoAwal ?? 0,
+                aplikasi: jenis == .tunai ? [] : aplikasi, context)
+            return true
+        } catch {
+            galat = error as? GalatPocket
+            return false
+        }
+    }
+}
+
+extension JenisPocket {
+    var label: String {
+        switch self {
+        case .tunai: "Tunai"
+        case .bank: "Bank"
+        case .ewallet: "E-wallet"
+        }
+    }
+}
+
+/// Baris Nama, Saldo awal, dan Aplikasi notifikasi.
+struct BarisPocketBaru: View {
+    @Binding var isian: IsianPocket
+    let pilihApp: () -> Void
+
+    var body: some View {
+        BarisTeks(
+            "Nama", contoh: "Isi nama", teks: $isian.nama, pemisah: true,
+            galat: isian.galat == .namaKosong || isian.galat == .namaSudahDipakai)
+        BarisNominal("Saldo awal", nilai: $isian.saldoAwal, pemisah: isian.jenis != .tunai)
+        if isian.jenis != .tunai {
+            Button(action: pilihApp) { BarisIsian("Aplikasi notifikasi", nilai: isian.keteranganAplikasi) }
+                .buttonStyle(.plain)
+        }
+    }
+}
+
+struct TambahPocket: View {
+    private enum Pilihan: String, CaseIterable {
+        case tunai = "Tunai", bank = "Bank", ewallet = "E-wallet"
+        var jenis: JenisPocket { self == .tunai ? .tunai : self == .bank ? .bank : .ewallet }
+    }
+
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var tutup
+    @State private var isian: IsianPocket
+    @State private var pilihApp = false
+    let tersimpan: () -> Void
+
+    init(aplikasiAwal: Set<String> = [], tersimpan: @escaping () -> Void = {}) {
+        _isian = State(initialValue: IsianPocket(aplikasi: aplikasiAwal))
+        self.tersimpan = tersimpan
+    }
+
+    var body: some View {
+        HalamanIsian("Tambah Pocket", kembali: { tutup() }) {
+            Text("Pocket adalah tempat kamu menyimpan uang. Saldo awal diisi sekali, setelah itu dihitung dari transaksi.")
+                .gaya(.body, Warna.teksSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            SegmentedControl(
+                Pilihan.allCases,
+                terpilih: Binding(
+                    get: { Pilihan.allCases.first { $0.jenis == isian.jenis }! },
+                    set: { isian.jenis = $0.jenis }))
+            KartuBaris { BarisPocketBaru(isian: $isian) { pilihApp = true } }
+            if let pesan = isian.pesanGalat {
+                Text(pesan).gaya(.label, Warna.bahaya).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } aksi: {
+            Button("Simpan") {
+                if isian.simpan(context) {
+                    tersimpan()
+                    tutup()
+                }
+            }
+            .buttonStyle(.utama)
+            .disabled(!isian.lengkap)
+        }
+        .onChange(of: isian.nama) { isian.galat = nil }
+        .fullScreenCover(isPresented: $pilihApp) {
+            PilihAplikasi(awal: isian.aplikasi) { isian.aplikasi = $0 }
+        }
+    }
+}

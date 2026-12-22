@@ -12,6 +12,9 @@ struct RenzoApp: App {
             #if DEBUG
             if let nama = UserDefaults.standard.string(forKey: "katalog"), let bagian = Katalog.Bagian(rawValue: nama) {
                 Katalog(bagian)
+            } else if let nama = UserDefaults.standard.string(forKey: "bukaan"), let layar = Pembukaan(bagian: nama),
+                      let wadah {
+                layar.modelContainer(wadah)
             } else {
                 isi
             }
@@ -23,7 +26,7 @@ struct RenzoApp: App {
 
     @ViewBuilder private var isi: some View {
         if let wadah {
-            Kerangka().modelContainer(wadah)
+            Akar().modelContainer(wadah)
         } else {
             VStack(spacing: Spasi.s12) {
                 EmptyState(ikon: "warning32", judul: "Gagal memuat", isi: "Data tidak bisa dibaca. Coba lagi.")
@@ -33,5 +36,27 @@ struct RenzoApp: App {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Warna.page)
         }
+    }
+}
+
+/// Pembukaan sampai selesai, sesudahnya app; keduanya terkunci bila Face ID diaktifkan.
+private struct Akar: View {
+    @Environment(\.scenePhase) private var fase
+    @Query private var pengaturan: [Pengaturan]
+
+    private var terkunci: Bool {
+        pengaturan.first.map { $0.pembukaanSelesai && $0.faceID } ?? false
+    }
+
+    var body: some View {
+        Group {
+            if pengaturan.first?.pembukaanSelesai == true {
+                Kerangka()
+            } else {
+                Pembukaan(tautan: Tautan.tambahShortcut) { await Autentikasi.minta(passcode: true) }
+            }
+        }
+        .onAppear { if terkunci { Kunci.bersama.kunci() } }
+        .onChange(of: fase) { if fase == .background, terkunci { Kunci.bersama.kunci() } }
     }
 }

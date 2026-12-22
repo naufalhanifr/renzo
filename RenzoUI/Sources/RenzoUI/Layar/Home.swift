@@ -27,7 +27,7 @@ public struct Home: View {
         VStack(spacing: 0) {
             // Tujuan tombol di header dan pintasan dibuat di M2.
             HeaderLayar(sub: "Periode", judul: periode.label, ketukJudul: {}) {
-                TombolIkon(ikon: "search", label: "Cari") {}
+                TombolIkon(ikon: "search20", label: "Cari") {}
                 TombolIkon(ikon: "bell", label: "Notifikasi", titik: !belumDibaca.isEmpty) {}
             }
             ScrollView {
