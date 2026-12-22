@@ -28,7 +28,7 @@ public struct SegmentedControl<Pilihan: Hashable & RawRepresentable<String>>: Vi
                         .padding(.vertical, Spasi.s4)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.baris)
                 .accessibilityAddTraits(dipilih ? .isSelected : [])
             }
         }

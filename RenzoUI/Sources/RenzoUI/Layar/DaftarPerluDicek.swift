@@ -24,7 +24,7 @@ struct DaftarPerluDicek: View {
                         Button { kartu = p } label: {
                             BarisTransaksi(p, denganTanggal: true, pemisah: p !== daftar.last)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.baris)
                     }
                 }
                 .permukaan(Warna.card, elevasi: .satu)

@@ -27,7 +27,7 @@ public struct TilePintasan: View {
             .frame(minWidth: 44, maxWidth: 62)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.kartu)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityValue(jumlah > 0 ? "\(jumlah)" : "")

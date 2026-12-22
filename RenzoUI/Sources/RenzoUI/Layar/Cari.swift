@@ -29,7 +29,7 @@ struct Cari: View {
                         Button { dilihat = t } label: {
                             BarisTransaksi(t, denganTanggal: true, pemisah: t !== hasil.last)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.baris)
                     }
                 }
                 .permukaan(Warna.card, elevasi: .satu)

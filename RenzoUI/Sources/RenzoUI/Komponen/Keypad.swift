@@ -29,7 +29,7 @@ public struct Keypad: View {
             .permukaan(Warna.card, elevasi: .satu)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.kartu)
         .accessibilityLabel(angka.isEmpty ? "Hapus angka" : angka)
     }
 

@@ -81,7 +81,7 @@ struct BarisPocketBaru: View {
         }
         if isian.jenis != .tunai {
             Button(action: pilihApp) { BarisIsian("Aplikasi notifikasi", nilai: isian.keteranganAplikasi) }
-                .buttonStyle(.plain)
+                .buttonStyle(.baris)
         }
     }
 }

@@ -44,14 +44,14 @@ private struct DaftarNotifikasi: View {
                         Button { tandai(semua) } label: {
                             Text("Tandai semua sudah dibaca").gaya(.body).frame(minHeight: 44).contentShape(.rect)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.baris)
                         .padding(.vertical, -Spasi.s12)
                     }
                 }
                 VStack(spacing: 0) {
                     ForEach(daftar) { p in
                         Button { buka(p) } label: { baris(p, pemisah: p !== daftar.last) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.baris)
                     }
                 }
                 .permukaan(Warna.card, elevasi: .satu)

@@ -88,7 +88,7 @@ public struct BarisPilih<Nilai: Hashable>: View {
         } label: {
             BarisIsian(label, nilai: nama(nilai), pemisah: pemisah)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.baris)
     }
 }
 

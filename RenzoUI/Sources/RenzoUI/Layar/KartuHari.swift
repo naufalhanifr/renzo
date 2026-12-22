@@ -18,9 +18,9 @@ struct KartuHari: View {
                 switch item {
                 case .transaksi(let t):
                     Button { lihat(t) } label: { BarisTransaksi(t, pemisah: !terakhir).contentShape(.rect) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.baris)
                 case .perluDicek(let p):
-                    Button { buka(p) } label: { BarisTransaksi(p, pemisah: !terakhir) }.buttonStyle(.plain)
+                    Button { buka(p) } label: { BarisTransaksi(p, pemisah: !terakhir) }.buttonStyle(.baris)
                 }
             }
         }

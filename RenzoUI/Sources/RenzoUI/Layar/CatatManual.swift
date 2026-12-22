@@ -134,7 +134,7 @@ struct CatatManual: View {
 
     private func baris(_ label: String, _ nilai: String, _ buka: Lembar, pemisah: Bool = true) -> some View {
         Button { lembar = buka } label: { BarisIsian(label, nilai: nilai, pemisah: pemisah) }
-            .buttonStyle(.plain)
+            .buttonStyle(.baris)
     }
 
     @ViewBuilder private func isiLembar(_ lembarnya: Lembar) -> some View {

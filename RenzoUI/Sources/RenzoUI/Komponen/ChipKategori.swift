@@ -18,7 +18,7 @@ public struct ChipKategori: View {
         Button(action: ketuk) {
             LabelChip(nama: nama, ikon: ikon, terpilih: terpilih)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.kartu)
         .accessibilityAddTraits(terpilih ? .isSelected : [])
     }
 }

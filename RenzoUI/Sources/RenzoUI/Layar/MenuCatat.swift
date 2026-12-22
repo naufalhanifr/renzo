@@ -104,7 +104,7 @@ private struct AlurCatat: ViewModifier {
             .permukaan(Warna.card, elevasi: .satu)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.kartu)
         .accessibilityElement(children: .combine)
     }
 }

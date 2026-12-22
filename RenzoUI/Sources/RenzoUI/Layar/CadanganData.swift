@@ -77,7 +77,7 @@ struct CadanganData: View {
                     .contentShape(.rect)
                     .accessibilityElement(children: .combine)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.baris)
             }
         }
         .disabled(berjalan)

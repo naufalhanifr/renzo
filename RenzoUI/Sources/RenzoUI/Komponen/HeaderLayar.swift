@@ -20,7 +20,7 @@ public struct HeaderLayar<Kanan: View>: View {
     public var body: some View {
         HStack(spacing: Spasi.s12) {
             if let ketukJudul {
-                Button(action: ketukJudul) { teks.contentShape(.rect) }.buttonStyle(.plain)
+                Button(action: ketukJudul) { teks.contentShape(.rect) }.buttonStyle(.baris)
             } else {
                 teks.accessibilityAddTraits(.isHeader)
             }

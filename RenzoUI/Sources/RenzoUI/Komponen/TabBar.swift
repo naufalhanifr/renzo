@@ -35,7 +35,7 @@ public struct TabBar: View {
                     .frame(width: 48, height: 48)
                     .background(Warna.aksi, in: .circle)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.kartu)
             .accessibilityLabel("Tambah")
             Spacer(minLength: 0)
             tab(.pocket)
@@ -60,7 +60,7 @@ public struct TabBar: View {
             .frame(width: 56, height: 56)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.baris)
         .accessibilityShowsLargeContentViewer {
             Image(ikon: tab.ikon)
             Text(tab.rawValue)

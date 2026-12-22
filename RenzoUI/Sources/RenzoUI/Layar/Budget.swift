@@ -86,7 +86,7 @@ struct BudgetStats: View {
                         .contentShape(.rect)
                         .accessibilityElement(children: .combine)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.baris)
                     .overlay(alignment: .bottom) { Warna.pemisah.frame(height: 1) }
                 }
             }
@@ -153,7 +153,7 @@ private struct AturBudget: View {
                         Button { diubah = k } label: {
                             BarisIsian(k.nama, nilai: Rupiah.teks(nilai(k)), pemisah: k !== berbatas.last)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.baris)
                     }
                 }
             }

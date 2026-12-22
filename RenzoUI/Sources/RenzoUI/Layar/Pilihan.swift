@@ -17,12 +17,12 @@ struct LembarPocket: View {
             VStack(spacing: 0) {
                 ForEach(daftar) { p in
                     Button { pilih(p) } label: { BarisIsian(p.nama, nilai: Rupiah.teks(Hitung.saldo(p))) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.baris)
                 }
                 // Tanpa pilihan lain (misalnya Transfer dengan satu Pocket), lembarnya tidak boleh buntu.
                 if daftar.isEmpty {
                     Button { tambah = true } label: { BarisIsian("Tambah Pocket", nilai: "") }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.baris)
                 }
             }
         }
@@ -100,7 +100,7 @@ struct LembarPengeluaranAsal: View {
                             ikon: t.kategori?.ikon ?? "katLainnya", judul: t.judul, subjudul: Tanggal.lengkap(t.tanggal),
                             nominal: t.jenis.teks(t.nominal), warna: t.jenis.warna)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.baris)
                 }
             }
         }

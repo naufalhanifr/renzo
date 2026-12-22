@@ -35,7 +35,7 @@ public struct DaftarPocket: View {
                                 JudulBagian(jenis.label, keterangan: teks(Hitung.saldoTotal(kelompok)))
                                 ForEach(kelompok) { p in
                                     Button { dibuka = p } label: { kartu(p, teks(Hitung.saldo(p))) }
-                                        .buttonStyle(.plain)
+                                        .buttonStyle(.kartu)
                                 }
                             }
                         }
@@ -45,7 +45,7 @@ public struct DaftarPocket: View {
                             Button { lihatTersembunyi = true } label: {
                                 BarisIsian("Pocket disembunyikan", nilai: "\(tersembunyi.count)")
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.baris)
                         }
                     }
                     Button("Tambah Pocket") { tambah = true }.buttonStyle(.kedua)

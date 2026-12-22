@@ -93,7 +93,7 @@ public struct BarisCentang: View {
             .frame(minHeight: 48)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.baris)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(terpilih ? [.isButton, .isSelected] : .isButton)
     }
@@ -140,7 +140,7 @@ public struct BarisRadio: View {
             .frame(minHeight: 44)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.baris)
         .accessibilityAddTraits(terpilih ? .isSelected : [])
     }
 }

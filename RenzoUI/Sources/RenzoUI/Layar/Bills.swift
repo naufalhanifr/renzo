@@ -93,7 +93,7 @@ struct DaftarBills: View {
                 LazyVStack(spacing: 0) {
                     ForEach(baris, id: \.item.id) { b in
                         Button { dibuka = b.item } label: { kartu(b, pemisah: b.item.id != baris.last?.item.id) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.baris)
                     }
                 }
                 .permukaan(Warna.card, elevasi: .satu)
@@ -215,7 +215,7 @@ private struct DetailBills: View {
                     Button { dilihat = t } label: {
                         BarisTransaksi(t, denganTanggal: true, pemisah: t !== riwayat.last)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.baris)
                 }
             }
             .permukaan(Warna.card, elevasi: .satu)
@@ -341,7 +341,7 @@ struct FormBills: View {
 
     private func tombol(_ label: String, _ nilai: String, _ buka: Lembar) -> some View {
         Button { lembar = buka } label: { BarisIsian(label, nilai: nilai, pemisah: true) }
-            .buttonStyle(.plain)
+            .buttonStyle(.baris)
     }
 
     @ViewBuilder private func isiLembar(_ lembarnya: Lembar) -> some View {
@@ -402,7 +402,7 @@ struct BillsStats: View {
             }
             LazyVStack(spacing: 0) {
                 ForEach(baris, id: \.item.id) { b in
-                    Button { dibuka = b.item } label: { kartu(b) }.buttonStyle(.plain)
+                    Button { dibuka = b.item } label: { kartu(b) }.buttonStyle(.baris)
                         .overlay(alignment: .bottom) {
                             if b.item.id != baris.last?.item.id { Warna.pemisah.frame(height: 1) }
                         }

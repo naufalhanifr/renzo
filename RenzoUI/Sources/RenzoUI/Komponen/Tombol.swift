@@ -17,6 +17,7 @@ public struct GayaTombol: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 48)
             .permukaan(latar(ditekan), garis: garis, elevasi: ditekan || !aktif ? nil : elevasi)
             .contentShape(.rect)
+            .modifier(EfekTekan(ditekan: ditekan))
     }
 
     private var warnaTeks: Color {
@@ -122,7 +123,7 @@ public struct TombolIkon: View {
                 .frame(width: 44, height: 44)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.kartu)
         .accessibilityLabel(label)
     }
 }

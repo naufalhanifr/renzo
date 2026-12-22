@@ -31,7 +31,7 @@ struct DaftarKategori: View {
                         .overlay(alignment: .bottom) { if k !== daftar.last { Warna.pemisah.frame(height: 1) } }
                         .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.baris)
                 }
             }
             .padding(.horizontal, Spasi.s12)
@@ -106,7 +106,7 @@ private struct FormKategori: View {
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.baris)
                     .accessibilityLabel("Ikon \(nama)")
                     .accessibilityAddTraits(dipilih ? .isSelected : [])
                 }

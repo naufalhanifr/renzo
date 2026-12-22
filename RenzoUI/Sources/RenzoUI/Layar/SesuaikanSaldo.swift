@@ -28,7 +28,7 @@ struct SesuaikanSaldo: View {
                     NominalBesar("Saldo sebenarnya", nilai: sebenarnya, galat: galat)
                     KartuBaris {
                         Button { pilih = true } label: { BarisIsian("Pocket", nilai: pocket.nama, pemisah: true) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.baris)
                         BarisIsian("Saldo di Renzo", nilai: Rupiah.teks(saldo), pemisah: true, panah: false)
                         BarisIsian(
                             "Penyesuaian", nilai: selisih.map { ($0 > 0 ? "+" : "") + Rupiah.teks($0) } ?? "–",

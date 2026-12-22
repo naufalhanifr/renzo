@@ -189,7 +189,7 @@ private struct LembarJenis: View {
                     Button { pilih(item) } label: {
                         BarisIsian(item.nama, nilai: "", pemisah: item != JenisTransaksi.pilihan.last, panah: false)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.baris)
                 }
             }
         }

@@ -127,7 +127,7 @@ public struct Stats: View {
                                     .frame(minHeight: 44)
                                     .contentShape(.rect)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.kartu)
                             .accessibilityLabel(p.label)
                             .accessibilityAddTraits(aktif ? .isSelected : [])
                         }
@@ -312,7 +312,7 @@ private struct RingkasanStats: View {
                         .accessibilityElement(children: .combine)
                         // "Lainnya" gabungan beberapa Kategori, jadi tidak membuka apa pun.
                         if let k = b.kategori, b.nama != "Lainnya" {
-                            Button { cari = k } label: { baris }.buttonStyle(.plain)
+                            Button { cari = k } label: { baris }.buttonStyle(.baris)
                         } else {
                             baris
                         }
@@ -325,7 +325,7 @@ private struct RingkasanStats: View {
                         Button { dilihat = p.pocket } label: {
                             barisPocket(p.pocket, p.nilai, persen: Int((Double(p.nilai) / Double(max(1, jumlahPocket)) * 100).rounded()))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.baris)
                         .overlay(alignment: .bottom) {
                             if p.pocket !== perPocket.last?.pocket { Warna.pemisah.frame(height: 1) }
                         }

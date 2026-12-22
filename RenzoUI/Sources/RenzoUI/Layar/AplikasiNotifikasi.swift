@@ -40,7 +40,7 @@ private struct DaftarAplikasi: View {
         }
         KartuBaris {
             Button { panduanLain = true } label: { BarisIsian("App tidak ada di daftar", nilai: "") }
-                .buttonStyle(.plain)
+                .buttonStyle(.baris)
         }
         .fullScreenCover(isPresented: $panduanLain) { PanduanAppLain() }
     }
@@ -81,10 +81,10 @@ struct AplikasiLangsung: View {
                     Button { pasang(app, ke: p) } label: {
                         BarisIsian(p.nama, nilai: Rupiah.teks(Hitung.saldo(p)))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.baris)
                 }
                 Button { tambahPocket = true } label: { BarisIsian("Tambah Pocket", nilai: "") }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.baris)
             }
         }
         .fullScreenCover(isPresented: $tambahPocket) {

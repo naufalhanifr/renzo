@@ -41,7 +41,7 @@ struct DetailPocket: View {
                             "Aplikasi notifikasi",
                             nilai: pocket.aplikasi.isEmpty ? "Pilih app" : "\(pocket.aplikasi.count) terhubung")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.baris)
                 }
             }
             if !milik.isEmpty { JudulBagian("Riwayat Pocket ini") }

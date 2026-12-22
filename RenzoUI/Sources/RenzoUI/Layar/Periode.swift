@@ -61,7 +61,7 @@ struct RiwayatBulanan: View {
                     .contentShape(.rect)
                     .accessibilityElement(children: .combine)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.baris)
             }
         }
         .permukaan(Warna.card, elevasi: .satu)
@@ -158,7 +158,7 @@ struct KisiKalender: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.baris)
         .disabled(!didalam)
         .accessibilityLabel(
             [Tanggal.hari(tanggal), masuk.map { "masuk \($0)" }, keluar.map { "keluar \($0)" }]
