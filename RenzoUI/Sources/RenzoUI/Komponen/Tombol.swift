@@ -17,6 +17,7 @@ public struct GayaTombol: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 48)
             .permukaan(latar(ditekan), garis: garis, elevasi: ditekan || !aktif ? nil : elevasi)
             .contentShape(.rect)
+            .animation(Gerak.pudar, value: aktif)
             .modifier(EfekTekan(ditekan: ditekan))
     }
 
@@ -107,18 +108,23 @@ public struct TombolIkon: View {
 
     public var body: some View {
         Button(action: aksi) {
-            Image(ikon: ikon)
+            ZStack { Image(ikon: ikon).id(ikon).transition(.opacity) }
+                .animation(Gerak.pudar, value: ikon)
                 .foregroundStyle(Warna.ikonPrimary)
                 .frame(width: 36, height: 36)
                 .permukaan(Warna.card, radius: Radius.pill, elevasi: .satu)
                 .overlay(alignment: .topLeading) {
-                    if titik {
-                        Circle()
-                            .fill(Warna.bahaya)
-                            .frame(width: 8, height: 8)
-                            .background { Circle().fill(Warna.card).padding(-1) }
-                            .offset(x: 20, y: 8)
+                    ZStack {
+                        if titik {
+                            Circle()
+                                .fill(Warna.bahaya)
+                                .frame(width: 8, height: 8)
+                                .background { Circle().fill(Warna.card).padding(-1) }
+                                .transition(.muncul(dari: 0.5))
+                        }
                     }
+                    .animation(Gerak.pudar, value: titik)
+                    .offset(x: 20, y: 8)
                 }
                 .frame(width: 44, height: 44)
                 .contentShape(.rect)

@@ -18,9 +18,15 @@ public struct TilePintasan: View {
             VStack(spacing: Spasi.s4) {
                 Ubin(ikon: ikon, ukuran: .pintasan)
                     .overlay(alignment: .topLeading) {
-                        if jumlah > 0 {
-                            Lencana(teks: "\(jumlah)", nada: .bahaya).fixedSize().offset(x: 35, y: -8)
+                        ZStack {
+                            if jumlah > 0 {
+                                Lencana(teks: "\(jumlah)", nada: .bahaya).fixedSize()
+                                    .contentTransition(.numericText(value: Double(jumlah)))
+                                    .transition(.muncul(dari: 0.5))
+                            }
                         }
+                        .animation(Gerak.pudar, value: jumlah)
+                        .offset(x: 35, y: -8)
                     }
                 Text(label).gaya(.label).lineLimit(1).minimumScaleFactor(0.5)
             }
