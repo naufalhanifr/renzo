@@ -3,12 +3,21 @@ import SwiftData
 
 /// Isi halaman Pemberitahuan dan jadwal Pengingat Bills.
 public enum Kabar {
-    /// Dipanggil saat app dibuka. Aman dipanggil berulang: kabar yang sama tidak dibuat dua kali.
+    /// Dipanggil saat app dibuka. Aman dipanggil berulang: satu kabar per jenis, sasaran, dan waktu kejadian.
     public static func perbarui(_ context: ModelContext, hariIni: Date = .now, kalender: Calendar = .renzo) throws {
-        var ada = Set(try context.fetch(FetchDescriptor<Pemberitahuan>()).map(\.isi))
-        func tambah(_ jenis: JenisPemberitahuan, _ judul: String, _ isi: String) {
-            guard ada.insert(isi).inserted else { return }
-            context.insert(Pemberitahuan(jenis: jenis, judul: judul, isi: isi, tanggal: hariIni))
+        var ada = try context.fetch(FetchDescriptor<Pemberitahuan>())
+        func tambah(_ jenis: JenisPemberitahuan, _ judul: String, _ isi: String, sasaran: UUID, tanggal: Date) {
+            guard !ada.contains(where: {
+                $0.jenis == jenis && $0.sasaran == sasaran && kalender.isDate($0.tanggal, inSameDayAs: tanggal)
+            }) else { return }
+            let kabar = Pemberitahuan(jenis: jenis, judul: judul, isi: isi, tanggal: tanggal)
+            kabar.sasaran = sasaran
+            context.insert(kabar)
+            ada.append(kabar)
+        }
+        func jamSembilan(_ tanggal: Date, geser: Int) -> Date {
+            let hari = kalender.date(byAdding: .day, value: geser, to: tanggal)!
+            return kalender.date(bySettingHour: 9, minute: 0, second: 0, of: hari)!
         }
         let awalHari = kalender.startOfDay(for: hariIni)
         let besok = kalender.date(byAdding: .day, value: 1, to: awalHari)!
@@ -16,18 +25,21 @@ public enum Kabar {
             // Jatuh tempo sebulan ke belakang sampai besok yang belum Lunas.
             var bulan = kalender.date(byAdding: .month, value: -1, to: awalHari)!
             var dilihat: Set<Date> = []
+            let isi = "\(bills.nama) · \(Rupiah.teks(bills.nominal))"
             while bulan <= kalender.date(byAdding: .month, value: 1, to: awalHari)! {
                 let periode = Periode(tanggalMulai: 1, memuat: bulan, kalender: kalender)
                 for tempo in Hitung.jatuhTempo(bills, di: periode, kalender: kalender)
                 where tempo <= besok && dilihat.insert(tempo).inserted
                     && Hitung.statusBills(bills, jatuhTempo: tempo, hariIni: hariIni, kalender: kalender) != .lunas
                 {
-                    let tanggal = tempo.formatted(
-                        .dateTime.day().month(.abbreviated).locale(Locale(identifier: "id_ID")))
                     if tempo == besok {
-                        tambah(.billsBesok, "Jatuh tempo besok", "\(bills.nama) jatuh tempo \(tanggal).")
+                        tambah(
+                            .billsBesok, "Bills jatuh tempo besok", isi, sasaran: bills.id,
+                            tanggal: jamSembilan(tempo, geser: -1))
                     } else if tempo < awalHari {
-                        tambah(.billsTerlewat, "Bills terlewat", "\(bills.nama) lewat jatuh tempo \(tanggal).")
+                        tambah(
+                            .billsTerlewat, "Bills terlewat", isi, sasaran: bills.id,
+                            tanggal: jamSembilan(tempo, geser: 1))
                     }
                 }
                 bulan = kalender.date(byAdding: .month, value: 1, to: bulan)!
@@ -36,9 +48,8 @@ public enum Kabar {
         // Hasil baca yang tidak diselesaikan di kartu.
         let batas = hariIni - Pencatat.selangMirip
         for p in try context.fetch(FetchDescriptor<PerluDicek>()) where p.dibuat < batas {
-            let jam = p.tanggal.formatted(
-                .dateTime.day().month(.abbreviated).hour().minute().locale(Locale(identifier: "id_ID")))
-            tambah(.perluDicek, "Perlu dicek", "\(p.judul), \(jam), menunggu dicek.")
+            let isi = [p.judul, p.nominal.map(Rupiah.teks) ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+            tambah(.perluDicek, "Transaksi perlu dicek", isi, sasaran: p.id, tanggal: p.tanggal)
         }
         try context.simpanAtauBatal()
     }

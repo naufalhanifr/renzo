@@ -221,6 +221,8 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     public var isi: String
     public var tanggal: Date
     public var dibaca: Bool
+    /// `PerluDicek.id` atau `Bills.id` yang dibuka saat barisnya ditekan. Sasarannya bisa sudah tidak ada.
+    public var sasaran: UUID? = nil
 
     public init(jenis: JenisPemberitahuan, judul: String, isi: String, tanggal: Date) {
         id = UUID()

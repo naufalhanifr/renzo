@@ -46,7 +46,7 @@ public enum Cadangan {
         }
         struct G: Codable { var kategori: UUID, nominal: Int }
         struct N: Codable {
-            var id: UUID, jenis: JenisPemberitahuan, judul: String, isi: String, tanggal: Date, dibaca: Bool
+            var id: UUID, jenis: JenisPemberitahuan, judul: String, isi: String, tanggal: Date, dibaca: Bool, sasaran: UUID?
         }
         struct S: Codable {
             var tanggalMulaiPeriode: Int, saldoDisembunyikan: Bool, pocketTerakhir: UUID?, pembukaanSelesai: Bool
@@ -103,7 +103,8 @@ public enum Cadangan {
             },
             pemberitahuan: try semua(Pemberitahuan.self, context).map {
                 .init(
-                    id: $0.id, jenis: $0.jenis, judul: $0.judul, isi: $0.isi, tanggal: $0.tanggal, dibaca: $0.dibaca)
+                    id: $0.id, jenis: $0.jenis, judul: $0.judul, isi: $0.isi, tanggal: $0.tanggal, dibaca: $0.dibaca,
+                    sasaran: $0.sasaran)
             },
             pengaturan: .init(
                 tanggalMulaiPeriode: s.tanggalMulaiPeriode, saldoDisembunyikan: s.saldoDisembunyikan,
@@ -244,7 +245,7 @@ public enum Cadangan {
         }
         for n in isi.pemberitahuan {
             let baru = Pemberitahuan(jenis: n.jenis, judul: n.judul, isi: n.isi, tanggal: n.tanggal)
-            (baru.id, baru.dibaca) = (n.id, n.dibaca)
+            (baru.id, baru.dibaca, baru.sasaran) = (n.id, n.dibaca, n.sasaran)
             context.insert(baru)
         }
         for i in isi.ingatan { context.insert(IngatanJenis(sidik: i.sidik, jenis: i.jenis)) }

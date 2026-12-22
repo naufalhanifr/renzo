@@ -53,6 +53,17 @@ import Testing
         #expect(Kabar.pengingat([b], sekarang: tgl(2026, 12, 19, 10, 0)).map(\.waktu) == [tgl(2027, 1, 19, 9, 0)])
     }
 
+    @Test func kabarMemakaiTeksDanWaktuKejadian() throws {
+        let b = try bills()
+        try Kabar.perbarui(context, hariIni: tgl(2026, 12, 19, 14, 0))
+        try Kabar.perbarui(context, hariIni: tgl(2026, 12, 19, 20, 0))
+        let kabar = try context.fetch(FetchDescriptor<Pemberitahuan>())
+        #expect(kabar.map(\.judul) == ["Bills jatuh tempo besok"])
+        #expect(kabar.first?.isi == "\(b.nama) · \(Rupiah.teks(b.nominal))")
+        #expect(kabar.first?.sasaran == b.id)
+        #expect(kabar.first?.tanggal == tgl(2026, 12, 19, 9, 0))
+    }
+
     @Test func pengingatSehariDigabungTanpaNominal() {
         let dua = ["Iuran RT", "Air"].map {
             Bills(jenis: .bills, nama: $0, nominal: 50_000, jatuhTempoPertama: tgl(2026, 12, 20), pocket: nil, kategori: nil)
