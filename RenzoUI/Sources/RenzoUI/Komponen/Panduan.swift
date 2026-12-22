@@ -97,7 +97,7 @@ struct LangkahShortcuts: View {
                 GambarTambahShortcut(nama: "Catat Renzo")
             }
             LangkahTimeline(
-                2, Text("Buka \(tebal("Catat Renzo")), ketuk \(tebal("panahnya")), lalu nyalakan \(tebal("Enabled"))."),
+                2, Text("Ketuk \(tebal("Edit")), ketuk \(tebal("panah")) setelah app terakhir, lalu nyalakan \(tebal("Enabled"))."),
                 terakhir: true
             ) { GambarIOS(nama: "panduanShortcutAktif") }
         }
@@ -111,7 +111,7 @@ struct LangkahAppLain: View {
             LangkahTimeline(1, Text("Ketuk \(tebal("Tambah Shortcut")), pilih \(tebal("Shortcuts")), lalu ketuk \(tebal("Add Shortcut")).")) {
                 GambarTambahShortcut(nama: "Catat Renzo Lain")
             }
-            LangkahTimeline(2, Text("Buka \(tebal("Catat Renzo Lain")), ketuk \(tebal("App")), lalu pilih app-mu.")) {
+            LangkahTimeline(2, Text("Ketuk \(tebal("Edit")), ketuk \(tebal("App")), lalu pilih app-mu.")) {
                 GambarIOS(nama: "panduanShortcutApp")
             }
             LangkahTimeline(3, Text("Ketuk \(tebal("panahnya")), lalu nyalakan \(tebal("Enabled"))."), terakhir: true) {
