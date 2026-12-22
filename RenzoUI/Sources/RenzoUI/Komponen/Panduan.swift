@@ -1,0 +1,142 @@
+import SwiftUI
+
+/// `Langkah Timeline`: satu langkah panduan beserta gambarnya.
+struct LangkahTimeline<Gambar: View>: View {
+    let nomor: Int
+    let teks: Text
+    var terakhir = false
+    let gambar: Gambar
+
+    init(_ nomor: Int, _ teks: Text, terakhir: Bool = false, @ViewBuilder gambar: () -> Gambar) {
+        self.nomor = nomor
+        self.teks = teks
+        self.terakhir = terakhir
+        self.gambar = gambar()
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Spasi.s12) {
+            VStack(spacing: 0) {
+                garis(tampil: nomor > 1).frame(height: 12)
+                Text("\(nomor)")
+                    .gaya(.labelMedium, Warna.teksOnPrimary)
+                    .frame(width: 24, height: 24)
+                    .background(Warna.inverse, in: .circle)
+                garis(tampil: !terakhir)
+            }
+            .dynamicTypeSize(...DynamicTypeSize.large)
+            HStack(alignment: .top, spacing: Spasi.s12) {
+                teks.gaya(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, Spasi.s2)
+                gambar.accessibilityHidden(true)
+            }
+            .padding(.vertical, Spasi.s12)
+            .overlay(alignment: .bottom) {
+                if !terakhir { Warna.pemisah.frame(height: 1) }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func garis(tampil: Bool) -> some View {
+        (tampil ? Warna.teksPrimary : .clear).frame(width: 1)
+    }
+}
+
+/// Potongan layar iOS dari Figma.
+private struct GambarIOS: View {
+    let nama: String
+
+    var body: some View {
+        Image(nama, bundle: .module).resizable().frame(width: 128, height: 96)
+    }
+}
+
+/// Gambar layar Add Shortcut, digambar sendiri karena nama shortcut-nya berbeda tiap panduan.
+private struct GambarTambahShortcut: View {
+    let nama: String
+
+    var body: some View {
+        VStack(spacing: Spasi.s2) {
+            Text("Shortcuts").gaya(.labelMedium, Warna.teksSecondary)
+            baris(nama)
+            baris("Add Shortcut").overlay {
+                RoundedRectangle(cornerRadius: 6).strokeBorder(Warna.pemasukan, lineWidth: 2)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        .padding(Spasi.s6)
+        .frame(width: 128, height: 96)
+        .background(Warna.subtle, in: .rect(cornerRadius: 16))
+        .dynamicTypeSize(.large)
+    }
+
+    private func baris(_ teks: String) -> some View {
+        HStack {
+            Text(teks).gaya(.label)
+            Spacer(minLength: 0)
+            Text("›").gaya(.label, Warna.teksSecondary)
+        }
+        .padding(.horizontal, Spasi.s6)
+        .frame(height: 22)
+        .background(Warna.card, in: .rect(cornerRadius: 6))
+    }
+}
+
+private func tebal(_ teks: String) -> Text { Text(teks).font(GayaTeks.bodyMedium.font) }
+
+/// Langkah memasang shortcut utama. Dipakai pembukaan dan More.
+struct LangkahShortcuts: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            LangkahTimeline(1, Text("Ketuk \(tebal("Tambah Shortcut")), lalu \(tebal("Add Shortcut")).")) {
+                GambarTambahShortcut(nama: "Catat Renzo")
+            }
+            LangkahTimeline(
+                2, Text("Buka \(tebal("Catat Renzo")), ketuk \(tebal("panahnya")), lalu nyalakan \(tebal("Enabled"))."),
+                terakhir: true
+            ) { GambarIOS(nama: "panduanShortcutAktif") }
+        }
+    }
+}
+
+/// Langkah shortcut kedua untuk app di luar daftar.
+struct LangkahAppLain: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            LangkahTimeline(1, Text("Ketuk \(tebal("Tambah Shortcut")), lalu \(tebal("Add Shortcut")).")) {
+                GambarTambahShortcut(nama: "Catat Renzo Lain")
+            }
+            LangkahTimeline(2, Text("Buka \(tebal("Catat Renzo Lain")), ketuk \(tebal("App")), lalu pilih app-mu.")) {
+                GambarIOS(nama: "panduanShortcutApp")
+            }
+            LangkahTimeline(3, Text("Ketuk \(tebal("panahnya")), lalu nyalakan \(tebal("Enabled"))."), terakhir: true) {
+                GambarIOS(nama: "panduanShortcutAktif")
+            }
+        }
+    }
+}
+
+/// Langkah memasang Back Tap. Dipakai pembukaan dan More.
+struct LangkahBackTap: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            LangkahTimeline(1, Text("Buka \(tebal("Settings")), \(tebal("Accessibility")), lalu ketuk \(tebal("Touch")).")) {
+                GambarIOS(nama: "panduanBackTap1")
+            }
+            LangkahTimeline(2, Text("Geser ke bawah, ketuk \(tebal("Back Tap")).")) {
+                GambarIOS(nama: "panduanBackTap2")
+            }
+            LangkahTimeline(3, Text("Pilih \(tebal("Double Tap")) atau \(tebal("Triple Tap")).")) {
+                GambarIOS(nama: "panduanBackTap3")
+            }
+            LangkahTimeline(4, Text("Ketuk \(tebal("Shortcuts")), lalu pilih \(tebal("Catat Renzo"))."), terakhir: true) {
+                GambarIOS(nama: "panduanBackTap4")
+            }
+        }
+    }
+}

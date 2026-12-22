@@ -6,11 +6,15 @@ public struct Input: View {
     let contoh: String
     @Binding var nilai: String
     var galat: String?
+    var tanpaLabel = false
 
     @FocusState private var fokus: Bool
     @Environment(\.isEnabled) private var aktif
 
-    public init(_ label: String, contoh: String = "", nilai: Binding<String>, galat: String? = nil) {
+    public init(
+        _ label: String, contoh: String = "", nilai: Binding<String>, galat: String? = nil, tanpaLabel: Bool = false
+    ) {
+        self.tanpaLabel = tanpaLabel
         self.label = label
         self.contoh = contoh
         _nilai = nilai
@@ -19,9 +23,11 @@ public struct Input: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Spasi.s6) {
-            Text(label)
-                .gaya(.label, aktif ? Warna.teksSecondary : Warna.teksDisabled)
-                .accessibilityHidden(true)
+            if !tanpaLabel {
+                Text(label)
+                    .gaya(.label, aktif ? Warna.teksSecondary : Warna.teksDisabled)
+                    .accessibilityHidden(true)
+            }
             TextField("", text: $nilai, prompt: Text(contoh).foregroundStyle(Warna.teksTertiary))
                 .gaya(.body, aktif ? Warna.teksPrimary : Warna.teksDisabled)
                 .focused($fokus)
