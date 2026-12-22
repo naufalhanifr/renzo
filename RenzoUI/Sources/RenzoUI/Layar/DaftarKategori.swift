@@ -74,7 +74,7 @@ private struct FormKategori: View {
         HalamanIsian(milik == nil ? "Tambah Kategori" : "Edit Kategori", kembali: { tutup() }) {
             KartuBaris {
                 if milik?.bawaan == true {
-                    BarisIsian("Nama", nilai: nama, pemisah: true, panah: false)
+                    BarisIsian("Nama", nilai: nama, pemisah: true, panah: false, redup: true)
                 } else {
                     BarisTeks(
                         "Nama", contoh: "Isi nama", teks: $nama, pemisah: true,
@@ -83,7 +83,7 @@ private struct FormKategori: View {
                 if milik == nil {
                     BarisPilih("Jenis", pilihan: [JenisKategori.pengeluaran, .pemasukan], nilai: $jenis, nama: label)
                 } else {
-                    BarisIsian("Jenis", nilai: label(jenis), panah: false)
+                    BarisIsian("Jenis", nilai: label(jenis), panah: false, redup: true)
                 }
             }
             if galat == .namaKosong || galat == .namaSudahDipakai {

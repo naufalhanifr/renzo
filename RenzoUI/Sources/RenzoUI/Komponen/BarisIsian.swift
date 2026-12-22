@@ -11,11 +11,14 @@ public struct BarisIsian: View {
     var galat = false
     /// Untuk kartu snippet, yang tingginya dibatasi sistem.
     var ringkas = false
+    /// Nilai yang tidak bisa diubah di form.
+    var redup = false
 
     public init(
         _ label: String, nilai: String, menonjol: Bool = false, pemisah: Bool = false, panah: Bool = true,
-        galat: Bool = false, ringkas: Bool = false
+        galat: Bool = false, ringkas: Bool = false, redup: Bool = false
     ) {
+        self.redup = redup
         self.ringkas = ringkas
         self.panah = panah
         self.galat = galat
@@ -29,7 +32,7 @@ public struct BarisIsian: View {
         HStack(spacing: Spasi.s12) {
             Text(label).gaya(.body, galat ? Warna.bahaya : Warna.teksSecondary)
             Text(nilai)
-                .gaya(menonjol ? .subtitleMedium : .body)
+                .gaya(menonjol ? .subtitleMedium : .body, redup ? Warna.teksSecondary : Warna.teksPrimary)
                 .multilineTextAlignment(.trailing)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             if panah { Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary) }

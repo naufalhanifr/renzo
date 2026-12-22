@@ -8,12 +8,14 @@ public struct BarisTransaksi: View {
     let warna: Color
     var perluDicek = false
     var pemisah = true
+    /// Tetap utuh di ujung subjudul; yang dipotong "…" adalah nama di depannya.
+    var jam: String?
 
     @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
     public init(
         ikon: String, judul: String, subjudul: String, nominal: String, warna: Color,
-        perluDicek: Bool = false, pemisah: Bool = true
+        perluDicek: Bool = false, pemisah: Bool = true, jam: String? = nil
     ) {
         self.ikon = ikon
         self.judul = judul
@@ -22,6 +24,7 @@ public struct BarisTransaksi: View {
         self.warna = warna
         self.perluDicek = perluDicek
         self.pemisah = pemisah
+        self.jam = jam
     }
 
     public var body: some View {
@@ -34,7 +37,17 @@ public struct BarisTransaksi: View {
             susunan {
                 VStack(alignment: .leading, spacing: Spasi.s2) {
                     Text(judul).gaya(.body)
-                    Text(subjudul).gaya(.label, Warna.teksSecondary)
+                    if let jam {
+                        HStack(spacing: 0) {
+                            Text(subjudul).lineLimit(1)
+                            Text(subjudul.isEmpty ? jam : " · \(jam)").fixedSize()
+                        }
+                        .gaya(.label, Warna.teksSecondary)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(subjudul.isEmpty ? jam : "\(subjudul), \(jam)")
+                    } else {
+                        Text(subjudul).gaya(.label, Warna.teksSecondary)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: bertumpuk ? .leading : .trailing, spacing: Spasi.s4) {
