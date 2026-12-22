@@ -90,6 +90,7 @@ struct LewatiIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult {
         let context = try Penyimpanan.wadah().mainContext
         if let hasil = try cariHasilBaca(id, context) { try Pencatat.lewati(hasil, context) }
+        tutupKartu?()
         return .result()
     }
 }

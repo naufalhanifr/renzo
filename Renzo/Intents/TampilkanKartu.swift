@@ -4,6 +4,8 @@ import RenzoCore
 import SwiftData
 
 @MainActor private var kartuTampil = false
+/// Diisi selagi kartu tampil.
+@MainActor var tutupKartu: (() -> Void)?
 /// Shortcuts memutus sekitar 4 menit.
 private let batasKartu = Duration.seconds(180)
 
@@ -36,6 +38,14 @@ extension AppIntent {
             kirim.yield(.success(false))
         }
         defer { batas.cancel() }
+        // Tombol sistem tidak bisa disembunyikan; sesudah "Sama, lewati" intent diakhiri supaya kartunya tutup.
+        tutupKartu = {
+            Task {
+                try? await Task.sleep(for: .seconds(2))
+                kirim.yield(.success(false))
+            }
+        }
+        defer { tutupKartu = nil }
         var pertama = jawaban.makeAsyncIterator()
         guard try await pertama.next()?.get() == true else { return tanya.cancel() }
         // Dibaca ulang: isinya bisa sudah diubah atau dilewati lewat kartu.
