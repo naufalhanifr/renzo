@@ -78,7 +78,23 @@ struct LembarUbah<Isi: View>: View {
                 .accessibilityHidden(true)
         }
         .presentationDetents([.height(max(tinggi, 1))])
+        .background(TinggiLembar(tinggi: tinggi))
         .presentationCornerRadius(Radius.lembar)
         .presentationBackground(Warna.card)
+    }
+}
+
+/// Di atas dua layar penuh, SwiftUI tidak meneruskan tinggi baru ke lembar, jadi dipasang lewat UIKit juga.
+private struct TinggiLembar: UIViewControllerRepresentable {
+    let tinggi: CGFloat
+
+    func makeUIViewController(context: Context) -> UIViewController { UIViewController() }
+
+    func updateUIViewController(_ layar: UIViewController, context: Context) {
+        guard tinggi > 0 else { return }
+        Task {
+            guard let lembar = layar.sheetPresentationController else { return }
+            lembar.animateChanges { lembar.detents = [.custom { _ in tinggi }] }
+        }
     }
 }
