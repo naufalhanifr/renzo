@@ -33,6 +33,8 @@ struct CatatManual: View {
     var transferDari: Pocket?
     /// Diisi untuk "Edit transaksi".
     var milik: Transaksi?
+    /// Diisi dari gambar yang nominalnya tidak terbaca.
+    var dariGambar = false
     let tersimpan: (PesanToast) -> Void
 
     init(ubah t: Transaksi, tersimpan: @escaping (PesanToast) -> Void) {
@@ -55,11 +57,29 @@ struct CatatManual: View {
         if transferDari != nil { _jenis = State(initialValue: .transfer) }
     }
 
+    /// `isi`: hasil baca gambar yang nominalnya tidak terbaca.
+    init(isi: IsiManual?, tersimpan: @escaping (PesanToast) -> Void) {
+        self.init(tersimpan: tersimpan)
+        guard let isi else { return }
+        dariGambar = true
+        _jenis = State(
+            initialValue: isi.jenis == .pemasukan ? .pemasukan : isi.jenis == .transfer ? .transfer : .pengeluaran)
+        _pocket = State(initialValue: isi.pocket)
+        _kategori = State(initialValue: isi.kategori)
+        _judul = State(initialValue: isi.judul)
+        _tanggal = State(initialValue: isi.tanggal)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HeaderHalaman(milik != nil ? "Edit transaksi" : transferDari == nil ? "Catat manual" : "Transfer", kembali: { tutup() }) { EmptyView() }
             ScrollView {
                 VStack(spacing: Spasi.s12) {
+                    if dariGambar {
+                        Banner(
+                            "Nominal tidak terbaca", pesan: "Isian lain sudah diisi. Tambahkan nominalnya.",
+                            nada: .peringatan)
+                    }
                     // Pengeluaran yang sudah di-Refund tidak boleh berganti jenis.
                     if transferDari == nil && milik?.refund.isEmpty != false { SegmentedControl(Jenis.allCases, terpilih: $jenis) }
                     NominalBesar(nilai: nominal, galat: galat)

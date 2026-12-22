@@ -22,7 +22,7 @@ struct Kerangka: View {
                 }
             }
         }
-        .menuCatat(tampil: $catat)
+        .menuCatat(tampil: $catat, kartu: $kartu)
         .kartuKonfirmasi($kartu)
     }
 
