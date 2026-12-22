@@ -12,27 +12,53 @@ public enum Pencatat {
 
     // MARK: Menyimpan hasil baca
 
-    /// `nil` bila app tidak dicentang, atau notifikasi ini pasangan Transfer yang sudah tercatat.
+    /// `nil` bila app dari daftar tidak dicentang, atau notifikasi ini pasangan Transfer yang sudah tercatat.
+    /// App di luar daftar disimpan dengan Pocket kosong.
     @discardableResult
     public static func simpanKePerluDicek(
         _ hasil: HasilBaca, app: String, sumber: Sumber = .notifikasi, _ context: ModelContext
     ) throws -> PerluDicek? {
-        guard let pocket = try pocket(app: app, context) else { return nil }
+        let pocket = try pocket(app: app, context)
+        if pocket == nil, app.isEmpty || AplikasiDidukung.cocokkan(app) != nil { return nil }
 
         var jenis = hasil.jenis
+        var masuk = hasil.masuk
+        var nama = hasil.namaTerbaca
         var lawan: Pocket?
-        if jenis != .refund, let nama = hasil.namaTerbaca {
-            lawan = try pocketAktif(context).first { $0 !== pocket && NamaTeks.sama($0.nama, nama) }
+        // "Top Up OVO Cash" di app OVO menyebut dirinya sendiri, bukan lawan transfer.
+        if jenis == .transfer, let pocket, let n = nama,
+            NamaTeks.kata(n).starts(with: NamaTeks.kata(pocket.nama))
+        {
+            nama = nil
         }
+        if jenis != .refund, pocket != nil, let n = nama {
+            let lain = try pocketAktif(context).filter { $0 !== pocket }
+            // Tarik dan setor tunai mencari Pocket berjenis tunai, apa pun namanya.
+            lawan = jenis == .transfer && n == "Tunai"
+                ? lain.first { $0.jenis == .tunai } : lain.first { NamaTeks.sama($0.nama, n) }
+        }
+        // Top up tanpa asal yang dikirim e-wallet berarti uangnya masuk ke e-wallet itu.
+        if jenis == .transfer, nama == nil, pocket?.jenis == .ewallet { masuk = true }
         if lawan != nil {
             jenis = .transfer
-        } else if jenis == .transfer, hasil.namaTerbaca != nil {
+        } else if jenis == .transfer, nama != nil {
             // Top up dari atau ke tempat yang bukan Pocket terdaftar.
-            jenis = hasil.masuk ? .pemasukan : .pengeluaran
+            jenis = masuk ? .pemasukan : .pengeluaran
         }
-        if let nominal = hasil.nominal,
-            try buangPasanganTransfer(nominal, pocket, masuk: hasil.masuk, hasil.tanggal, context)
+
+        if let biaya = hasil.biaya, jenis == .pengeluaran || jenis == .transfer {
+            let admin = try kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Biaya admin", context)
+            simpan(
+                PerluDicek(
+                    sumber: sumber, nominal: biaya, jenis: .pengeluaran, judul: "Biaya admin",
+                    tanggal: hasil.tanggal, pocket: pocket, kategori: admin), app: app, pocket, context)
+        }
+        if let nominal = hasil.nominal, let pocket,
+            try buangPasanganTransfer(
+                nominal, pocket, masuk: masuk, lawan: lawan,
+                tanpaNama: nama == nil && hasil.jenis == .transfer, hasil.tanggal, context)
         {
+            try context.simpanAtauBatal()
             return nil
         }
 
@@ -43,18 +69,37 @@ public enum Pencatat {
             case .transfer, .penyesuaian: nil
             case .pengeluaran, .pemasukan:
                 try kategoriDisarankan(
-                    nama: hasil.namaTerbaca, jenis: jenis == .pemasukan ? .pemasukan : .pengeluaran,
+                    nama: nama, jenis: jenis == .pemasukan ? .pemasukan : .pengeluaran,
                     tebakan: hasil.tebakanKategori, context)
             }
-        let dari = hasil.masuk && jenis == .transfer ? lawan : pocket
-        let ke = jenis == .transfer ? (hasil.masuk ? pocket : lawan) : nil
+        let dari = masuk && jenis == .transfer ? lawan : pocket
+        let ke = jenis == .transfer ? (masuk ? pocket : lawan) : nil
         let perluDicek = PerluDicek(
             sumber: sumber, nominal: hasil.nominal, jenis: jenis,
             judul: judul(hasil, jenis, dari: dari, ke: ke, kategori), tanggal: hasil.tanggal, pocket: dari,
-            pocketTujuan: ke, kategori: kategori, namaTerbaca: hasil.namaTerbaca, refundDari: asal)
-        context.insert(perluDicek)
+            pocketTujuan: ke, kategori: kategori, namaTerbaca: nama, refundDari: asal)
+        simpan(perluDicek, app: app, pocket, context)
         try context.simpanAtauBatal()
         return perluDicek
+    }
+
+    private static func simpan(_ perluDicek: PerluDicek, app: String, _ pengirim: Pocket?, _ context: ModelContext) {
+        context.insert(perluDicek)
+        perluDicek.pengirim = pengirim?.id
+        perluDicek.namaApp = app
+    }
+
+    /// Shortcuts kadang gagal mengambil isi notifikasi. Satu kabar per app per 10 menit, hanya untuk app tercentang.
+    public static func tandaiTidakTerbaca(app: String, tanggal: Date, _ context: ModelContext) throws {
+        guard try pocket(app: app, context) != nil else { return }
+        let isi = "Notifikasi \(app) tidak terbaca. Cek app-nya, lalu catat manual bila perlu."
+        let sejak = tanggal - selangMirip
+        let ada = try context.fetch(
+            FetchDescriptor<Pemberitahuan>(predicate: #Predicate { $0.isi == isi && $0.tanggal > sejak }))
+        guard ada.isEmpty else { return }
+        context.insert(
+            Pemberitahuan(jenis: .tidakTerbaca, judul: "Notifikasi tidak terbaca", isi: isi, tanggal: tanggal))
+        try context.simpanAtauBatal()
     }
 
     /// Kategori dari Transaksi terakhir dengan nama terbaca yang sama, lalu tebakan dari teks, lalu "Lainnya".
@@ -81,14 +126,21 @@ public enum Pencatat {
     public static func mirip(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Transaksi? {
         guard let nominal = perluDicek.nominal else { return nil }
         let pocket = [perluDicek.pocket, perluDicek.pocketTujuan].compactMap { $0?.id }
+        // Transaksi yang berasal dari hasil baca ini sendiri bukan Mirip.
+        let sendiri = perluDicek.id
         return try transaksi(nominal, dekat: perluDicek.tanggal, context).first { t in
-            t.jenis != .penyesuaian && [t.pocket, t.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true }
+            t.id != sendiri && t.jenis != .penyesuaian && [t.pocket, t.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true }
         }
     }
 
     /// Mencatat Transaksi dan menghapus barisnya dari Perlu dicek. Transaksi memakai id yang sama.
     @discardableResult
     public static func konfirmasi(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Transaksi {
+        // Kartu yang sama bisa tampil di dua tempat; konfirmasi kedua tidak mencatat lagi.
+        let id = perluDicek.id
+        if let ada = try context.fetch(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == id })).first {
+            return ada
+        }
         guard let nominal = perluDicek.nominal, nominal > 0, nominal <= Rupiah.maksimum else { throw GalatCatat.nominalKosong }
         guard let pocket = perluDicek.pocket else { throw GalatCatat.pocketKosong }
         let jenis = perluDicek.jenis
@@ -105,6 +157,12 @@ public enum Pencatat {
             sumber: perluDicek.sumber)
         transaksi.id = perluDicek.id
         context.insert(transaksi)
+        transaksi.pengirim = perluDicek.pengirim
+        if perluDicek.pengirim == nil, perluDicek.sumber == .notifikasi, pocket.jenis != .tunai,
+            let app = perluDicek.namaApp, !app.isEmpty, try self.pocket(app: app, context) == nil
+        {
+            context.insert(AplikasiNotifikasi(namaApp: app, pocket: pocket))
+        }
         context.delete(perluDicek)
         if jenis == .transfer { try buangPasanganDiPerluDicek(transaksi, kecuali: perluDicek, context) }
         try context.simpanAtauBatal()
@@ -119,16 +177,22 @@ public enum Pencatat {
 
     // MARK: Pasangan Transfer
 
-    /// Satu Transfer membuang paling banyak satu notifikasi, mulai dari Transfer paling lama.
+    /// Satu Transfer membuang paling banyak satu notifikasi, mulai dari Transfer paling lama. Nominal dan waktu
+    /// saja tidak cukup: arah uang, Pocket, dan lawannya harus cocok, dan pengirimnya Pocket yang lain.
+    /// Bila ragu, hasil bacanya disimpan dan tampil sebagai Mirip transaksi.
     private static func buangPasanganTransfer(
-        _ nominal: Int, _ pocket: Pocket, masuk: Bool, _ tanggal: Date, _ context: ModelContext
+        _ nominal: Int, _ pocket: Pocket, masuk: Bool, lawan: Pocket?, tanpaNama: Bool, _ tanggal: Date,
+        _ context: ModelContext
     ) throws -> Bool {
         let cocok = try transaksi(nominal, dekat: tanggal, context).first { t in
-            t.jenis == .transfer && !t.notifikasiDibuang && (masuk ? t.pocketTujuan : t.pocket)?.id == pocket.id
+            guard t.jenis == .transfer, !t.notifikasiDibuang, t.pengirim != pocket.id,
+                (masuk ? t.pocketTujuan : t.pocket)?.id == pocket.id
+            else { return false }
+            guard let lawan else { return tanpaNama }
+            return (masuk ? t.pocket : t.pocketTujuan)?.id == lawan.id
         }
         guard let cocok else { return false }
         cocok.notifikasiDibuang = true
-        try context.simpanAtauBatal()
         return true
     }
 
@@ -137,15 +201,15 @@ public enum Pencatat {
         _ transfer: Transaksi, kecuali sendiri: PerluDicek, _ context: ModelContext
     ) throws {
         let pasangan = try context.fetch(FetchDescriptor<PerluDicek>(sortBy: [SortDescriptor(\.tanggal)])).first { p in
-            guard p !== sendiri, p.sumber == .notifikasi, p.nominal == transfer.nominal,
-                abs(p.tanggal.timeIntervalSince(transfer.tanggal)) <= selangMirip
+            guard p !== sendiri, p.sumber == .notifikasi, p.nominal == transfer.nominal, p.jenis == .transfer,
+                abs(p.tanggal.timeIntervalSince(transfer.tanggal)) <= selangMirip,
+                let pengirim = p.pengirim, pengirim != transfer.pengirim
             else { return false }
-            return switch p.jenis {
-            case .pemasukan: p.pocket?.id == transfer.pocketTujuan?.id
-            case .pengeluaran: p.pocket?.id == transfer.pocket?.id
-            case .transfer: p.pocket?.id == transfer.pocket?.id || p.pocketTujuan?.id == transfer.pocketTujuan?.id
-            case .refund, .penyesuaian: false
-            }
+            let masuk = pengirim == p.pocketTujuan?.id
+            guard pengirim == (masuk ? transfer.pocketTujuan : transfer.pocket)?.id else { return false }
+            let lawan = masuk ? p.pocket : p.pocketTujuan
+            return lawan == nil
+                ? p.namaTerbaca == nil : lawan?.id == (masuk ? transfer.pocket : transfer.pocketTujuan)?.id
         }
         guard let pasangan else { return }
         context.delete(pasangan)

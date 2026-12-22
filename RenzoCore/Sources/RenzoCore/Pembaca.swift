@@ -12,6 +12,8 @@ public struct HasilBaca: Equatable, Sendable {
     public var tanggal: Date
     /// Nama Kategori bawaan yang ditebak dari teks. Teks aslinya tidak ikut dibawa.
     public var tebakanKategori: String?
+    /// Biaya admin yang disebut bersama transfer atau pembayaran; dicatat sebagai Pengeluaran sendiri.
+    public var biaya: Int? = nil
 }
 
 /// Pembaca umum teks notifikasi, bukan template per bank. Teks masuk tidak disimpan dan tidak ditulis ke log.
@@ -20,22 +22,21 @@ public struct HasilBaca: Equatable, Sendable {
 public enum Pembaca {
     /// `nil` untuk promo, OTP, transaksi gagal, paylater, kartu kredit, dan pesan yang bukan Transaksi.
     public static func baca(judul: String, isi: String, app: String, diterima: Date) -> HasilBaca? {
-        let teks = rapikan(String(String.UnicodeScalarView((judul + "\n" + isi).unicodeScalars.prefix(1_000))))
+        let semua = rapikan(String(String.UnicodeScalarView((judul + "\n" + isi).unicodeScalars.prefix(1_000))))
+        // Catatan bebas dari pengirim tidak boleh menentukan jenis, nama, atau nominal.
+        let teks = semua.ganti(#"\b(catatan|pesan|berita|keterangan|note)\s*:[^\n]*"#, "")
         guard !bukanTransaksi(teks) else { return nil }
         // Titik di dalam nominal tidak boleh dibaca sebagai akhir kalimat.
         let tanpaNominal = teks.ganti(polaNominal, "¤")
 
-        let refund = teks.memuat(#"\brefund\b|pengembalian dana|dana (telah |sudah |udah )?(dikembalikan|kembali)"#)
+        let refund = teks.memuat(polaRefund)
         let isiSaldo = teks.memuat(#"\b(top ?up|isi saldo)\b"#)
-        let setorTunai = teks.memuat(#"\b(setor tunai|setoran tunai|cash deposit)\b"#)
-        let tarikTunai = teks.memuat(#"\b(tarik tunai|penarikan tunai|penarikan (di )?atm|cash withdrawal)\b"#)
-        let nominal = nominal(teks)
-        // Bila ragu, nominal ditambah tanda selesai cukup: lebih baik masuk Perlu dicek daripada hilang.
-        guard refund || isiSaldo || tarikTunai || setorTunai || teks.memuat(kataMasuk) || teks.memuat(kataKeluar)
-                || (nominal != nil && teks.memuat(#"\b(berhasil|sukses|success(ful)?)\b"#))
-        else { return nil }
-        // Tanpa nominal, hanya kalimat yang tegas menyebut transaksi selesai yang dianggap Transaksi.
-        guard nominal != nil || tanpaNominal.memuat(transaksiTegas) else { return nil }
+        let setorTunai = teks.memuat(#"\b(setor( uang)? tunai|setoran tunai|cash deposit)\b"#)
+        let tarikTunai = teks.memuat(#"\b((tarik|penarikan)( uang)? tunai|penarikan (di )?atm|cash withdrawal)\b"#)
+        // Susunan kalimat yang tidak dikenal pun masuk Perlu dicek selama ada angka rupiah dan tidak ada tanda
+        // untuk diabaikan. Tanpa angka, hanya kalimat yang tegas menyebut transaksi selesai.
+        let (nominal, biaya) = angka(teks)
+        guard adaAngka(teks) || tanpaNominal.memuat(transaksiTegas) else { return nil }
 
         let tanpaAngka = tanpaNominal.ganti(#"(?<![A-Za-z0-9])(?=[x-]*[\d*•])[\dx*•-]{4,}"#, "¤")
         let tunai = tarikTunai || setorTunai
@@ -58,65 +59,109 @@ public enum Pembaca {
         }
         return HasilBaca(
             nominal: nominal, jenis: jenis, masuk: masuk, namaTerbaca: nama, judul: judulBaru, tanggal: diterima,
-            tebakanKategori: tebakKategori(nama, teks, jenis))
+            tebakanKategori: tebakKategori(
+                nama, biaya == nil ? teks : teks.ganti(#"\bbiaya[^.\n]*"#, ""), jenis),
+            biaya: masuk ? nil : biaya)
     }
 
     // MARK: Nominal
 
     private static let polaNominal =
-        #"(?<![A-Za-z])(?:Rp|IDR)\.?\s*(\d{1,3}(?:[.,]\d{3})+(?!\d)|\d+)(?:[.,](\d{1,2})(?!\d))?(?:\s?(rb|ribu|jt|juta)\b)?"#
+        #"(?<![A-Za-z])(?:Rp|IDR)\.?\s*(\d{1,3}(?:[.,]\d{3})+(?!\d)|\d{1,3}(?: \d{3})+(?!\d)|\d+)(?:[.,](\d{1,2})(?!\d))?(?:\s?(rb|ribu|k|jt|juta|miliar|milyar)\b)?"#
 
-    /// Nominal pertama yang bukan saldo, biaya, atau hadiah.
-    static func nominal(_ teks: String) -> Int? {
-        for cocok in teks.semua(polaNominal) {
-            let sebelum = String(teks[..<cocok.range.lowerBound].suffix(28))
-            if sebelum.memuat(#"(saldo|biaya|admin|fee|cashback|poin|koin|limit|min(imal|imum)?)\b[^.!?\n¤]*$"#),
-                !sebelum.memuat(#"\b(top ?up|isi) saldo\b[^.!?\n]*$|\b(bertambah|ditambahkan|berkurang|terpotong|dipotong|didebet|didebit)\b[^.!?\n]*$"#)
-            {
-                continue
-            }
-            guard let utuh = Int(cocok.grup[0]!.filter(\.isNumber)) else { continue }
+    private static let pengali = [
+        "rb": 1_000, "ribu": 1_000, "k": 1_000, "jt": 1_000_000, "juta": 1_000_000, "miliar": 1_000_000_000,
+        "milyar": 1_000_000_000,
+    ]
+
+    /// Angka di kalimat, dengan keterangan yang mendahuluinya. `nilai` kosong bila di atas batas.
+    private static func daftarAngka(_ teks: String) -> [(nilai: Int?, sebelum: String)] {
+        teks.semua(polaNominal).compactMap { cocok in
+            let sebelum = String(teks[..<cocok.range.lowerBound].suffix(48))
+            guard let utuh = Int(cocok.grup[0]!.filter(\.isNumber)) else { return (nil, sebelum) }
             let pecahan = cocok.grup[1] ?? ""
-            let pengali = ["rb": 1_000, "ribu": 1_000, "jt": 1_000_000, "juta": 1_000_000][
-                cocok.grup[2]?.lowercased() ?? ""]
-            guard let pengali else { return utuh > 0 && utuh <= Rupiah.maksimum ? utuh : nil }  // sen dibuang
-            let (hasil, luber) = utuh.multipliedReportingOverflow(by: pengali)
-            guard !luber, hasil <= Rupiah.maksimum else { return nil }
-            let tambahan = (Int(pecahan) ?? 0) * pengali / (pecahan.count == 1 ? 10 : 100)
-            return hasil + tambahan <= Rupiah.maksimum ? hasil + tambahan : nil
+            var nilai = utuh  // sen dibuang
+            if let kali = cocok.grup[2].flatMap({ pengali[$0.lowercased()] }) {
+                let (hasil, luber) = utuh.multipliedReportingOverflow(by: kali)
+                guard !luber, hasil <= Rupiah.maksimum else { return (nil, sebelum) }
+                nilai = hasil + (Int(pecahan) ?? 0) * kali / (pecahan.count == 1 ? 10 : 100)
+            }
+            if nilai == 0 { return nil }
+            return (nilai <= Rupiah.maksimum ? nilai : nil, sebelum)
         }
-        return nil
     }
+
+    private static func berlabel(_ sebelum: String, _ label: String) -> Bool {
+        sebelum.memuat(#"\b("# + label + #")\b[^.!?\n]*$"#)
+    }
+
+    /// Saldo, limit, dan poin bukan uang yang berpindah.
+    private static func bukanUang(_ sebelum: String) -> Bool {
+        berlabel(sebelum, "saldo|limit|poin|koin|min|minimal|minimum")
+            && !berlabel(sebelum, "(top ?up|isi) saldo|bertambah|ditambahkan|berkurang|terpotong|dipotong|didebet|didebit")
+    }
+
+    private static func adaAngka(_ teks: String) -> Bool { daftarAngka(teks).contains { !bukanUang($0.sebelum) } }
+
+    /// Nominal yang dibayar, dan biaya admin di sampingnya. Bila ragu angka yang mana, nominal `nil`:
+    /// kosong lebih baik daripada salah.
+    private static func angka(_ teks: String) -> (nominal: Int?, biaya: Int?) {
+        let calon = daftarAngka(teks).filter { !bukanUang($0.sebelum) }
+        // Keterangan yang paling dekat dengan angkanya yang berlaku.
+        let sampingan = { (sebelum: String) in
+            berlabel(sebelum, "biaya|biaya administrasi|admin|fee|cashback|diskon|hemat|potongan|voucher|bonus|ongkir|ongkos kirim")
+                && !sebelum.memuat(#"\b(bayar|dibayar|membayar|transfer|top ?up|sebesar)\b[^.!?\n]{0,12}$"#)
+        }
+        let dibayar = calon.filter { $0.sebelum.memuat(#"\b(dibayar|total bayar|total pembayaran)\b[^.!?\n]{0,12}$"#) }
+        let pokok = dibayar.isEmpty ? calon.filter { !sampingan($0.sebelum) } : dibayar
+        let nilai = Set((pokok.isEmpty ? calon : pokok).map(\.nilai))
+        let nominal = nilai.count == 1 ? nilai.first! : nil
+        let biaya = pokok.isEmpty
+            ? nil : calon.first { sampingan($0.sebelum) && berlabel($0.sebelum, "biaya|admin|fee") }?.nilai
+        return (nominal, biaya ?? nil)
+    }
+
+    static func nominal(_ teks: String) -> Int? { angka(teks).nominal }
 
     // MARK: Penyaring
 
-    private static let selesai =
-        #"berhasil|sukses|telah|sudah|udah|diterima|menerima|terkirim|dikirim|mengirim|masuk|dibayar|dibeli|didebet|didebit|dikreditkan|berkurang|bertambah|terpotong|dipotong|autodebet|auto ?debit|paid|sent|received|successful|success|transferred|debited|credited"#
     private static let transaksiTegas =
-        #"\b(transfer|pembayaran|bayar|transaksi|pembelian|top ?up|isi saldo|penarikan( tunai)?|tarik tunai|setor(an)? tunai|autodebet|refund|payment|purchase)\b[^.!?\n]{0,60}\b(berhasil|sukses|success(ful)?|dibeli)\b|\b(berhasil|sukses)\b[^.!?\n]{0,12}\b(transfer|bayar|kirim uang)\b"#
+        #"\b(transfer|pembayaran|bayar|transaksi|pembelian|top ?up|isi saldo|penarikan( uang)?( tunai)?|tarik tunai|setor(an)? tunai|autodebet|refund|payment|purchase)\b[^.!?\n]{0,60}\b(berhasil|sukses|success(ful)?|dibeli)\b|\b(berhasil|sukses)\b[^.!?\n]{0,12}\b(transfer|bayar|kirim uang)\b"#
     private static let transaksiSelesai =
         transaksiTegas
         + #"|\b(udah|sudah|telah|berhasil) (dikirim|terkirim|diterima|dibayar|masuk)\b|\bmenerima (transfer|dana|uang)\b"#
+    /// Tanda bahwa pemilik sendiri yang sudah memindahkan uang.
+    private static let sudahJalan =
+        transaksiSelesai
+        + #"|\b(kamu|anda) (baru saja |udah |sudah )?(bayar|membayar|transfer|mentransfer|kirim|menggunakan)\b|\b(didebet|didebit|dikembalikan|trx)\b|\b(udah|sudah|telah) (masuk|mendarat)\b|\bdibayar\b"#
+    private static let polaRefund =
+        #"\brefund\b|\bpengembalian dana\b|\bdikembali(kan|in)\b|\bdana (telah |sudah |udah )?kembali\b"#
 
+    /// Hanya tanda yang jelas. Kalimat yang tidak dikenal tetap masuk Perlu dicek.
     private static func bukanTransaksi(_ teks: String) -> Bool {
-        // Kode 4–8 angka di dekat kata OTP selalu OTP, walaupun ada nominalnya.
-        if teks.memuat(#"\b(otp|kode (verifikasi|rahasia|keamanan|akses)|verification code)\b"#),
-            !teks.ganti(polaNominal, "¤").memuat(transaksiSelesai) || teks.memuat(#"\b(otp|kode)\b[^.\n]{0,40}(?<![\d.,])\d{4,8}(?![\d.,]*\d)"#)
+        let kalimat = teks.ganti(polaNominal, "¤")
+        let tegas = kalimat.memuat(transaksiSelesai)
+        // OTP, PIN, dan kode.
+        if teks.memuat(#"\b(otp|kode (verifikasi|rahasia|keamanan|akses|pembayaran)|verification code|security code)\b"#),
+            !tegas || teks.memuat(#"\b(otp|kode|code)\b[^.\n]{0,40}(?<![\d.,])\d{4,8}(?![\d.,]*\d)"#)
         {
             return true
         }
-        let tegas = teks.ganti(polaNominal, "¤").memuat(transaksiSelesai)
-        if teks.memuat(#"\b(gagal|ditolak|dibatalkan|kedaluwarsa|kadaluarsa|failed|declined|cancell?ed|expired)\b"#),
-            !teks.memuat(#"\brefund\b[^\n]*\b(berhasil|sukses|diterima|masuk)\b|dana[^.\n]*dikembalikan"#)
+        if teks.memuat(#"\b(masukkan|input|enter) (pin|kode|otp)\b|\b(kode|token)\s+\d{4,8}\b"#) { return true }
+        // Gagal, tertunda, atau belum terjadi.
+        if teks.memuat(
+            #"\b(gagal|ditolak|failed|declined|kedaluwarsa|kadaluarsa|expired|tertunda|terjadwal|lewat batas waktu)\b|\b(tidak|belum|nggak|ngga|gak|ga|tak) (ber?hasil|sukses)\b|\bbelum (di)?bayar\b"#)
+        {
+            return true
+        }
+        if teks.memuat(#"\b(dibatalkan|cancell?ed)\b"#), !teks.memuat(polaRefund) { return true }
+        if teks.memuat(
+            #"\bakan (di)?(lakukan|kirim|debet|terima|potong)|\bsegera\b[^.\n]{0,30}\b(bayar|pembayaran)\b|\bbayar sebelum\b|\bsaatnya bayar\b|\bsudah terbit\b|\bsiapkan pembayaran\b|\bselesaikan (sebelum|pembayaran|transaksi)\b"#)
         {
             return true
         }
         // Kata ini sering menyertai pembayaran yang sudah beres ("pesanan sedang diproses").
-        if teks.memuat(
-            #"\b(menunggu|diproses|jatuh tempo|segera bayar|belum (di)?bayar|pending|processing|due)\b"#), !tegas
-        {
-            return true
-        }
+        if teks.memuat(#"\b(menunggu|diproses|jatuh tempo|pending|processing|due)\b"#), !tegas { return true }
         // Permintaan uang, tagihan masuk, dan ajakan patungan belum memindahkan uang.
         if teks.memuat(
             #"\b(menerima|terima) (tagihan|permintaan)\b|\bpermintaan (uang|dana|pembayaran|transfer)\b|\b(me)?minta\b|\btagihan (baru|dari)\b|\b(patungan|split bill|request(ed|s)?)\b"#),
@@ -124,32 +169,43 @@ public enum Pembaca {
         {
             return true
         }
-        if teks.memuat(#"\b(pay ?later|\w+ ?later|kartu kredit|credit card|pinjaman|pinjam)\b"#) { return true }
+        // Paylater dan kartu kredit.
         if teks.memuat(
-            #"\b(promo|diskon|cashback|voucher|kupon|gratis|dapatkan|dapetin|menang|hadiah|klaim|yuk|buruan|cuma|mulai dari|hemat|undian|bonus|penawaran|potongan|hingga|s/d|min\.|minimal|discount|reward|free|win|claim|offer|off)\b"#),
-            !tegas
+            #"\b(paylater|pay later|(gopay|spay|shopee|traveloka|home) ?(pay ?)?later|kredivo|akulaku|kartu kredit|credit card|KK|pinjaman (online|tunai)|pencairan pinjaman)\b"#)
         {
             return true
         }
+        // Promo. Yang kuat selalu ditolak, yang lemah kalah oleh tanda transaksi sudah jalan.
+        if teks.memuat(
+            #"\b(bisa (hemat|dapat|menerima|terima)|cek sekarang|pakai sekarang|ajak teman|menang(kan)?|mulai (dari|rp)|per orang|tiap hari|terima koin|undian|klaim|claim)\b|\bsekarang!"#)
+        {
+            return true
+        }
+        if teks.memuat(
+            #"\b(promo|diskon|cashback|voucher|kupon|gratis|dapatkan|dapetin|hadiah|buruan|penawaran|hingga|s/d|min\.|minimal|investasi|discount|reward|free|win|offer|off)\b"#),
+            !kalimat.memuat(sudahJalan)
+        {
+            return true
+        }
+        // Info, bukan transaksi.
+        if teks.memuat(#"\b(bulan ini|dari target|konfirmasi untuk)\b|\blimit\b[^\n]*\b(diubah|menjadi)\b"#) { return true }
         // Kabar pengiriman barang dari Shopee atau Gojek juga memakai kata "dikirim" dan "diterima".
-        if teks.memuat(#"\b(pesanan|paket|kurir|resi)\b"#),
-            !teks.memuat(#"\b(pembayaran|bayar|dibayar|pembelian|dibeli|refund|transfer|berkurang|autodebet|paid)\b"#)
-        {
-            return true
-        }
-        return !teks.memuat(#"\b("# + selesai + #")\b"#)
+        return teks.memuat(#"\b(pesanan|paket|kurir|resi|kiriman kamu)\b"#)
+            && !teks.memuat(
+                #"\b(pembayaran|bayar|dibayar|pembelian|dibeli|transfer|berkurang|autodebet|paid)\b|"# + polaRefund)
     }
 
     // MARK: Arah dan nama
 
     private static let kataMasuk =
-        #"\b(menerima|terima|diterima|masuk|dikreditkan|ditambahkan|kiriman|transfer dari|mengirim(kan)?|bertambah|received|credited)\b"#
+        #"\b(menerima|terima|diterima|masuk|dikreditkan|ditambahkan|kiriman|transfer dari|mengirim(kan)?|bertambah|received|credited|pemasukan|mendarat|bunga)\b"#
     private static let kataKeluar =
-        #"\b(dikirim|terkirim|kirim|transfer|trf|pembayaran|bayar|dibayar|membayar|belanja|pembelian|transaksi|didebet|didebit|debit|autodebet|berkurang|terpotong|dipotong|beli|dibeli|paid|sent|payment|purchase|debited)\b"#
+        #"\b(dikirim|terkirim|kirim|transfer|trf|pembayaran|bayar|dibayar|membayar|belanja|pembelian|transaksi|didebet|didebit|debit|autodebet|berkurang|terpotong|dipotong|beli|dibeli|paid|sent|payment|purchase|debited|trx|pengeluaran|menggunakan|mentransfer)\b"#
 
     private static func uangMasuk(_ teks: String, isiSaldo: Bool) -> Bool {
         if teks.memuat(#"\bmengirim(kan)?\b[^\n]{0,40}\b(ke|kepada|untuk) (kamu|anda)\b|\bsent you\b"#) { return true }
         if teks.memuat(#"\b(received|credited|menerima|kamu terima|dikreditkan|(dana|uang|transfer|saldo) masuk|masuk ke)\b"#) { return true }
+        if teks.memuat(#"\b(pemasukan|mendarat|bunga tabungan|(udah|sudah) masuk)\b|\+\s?¤"#) { return true }
         let adaTujuan = teks.memuat(#"\b(ke|kepada|to)\b"#)
         if isiSaldo { return teks.memuat(#"\bdari\b"#) || teks.memuat(#"\b(ditambahkan|bertambah)\b"#) }
         if teks.memuat(#"\b(transfer|kiriman|uang|dana)\b[^.!?\n]{0,24}\bdari\b"#), !adaTujuan { return true }
@@ -160,6 +216,8 @@ public enum Pembaca {
         #"(?=\s*(?:¤|\n|$|[,!?(;]|\.(?:\s|$)|:|\s-\s)|\s+(?:sebesar|senilai|sejumlah|seharga|pada|tgl|tanggal|jam|pukul|berhasil|sukses|telah|sudah|udah|mengirim|on|at|using|from|to|successful|via|dengan|menggunakan|pakai|melalui|lewat|dari|ke|di|untuk|yang|no|ref|a/n|a\.n\.?|an\.)\b)"#
 
     private static func nama(_ teks: String, masuk: Bool, isiSaldo: Bool) -> String? {
+        // "ke BCA - NAMA": banknya dibuang bersama awalan nama di `bersihkan`.
+        let teks = teks.ganti(#"\b("# + bank + #")\s+-\s+(?=\p{L})"#, "$1 ")
         let depan =
             isiSaldo && !masuk
             ? [#"\btop ?up(?: saldo)?\s+"#, #"\bisi saldo\s+"#, #"\bke\s+"#]

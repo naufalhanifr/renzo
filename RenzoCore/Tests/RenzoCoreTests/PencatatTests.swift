@@ -130,7 +130,7 @@ import Testing
             context.insert(t)
             transfer.append(t)
         }
-        #expect(try terima("Rp100.000 diterima dari Ratna Karangan.", menit: 4) == nil)
+        #expect(try terima("Top up Rp100.000 berhasil.", menit: 4) == nil)
         #expect(!transfer[0].notifikasiDibuang)
         #expect(transfer[1].notifikasiDibuang)
     }
@@ -206,5 +206,93 @@ import Testing
         #expect(throws: GalatCatat.pocketTujuanKosong) { try Pencatat.konfirmasi(p, context) }
         #expect(try semua(PerluDicek.self).count == 1)
         #expect(try semua(Transaksi.self).isEmpty)
+    }
+}
+
+// MARK: Laporan QA
+
+extension PencatatTests {
+    private func topUp(_ isi: String = "Top up GoPay Rp100.000 berhasil.") throws -> Transaksi {
+        let p = try #require(try terima(isi, app: "Livin' by Mandiri"))
+        return try Pencatat.konfirmasi(p, context)
+    }
+
+    @Test(arguments: [
+        ("Livin' by Mandiri", "Top up OVO Rp100.000 berhasil."),
+        ("Livin' by Mandiri", "Pembayaran Rp100.000 ke Warung Karangan berhasil"),
+        ("GoPay", "Kamu menerima Rp100.000 dari Andi Karangan"),
+    ])
+    func nominalSamaSesudahTopUpTidakDibuang(app: String, isi: String) throws {
+        _ = try topUp()
+        #expect(try terima(isi, app: app, menit: 2) != nil)
+    }
+
+    @Test func tarikTunaiKeduaTidakDibuang() throws {
+        _ = try topUp("Tarik tunai Rp300.000 berhasil.")
+        #expect(try terima("Tarik tunai Rp300.000 berhasil.", app: "Livin' by Mandiri", menit: 3) != nil)
+    }
+
+    @Test func yangMenungguTidakTerhapusOlehTopUp() throws {
+        let bayar = try #require(
+            try terima("Pembayaran Rp100.000 ke Warung Karangan berhasil", app: "Livin' by Mandiri"))
+        _ = try topUp()
+        #expect(try semua(PerluDicek.self).map(\.id) == [bayar.id])
+    }
+
+    @Test func pasanganDariPocketLainDibuang() throws {
+        _ = try topUp()
+        #expect(try terima("Top up Rp100.000 berhasil.", menit: 1) == nil)
+    }
+
+    @Test func tunaiDikenaliDariJenisnya() throws {
+        let tunai = try #require(try semua(Pocket.self).first { $0.jenis == .tunai })
+        tunai.nama = "Uang di dompet"
+        let p = try #require(try terima("Tarik tunai Rp300.000 berhasil", app: "Livin' by Mandiri"))
+        #expect(p.jenis == .transfer && p.pocketTujuan === tunai)
+    }
+
+    @Test func topUpMenyebutDiriSendiriBukanPengeluaran() throws {
+        let p = try #require(try terima("Top Up GoPay Saldo sebesar Rp100.000 berhasil"))
+        #expect(p.jenis == .transfer && p.pocketTujuan === gopay && p.pocket == nil)
+    }
+
+    @Test func transferKeBankDiikutiNamaTetapPengeluaran() throws {
+        context.insert(Pocket(nama: "BCA", jenis: .bank, urutan: 3))
+        let p = try #require(
+            try terima("Transfer ke BCA - DODI KARANGAN sebesar Rp 1.500.000 telah berhasil.", app: "Livin' by Mandiri"))
+        #expect(p.jenis == .pengeluaran && p.pocketTujuan == nil && p.namaTerbaca == "Dodi Karangan")
+    }
+
+    @Test func biayaAdminJadiPengeluaranSendiri() throws {
+        let p = try #require(
+            try terima("Transfer Rp500.000 ke DODI KARANGAN berhasil. Biaya admin Rp6.500", app: "Livin' by Mandiri"))
+        let admin = try #require(try semua(PerluDicek.self).first { $0.id != p.id })
+        #expect(p.nominal == 500_000 && p.kategori?.nama != "Biaya admin")
+        #expect(admin.nominal == 6_500 && admin.jenis == .pengeluaran && admin.kategori?.nama == "Biaya admin")
+    }
+
+    @Test func appDiLuarDaftarDisimpanTanpaPocketLaluDiingat() throws {
+        let p = try #require(try terima("Bayar Rp20.000 ke Warung Karangan berhasil", app: "Dompet Karangan"))
+        #expect(p.pocket == nil)
+        p.pocket = gopay
+        try Pencatat.konfirmasi(p, context)
+        let lagi = try #require(try terima("Bayar Rp30.000 ke Warung Karangan berhasil", app: "Dompet Karangan"))
+        #expect(lagi.pocket === gopay)
+    }
+
+    @Test func konfirmasiDuaKaliTidakDobelDanTidakMiripDiriSendiri() throws {
+        let p = try #require(try terima("Bayar Rp45.000 ke Warung Sederhana berhasil"))
+        let t = try Pencatat.konfirmasi(p, context)
+        #expect(try Pencatat.mirip(p, context) == nil)
+        #expect(try Pencatat.konfirmasi(p, context).id == t.id)
+        #expect(try semua(Transaksi.self).count == 1)
+    }
+
+    @Test func isiKosongMemberiSatuKabarPerSepuluhMenit() throws {
+        for menit in [0.0, 5, 20] {
+            try Pencatat.tandaiTidakTerbaca(app: "GoPay", tanggal: jam + menit * 60, context)
+        }
+        try Pencatat.tandaiTidakTerbaca(app: "App Karangan", tanggal: jam, context)
+        #expect(try semua(Pemberitahuan.self).count == 2)
     }
 }

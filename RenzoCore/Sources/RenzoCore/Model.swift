@@ -10,7 +10,7 @@ public enum Sumber: String, Codable, CaseIterable, Sendable { case notifikasi, s
 public enum JenisBills: String, Codable, CaseIterable, Sendable { case bills, subs }
 public enum Ulang: String, Codable, CaseIterable, Sendable { case bulanan, tahunan }
 public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
-    case perluDicek, billsBesok, billsTerlewat
+    case perluDicek, billsBesok, billsTerlewat, tidakTerbaca
 }
 
 @Model public final class Pocket {
@@ -101,6 +101,8 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     public var sumber: Sumber
     /// Transfer ini sudah membuang satu notifikasi pasangannya.
     public var notifikasiDibuang: Bool
+    /// Pocket dari app pengirim notifikasinya; pasangan Transfer harus datang dari Pocket yang lain.
+    public var pengirim: UUID?
     public var dibuat: Date
 
     public init(
@@ -141,6 +143,9 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     public var kategori: Kategori?
     public var refundDari: Transaksi?
     public var dibuat: Date
+    public var pengirim: UUID?
+    /// App pengirim. App di luar daftar disambungkan ke Pocket yang dipilih saat dikonfirmasi.
+    public var namaApp: String?
 
     public init(
         sumber: Sumber, nominal: Int?, jenis: JenisTransaksi, judul: String, tanggal: Date,
