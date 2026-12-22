@@ -5,13 +5,18 @@ extension Periode {
     /// Dari Periode yang memuat `hariIni` mundur sampai Transaksi paling lama; terbaru dulu.
     static func daftar(_ transaksi: [Transaksi], tanggalMulai: Int, hariIni: Date) -> [Periode] {
         var daftar = [Periode(tanggalMulai: tanggalMulai, memuat: hariIni)]
-        let paling = transaksi.map(\.tanggal).min() ?? hariIni
-        // Paling banyak 100 tahun: tanggal ngawur dari file cadangan tidak boleh membuat app macet.
-        while paling < daftar.last!.mulai, daftar.count < 1_200 {
+        // Batas bawah: tanggal ngawur dari file cadangan tidak boleh membuat app macet.
+        let paling = max(transaksi.map(\.tanggal).min() ?? hariIni, .transaksiTerawal)
+        while paling < daftar.last!.mulai {
             daftar.append(Periode(tanggalMulai: tanggalMulai, memuat: daftar.last!.mulai.addingTimeInterval(-1)))
         }
         return daftar
     }
+}
+
+extension Date {
+    /// Tanggal Transaksi paling awal: 1 Januari 2000.
+    static let transaksiTerawal = Calendar.renzo.date(from: DateComponents(year: 2000, month: 1, day: 1))!
 }
 
 /// Lembar "Pilih Periode".
