@@ -22,6 +22,7 @@ public struct Home: View {
     @State private var dilihat: Transaksi?
 
     @Environment(\.menungguKunci) private var menungguKunci
+    @Environment(\.accessibilityReduceMotion) private var diam
     let hariIni: Date
     let buka: (PerluDicek) -> Void
     let bukaBudget: () -> Void
@@ -74,6 +75,8 @@ public struct Home: View {
                 .padding(.horizontal, Spasi.s16)
                 .padding(.top, Spasi.s12)
                 .padding(.bottom, Spasi.s24)
+                // Hanya saat ada yang ditambah, dikonfirmasi, atau dihapus, bukan saat ganti Periode.
+                .animation(diam ? nil : Gerak.pindah, value: [transaksi.count, perluDicek.count])
             }
         }
         .background(Warna.page)
@@ -136,6 +139,7 @@ public struct Home: View {
         ForEach(Array(riwayat.enumerated()), id: \.element.id) { i, hari in
             KartuHari(hari: hari, buka: buka) { dilihat = $0 }
                 .masuk(min(i + 1, 3), sudah: Gerak.homeSudahMasuk)
+                .transition(.opacity)
         }
     }
 }

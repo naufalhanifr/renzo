@@ -6,6 +6,7 @@ struct KartuHari: View {
     let hari: RiwayatHari
     var buka: (PerluDicek) -> Void = { _ in }
     let lihat: (Transaksi) -> Void
+    @Environment(\.accessibilityReduceMotion) private var diam
 
     var body: some View {
         VStack(spacing: 0) {
@@ -19,11 +20,15 @@ struct KartuHari: View {
                 case .transaksi(let t):
                     Button { lihat(t) } label: { BarisTransaksi(t, pemisah: !terakhir).contentShape(.rect) }
                         .buttonStyle(.baris)
+                        .transition(.opacity.animation(Gerak.pudar))
                 case .perluDicek(let p):
                     Button { buka(p) } label: { BarisTransaksi(p, pemisah: !terakhir) }.buttonStyle(.baris)
+                        .transition(.opacity.animation(Gerak.pudar))
                 }
             }
         }
         .permukaan(Warna.card, elevasi: .satu)
+        // Sisa baris menutup celah; Reduce Motion: langsung.
+        .animation(diam ? nil : Gerak.pindah, value: hari.baris.map(\.id))
     }
 }

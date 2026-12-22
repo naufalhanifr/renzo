@@ -8,6 +8,8 @@ struct DaftarPerluDicek: View {
     @Query(sort: \PerluDicek.tanggal, order: .reverse) private var daftar: [PerluDicek]
     @State private var kartu: PerluDicek?
 
+    @Environment(\.accessibilityReduceMotion) private var diam
+
     var body: some View {
         HalamanIsian("Perlu dicek", kembali: { tutup() }) {
             if daftar.isEmpty {
@@ -25,9 +27,11 @@ struct DaftarPerluDicek: View {
                             BarisTransaksi(p, denganTanggal: true, pemisah: p !== daftar.last)
                         }
                         .buttonStyle(.baris)
+                        .transition(.opacity.animation(Gerak.pudar))
                     }
                 }
                 .permukaan(Warna.card, elevasi: .satu)
+                .animation(diam ? nil : Gerak.pindah, value: daftar.map(\.id))
             }
         }
         .kartuKonfirmasi($kartu)
