@@ -4,6 +4,8 @@ import RenzoCore
 import SwiftData
 
 @MainActor private var kartuTampil = false
+/// Shortcuts memutus sekitar 4 menit.
+private let batasKartu = Duration.seconds(180)
 
 extension AppIntent {
     /// Kartu konfirmasi sistem untuk satu hasil baca, lalu mencatatnya bila pemilik setuju.
@@ -17,11 +19,25 @@ extension AppIntent {
         let mirip = try Pencatat.mirip(perluDicek, context) != nil
         // "Nanti", kartu yang diusap, dan waktu habis melempar galat yang sama, jadi penolakan tidak boleh
         // menghapus apa pun: hasil bacanya tetap di Perlu dicek.
-        try await requestConfirmation(
-            actionName: .custom(
-                acceptLabel: mirip ? "Beda, simpan" : "Konfirmasi", acceptAlternatives: [],
-                denyLabel: "Nanti", denyAlternatives: [], destructive: false),
-            snippetIntent: KartuSnippet(id: id))
+        // Kartu yang dibiarkan membuat Shortcuts melapor "Timed Out"; intent selesai sendiri sebelum itu.
+        let (jawaban, kirim) = AsyncStream.makeStream(of: Result<Bool, Error>.self)
+        let tanya = Task { @MainActor in
+            do {
+                try await requestConfirmation(
+                    actionName: .custom(
+                        acceptLabel: mirip ? "Beda, simpan" : "Konfirmasi", acceptAlternatives: [],
+                        denyLabel: "Nanti", denyAlternatives: [], destructive: false),
+                    snippetIntent: KartuSnippet(id: id))
+                kirim.yield(.success(true))
+            } catch { kirim.yield(.failure(error)) }
+        }
+        let batas = Task {
+            try await Task.sleep(for: batasKartu)
+            kirim.yield(.success(false))
+        }
+        defer { batas.cancel() }
+        var pertama = jawaban.makeAsyncIterator()
+        guard try await pertama.next()?.get() == true else { return tanya.cancel() }
         // Dibaca ulang: isinya bisa sudah diubah atau dilewati lewat kartu.
         guard let akhir = try cariHasilBaca(id.uuidString, context) else { return }
         do { try Pencatat.konfirmasi(akhir, context) } catch is GalatCatat { throw GalatKartu.belumLengkap }
