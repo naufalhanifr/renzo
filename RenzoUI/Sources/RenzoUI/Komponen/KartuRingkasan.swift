@@ -2,9 +2,12 @@ import SwiftUI
 
 /// Kartu hitam di atas Home: Total, Pemasukan, dan Pengeluaran satu Periode.
 public struct KartuRingkasan: View {
+    var label = "Total"
     let total: String
-    let pemasukan: String
-    let pengeluaran: String
+    var keterangan = "Sisa Periode ini"
+    /// Tanpa keduanya, kartu hanya berisi satu angka.
+    var pemasukan: String?
+    var pengeluaran: String?
 
     @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
@@ -14,23 +17,32 @@ public struct KartuRingkasan: View {
         self.pengeluaran = pengeluaran
     }
 
+    /// Satu angka saja: Saldo total dan saldo satu Pocket.
+    public init(label: String, nilai: String, keterangan: String) {
+        self.label = label
+        total = nilai
+        self.keterangan = keterangan
+    }
+
     public var body: some View {
         let rincian = ukuranHuruf.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: Spasi.s8))
             : AnyLayout(HStackLayout(spacing: Spasi.s8))
         VStack(alignment: .leading, spacing: Spasi.s12) {
             VStack(alignment: .leading, spacing: Spasi.s4) {
-                Text("Total").gaya(.label, Warna.teksOnPrimary)
+                Text(label).gaya(.label, Warna.teksOnPrimary)
                 Text(total)
                     .gaya(.display, Warna.teksOnPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
-                Text("Sisa Periode ini").gaya(.label, Warna.teksOnPrimary)
+                Text(keterangan).gaya(.label, Warna.teksOnPrimary)
             }
             .accessibilityElement(children: .combine)
-            rincian {
-                kotak("Pemasukan", pemasukan, Warna.pemasukan)
-                kotak("Pengeluaran", pengeluaran, Warna.pengeluaran)
+            if let pemasukan, let pengeluaran {
+                rincian {
+                    kotak("Pemasukan", pemasukan, Warna.pemasukan)
+                    kotak("Pengeluaran", pengeluaran, Warna.pengeluaran)
+                }
             }
         }
         .padding(Spasi.s16)

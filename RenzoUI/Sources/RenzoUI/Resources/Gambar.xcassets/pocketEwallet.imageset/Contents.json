@@ -1,0 +1,4 @@
+{
+  "images" : [ { "idiom" : "universal", "scale" : "3x", "filename" : "pocketEwallet.png" } ],
+  "info" : { "author" : "xcode", "version" : 1 }
+}

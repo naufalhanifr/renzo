@@ -1,0 +1,128 @@
+import RenzoCore
+import SwiftData
+import SwiftUI
+
+/// Saldo, ringkasan Periode, app notifikasi, dan riwayat satu Pocket.
+struct DetailPocket: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var tutup
+    @Query private var semua: [Transaksi]
+    @Query private var pengaturan: [Pengaturan]
+    @State private var transfer = false
+    @State private var pilihApp = false
+    @State private var pesan: PesanToast?
+    let pocket: Pocket
+
+    var body: some View {
+        let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: .now)
+        let sembunyi = pengaturan.first?.saldoDisembunyikan ?? false
+        let milik = semua.filter { $0.pocket === pocket || $0.pocketTujuan === pocket }
+        let riwayat = RiwayatHari.susun(milik, [], di: periode)
+        HalamanIsian(pocket.nama, kembali: { tutup() }) {
+            KartuRingkasan(
+                label: "\(pocket.nama) · \(pocket.jenis.label)",
+                nilai: sembunyi ? "Rp ••••••" : Rupiah.teks(Hitung.saldo(pocket)), keterangan: "Saldo saat ini")
+            Button("Transfer") { transfer = true }.buttonStyle(.kedua)
+            ringkasan(periode)
+            if pocket.jenis != .tunai {
+                KartuBaris {
+                    Button { pilihApp = true } label: {
+                        BarisIsian(
+                            "Aplikasi notifikasi",
+                            nilai: pocket.aplikasi.isEmpty ? "Pilih app" : "\(pocket.aplikasi.count) terhubung")
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            JudulBagian("Riwayat Pocket ini")
+            if riwayat.isEmpty {
+                EmptyState(
+                    ikon: "receipt", judul: "Belum ada transaksi", isi: "Transaksi Periode ini akan muncul di sini.")
+            }
+            ForEach(riwayat) { KartuHari(hari: $0) }
+        }
+        .fullScreenCover(isPresented: $transfer) { CatatManual(transferDari: pocket) { pesan = $0 } }
+        .fullScreenCover(isPresented: $pilihApp) {
+            PilihAplikasi(awal: Set(pocket.aplikasi.map(\.namaApp)), milik: pocket) { pilihan in
+                do { try KelolaPocket.aturAplikasi(pilihan, untuk: pocket, context) } catch {
+                    pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+                }
+            }
+        }
+        .toast($pesan)
+    }
+
+    private func ringkasan(_ periode: Periode) -> some View {
+        // Refund milik Pengeluaran Pocket ini ikut dihitung walaupun masuk ke Pocket lain.
+        let total = Hitung.total(semua.filter { ($0.refundDari?.pocket ?? $0.pocket) === pocket }, di: periode)
+        let bagian = porsi(periode)
+        let jumlah = bagian.reduce(0) { $0 + $1.nilai }
+        return VStack(spacing: 0) {
+            JudulBagian("Ringkasan Pocket ini", keterangan: (Calendar.renzo.isDate(periode.mulai, equalTo: periode.selesai, toGranularity: .month)
+                    ? "\(Calendar.renzo.component(.day, from: periode.mulai))" : Tanggal.pendek(periode.mulai))
+                    + " – " + Tanggal.pendek(periode.selesai))
+            baris("Pemasukan", Rupiah.teks(total.pemasukan), Warna.pemasukan)
+            baris("Pengeluaran", Rupiah.teks(total.pengeluaran), Warna.pengeluaran)
+            baris("Total", (total.total > 0 ? "+" : "") + Rupiah.teks(total.total), Warna.teksPrimary, garis: !bagian.isEmpty)
+            if !bagian.isEmpty {
+                GeometryReader { ruang in
+                    HStack(spacing: 0) {
+                        ForEach(Array(bagian.enumerated()), id: \.element.nama) { i, b in
+                            warnaPorsi(i).frame(width: ruang.size.width * CGFloat(b.nilai) / CGFloat(jumlah))
+                        }
+                    }
+                }
+                .frame(height: 8)
+                .clipShape(.capsule)
+                .accessibilityHidden(true)
+                ForEach(Array(bagian.enumerated()), id: \.element.nama) { i, b in
+                    HStack(spacing: Spasi.s8) {
+                        Circle().fill(warnaPorsi(i)).frame(width: 8, height: 8).accessibilityHidden(true)
+                        Text(b.nama).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(Rupiah.teks(b.nilai)).gaya(.body)
+                        Text("\(Int((Double(b.nilai) / Double(jumlah) * 100).rounded()))%")
+                            .gaya(.label, Warna.teksSecondary).frame(minWidth: 32, alignment: .trailing)
+                    }
+                    .padding(.vertical, Spasi.s12)
+                    .overlay(alignment: .bottom) { if i < bagian.count - 1 { Warna.pemisah.frame(height: 1) } }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .padding(.horizontal, Spasi.s12)
+        .padding(.vertical, Spasi.s8)
+        .permukaan(Warna.card, elevasi: .satu)
+    }
+
+    private func baris(_ label: String, _ nilai: String, _ warna: Color, garis: Bool = true) -> some View {
+        HStack(spacing: Spasi.s8) {
+            Text(label).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
+            Text(nilai).gaya(.body, warna)
+        }
+        .padding(.vertical, Spasi.s12)
+        .overlay(alignment: .bottom) { if garis { Warna.pemisah.frame(height: 1) } }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Pengeluaran per Kategori Periode ini, sudah dikurangi Refund. Empat terbesar, sisanya "Lainnya".
+    private func porsi(_ periode: Periode) -> [(nama: String, nilai: Int)] {
+        var per: [String: Int] = [:]
+        for t in semua where t.jenis == .pengeluaran && t.pocket === pocket && periode.memuat(t.tanggal) {
+            per[t.kategori?.nama ?? "Lainnya", default: 0] += t.nominal - t.refund.reduce(0) { $0 + $1.nominal }
+        }
+        var urut = per.filter { $0.value > 0 }.map { (nama: $0.key, nilai: $0.value) }
+            .sorted { ($0.nilai, $1.nama) > ($1.nilai, $0.nama) }
+        guard urut.count > 4 else { return urut }
+        let sisa = urut[4...].reduce(0) { $0 + $1.nilai }
+        urut.removeSubrange(4...)
+        if let i = urut.firstIndex(where: { $0.nama == "Lainnya" }) { urut[i].nilai += sisa }
+        else { urut.append(("Lainnya", sisa)) }
+        return urut
+    }
+
+    private func warnaPorsi(_ i: Int) -> Color {
+        let nilai = [0x3A3D45, 0x6B6F7A, 0x9A9EA8, 0xC9CCD3, 0xE4E6EA][min(i, 4)]
+        return Color(
+            red: Double(nilai >> 16) / 255, green: Double(nilai >> 8 & 0xFF) / 255, blue: Double(nilai & 0xFF) / 255)
+    }
+}

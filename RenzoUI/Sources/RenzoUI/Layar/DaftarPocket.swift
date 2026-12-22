@@ -1,0 +1,68 @@
+import RenzoCore
+import SwiftData
+import SwiftUI
+
+/// Tab Pocket: Saldo total dan Pocket per jenis.
+public struct DaftarPocket: View {
+    @Environment(\.modelContext) private var context
+    @Query(filter: #Predicate<Pocket> { !$0.disembunyikan }, sort: \Pocket.urutan) private var pocket: [Pocket]
+    @Query private var pengaturan: [Pengaturan]
+    @State private var dibuka: Pocket?
+    @State private var tambah = false
+
+    public init() {}
+
+    public var body: some View {
+        let sembunyi = pengaturan.first?.saldoDisembunyikan ?? false
+        let teks = { (nilai: Int) in sembunyi ? "Rp ••••••" : Rupiah.teks(nilai) }
+        VStack(spacing: 0) {
+            HeaderLayar(sub: sembunyi ? "Saldo disembunyikan" : "\(pocket.count) Pocket", judul: "Pocket", kanan: {
+                TombolIkon(ikon: sembunyi ? "eyeOff" : "eye", label: sembunyi ? "Tampilkan saldo" : "Sembunyikan saldo") {
+                    (try? RenzoStore.pengaturan(context))?.saldoDisembunyikan = !sembunyi
+                    try? context.save()
+                }
+            })
+            ScrollView {
+                VStack(spacing: Spasi.s12) {
+                    KartuRingkasan(label: "Total saldo", nilai: teks(Hitung.saldoTotal(pocket)), keterangan: "Semua Pocket")
+                    ForEach([JenisPocket.tunai, .bank, .ewallet], id: \.self) { jenis in
+                        let kelompok = pocket.filter { $0.jenis == jenis }
+                        if !kelompok.isEmpty {
+                            VStack(spacing: Spasi.s8) {
+                                JudulBagian(jenis.label, keterangan: teks(Hitung.saldoTotal(kelompok)))
+                                ForEach(kelompok) { p in
+                                    Button { dibuka = p } label: { kartu(p, teks(Hitung.saldo(p))) }
+                                        .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                    Button("Tambah Pocket") { tambah = true }.buttonStyle(.kedua)
+                }
+                .padding(.horizontal, Spasi.s16)
+                .padding(.top, Spasi.s12)
+                .padding(.bottom, Spasi.s24)
+            }
+        }
+        .background(Warna.page)
+        .fullScreenCover(item: $dibuka) { DetailPocket(pocket: $0) }
+        .fullScreenCover(isPresented: $tambah) { TambahPocket() }
+    }
+
+    private func kartu(_ p: Pocket, _ saldo: String) -> some View {
+        let gambar = p.jenis == .tunai ? "pocketTunai" : p.jenis == .bank ? "pocketBank" : "pocketEwallet"
+        return HStack(spacing: Spasi.s12) {
+            VStack(alignment: .leading, spacing: Spasi.s2) {
+                Text(p.nama).gaya(.label)
+                Text(saldo).gaya(.title).lineLimit(1).minimumScaleFactor(0.5)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(decorative: gambar, bundle: .module).resizable().frame(width: 64, height: 64)
+        }
+        .padding(.leading, Spasi.s16)
+        .padding([.vertical, .trailing], Spasi.s12)
+        .permukaan(Warna.card, elevasi: .satu)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}

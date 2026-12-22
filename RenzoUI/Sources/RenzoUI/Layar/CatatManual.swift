@@ -29,16 +29,30 @@ struct CatatManual: View {
     @State private var lembar: Lembar?
     @State private var galat: String?
     @State private var pesan: PesanToast?
+    /// Diisi bila dibuka dari satu Pocket: hanya Transfer, dengan Pocket itu sebagai asal.
+    var transferDari: Pocket?
     let tersimpan: (PesanToast) -> Void
+
+    init(transferDari: Pocket? = nil, tersimpan: @escaping (PesanToast) -> Void) {
+        self.transferDari = transferDari
+        self.tersimpan = tersimpan
+        _pocket = State(initialValue: transferDari)
+        if transferDari != nil { _jenis = State(initialValue: .transfer) }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            HeaderHalaman("Catat manual", kembali: { tutup() }) { EmptyView() }
+            HeaderHalaman(transferDari == nil ? "Catat manual" : "Transfer", kembali: { tutup() }) { EmptyView() }
             ScrollView {
                 VStack(spacing: Spasi.s12) {
-                    SegmentedControl(Jenis.allCases, terpilih: $jenis)
+                    if transferDari == nil { SegmentedControl(Jenis.allCases, terpilih: $jenis) }
                     NominalBesar(nilai: nominal, galat: galat)
                     KartuBaris { isian }
+                    if transferDari != nil {
+                        Text("Transfer tidak dihitung sebagai Pengeluaran atau Pemasukan.")
+                            .gaya(.body, Warna.teksSecondary)
+                            .multilineTextAlignment(.center)
+                    }
                 }
                 .padding(.horizontal, Spasi.s16)
                 .padding(.vertical, Spasi.s12)

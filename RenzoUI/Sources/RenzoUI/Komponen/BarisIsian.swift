@@ -141,8 +141,10 @@ public struct BarisNominal: View {
 
     public var body: some View {
         BarisTeks(label, contoh: "Rp 0", teks: $teks, angka: true, pemisah: pemisah)
-            .onChange(of: teks) {
-                nilai = Int(teks.filter(\.isNumber).prefix(12))
+            .onChange(of: teks) { lama, _ in
+                // Lebih dari 12 angka ditolak utuh (juga saat ditempel); dipotong berarti nominal yang salah.
+                guard teks.filter(\.isNumber).count <= 12 else { return teks = lama }
+                nilai = Int(teks.filter(\.isNumber))
                 let rapi = nilai.map(Rupiah.teks) ?? ""
                 if rapi != teks { teks = rapi }
             }

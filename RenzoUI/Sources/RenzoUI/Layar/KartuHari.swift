@@ -1,0 +1,26 @@
+import RenzoCore
+import SwiftUI
+
+/// Kartu satu hari di riwayat. `buka`: baris Perlu dicek diketuk.
+struct KartuHari: View {
+    let hari: RiwayatHari
+    var buka: (PerluDicek) -> Void = { _ in }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HeaderHari(
+                hari: Tanggal.hari(hari.id),
+                masuk: hari.masuk == 0 ? nil : JenisTransaksi.pemasukan.teks(hari.masuk),
+                keluar: hari.keluar == 0 ? nil : JenisTransaksi.pengeluaran.teks(hari.keluar))
+            ForEach(hari.baris) { item in
+                let terakhir = item.id == hari.baris.last?.id
+                switch item {
+                case .transaksi(let t): BarisTransaksi(t, pemisah: !terakhir)
+                case .perluDicek(let p):
+                    Button { buka(p) } label: { BarisTransaksi(p, pemisah: !terakhir) }.buttonStyle(.plain)
+                }
+            }
+        }
+        .permukaan(Warna.card, elevasi: .satu)
+    }
+}

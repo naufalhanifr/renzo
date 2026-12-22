@@ -72,23 +72,7 @@ public struct Home: View {
             EmptyState(
                 ikon: "receipt", judul: "Belum ada transaksi", isi: "Transaksi Periode ini akan muncul di sini.")
         }
-        ForEach(riwayat) { hari in
-            VStack(spacing: 0) {
-                HeaderHari(
-                    hari: Tanggal.hari(hari.id),
-                    masuk: hari.masuk == 0 ? nil : JenisTransaksi.pemasukan.teks(hari.masuk),
-                    keluar: hari.keluar == 0 ? nil : JenisTransaksi.pengeluaran.teks(hari.keluar))
-                ForEach(hari.baris) { item in
-                    let terakhir = item.id == hari.baris.last?.id
-                    switch item {
-                    case .transaksi(let t): BarisTransaksi(t, pemisah: !terakhir)
-                    case .perluDicek(let p):
-                        Button { buka(p) } label: { BarisTransaksi(p, pemisah: !terakhir) }.buttonStyle(.plain)
-                    }
-                }
-            }
-            .permukaan(Warna.card, elevasi: .satu)
-        }
+        ForEach(riwayat) { KartuHari(hari: $0, buka: buka) }
     }
 }
 
