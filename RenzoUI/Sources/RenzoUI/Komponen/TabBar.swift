@@ -49,7 +49,7 @@ public struct TabBar: View {
             tab(.more)
         }
         // Di belakang seluruh batang, supaya pil yang sedang bergeser tidak menutupi ikon atau tombol tambah.
-        .background { penanda }
+        .background { penanda.animation(diam ? Gerak.pudar : Gerak.pindah, value: pil) }
         .padding(.horizontal, 9)
         .padding(.vertical, Spasi.s6)
         .glassEffect(.regular.tint(.white.opacity(0.85)), in: .capsule)
@@ -60,7 +60,7 @@ public struct TabBar: View {
         .onAppear {
             pil = Self.terakhir ?? aktif
             Self.terakhir = aktif
-            Task { withAnimation(diam ? Gerak.pudar : Gerak.pindah) { pil = aktif } }
+            Task { pil = aktif }
         }
     }
 
