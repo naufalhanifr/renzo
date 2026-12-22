@@ -168,3 +168,44 @@ func ekorTidakMembuang(judul: String, isi: String, nominal: Int) {
 @Test func kodeTransaksiTidakMembuang() {
     #expect(baca("QRIS Rp10.000 di Toko Karangan, kode transaksi 123456")?.nominal == 10_000)
 }
+
+@Test(arguments: [
+    ("Pembayaran Rp70.000 ke Apotek Karangan berhasil. Jika gagal, dana kembali dalam 1x24 jam.", 70_000, "Apotek Karangan"),
+    ("Kamu bayar Rp22.000 di Kedai Karangan. Yuk, isi saldo biar makin lancar!", 22_000, "Kedai Karangan"),
+])
+func ekorTidakMenentukanIsi(isi: String, nominal: Int, nama: String) {
+    let hasil = baca(isi)
+    #expect(hasil?.jenis == .pengeluaran && hasil?.pasti == true)
+    #expect(hasil?.nominal == nominal && hasil?.namaTerbaca == nama)
+}
+
+@Test(arguments: [
+    "Pembayaran kartu kredit Rp900.000 dari rekening Anda berhasil.",
+    "Pembayaran tagihan GoPay Later Rp120.000 pakai saldo GoPay berhasil.",
+    "Bayar SPayLater Rp150.000 berhasil dari saldo ShopeePay.",
+])
+func bayarTagihanKreditDicatat(isi: String) {
+    let hasil = baca(isi)
+    #expect(hasil?.jenis == .pengeluaran && hasil?.pasti == true && hasil?.nominal != nil)
+}
+
+@Test func kreditDipakaiAtauTidakJelas() {
+    #expect(baca("Pembayaran Rp50.000 di Toko Karangan pakai SPayLater berhasil") == nil)
+    #expect(baca("Transaksi kartu kredit Rp50.000 di Toko Karangan berhasil") == nil)
+    #expect(baca("Tagihan PayLater Rp50.000 jatuh tempo besok") == nil)
+    #expect(baca("Kartu kredit Rp50.000 berhasil diproses")?.pasti == false)
+}
+
+@Test func jamDiTeksDidahulukan() {
+    let tiba = Calendar.renzo.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 10))!
+    func waktu(_ isi: String) -> Int {
+        let t = Pembaca.baca(judul: "", isi: isi, app: "Uji", diterima: tiba)!.tanggal
+        return Calendar.renzo.component(.hour, from: t)
+    }
+    #expect(waktu("Bayar Rp10.000 di Toko Karangan 23/12/2026 08:15 berhasil") == 8)
+    #expect(waktu("Bayar Rp10.000 di Toko Karangan berhasil") == 10)
+}
+
+@Test func bayarKreditTanpaSumberRagu() {
+    #expect(baca("Pembayaran kartu kredit Rp1.000.000 berhasil.")?.pasti == false)
+}

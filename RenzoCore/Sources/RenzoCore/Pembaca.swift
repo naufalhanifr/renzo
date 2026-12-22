@@ -41,6 +41,23 @@ public enum Pembaca {
             .ganti(#"(?<![\d.,]|Rp|Rp |IDR |Rp\.|Rp\. )(\d{1,3}(?:\.\d{3})+) rupiah\b"#, "Rp$1")
             .ganti(#"\b(transfer|trf|sebesar) (\d{1,3}(?:\.\d{3})+)(?![\d.])"#, "$1 Rp$2")
         guard !bukanTransaksi(teks) else { return nil }
+        // Kredit yang tidak jelas dipakai atau dibayar: pemilik yang menentukan.
+        let kreditRagu = teks.memuat(polaKredit) && !teks.memuat(bayarTagihan)
+        return uraikan(tanpaEkor(teks), app: app, diterima: diterima, ragu: kreditRagu, ingat: ingat)
+    }
+
+    /// Kalimat ajakan, promo, dan "jika gagal …" tidak boleh menentukan jenis, arah, nama, atau nominal.
+    private static func tanpaEkor(_ teks: String) -> String {
+        let inti = teks.ganti(#"([.!?])[ \t]+(?=(yuk|ayo|jangan|dapatkan|dapetin|nikmati|ajak|promo|info)\b)"#, "$1\n")
+            .ganti(#"\b(jika|kalau|apabila)\b[^\n]*"#, "")
+            .ganti(#"^[ \t]*(yuk|ayo|jangan|dapatkan|dapetin|nikmati|ajak|promo|info)\b[^\n]*"#, "")
+        // Bila nominalnya justru ada di ekor, teks utuh yang dipakai.
+        return inti.memuat(polaNominal) || !teks.memuat(polaNominal) ? inti : teks
+    }
+
+    private static func uraikan(
+        _ teks: String, app: String, diterima: Date, ragu: Bool, ingat: (String) -> JenisTransaksi?
+    ) -> HasilBaca? {
         // Titik di dalam nominal tidak boleh dibaca sebagai akhir kalimat.
         let tanpaNominal = teks.ganti(polaNominal, "¤")
 
@@ -62,7 +79,7 @@ public enum Pembaca {
         let tanpaAngka = tanpaNominal.ganti(#"(?<![A-Za-z0-9])(?=[x-]*[\d*•])[\dx*•-]{4,}"#, "¤")
         let tunai = tarikTunai || setorTunai
         let terbacaSendiri: Bool? =
-            setorTunai ? true : tarikTunai ? false : arah(tanpaAngka, isiSaldo: isiSaldo, refund: refund)
+            ragu ? nil : setorTunai ? true : tarikTunai ? false : arah(tanpaAngka, isiSaldo: isiSaldo, refund: refund)
         // Bacaan arah ikut disidik: pilihan untuk kalimat yang ragu tidak boleh menimpa kalimat yang arahnya jelas.
         let sidik = sidik(teks, app, arah: terbacaSendiri)
         let dipilih = sidik.flatMap(ingat)
@@ -100,10 +117,19 @@ public enum Pembaca {
             }
         }
         return HasilBaca(
-            nominal: nominal, jenis: jenis, masuk: masuk, namaTerbaca: nama, judul: judulBaru, tanggal: diterima,
+            nominal: nominal, jenis: jenis, masuk: masuk, namaTerbaca: nama, judul: judulBaru,
+            tanggal: waktu(teks, diterima),
             tebakanKategori: tebakKategori(
                 nama, biaya == nil ? teks : teks.ganti(#"\bbiaya[^.\n]*"#, ""), jenis),
             biaya: masuk ? nil : biaya, pasti: dipilih != nil || terbaca != nil, sidik: sidik)
+    }
+
+    /// Jam yang tertulis di notifikasi didahulukan; selain itu waktu notifikasi tiba.
+    private static func waktu(_ teks: String, _ diterima: Date) -> Date {
+        guard teks.memuat(#"\b([01]?\d|2[0-3])[:.][0-5]\d(?![\d.,])"#), let tertulis = tanggal(teks, .renzo),
+            tertulis <= diterima + 300, tertulis > diterima - 30 * 86_400
+        else { return diterima }
+        return tertulis
     }
 
     // MARK: Bentuk kalimat
@@ -204,6 +230,17 @@ public enum Pembaca {
     private static let polaRefund =
         #"\brefund\b|\bpengembalian dana\b|\bdikembali(kan|in)\b|\bdana (telah |sudah |udah )?kembali\b|\breversal\b|\bdibatalkan\b[^\n]{0,80}\bkembali\b|\bretur\b[^\n]{0,80}\b(balik|kembali)\b|\bbalik ke\b[^\n]{0,30}\b(kamu|anda)\b"#
 
+    private static let kredit =
+        #"(kartu kredit|credit card|KK|((gopay|spay|shopee|traveloka|home) ?)?(pay ?)?later|kredivo|akulaku)"#
+    private static let polaKredit = #"\b"# + kredit + #"\b"#
+    private static let pakaiKredit =
+        #"\b(pakai|menggunakan|dengan|via|lewat|transaksi|belanja|limit)\b[^.\n]{0,20}"# + polaKredit
+        + #"|"# + polaKredit + #"[^\n]{0,40}\b(di|at) \p{L}"#
+    /// Tagihan kredit dibayar dari rekening atau saldo, sehingga Saldo Pocket berkurang.
+    private static let bayarTagihan =
+        #"\b(pembayaran|bayar|membayar|dibayar|pelunasan)( tagihan)? "# + kredit
+        + #"\b(?=[^\n]*\b(dari|pakai|menggunakan) (rekening|saldo)\b)"#
+
     private static let valas = #"\b(USD|SGD|EUR|JPY|MYR|AUD|CNY|THB|GBP|SAR) ?\d"#
 
     /// Ada nominal dan tanda transaksi tegas di kalimat yang bukan ekor promo, peringatan, atau ringkasan.
@@ -271,12 +308,9 @@ public enum Pembaca {
             return true
         }
         if teks.memuat(#"\b(patungan|split bill)\b"#), !mantap, !teks.memuat(dibayarKeKamu) { return true }
-        // Paylater dan kartu kredit.
-        if teks.memuat(
-            #"\b(paylater|pay later|(gopay|spay|shopee|traveloka|home) ?(pay ?)?later|kredivo|akulaku|kartu kredit|credit card|KK|pinjaman (online|tunai)|pencairan pinjaman)\b"#)
-        {
-            return true
-        }
+        // Belanja memakai kredit dan pencairan pinjaman di luar lingkup. Membayar tagihannya tetap dicatat.
+        if teks.memuat(#"\b(pinjaman (online|tunai)|pencairan pinjaman)\b"#) { return true }
+        if teks.memuat(polaKredit), !teks.memuat(bayarTagihan), teks.memuat(pakaiKredit) || !mantap { return true }
         // Promo. Yang kuat selalu ditolak, yang lemah kalah oleh tanda transaksi sudah jalan.
         if teks.memuat(
             #"\b(bisa (hemat|dapat|menerima|terima)|cek sekarang|pakai sekarang|ajak teman|menang(kan)?|mulai dari|mulai (?=rp)|per orang|tiap hari|terima koin|undian|klaim|claim)\b|\bsekarang!"#), !mantap

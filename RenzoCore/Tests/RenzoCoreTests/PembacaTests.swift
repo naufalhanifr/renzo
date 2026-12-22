@@ -119,7 +119,6 @@ func transaksiTerbaca(k: Kasus) throws {
     Kasus(judul: "Refund diproses", isi: "Refund Rp127.000 dari Minimarket Harapan sedang diproses."),
     // Di luar cakupan
     Kasus(judul: "Pembayaran berhasil", isi: "Pembayaran GoPay Later Rp45.000 di Toko Karangan berhasil."),
-    Kasus(app: "BCA mobile", isi: "Pembayaran kartu kredit Rp1.000.000 berhasil."),
     // Bukan transaksi
     Kasus(judul: "Login baru", isi: "Akun kamu berhasil masuk di perangkat baru."),
     Kasus(app: "Shopee", judul: "Paket dikirim", isi: "Paket kamu sudah dikirim ke alamat tujuan."),
