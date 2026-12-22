@@ -67,6 +67,15 @@ struct PilihIntent: AppIntent {
     }
 }
 
+/// Menahan ketukan di isian yang tidak bisa diubah; tanpa ini iOS meneruskannya ke baris di dekatnya.
+struct DiamIntent: AppIntent {
+    static let title: LocalizedStringResource = "Tanpa aksi"
+    static let isDiscoverable = false
+    static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
+
+    func perform() async throws -> some IntentResult { .result() }
+}
+
 /// "Sama, lewati" di Mirip transaksi.
 struct LewatiIntent: AppIntent {
     static let title: LocalizedStringResource = "Lewati transaksi"

@@ -38,7 +38,8 @@ struct KartuSnippet: SnippetIntent {
                 case .samaLewati: Button(intent: LewatiIntent(id: id)) { label }
                 // Tombol disediakan sistem di bawah kartu. Nominal, Judul, Tanggal, dan Pengeluaran asal tidak bisa
                 // diisi di snippet, dan kartu sistem tidak bisa ditutup dari kode: ubahnya lewat Nanti, Perlu dicek.
-                case .nanti, .konfirmasi, .bedaSimpan, .nominal, .judul, .tanggal, .pengeluaranAsal: label
+                case .nominal, .judul, .tanggal, .pengeluaranAsal: Button(intent: DiamIntent()) { label }
+                case .nanti, .konfirmasi, .bedaSimpan: label
                 }
             })
     }
