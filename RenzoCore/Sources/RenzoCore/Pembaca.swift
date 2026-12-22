@@ -55,13 +55,16 @@ public enum Pembaca {
 
         let tanpaAngka = tanpaNominal.ganti(#"(?<![A-Za-z0-9])(?=[x-]*[\d*•])[\dx*•-]{4,}"#, "¤")
         let tunai = tarikTunai || setorTunai
-        let sidik = sidik(teks, app)
+        let terbacaSendiri: Bool? =
+            setorTunai ? true : tarikTunai ? false : arah(tanpaAngka, isiSaldo: isiSaldo, refund: refund)
+        // Bacaan arah ikut disidik: pilihan untuk kalimat yang ragu tidak boleh menimpa kalimat yang arahnya jelas.
+        let sidik = sidik(teks, app, arah: terbacaSendiri)
         let dipilih = sidik.flatMap(ingat)
         let terbaca: Bool? =
             switch dipilih {
             case .pemasukan, .refund: true
             case .pengeluaran: false
-            default: setorTunai ? true : tarikTunai ? false : arah(tanpaAngka, isiSaldo: isiSaldo, refund: refund)
+            default: terbacaSendiri
             }
         var masuk = terbaca == true
         var nama = tunai ? "Tunai" : nama(tanpaAngka, masuk: masuk, isiSaldo: isiSaldo)
@@ -107,14 +110,17 @@ public enum Pembaca {
         "membeli", "dibeli", "top", "up", "isi", "saldo", "tarik", "setor", "tunai", "rekening", "dana", "uang",
         "refund", "pengembalian", "kembali", "dikembalikan", "batal", "dibatalkan", "debet", "didebet", "debit",
         "kredit", "dikreditkan", "berkurang", "bertambah", "sebesar", "senilai", "qris", "bunga", "biaya", "admin",
-        "via", "melalui", "dengan", "akun", "sent", "received", "payment", "from", "to", "you", "your", "successful",
+        "via", "melalui", "dengan", "akun", "dipotong", "terpotong", "didebit", "autodebet", "nambah",
+        "ditambahkan", "mendarat", "belanja", "menggunakan", "trx", "dikredit", "credited", "debited", "paid",
+        "purchase", "incoming", "kiriman", "pemasukan", "pengeluaran", "penarikan", "sent", "received", "payment", "from", "to", "you", "your", "successful",
     ]
 
     /// `nil` bila kata yang tersisa kurang dari tiga: terlalu umum untuk diingat.
-    private static func sidik(_ teks: String, _ app: String) -> String? {
+    private static func sidik(_ teks: String, _ app: String, arah: Bool?) -> String? {
         let kata = NamaTeks.kata(teks).filter(kataBentuk.contains)
         guard kata.count >= 3 else { return nil }
-        let bentuk = NamaTeks.kata(app).joined(separator: " ") + "|" + kata.joined(separator: " ")
+        let bacaan = arah.map { $0 ? "masuk" : "keluar" } ?? "ragu"
+        let bentuk = [NamaTeks.kata(app).joined(separator: " "), kata.joined(separator: " "), bacaan].joined(separator: "|")
         return SHA256.hash(data: Data(bentuk.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 

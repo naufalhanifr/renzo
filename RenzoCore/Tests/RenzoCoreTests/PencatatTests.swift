@@ -414,3 +414,20 @@ extension PencatatTests {
         #expect(simpan.sidik.count == 64 && simpan.sidik.allSatisfy(\.isHexDigit))
     }
 }
+
+extension PencatatTests {
+    @Test func ingatanKalimatRaguTidakMenimpaKalimatYangJelas() throws {
+        func baca(_ isi: String) throws -> HasilBaca {
+            try #require(
+                Pembaca.baca(judul: "", isi: isi, app: "GoPay", diterima: .now, ingat: { Pencatat.ingatan($0, context) }))
+        }
+        let ragu = try baca("Transaksi Rp40.000 dengan Tono Uji berhasil")
+        #expect(!ragu.pasti)
+        let p = try #require(try Pencatat.simpanKePerluDicek(ragu, app: "GoPay", context))
+        try Pencatat.ubahJenis(p, menjadi: .pemasukan, context)
+        try Pencatat.konfirmasi(p, context)
+        #expect(try baca("Transaksi Rp15.000 dengan Kantin Uji berhasil").jenis == .pemasukan)
+        let jelas = try baca("Transaksi Rp25.000 dengan Kantin Uji berhasil dipotong")
+        #expect(jelas.jenis == .pengeluaran && !jelas.masuk)
+    }
+}
