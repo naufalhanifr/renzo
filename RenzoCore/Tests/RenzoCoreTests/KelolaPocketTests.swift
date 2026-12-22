@@ -69,6 +69,13 @@ import Testing
         #expect(AplikasiDidukung.cocokkan(dari, tambahan: ["Bank Karangan"]) == baku)
     }
 
+    @Test func idAppDikenal() {
+        #expect(AplikasiDidukung.nama(idApp: "com.go-jek.gopay") == "GoPay")
+        #expect(AplikasiDidukung.nama(idApp: "com.contoh.lain") == nil)
+        #expect(AplikasiDidukung.nama(idApp: nil) == nil)
+        #expect(AplikasiDidukung.cocokkan("PermataMobile X") == "Permata ME")
+    }
+
     @Test func daftarSesuaiPRD() {
         #expect(AplikasiDidukung.semua.count == 25)
         #expect(Set(AplikasiDidukung.semua).count == 25)

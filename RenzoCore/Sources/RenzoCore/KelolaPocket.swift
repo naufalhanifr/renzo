@@ -14,7 +14,7 @@ public enum AplikasiDidukung {
         case .bank:
             [
                 "myBCA", "BCA mobile", "Livin' by Mandiri", "BRImo", "wondr by BNI", "BYOND by BSI", "OCTO",
-                "PermataMobile X", "D-Bank PRO",
+                "Permata ME", "D-Bank PRO",
             ]
         case .bankDigital: ["Jago", "SeaBank", "blu", "Jenius", "neobank", "Allo Bank", "Superbank", "Krom"]
         case .ewallet: ["GoPay", "Gojek", "OVO", "DANA", "ShopeePay", "Shopee", "LinkAja", "AstraPay"]
@@ -23,10 +23,25 @@ public enum AplikasiDidukung {
 
     public static var semua: [String] { Kelompok.allCases.flatMap(daftar) }
 
+    /// Sama dengan daftar bundle ID di `scripts/buat-shortcut.py`.
+    private static let idKeNama: [String: String] = [
+        "com.bca.mybca.omni": "myBCA", "com.bca.bcamobile": "BCA mobile", "id.bmri.livin": "Livin' by Mandiri",
+        "id.co.bri.newbrimobile": "BRImo", "id.bni.wondr": "wondr by BNI", "co.id.bankbsi.superapp": "BYOND by BSI",
+        "com.cimbniaga.CIMB": "OCTO", "net.myinfosys.PermataMobileX": "Permata ME", "com.dbank.mobile": "D-Bank PRO",
+        "com.jago.digitalBanking": "Jago", "id.co.bankbkemobile.digitalbank": "SeaBank", "com.bcadigital.blu": "blu",
+        "com.btpn.jenius.dc": "Jenius", "com.bank.neo": "neobank", "com.allo.allobank": "Allo Bank",
+        "id.co.bankfama.app": "Superbank", "com.krom.ios": "Krom", "com.go-jek.gopay": "GoPay",
+        "com.go-jek.ios": "Gojek", "ovo.id": "OVO", "id.dana.app": "DANA", "com.shopeepay.id": "ShopeePay",
+        "com.beeasy.shopee.id": "Shopee", "com.telkomsel.wallet": "LinkAja", "com.ada.astrapay": "AstraPay",
+    ]
+
+    public static func nama(idApp: String?) -> String? { idApp.flatMap { idKeNama[$0] } }
+
     /// Nama baku untuk nama app dari Shortcuts. Nama pendek ("Livin'") cocok bila awal katanya sama dan
     /// calonnya hanya satu. `tambahan`: app di luar daftar yang dicentang lewat shortcut kedua.
     public static func cocokkan(_ nama: String, tambahan: [String] = []) -> String? {
-        let dicari = NamaTeks.kata(nama)
+        // Nama lama Permata di PRD.
+        let dicari = NamaTeks.kata(NamaTeks.sama(nama, "PermataMobile X") ? "Permata ME" : nama)
         guard !dicari.isEmpty else { return nil }
         let calon = Set(semua + tambahan)
         if let sama = calon.first(where: { NamaTeks.kata($0) == dicari }) { return sama }
