@@ -43,7 +43,31 @@ public enum Pembaca {
         guard !bukanTransaksi(teks) else { return nil }
         // Kredit yang tidak jelas dipakai atau dibayar: pemilik yang menentukan.
         let kreditRagu = teks.memuat(polaKredit) && !teks.memuat(bayarTagihan)
-        return uraikan(tanpaEkor(teks), app: app, diterima: diterima, ragu: kreditRagu, ingat: ingat)
+        func urai(_ t: String) -> HasilBaca? {
+            uraikan(t, app: app, diterima: diterima, ragu: kreditRagu, ingat: ingat)
+        }
+        let inti = tanpaEkor(teks)
+        // Jenis, arah, dan nama diambil dari judul dan kalimat yang memuat nominal. Kalimat lain baru dipakai
+        // bila kalimat itu tidak menentukan arah, atau hanya untuk melengkapi nama.
+        let fokus = kalimatBernominal(inti)
+        guard fokus != inti, let dekat = urai(fokus), dekat.pasti else { return urai(inti) }
+        if dekat.namaTerbaca == nil, let utuh = urai(inti), utuh.namaTerbaca != nil,
+            (utuh.jenis, utuh.masuk) == (dekat.jenis, dekat.masuk)
+        {
+            return utuh
+        }
+        return dekat
+    }
+
+    private static func kalimatBernominal(_ teks: String) -> String {
+        let baris = teks.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        // Titik sesudah "Rp", sapaan, atau singkatan satu huruf bukan akhir kalimat.
+        let kalimat = baris.dropFirst().joined(separator: "\n")
+            .ganti(#"(?<![ .\n][A-Za-z])(?<!\b(?:Rp|IDR|Bpk|Ibu|Sdr|Hj|Dr|No|Jl|Rek))([.!?])[ \t]+"#, "$1\n")
+            .split(separator: "\n").map(String.init)
+        let bernominal = kalimat.filter { $0.memuat(polaNominal) }
+        guard !bernominal.isEmpty, bernominal.count < kalimat.count else { return teks }
+        return ([baris[0]] + bernominal).joined(separator: "\n")
     }
 
     /// Kalimat ajakan, promo, dan "jika gagal …" tidak boleh menentukan jenis, arah, nama, atau nominal.
