@@ -15,25 +15,29 @@ struct CatatNotifikasiIntent: AppIntent {
     @Parameter(title: "Nama app") var namaApp: String?
     /// Bundle ID pengirim. Didahulukan karena nama di Home Screen tidak bisa dipastikan.
     @Parameter(title: "ID app") var idApp: String?
+    /// Waktu notifikasi tiba. Notifikasi bisa mengantre di belakang kartu yang masih tampil.
+    @Parameter(title: "Waktu") var diterima: Date?
 
     static var parameterSummary: some ParameterSummary {
         Summary("Catat notifikasi dari \(\.$namaApp)") {
             \.$judul
             \.$isi
             \.$idApp
+            \.$diterima
         }
     }
 
     @MainActor func perform() async throws -> some IntentResult {
         let app = AplikasiDidukung.nama(idApp: idApp) ?? namaApp ?? ""
         let context = try Penyimpanan.wadah().mainContext
+        let waktu = min(diterima ?? .now, .now)
         if (judul ?? "").isEmpty, (isi ?? "").isEmpty {
-            try Pencatat.tandaiTidakTerbaca(app: app, tanggal: .now, context)
+            try Pencatat.tandaiTidakTerbaca(app: app, tanggal: waktu, context)
             return .result()
         }
         guard
             let hasil = Pembaca.baca(
-                judul: judul ?? "", isi: isi ?? "", app: app, diterima: .now,
+                judul: judul ?? "", isi: isi ?? "", app: app, diterima: waktu,
                 ingat: { Pencatat.ingatan($0, context) }),
             let perluDicek = try Pencatat.simpanKePerluDicek(hasil, app: app, context)
         else { return .result() }
