@@ -25,12 +25,13 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     let pengeluaranAsal: PengeluaranAsal?
     let mirip: Mirip?
     let ringkas: Bool
+    let tombolSistem: Bool
     let tombol: (AksiKartu, AnyView) -> Tombol
 
     public init(
         nominal: Int?, jenis: JenisTransaksi, judul: String, kategori: String?, pocket: String?, tanggal: Date,
         pocketTujuan: String? = nil, pengeluaranAsal: PengeluaranAsal? = nil, mirip: Mirip? = nil,
-        ringkas: Bool = false, @ViewBuilder tombol: @escaping (AksiKartu, AnyView) -> Tombol
+        ringkas: Bool = false, tombolSistem: Bool = false, @ViewBuilder tombol: @escaping (AksiKartu, AnyView) -> Tombol
     ) {
         self.nominal = nominal
         self.jenis = jenis
@@ -42,6 +43,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         self.pengeluaranAsal = pengeluaranAsal
         self.mirip = mirip
         self.ringkas = ringkas
+        self.tombolSistem = tombolSistem
         self.tombol = tombol
     }
 
@@ -80,12 +82,17 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                 isian(.pocket) { BarisIsian("Pocket", nilai: pocket ?? "–", pemisah: true, ringkas: ringkas) }
             }
             isian(.tanggal) { BarisIsian("Tanggal", nilai: Tanggal.lengkap(tanggal), ringkas: ringkas) }
-            HStack(spacing: Spasi.s12) {
-                tombol(mirip == nil ? .nanti : .samaLewati, AnyView(Text(mirip == nil ? "Nanti" : "Sama, lewati")))
-                    .buttonStyle(.kedua)
-                tombol(mirip == nil ? .konfirmasi : .bedaSimpan, AnyView(Text(mirip == nil ? "Konfirmasi" : "Beda, simpan")))
-                    .buttonStyle(.utama)
-                    .disabled(!lengkap)
+            if !tombolSistem {
+                HStack(spacing: Spasi.s12) {
+                    tombol(mirip == nil ? .nanti : .samaLewati, AnyView(Text(mirip == nil ? "Nanti" : "Sama, lewati")))
+                        .buttonStyle(.kedua)
+                    tombol(mirip == nil ? .konfirmasi : .bedaSimpan, AnyView(Text(mirip == nil ? "Konfirmasi" : "Beda, simpan")))
+                        .buttonStyle(.utama)
+                        .disabled(!lengkap)
+                }
+            } else if mirip != nil {
+                // "Beda, simpan" dan "Nanti" sudah dari tombol bawaan sistem.
+                tombol(.samaLewati, AnyView(Text("Sama, lewati"))).buttonStyle(.kedua)
             }
         }
         .padding(ringkas ? Spasi.s8 : 13)

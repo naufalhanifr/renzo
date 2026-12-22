@@ -16,21 +16,32 @@ public struct ChipKategori: View {
 
     public var body: some View {
         Button(action: ketuk) {
-            HStack(spacing: Spasi.s8) {
-                Image(ikon: ikon)
-                Text(nama).gaya(.label, terpilih ? Warna.teksOnPrimary : Warna.teksPrimary)
-            }
-            .foregroundStyle(terpilih ? Warna.teksOnPrimary : Warna.ikonPrimary)
-            .padding(.leading, Spasi.s12)
-            .padding(.trailing, Spasi.s16)
-            .frame(minHeight: 40)
-            .permukaan(
-                terpilih ? Warna.aksi : Warna.card, radius: Radius.pill,
-                garis: terpilih ? nil : Warna.garisSubtle, elevasi: terpilih ? .duaGelap : nil)
-            .padding(.vertical, Spasi.s2)
-            .contentShape(.rect)
+            LabelChip(nama: nama, ikon: ikon, terpilih: terpilih)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(terpilih ? .isSelected : [])
+    }
+}
+
+/// Isi chip, dipakai juga oleh tombol `intent` di snippet.
+struct LabelChip: View {
+    let nama: String
+    let ikon: String?
+    let terpilih: Bool
+
+    var body: some View {
+        HStack(spacing: Spasi.s8) {
+            if let ikon { Image(ikon: ikon) }
+            Text(nama).gaya(.label, terpilih ? Warna.teksOnPrimary : Warna.teksPrimary)
+        }
+        .foregroundStyle(terpilih ? Warna.teksOnPrimary : Warna.ikonPrimary)
+        .padding(.leading, ikon == nil ? Spasi.s16 : Spasi.s12)
+        .padding(.trailing, Spasi.s16)
+        .frame(minHeight: 40)
+        .permukaan(
+            terpilih ? Warna.aksi : Warna.card, radius: Radius.pill,
+            garis: terpilih ? nil : Warna.garisSubtle, elevasi: terpilih ? .duaGelap : nil)
+        .padding(.vertical, Spasi.s2)
+        .contentShape(.rect)
     }
 }
