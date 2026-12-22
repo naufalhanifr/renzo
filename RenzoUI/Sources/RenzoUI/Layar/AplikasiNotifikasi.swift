@@ -9,7 +9,6 @@ private struct DaftarAplikasi: View {
     /// Keterangan di kanan, dan apakah baris bisa diketuk.
     let keadaan: (String) -> (keterangan: String?, aktif: Bool)
     let ketuk: (String) -> Void
-    @Environment(\.tautanShortcut) private var tautan
     @State private var panduanLain = false
 
     var body: some View {
@@ -38,13 +37,8 @@ private struct DaftarAplikasi: View {
             Button { panduanLain = true } label: { BarisIsian("App tidak ada di daftar", nilai: "") }
                 .buttonStyle(.plain)
         }
-        .fullScreenCover(isPresented: $panduanLain) { PanduanAppLain(tautan: tautan) }
+        .fullScreenCover(isPresented: $panduanLain) { PanduanAppLain() }
     }
-}
-
-extension EnvironmentValues {
-    /// Link "Tambah Shortcut" untuk layar di dalam form, yang tidak menerimanya lewat argumen.
-    @Entry var tautanShortcut: URL?
 }
 
 /// Mencentang app membuka lembar pilih Pocket; perubahan langsung tersimpan. Dipakai pembukaan dan More.
@@ -55,8 +49,6 @@ struct AplikasiLangsung: View {
     @State private var cari = ""
     @State private var dipilih: String?
     @State private var tambahPocket = false
-    let tautan: URL?
-
     var body: some View {
         VStack(spacing: Spasi.s12) {
             Input("Cari app", contoh: "Cari app", nilai: $cari, tanpaLabel: true)
@@ -148,20 +140,18 @@ struct PilihAplikasi: View {
 /// "App tidak ada di daftar": panduan memasang shortcut kedua.
 struct PanduanAppLain: View {
     @Environment(\.dismiss) private var tutup
-    @Environment(\.openURL) private var buka
-    let tautan: URL?
+    @State private var pesan: PesanToast?
 
     var body: some View {
         HalamanIsian("Tambah app lain", kembali: { tutup() }) {
             LangkahAppLain()
         } aksi: {
             Button("Selesai") { tutup() }.buttonStyle(.kedua)
-            Button("Tambah Shortcut") { buka(tautan ?? .shortcuts) }.buttonStyle(.utama)
+            Button("Tambah Shortcut") {
+                if !PasangShortcut.buka("Catat Renzo Lain") { pesan = .shortcutGagal }
+            }
+            .buttonStyle(.utama)
         }
+        .toast($pesan)
     }
-}
-
-extension URL {
-    /// Membuka app Shortcuts, dipakai selama link shortcut Renzo belum ada.
-    static let shortcuts = URL(string: "shortcuts://")!
 }

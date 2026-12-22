@@ -93,7 +93,7 @@ private func tebal(_ teks: String) -> Text { Text(teks).font(GayaTeks.bodyMedium
 struct LangkahShortcuts: View {
     var body: some View {
         VStack(spacing: 0) {
-            LangkahTimeline(1, Text("Ketuk \(tebal("Tambah Shortcut")), lalu \(tebal("Add Shortcut")).")) {
+            LangkahTimeline(1, Text("Ketuk \(tebal("Tambah Shortcut")), pilih \(tebal("Shortcuts")), lalu ketuk \(tebal("Add Shortcut")).")) {
                 GambarTambahShortcut(nama: "Catat Renzo")
             }
             LangkahTimeline(
@@ -108,7 +108,7 @@ struct LangkahShortcuts: View {
 struct LangkahAppLain: View {
     var body: some View {
         VStack(spacing: 0) {
-            LangkahTimeline(1, Text("Ketuk \(tebal("Tambah Shortcut")), lalu \(tebal("Add Shortcut")).")) {
+            LangkahTimeline(1, Text("Ketuk \(tebal("Tambah Shortcut")), pilih \(tebal("Shortcuts")), lalu ketuk \(tebal("Add Shortcut")).")) {
                 GambarTambahShortcut(nama: "Catat Renzo Lain")
             }
             LangkahTimeline(2, Text("Buka \(tebal("Catat Renzo Lain")), ketuk \(tebal("App")), lalu pilih app-mu.")) {

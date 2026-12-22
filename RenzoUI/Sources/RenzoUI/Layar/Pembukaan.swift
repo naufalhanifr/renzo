@@ -17,7 +17,6 @@ public struct Pembukaan: View {
     enum Langkah: Int { case splash, sapaan, pocket, periode, faceID, shortcuts, aplikasi, backTap }
 
     @Environment(\.modelContext) private var context
-    @Environment(\.openURL) private var buka
     @Query private var pocket: [Pocket]
     @State private var langkah: Langkah
     @State private var isian = IsianPocket()
@@ -26,17 +25,15 @@ public struct Pembukaan: View {
 
     @State private var pesanToast: PesanToast?
 
-    let tautan: URL?
     let aktifkanFaceID: () async -> HasilFaceID
 
-    /// `tautan`: link "Tambah Shortcut". `aktifkanFaceID`: meminta autentikasi.
-    public init(tautan: URL?, aktifkanFaceID: @escaping () async -> HasilFaceID) {
-        self.init(mulai: .splash, tautan: tautan, aktifkanFaceID: aktifkanFaceID)
+    /// `aktifkanFaceID`: meminta autentikasi.
+    public init(aktifkanFaceID: @escaping () async -> HasilFaceID) {
+        self.init(mulai: .splash, aktifkanFaceID: aktifkanFaceID)
     }
 
-    init(mulai: Langkah, tautan: URL?, aktifkanFaceID: @escaping () async -> HasilFaceID) {
+    init(mulai: Langkah, aktifkanFaceID: @escaping () async -> HasilFaceID) {
         _langkah = State(initialValue: mulai)
-        self.tautan = tautan
         self.aktifkanFaceID = aktifkanFaceID
     }
 
@@ -48,7 +45,7 @@ public struct Pembukaan: View {
             "shortcuts": .shortcuts, "aplikasi": .aplikasi, "backtap": .backTap,
         ]
         guard let mulai = semua[bagian] else { return nil }
-        self.init(mulai: mulai, tautan: nil) { .batal }
+        self.init(mulai: mulai) { .batal }
     }
     #endif
 
@@ -57,7 +54,6 @@ public struct Pembukaan: View {
             .background(Warna.page)
             .animation(.default, value: langkah)
             .toast($pesanToast)
-            .environment(\.tautanShortcut, tautan)
     }
 
     @ViewBuilder private var layar: some View {
@@ -146,15 +142,17 @@ public struct Pembukaan: View {
             } aksi: {
                 Button("Lewati") { langkah = .aplikasi }.buttonStyle(.ketiga)
                 Button("Tambah Shortcut") {
-                    buka(tautan ?? .shortcuts)
-                    langkah = .aplikasi
+                    // Pindah setelah Shortcuts dipilih; menu yang ditutup begitu saja bisa dicoba lagi.
+                    if !PasangShortcut.buka("Catat Renzo", terkirim: { langkah = .aplikasi }) {
+                        pesanToast = .shortcutGagal
+                    }
                 }
                 .buttonStyle(.utama)
             }
         case .aplikasi:
             susunan(titik: 4) {
                 judul("Aplikasi notifikasi", "Centang app yang kamu pakai, lalu pilih Pocket-nya.")
-                AplikasiLangsung(tautan: tautan)
+                AplikasiLangsung()
             } aksi: {
                 Button("Lewati") { langkah = .backTap }.buttonStyle(.ketiga)
                 Button("Lanjut") { langkah = .backTap }.buttonStyle(.utama)

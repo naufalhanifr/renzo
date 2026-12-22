@@ -53,7 +53,7 @@ private struct Akar: View {
             if pengaturan.first?.pembukaanSelesai == true {
                 Kerangka()
             } else {
-                Pembukaan(tautan: Tautan.tambahShortcut) { await Autentikasi.aktifkan() }
+                Pembukaan { await Autentikasi.aktifkan() }
             }
         }
         .onAppear { if terkunci { Kunci.bersama.kunci() } }
