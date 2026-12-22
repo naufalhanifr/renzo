@@ -12,7 +12,7 @@ extension BarisTransaksi {
         }
         let pocket = t.jenis == .transfer ? nil : t.pocket?.nama
         self.init(
-            ikon: t.jenis == .penyesuaian ? "edit20" : t.kategori?.ikon ?? "katLainnya", judul: t.judul,
+            ikon: t.jenis == .penyesuaian ? "edit20" : t.jenis == .transfer ? "transfer" : t.kategori?.ikon ?? "katLainnya", judul: t.judul,
             subjudul: [golongan, pocket, Tanggal.jam(t.tanggal)].compactMap(\.self).joined(separator: " · "),
             nominal: t.jenis.teks(t.nominal), warna: t.jenis.warna, pemisah: pemisah)
     }

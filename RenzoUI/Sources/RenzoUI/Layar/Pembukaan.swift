@@ -187,7 +187,7 @@ public struct Pembukaan: View {
                         if let titik { TitikLangkah(aktif: titik) }
                         isi
                     }
-                    .environment(\.ruangSempit, ruang.size.height < 500)
+                    .environment(\.ruangSempit, ruang.size.height < 600)
                     .padding(.horizontal, Spasi.s16)
                     .padding(.vertical, Spasi.s12)
                     .frame(maxWidth: .infinity, minHeight: ruang.size.height, alignment: tengah ? .center : .top)
