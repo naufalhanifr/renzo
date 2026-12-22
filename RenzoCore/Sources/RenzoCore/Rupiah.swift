@@ -1,6 +1,6 @@
 public enum Rupiah {
     /// Batas atas satu nominal, supaya penjumlahan saldo dan total tidak luber.
-    public static let maksimum = 1_000_000_000_000
+    public static let maksimum = 999_999_999_999  // 12 digit
 
     /// `Rp 45.000`, `−Rp 45.000`.
     public static func teks(_ nominal: Int) -> String {

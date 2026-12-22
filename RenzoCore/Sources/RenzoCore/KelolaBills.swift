@@ -35,7 +35,7 @@ public enum KelolaBills {
     /// `bills` kosong berarti membuat baru.
     @discardableResult
     public static func simpan(_ isian: IsianBills, ke bills: Bills? = nil, _ context: ModelContext) throws -> Bills {
-        let nama = isian.nama.trimmingCharacters(in: .whitespacesAndNewlines)
+        let nama = NamaTeks.rapikan(isian.nama)
         guard !NamaTeks.kata(nama).isEmpty else { throw GalatBills.namaKosong }
         guard (1...Rupiah.maksimum).contains(isian.nominal) else { throw GalatBills.nominalKosong }
         guard isian.pocket != nil else { throw GalatBills.pocketKosong }

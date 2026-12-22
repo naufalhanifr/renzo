@@ -198,7 +198,7 @@ func belumAtauBukanTransaksi(isi: String) { #expect(baca(Kasus(isi: isi, nominal
         let hasil = Pembaca.baca(judul: "Transfer berhasil", isi: isi, app: "GoPay", diterima: .now)
         #expect(hasil != nil && hasil?.nominal == nil, "\(isi)")
     }
-    #expect(Pembaca.nominal("Rp1.000.000.000.000") == Rupiah.maksimum)
+    #expect(Pembaca.nominal("Rp999.999.999.999") == Rupiah.maksimum)
 }
 
 @Test func karakterTakTerlihatDibuang() {

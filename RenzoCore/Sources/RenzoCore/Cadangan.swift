@@ -10,6 +10,7 @@ public enum GalatCadangan: Error, Equatable {
 public enum Cadangan {
     static let versi = 1
     public static let ukuranMaksimum = 20_000_000
+    public static let ekstensi = "renzocadangan"
 
     struct Isi: Codable {
         var versi: Int
@@ -126,6 +127,10 @@ public enum Cadangan {
 
         let faceID = try RenzoStore.pengaturan(context).faceID
         do {
+            // Relasi ke Transaksi dilepas sekaligus dulu; menghapus satu per satu memperbarui daftar itu tiap kali.
+            for p in try semua(Pocket.self, context) { (p.transaksi, p.transferMasuk) = ([], []) }
+            for k in try semua(Kategori.self, context) { k.transaksi = [] }
+            for b in try semua(Bills.self, context) { b.pembayaran = [] }
             try semua(AplikasiNotifikasi.self, context).forEach(context.delete)
             try semua(PerluDicek.self, context).forEach(context.delete)
             try semua(Transaksi.self, context).forEach(context.delete)
@@ -146,9 +151,13 @@ public enum Cadangan {
 
     private static func sah(_ isi: Isi) -> Bool {
         func unik<E: Hashable>(_ daftar: [E]) -> Bool { Set(daftar).count == daftar.count }
-        func wajar(_ n: Int) -> Bool { (1...Rupiah.maksimum).contains(n) }
-        func saldo(_ n: Int) -> Bool { (-Rupiah.maksimum...Rupiah.maksimum).contains(n) }
-        func pendek(_ teks: String?...) -> Bool { teks.allSatisfy { ($0?.unicodeScalars.count ?? 0) <= 1_000 } }
+        // Lebih longgar daripada batas isian, supaya cadangan buatan Renzo selalu bisa dipulihkan,
+        // tetapi jumlahnya tetap tidak bisa meluap.
+        func wajar(_ n: Int) -> Bool { (1...Rupiah.maksimum * 10).contains(n) }
+        func saldo(_ n: Int) -> Bool { (-Rupiah.maksimum * 100...Rupiah.maksimum * 100).contains(n) }
+        func pendek(_ teks: String?...) -> Bool { teks.allSatisfy { ($0?.unicodeScalars.count ?? 0) <= 10_000 } }
+        // Data baru diberi urutan terbesar + 1.
+        func urut(_ n: Int) -> Bool { (0...1_000_000).contains(n) }
         let pocket = Set(isi.pocket.map(\.id))
         let kategori = Set(isi.kategori.map(\.id))
         let transaksi = Set(isi.transaksi.map(\.id))
@@ -162,8 +171,8 @@ public enum Cadangan {
             && (1...31).contains(isi.pengaturan.tanggalMulaiPeriode)
             // Tanpa "Lainnya" di kedua jenis, mencatat tidak bisa jalan.
             && JenisKategori.allCases.allSatisfy { jenis in isi.kategori.contains { $0.jenis == jenis && $0.bawaan } }
-            && isi.pocket.allSatisfy { saldo($0.saldoAwal) && pendek($0.nama) }
-            && isi.kategori.allSatisfy { pendek($0.nama, $0.ikon) }
+            && isi.pocket.allSatisfy { saldo($0.saldoAwal) && urut($0.urutan) && pendek($0.nama) }
+            && isi.kategori.allSatisfy { urut($0.urutan) && pendek($0.nama, $0.ikon) }
             && isi.aplikasi.allSatisfy { pocket.contains($0.pocket) && pendek($0.namaApp) }
             && isi.transaksi.allSatisfy {
                 ($0.jenis == .penyesuaian ? saldo($0.nominal) : wajar($0.nominal))
@@ -173,7 +182,7 @@ public enum Cadangan {
             && isi.perluDicek.allSatisfy {
                 $0.nominal.map(wajar) ?? true && ada($0.pocket, pocket) && ada($0.pocketTujuan, pocket)
                     && ada($0.kategori, kategori) && ada($0.refundDari, transaksi)
-                    && pendek($0.judul, $0.namaTerbaca, $0.namaApp)
+                    && pendek($0.judul, $0.namaTerbaca, $0.namaApp, $0.sidik)
             }
             && isi.bills.allSatisfy {
                 wajar($0.nominal) && ada($0.pocket, pocket) && ada($0.kategori, kategori) && pendek($0.nama)
@@ -219,12 +228,18 @@ public enum Cadangan {
             (baru.id, baru.notifikasiDibuang, baru.pengirim, baru.dibuat) =
                 (t.id, t.notifikasiDibuang, t.pengirim, t.dibuat)
             context.insert(baru)
-            baru.pocket = pocket[t.pocket]
-            baru.pocketTujuan = t.pocketTujuan.flatMap { pocket[$0] }
-            baru.kategori = t.kategori.flatMap { kategori[$0] }
-            baru.bills = t.bills.flatMap { bills[$0] }
             transaksi[t.id] = baru
         }
+        // Diisi dari sisi induk, sekali per induk.
+        func anak(_ induk: (Isi.T) -> UUID?) -> [UUID: [Transaksi]] {
+            isi.transaksi.reduce(into: [:]) { hasil, t in
+                if let id = induk(t) { hasil[id, default: []].append(transaksi[t.id]!) }
+            }
+        }
+        for (id, daftar) in anak(\.pocket) { pocket[id]!.transaksi = daftar }
+        for (id, daftar) in anak(\.pocketTujuan) { pocket[id]!.transferMasuk = daftar }
+        for (id, daftar) in anak(\.kategori) { kategori[id]!.transaksi = daftar }
+        for (id, daftar) in anak(\.bills) { bills[id]!.pembayaran = daftar }
         for t in isi.transaksi { transaksi[t.id]!.refundDari = t.refundDari.flatMap { transaksi[$0] } }
         for d in isi.perluDicek {
             let baru = PerluDicek(

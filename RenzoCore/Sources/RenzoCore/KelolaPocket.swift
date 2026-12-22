@@ -59,6 +59,12 @@ enum NamaTeks {
         teks.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
     }
 
+    public static let panjangMaksimum = 100
+
+    static func rapikan(_ nama: String) -> String {
+        String(nama.trimmingCharacters(in: .whitespacesAndNewlines).prefix(panjangMaksimum))
+    }
+
     static func sama(_ a: String, _ b: String) -> Bool { kata(a) == kata(b) }
 }
 
@@ -157,7 +163,7 @@ public enum KelolaPocket {
     private static func periksaIsian(
         _ nama: String, _ saldoAwal: Int, kecuali sendiri: Pocket?, _ context: ModelContext
     ) throws -> (nama: String, semua: [Pocket]) {
-        let nama = nama.trimmingCharacters(in: .whitespacesAndNewlines)
+        let nama = NamaTeks.rapikan(nama)
         guard !NamaTeks.kata(nama).isEmpty else { throw GalatPocket.namaKosong }
         // Galatnya dipakai juga untuk di atas batas: isian di app tidak bisa melewati 12 digit.
         guard (0...Rupiah.maksimum).contains(saldoAwal) else { throw GalatPocket.saldoAwalNegatif }

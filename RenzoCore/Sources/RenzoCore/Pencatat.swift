@@ -153,7 +153,7 @@ public enum Pencatat {
     private static func simpan(_ perluDicek: PerluDicek, app: String, _ pengirim: Pocket?, _ context: ModelContext) {
         context.insert(perluDicek)
         perluDicek.pengirim = pengirim?.id
-        perluDicek.namaApp = app
+        perluDicek.namaApp = String(app.prefix(NamaTeks.panjangMaksimum))
     }
 
     /// Shortcuts kadang gagal mengambil isi notifikasi. Satu kabar per app per 10 menit, hanya untuk app tercentang.

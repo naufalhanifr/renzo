@@ -53,7 +53,7 @@ public enum KelolaKategori {
     private static func periksa(
         _ nama: String, _ jenis: JenisKategori, kecuali sendiri: Kategori?, _ context: ModelContext
     ) throws -> String {
-        let nama = nama.trimmingCharacters(in: .whitespacesAndNewlines)
+        let nama = NamaTeks.rapikan(nama)
         guard !NamaTeks.kata(nama).isEmpty else { throw GalatKategori.namaKosong }
         let kembar = try context.fetch(FetchDescriptor<Kategori>())
             .contains { $0 !== sendiri && $0.jenis == jenis && NamaTeks.sama($0.nama, nama) }
