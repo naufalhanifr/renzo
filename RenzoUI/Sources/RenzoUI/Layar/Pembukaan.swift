@@ -181,6 +181,7 @@ public struct Pembukaan: View {
                         if let titik { TitikLangkah(aktif: titik) }
                         isi
                     }
+                    .environment(\.ruangSempit, ruang.size.height < 500)
                     .padding(.horizontal, Spasi.s16)
                     .padding(.vertical, Spasi.s12)
                     .frame(maxWidth: .infinity, minHeight: ruang.size.height, alignment: tengah ? .center : .top)
@@ -212,11 +213,21 @@ public struct Pembukaan: View {
 }
 
 /// Tiga objek 3D yang melayang pelan; diam saat Reduce Motion aktif.
+extension EnvironmentValues {
+    @Entry fileprivate var ruangSempit = false
+}
+
 private struct AnimasiOnboarding: View {
+    @Environment(\.ruangSempit) private var sempit
     @Environment(\.accessibilityReduceMotion) private var diam
     @State private var naik = false
 
     var body: some View {
+        // Saat keyboard tampil, ilustrasi mengalah supaya isian tidak tertutup tombol.
+        if !sempit { gambar }
+    }
+
+    private var gambar: some View {
         ZStack(alignment: .topLeading) {
             Color.clear
             objek("obKartu", lebar: 190, tinggi: 171.7, x: 84, y: 32, geser: -5, putar: 1.5)
