@@ -94,7 +94,9 @@ private struct Masuk: ViewModifier {
             .offset(y: tampil || diam ? 0 : 12)
             .onChange(of: menungguKunci, initial: true) {
                 guard !tampil, !menungguKunci else { return }
-                withAnimation(diam ? Gerak.pudar : Gerak.pindah.delay(Double(urutan) * 0.06)) { tampil = true }
+                // Jeda awal: saat app baru dibuka, layar peluncuran masih memudar menutupi gerak ini.
+                let jeda = 0.25
+                withAnimation(diam ? Gerak.pudar.delay(jeda) : Gerak.pindah.delay(jeda + Double(urutan) * 0.06)) { tampil = true }
             }
     }
 }
