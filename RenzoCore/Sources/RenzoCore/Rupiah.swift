@@ -1,4 +1,7 @@
 public enum Rupiah {
+    /// Batas atas satu nominal, supaya penjumlahan saldo dan total tidak luber.
+    public static let maksimum = 1_000_000_000_000
+
     /// `Rp 45.000`, `−Rp 45.000`.
     public static func teks(_ nominal: Int) -> String {
         (nominal < 0 ? "−" : "") + "Rp " + ribuan(nominal.magnitude)

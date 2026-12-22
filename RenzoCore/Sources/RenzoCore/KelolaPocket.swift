@@ -78,7 +78,8 @@ public enum KelolaPocket {
     ) throws -> Pocket {
         let nama = nama.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !NamaTeks.kata(nama).isEmpty else { throw GalatPocket.namaKosong }
-        guard saldoAwal >= 0 else { throw GalatPocket.saldoAwalNegatif }
+        // Galatnya dipakai juga untuk di atas batas: isian di app tidak bisa melewati 12 digit.
+        guard (0...Rupiah.maksimum).contains(saldoAwal) else { throw GalatPocket.saldoAwalNegatif }
         let semua = try context.fetch(FetchDescriptor<Pocket>())
         // Nama dipakai mengenali Top up antar Pocket, jadi tidak boleh kembar.
         guard !semua.contains(where: { NamaTeks.sama($0.nama, nama) }) else { throw GalatPocket.namaSudahDipakai }

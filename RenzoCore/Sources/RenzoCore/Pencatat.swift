@@ -89,7 +89,7 @@ public enum Pencatat {
     /// Mencatat Transaksi dan menghapus barisnya dari Perlu dicek. Transaksi memakai id yang sama.
     @discardableResult
     public static func konfirmasi(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Transaksi {
-        guard let nominal = perluDicek.nominal, nominal > 0 else { throw GalatCatat.nominalKosong }
+        guard let nominal = perluDicek.nominal, nominal > 0, nominal <= Rupiah.maksimum else { throw GalatCatat.nominalKosong }
         guard let pocket = perluDicek.pocket else { throw GalatCatat.pocketKosong }
         let jenis = perluDicek.jenis
         let tujuan = jenis == .transfer ? perluDicek.pocketTujuan : nil

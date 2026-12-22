@@ -189,3 +189,22 @@ func transaksiSelesaiTidakHilang(isi: String, nominal: Int, jenis: JenisTransaks
     "Your OTP is 482913 for payment Rp500.000.",
 ])
 func belumAtauBukanTransaksi(isi: String) { #expect(baca(Kasus(isi: isi, nominal: 0)) == nil) }
+
+@Test func nominalDiAtasBatasDikosongkan() {
+    for isi in [
+        "Rp9223372036854,99jt udah dikirim ke BANK UJI.",
+        "Transfer Rp9223372036854775807 berhasil dikirim ke Toko Uji.",
+        "Transfer Rp1.000.000.000.001 berhasil dikirim ke Toko Uji.",
+    ] {
+        let hasil = Pembaca.baca(judul: "Transfer berhasil", isi: isi, app: "GoPay", diterima: .now)
+        #expect(hasil != nil && hasil?.nominal == nil, "\(isi)")
+    }
+    #expect(Pembaca.nominal("Rp1.000.000.000.000") == Rupiah.maksimum)
+}
+
+@Test func karakterTakTerlihatDibuang() {
+    let hasil = Pembaca.baca(
+        judul: "Pembayaran berhasil", isi: "Kamu membayar Rp5.000 ke Toko\u{202E} Uji\u{200B}", app: "GoPay",
+        diterima: .now)
+    #expect(hasil?.namaTerbaca == "Toko Uji")
+}

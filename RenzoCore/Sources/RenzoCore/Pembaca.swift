@@ -20,7 +20,7 @@ public struct HasilBaca: Equatable, Sendable {
 public enum Pembaca {
     /// `nil` untuk promo, OTP, transaksi gagal, paylater, kartu kredit, dan pesan yang bukan Transaksi.
     public static func baca(judul: String, isi: String, app: String, diterima: Date) -> HasilBaca? {
-        let teks = rapikan(String((judul + "\n" + isi).prefix(1_000)))
+        let teks = rapikan(String(String.UnicodeScalarView((judul + "\n" + isi).unicodeScalars.prefix(1_000))))
         guard !bukanTransaksi(teks) else { return nil }
         // Titik di dalam nominal tidak boleh dibaca sebagai akhir kalimat.
         let tanpaNominal = teks.ganti(polaNominal, "¤")
@@ -79,11 +79,11 @@ public enum Pembaca {
             let pecahan = cocok.grup[1] ?? ""
             let pengali = ["rb": 1_000, "ribu": 1_000, "jt": 1_000_000, "juta": 1_000_000][
                 cocok.grup[2]?.lowercased() ?? ""]
-            guard let pengali else { return utuh > 0 ? utuh : nil }  // sen dibuang
+            guard let pengali else { return utuh > 0 && utuh <= Rupiah.maksimum ? utuh : nil }  // sen dibuang
             let (hasil, luber) = utuh.multipliedReportingOverflow(by: pengali)
-            guard !luber else { return nil }
+            guard !luber, hasil <= Rupiah.maksimum else { return nil }
             let tambahan = (Int(pecahan) ?? 0) * pengali / (pecahan.count == 1 ? 10 : 100)
-            return hasil + tambahan
+            return hasil + tambahan <= Rupiah.maksimum ? hasil + tambahan : nil
         }
         return nil
     }
@@ -224,7 +224,11 @@ public enum Pembaca {
     }
 
     private static func rapikan(_ teks: String) -> String {
-        teks.ganti(#"[\x{00A0}\x{202F}\x{2009}\t ]+"#, " ")
+        let rapi = teks.ganti(#"[\x{00A0}\x{202F}\x{2009}\t ]+"#, " ")
+        // Karakter kontrol dan format tidak terlihat, tetapi bisa membalik tampilan nama.
+        return String(String.UnicodeScalarView(rapi.unicodeScalars.filter {
+            $0 == "\n" || ($0.properties.generalCategory != .control && $0.properties.generalCategory != .format)
+        }))
     }
 }
 
