@@ -256,6 +256,8 @@ private struct RingkasanStats: View {
                     .accessibilityElement(children: .combine)
                 }
             }
+            // Batas yang sama dengan kisi Calendar, supaya label antarbulan tidak berdempetan.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             Tumpuk(sejajar: .top) {
                 if titik.count > 1 { angkaKecil("Periode lalu", Rupiah.teks(titik[titik.count - 2].nilai)) }
                 angkaKecil("Periode ini", Rupiah.teks(titik.last!.nilai), tren.warna)
