@@ -114,7 +114,6 @@ public struct BarisTeks: View {
                 .submitLabel(.done)
                 .focused($fokus)
                 .accessibilityLabel(label)
-            Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
         }
         .padding(Spasi.s12)
         .frame(minHeight: 44)

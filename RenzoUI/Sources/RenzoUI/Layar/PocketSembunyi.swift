@@ -15,9 +15,15 @@ struct PocketSembunyi: View {
         HalamanIsian("Pocket disembunyikan", kembali: { tutup() }) {
             ForEach(pocket) { p in
                 VStack(spacing: Spasi.s8) {
-                    BarisIsian(
-                        "\(p.nama) · \(p.jenis.label)",
-                        nilai: sembunyi ? "Rp ••••••" : Rupiah.teks(Hitung.saldo(p)), panah: false)
+                    HStack(spacing: 0) {
+                        // Nama panjang dipotong; jenisnya tetap utuh di baris yang sama.
+                        Text(p.nama).gaya(.body, Warna.teksSecondary).lineLimit(1)
+                        Text(" · \(p.jenis.label)").gaya(.body, Warna.teksSecondary).fixedSize()
+                        Spacer(minLength: Spasi.s12)
+                        Text(sembunyi ? "Rp ••••••" : Rupiah.teks(Hitung.saldo(p))).gaya(.body).fixedSize()
+                    }
+                    .padding(Spasi.s12)
+                    .accessibilityElement(children: .combine)
                     Button("Tampilkan lagi") {
                         // Dihitung sebelum menyimpan: daftarnya langsung berkurang sesudahnya.
                         let terakhir = pocket.count == 1

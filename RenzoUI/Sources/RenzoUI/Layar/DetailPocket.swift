@@ -31,7 +31,7 @@ struct DetailPocket: View {
                 Button("Transfer") { transfer = true }.buttonStyle(.kedua)
                 Button("Sesuaikan saldo") { sesuaikan = true }.buttonStyle(.kedua)
             }
-            ringkasan(periode)
+            if !milik.isEmpty { ringkasan(periode) }
             if pocket.jenis != .tunai {
                 KartuBaris {
                     Button { pilihApp = true } label: {
@@ -42,8 +42,8 @@ struct DetailPocket: View {
                     .buttonStyle(.plain)
                 }
             }
-            JudulBagian("Riwayat Pocket ini")
-            if riwayat.isEmpty {
+            if !milik.isEmpty { JudulBagian("Riwayat Pocket ini") }
+            if !milik.isEmpty, riwayat.isEmpty {
                 EmptyState(
                     ikon: "receipt", judul: "Belum ada transaksi", isi: "Transaksi Periode ini akan muncul di sini.")
             }
@@ -77,11 +77,7 @@ struct DetailPocket: View {
             bahaya: true
         ) {
             Button("Batal") { dialog = false }.buttonStyle(.kedua)
-            if hapus {
-                Button("Hapus") { buang() }.buttonStyle(.hapus)
-            } else {
-                Button("Sembunyikan") { buang() }.buttonStyle(.utama)
-            }
+            Button(hapus ? "Hapus" : "Sembunyikan") { buang() }.buttonStyle(.utama)
         }
     }
 
