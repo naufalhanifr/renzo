@@ -1,0 +1,34 @@
+#!/bin/bash
+# Build Renzo bertanda tangan lalu pasang ke iPhone yang sudah dipasangkan.
+# Pakai: scripts/pasang.sh [--build-saja]
+# Butuh Config/Local.xcconfig (contoh: Config/Local.example.xcconfig).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+grep -qE '^DEVELOPMENT_TEAM *= *[A-Z0-9]{10}' Config/Local.xcconfig 2>/dev/null ||
+  { echo "Isi Team ID di Config/Local.xcconfig dulu." >&2; exit 1; }
+
+hasil=.build/pasang
+log=$hasil/pasang.log
+mkdir -p "$hasil"
+
+udid=$(xcrun devicectl list devices --json-output - 2>/dev/null | jq -r '
+  [.result.devices[].properties
+   | select(.connection.transportType != "sameMachine" and .connection.pairingState == "paired"
+            and .hardware.productFamily == "iPhone")
+   | .hardware.udid] | if length == 1 then .[0] else empty end')
+[ -n "$udid" ] || { echo "Harus ada tepat satu iPhone yang dipasangkan dan terhubung." >&2; exit 1; }
+
+# Log memuat Team ID dan UDID, jadi hanya ringkasan tersamar yang ditampilkan.
+ringkas() { grep -E 'error:|^\*\* ' "$log" | sed -E "s/$udid/<udid>/g; s/[^ ]+@[^ ]+/<email>/g; s/\"[^\"]*\"/\"…\"/g; s/\([A-Z0-9]{10}\)/(…)/g" | sort -u || true; }
+
+xcodebuild build -project Renzo.xcodeproj -scheme Renzo -destination "id=$udid" \
+  -derivedDataPath "$hasil" -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
+  >"$log" 2>&1 || { ringkas; echo "Log: $log"; exit 1; }
+ringkas
+[ "${1:-}" = --build-saja ] && exit 0
+
+xcrun devicectl device install app --device "$udid" \
+  "$hasil/Build/Products/Debug-iphoneos/Renzo.app" >>"$log" 2>&1 ||
+  { echo "Pemasangan gagal. Log: $log" >&2; exit 1; }
+echo "Renzo terpasang."

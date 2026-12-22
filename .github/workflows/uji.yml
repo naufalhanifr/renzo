@@ -1,0 +1,26 @@
+name: Uji
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uji-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  uji:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      # Xcode 27.3 di runner belum disertai simulator iOS 27.3.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/uji.sh ci
+      - if: failure()
+        run: tail -n 200 .build/ci/uji.log
