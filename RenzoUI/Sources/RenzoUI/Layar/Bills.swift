@@ -356,13 +356,11 @@ struct FormBills: View {
     }
 
     private func simpan() {
-        // Tanggal yang tidak diganti tidak boleh menggeser jatuh tempo pertama.
-        let pertama = tempo == tempoAwal ? ubah?.jatuhTempoPertama ?? tempo : tempo
         let isian = IsianBills(
-            jenis: jenis, nama: nama, nominal: nominal ?? 0, jatuhTempoPertama: pertama, ulang: ulang,
+            jenis: jenis, nama: nama, nominal: nominal ?? 0, jatuhTempoPertama: tempo, ulang: ulang,
             pocket: pocket, kategori: kategori, pengingat: pengingat)
         do {
-            try KelolaBills.simpan(isian, ke: ubah, context)
+            try KelolaBills.simpan(isian, ke: ubah, tempoDiedit: tempoAwal, context)
             billsBerubah()
             tersimpan(PesanToast("\(jenis.nama) tersimpan"))
             tutup()
