@@ -85,3 +85,15 @@ func arahRagu(isi: String) {
 func bukanUangBerpindah(isi: String) {
     #expect(baca(isi) == nil)
 }
+
+@Test(arguments: ["terpakai", "kepakai", "dipakai", "digunakan"])
+func terpakaiBerartiKeluar(kata: String) {
+    let hasil = baca("Transaksi Rp25.000 dengan Kantin Uji berhasil \(kata)")
+    #expect(hasil?.pasti == true && hasil?.masuk == false)
+}
+
+@Test func pembayaranDiterimaTanpaPetunjukRagu() {
+    #expect(baca("Pembayaran Rp75.000 diterima")?.pasti == false)
+    #expect(baca("Pembayaran Rp75.000 ke Toko Karangan sudah diterima")?.masuk == false)
+    #expect(baca("Pembayaran kamu Rp75.000 sudah diterima")?.pasti == true)
+}

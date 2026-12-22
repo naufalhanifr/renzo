@@ -112,7 +112,8 @@ public enum Pembaca {
         "kredit", "dikreditkan", "berkurang", "bertambah", "sebesar", "senilai", "qris", "bunga", "biaya", "admin",
         "via", "melalui", "dengan", "akun", "dipotong", "terpotong", "didebit", "autodebet", "nambah",
         "ditambahkan", "mendarat", "belanja", "menggunakan", "trx", "dikredit", "credited", "debited", "paid",
-        "purchase", "incoming", "kiriman", "pemasukan", "pengeluaran", "penarikan", "sent", "received", "payment", "from", "to", "you", "your", "successful",
+        "purchase", "incoming", "kiriman", "pemasukan", "pengeluaran", "penarikan", "terpakai", "kepakai", "dipakai",
+        "digunakan", "terdebet", "kedebet", "kepotong", "sent", "received", "payment", "from", "to", "you", "your", "successful",
     ]
 
     /// `nil` bila kata yang tersisa kurang dari tiga: terlalu umum untuk diingat.
@@ -262,6 +263,9 @@ public enum Pembaca {
     private static let kataKeluar =
         #"\b(dikirim|terkirim|kirim|transfer|trf|pembayaran|bayar|dibayar|membayar|belanja|pembelian|transaksi|didebet|didebit|debit|autodebet|berkurang|terpotong|dipotong|beli|dibeli|paid|sent|payment|purchase|debited|trx|pengeluaran|menggunakan|mentransfer)\b"#
 
+    /// "Bisa langsung dipakai" bukan tanda uang sudah dipakai.
+    private static let terpakai = #"(?<!bisa )(?<!langsung )\b(terpakai|kepakai|dipakai|digunakan)\b"#
+
     /// `true` masuk, `false` keluar, `nil` tidak jelas. Salah arah jauh lebih buruk daripada bertanya, jadi
     /// pasti hanya bila tandanya kuat dan tidak ada tanda lawan.
     private static func arah(_ teks: String, isiSaldo: Bool, refund: Bool) -> Bool? {
@@ -285,7 +289,14 @@ public enum Pembaca {
             return false
         }
         // "Pembayaran diterima" tetap uang keluar.
-        let teks = teks.ganti(#"\b(pembayaran|bayar(an)?)\b[^.!?\n]{0,30}\bditerima\b"#, "pembayaran")
+        // Tanpa keterangan siapa yang membayar, bisa juga uang masuk ke penjual.
+        let diterima = #"\b(pembayaran|bayar(an)?)\b[^.!?\n]{0,30}\bditerima\b"#
+        if teks.memuat(diterima),
+            !teks.memuat(#"\b(ke|kepada|tagihan|kamu|anda)\b|\bpembayaranmu\b"#) || teks.memuat(#"\bditerima dari\b"#)
+        {
+            return nil
+        }
+        let teks = teks.ganti(diterima, "pembayaran")
         if isiSaldo {
             let masuk = teks.memuat(#"\bdari\b(?! (rekening|saldo|kantong))|\b(ditambahkan|bertambah|nambah|masuk|diterima)\b"#)
             let keluar = teks.memuat(
@@ -298,7 +309,7 @@ public enum Pembaca {
             || (teks.memuat(#"\b(transfer|uang|dana)\b[^.!?\n]{0,24}\bdari\b"#) && !adaTujuan)
         // Tanda keluar yang kuat: uang jelas meninggalkan pemilik.
         let pastiKeluar = teks.memuat(
-            #"\b(pembayaran|bayar|dibayar|membayar|belanja|pembelian|membeli|qris|didebet|didebit|debit|autodebet|berkurang|terpotong|dipotong|beli|dibeli|paid|payment|purchase|debited|pengeluaran|penarikan|biaya (admin|administrasi))\b|\bditransfer (ke|kepada)\b(?! (rekening |saldo )?(kamu|anda))|\bdari (kantong|rekening|saldo)\b"#)
+            #"\b(pembayaran|bayar|dibayar|membayar|belanja|pembelian|membeli|qris|didebet|didebit|debit|autodebet|berkurang|terpotong|dipotong|beli|dibeli|paid|payment|purchase|debited|pengeluaran|penarikan|terdebet|kedebet|kepotong|biaya (admin|administrasi))\b|"# + terpakai + #"|\bditransfer (ke|kepada)\b(?! (rekening |saldo )?(kamu|anda))|\bdari (kantong|rekening|saldo)\b"#)
         let keluar = pastiKeluar || teks.memuat(
             #"\b(dikirim|terkirim|sent|trx|menggunakan|keluar)\b|\b(kirim|transfer|trf|mentransfer)\b[^\n]{0,80}\b(ke|to)\b|¤[^.!?\n]{0,16}\b(ke|to)\b"#)
         // "Transfer ke rekening Anda" tidak membantah tanda masuk yang tegas.
