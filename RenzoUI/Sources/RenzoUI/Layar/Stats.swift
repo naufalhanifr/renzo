@@ -201,6 +201,13 @@ private struct RingkasanStats: View {
         .permukaan(Warna.card, elevasi: .satu)
     }
 
+    /// Dari nilai terkecil sampai terbesar, supaya garisnya memenuhi tinggi grafik.
+    private func batasGrafik(_ nilai: [Int]) -> ClosedRange<Int> {
+        let (bawah, atas) = (nilai.min() ?? 0, nilai.max() ?? 0)
+        // Satu titik atau semua sama: digambar di tengah.
+        return bawah < atas ? bawah...atas : (bawah - 1)...(atas + 1)
+    }
+
     private var kartuTren: some View {
         // Enam Periode sampai yang dipilih, tidak lebih awal dari Transaksi pertama.
         var daftar = [periode]
@@ -220,7 +227,7 @@ private struct RingkasanStats: View {
                     .foregroundStyle(t.periode == periode ? tren.warna : Warna.teksPrimary)
             }
             .chartXScale(domain: -0.5...(Double(titik.count) - 0.5))
-            .chartYScale(domain: .automatic(includesZero: false))
+            .chartYScale(domain: batasGrafik(titik.map(\.nilai)), range: .plotDimension(padding: 4))
             .chartXAxis(.hidden)
             .chartYAxis(.hidden)
             .frame(height: 72)
@@ -245,20 +252,10 @@ private struct RingkasanStats: View {
     }
 
     private var bagianKategori: [(nama: String, nilai: Int, kategori: Kategori?)] {
-        switch kategori {
-        case .pengeluaran, .pemasukan:
-            let per = Hitung.perKategori(transaksi, jenis: kategori == .pemasukan ? .pemasukan : .pengeluaran, di: periode)
-            let nama = Dictionary(per.map { ($0.kategori.nama, $0.kategori) }) { a, _ in a }
-            return porsiTeratas(per.map { ($0.kategori.nama, $0.total) }, banyak: 5)
-                .map { ($0.nama, $0.nilai, nama[$0.nama]) }
-        case .transfer:
-            // Transfer tidak punya Kategori, jadi dikelompokkan per Pocket tujuan.
-            var per: [String: Int] = [:]
-            for t in transaksi where t.jenis == .transfer && periode.memuat(t.tanggal) {
-                per[t.pocketTujuan?.nama ?? "Lainnya", default: 0] += t.nominal
-            }
-            return porsiTeratas(per.map { ($0.key, $0.value) }, banyak: 5).map { ($0.nama, $0.nilai, nil) }
-        }
+        let per = Hitung.perKategori(transaksi, jenis: kategori == .pemasukan ? .pemasukan : .pengeluaran, di: periode)
+        let nama = Dictionary(per.map { ($0.kategori.nama, $0.kategori) }) { a, _ in a }
+        return porsiTeratas(per.map { ($0.kategori.nama, $0.total) }, banyak: 5)
+            .map { ($0.nama, $0.nilai, nama[$0.nama]) }
     }
 
     private var kartuKategori: some View {
@@ -268,7 +265,8 @@ private struct RingkasanStats: View {
         let perPocket = kategori.perPocket(transaksi, di: periode)
         let jumlahPocket = perPocket.reduce(0) { $0 + $1.nilai }
         return kartu("Kategori") {
-            SegmentedControl(Arus.allCases, terpilih: $kategori)
+            // Transfer tidak punya Kategori.
+            SegmentedControl([Arus.pengeluaran, .pemasukan], terpilih: $kategori)
             if bagian.isEmpty {
                 Text("Belum ada transaksi").gaya(.body, Warna.teksSecondary).frame(maxWidth: .infinity, minHeight: 62)
             } else {

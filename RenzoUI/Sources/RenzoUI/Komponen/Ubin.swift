@@ -6,6 +6,7 @@ struct Ubin: View {
 
     let ikon: String
     let ukuran: Ukuran
+    var warna = Warna.ikonPrimary
 
     var body: some View {
         let sisi: CGFloat = switch ukuran {
@@ -15,7 +16,7 @@ struct Ubin: View {
         }
         let radius = ukuran == .baris ? Radius.isi : Radius.kartu
         Image(ikon: ikon)
-            .foregroundStyle(Warna.ikonPrimary)
+            .foregroundStyle(warna)
             .frame(width: sisi, height: sisi)
             .background {
                 ZStack(alignment: .topLeading) {

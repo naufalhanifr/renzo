@@ -68,8 +68,7 @@ struct BudgetStats: View {
                     Button { diubah = b.kategori } label: {
                         VStack(spacing: Spasi.s8) {
                             HStack(spacing: Spasi.s12) {
-                                Ubin(ikon: b.kategori.ikon, ukuran: .baris)
-                                    .foregroundStyle(lewat ? Warna.bahaya : Warna.ikonPrimary)
+                                Ubin(ikon: b.kategori.ikon, ukuran: .baris, warna: lewat ? Warna.bahaya : Warna.ikonPrimary)
                                 VStack(alignment: .leading, spacing: Spasi.s2) {
                                     Text(b.kategori.nama).gaya(.body)
                                     Text(
@@ -157,10 +156,10 @@ private struct AturBudget: View {
                     }
                 }
             }
+        } aksi: {
             if berbatas.count < pengeluaran.count {
                 Button("Tambah Kategori") { pilih = true }.buttonStyle(.kedua)
             }
-        } aksi: {
             Button("Simpan", action: simpan).buttonStyle(.utama)
         }
         .sheet(isPresented: $pilih, onDismiss: { (diubah, dipilih) = (dipilih, nil) }) {
