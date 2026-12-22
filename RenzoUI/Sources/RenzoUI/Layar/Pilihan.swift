@@ -8,17 +8,25 @@ struct LembarPocket: View {
     var judul = "Pilih Pocket"
     var kecuali: Pocket?
     let pilih: (Pocket) -> Void
+    @State private var tambah = false
 
     var body: some View {
+        let daftar = pocket.filter { $0 !== kecuali }
         VStack(alignment: .leading, spacing: Spasi.s12) {
             Text(judul).gaya(.subtitle).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
-                ForEach(pocket.filter { $0 !== kecuali }) { p in
+                ForEach(daftar) { p in
                     Button { pilih(p) } label: { BarisIsian(p.nama, nilai: Rupiah.teks(Hitung.saldo(p))) }
+                        .buttonStyle(.plain)
+                }
+                // Tanpa pilihan lain (misalnya Transfer dengan satu Pocket), lembarnya tidak boleh buntu.
+                if daftar.isEmpty {
+                    Button { tambah = true } label: { BarisIsian("Tambah Pocket", nilai: "") }
                         .buttonStyle(.plain)
                 }
             }
         }
+        .fullScreenCover(isPresented: $tambah) { TambahPocket() }
     }
 }
 
