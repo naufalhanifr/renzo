@@ -9,6 +9,7 @@ public enum ContohData {
 
     public static func isi(_ context: ModelContext) throws {
         try RenzoStore.isiAwal(context)
+        try RenzoStore.pengaturan(context).pembukaanSelesai = true
         let kategori = try context.fetch(FetchDescriptor<Kategori>())
         func k(_ nama: String, _ jenis: JenisKategori = .pengeluaran) -> Kategori {
             kategori.first { $0.nama == nama && $0.jenis == jenis }!
