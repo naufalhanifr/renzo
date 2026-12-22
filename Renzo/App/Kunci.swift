@@ -33,6 +33,8 @@ import SwiftUI
     private var penutup: UIWindow?
 
     func kunci() {
+        // Papan ketik milik jendela di bawahnya tetap menerima ketikan di atas layar kunci.
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         guard jendela == nil,
               let baru = jendelaBaru(.alert + 1, LayarKunci { [weak self] in self?.buka() })
         else { return }
