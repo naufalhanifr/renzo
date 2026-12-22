@@ -20,7 +20,7 @@ private struct DaftarNotifikasi: View {
     @Query(sort: \Pemberitahuan.tanggal, order: .reverse) private var semua: [Pemberitahuan]
     @Query private var perluDicek: [PerluDicek]
     @Query private var bills: [Bills]
-    @State private var detail: Bills?
+    @State private var detail: TempoBills?
     @State private var kartu: PerluDicek?
     @State private var pesan: PesanToast?
 
@@ -66,7 +66,9 @@ private struct DaftarNotifikasi: View {
     private func buka(_ p: Pemberitahuan) {
         tandai([p])
         kartu = perluDicek.first { $0.id == p.sasaran }
-        detail = bills.first { $0.id == p.sasaran }
+        detail = Kabar.jatuhTempo(p).flatMap { tempo in
+            bills.first { $0.id == p.sasaran }.map { TempoBills(bills: $0, tempo: tempo) }
+        }
     }
 
     private func baris(_ p: Pemberitahuan, pemisah: Bool) -> some View {

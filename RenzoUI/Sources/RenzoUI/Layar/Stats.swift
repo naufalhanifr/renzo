@@ -46,7 +46,7 @@ public struct Stats: View {
     @State private var pilihPeriode = false
     @State private var cari = false
     // Dibuka dan diberi kabar dari sini, supaya toast-nya tidak ikut tergulir bersama isi.
-    @State private var detailBills: Bills?
+    @State private var detailBills: TempoBills?
     @State private var detailPocket: Pocket?
     @State private var pesan: PesanToast?
 
@@ -172,7 +172,7 @@ private struct RingkasanStats: View {
     }
 
     @ViewBuilder private var aman: some View {
-        let belum = Hitung.billsBelumLunas(bills, di: periode)
+        let belum = Hitung.billsBelumLunas(bills, di: periode, hariIni: hariIni)
         let angka = Hitung.amanDibelanjakan(
             total: Hitung.total(transaksi, di: periode).total, billsBelumLunas: belum, periode: periode,
             hariIni: hariIni)

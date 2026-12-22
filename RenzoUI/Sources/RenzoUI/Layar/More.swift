@@ -213,7 +213,8 @@ private struct PengaturanPengingat: View {
                     isi: "Tambahkan tagihan rutin supaya diingatkan sehari sebelum jatuh tempo.")
             } else {
                 KartuMenu {
-                    ForEach(daftar, id: \.bills.id) { d in
+                    ForEach(daftar, id: \.item.id) { b in
+                        let d = b.item
                         Toggle(isOn: Binding(get: { d.bills.pengingat }, set: { atur(d.bills, $0) })) {
                             HStack(spacing: Spasi.s12) {
                                 Ubin(ikon: d.bills.jenis == .bills ? "calendar" : "subs", ukuran: .baris)
@@ -227,7 +228,7 @@ private struct PengaturanPengingat: View {
                         .tint(Warna.aksi)
                         .padding(.vertical, Spasi.s12)
                         .overlay(alignment: .bottom) {
-                            if d.bills !== daftar.last?.bills { Warna.pemisah.frame(height: 1) }
+                            if b.item.id != daftar.last?.item.id { Warna.pemisah.frame(height: 1) }
                         }
                     }
                 }
