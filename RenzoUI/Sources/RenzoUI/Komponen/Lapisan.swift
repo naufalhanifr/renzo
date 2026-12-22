@@ -43,14 +43,14 @@ extension View {
         _ tampil: Bool, letak: Alignment = .center, @ViewBuilder isi: () -> Isi
     ) -> some View {
         accessibilityHidden(tampil).overlay {
-            if tampil {
-                ZStack(alignment: letak) {
-                    Warna.tirai.ignoresSafeArea().accessibilityHidden(true)
-                    isi().padding(.horizontal, Spasi.s16)
+            ZStack(alignment: letak) {
+                if tampil {
+                    Warna.tirai.ignoresSafeArea().accessibilityHidden(true).transition(.opacity)
+                    isi().padding(.horizontal, Spasi.s16).transition(.muncul(dari: 0.97))
                 }
-                .accessibilityAddTraits(.isModal)
-                .transition(.opacity)
             }
+            .accessibilityAddTraits(tampil ? .isModal : [])
+            .animation(Gerak.pudar, value: tampil)
         }
     }
 

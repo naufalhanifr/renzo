@@ -76,6 +76,8 @@ private struct KartuAlur: ViewModifier {
                 label
             }
         }
+        // Isian yang diganti lewat lembar berganti halus; hanya di app, kartu iOS tidak ikut.
+        .animation(Gerak.pudar, value: "\(p.nominal ?? 0)|\(p.jenis)|\(p.judul)|\(p.kategori?.nama ?? "")|\(p.pocket?.nama ?? "")|\(p.pocketTujuan?.nama ?? "")|\(p.tanggal)")
     }
 
     private func gantiJenis(_ p: PerluDicek, _ jenis: JenisTransaksi) {
