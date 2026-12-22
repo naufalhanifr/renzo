@@ -74,24 +74,6 @@ struct PilihIntent: AppIntent {
     }
 }
 
-/// Nominal, Judul, Tanggal, dan Pengeluaran asal diubah di dalam app.
-struct BukaHasilBacaIntent: AppIntent {
-    static let title: LocalizedStringResource = "Buka di Renzo"
-    static let isDiscoverable = false
-    static let supportedModes: IntentModes = .foreground
-
-    @Parameter(title: "Hasil baca") var id: String
-
-    init() {}
-    init(id: String) { self.id = id }
-
-    @MainActor func perform() async throws -> some IntentResult {
-        Tujuan.bersama.hasilBaca = UUID(uuidString: id)
-        CatatNotifikasiIntent.menunggu[id]?.cancel()
-        return .result()
-    }
-}
-
 /// "Sama, lewati" di Mirip transaksi.
 struct LewatiIntent: AppIntent {
     static let title: LocalizedStringResource = "Lewati transaksi"

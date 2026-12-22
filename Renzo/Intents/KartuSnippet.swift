@@ -35,11 +35,10 @@ struct KartuSnippet: SnippetIntent {
                 case .kategori: Button(intent: BukaPilihanIntent(id: id, isian: .kategori)) { label }
                 case .pocket: Button(intent: BukaPilihanIntent(id: id, isian: .pocket)) { label }
                 case .pocketTujuan: Button(intent: BukaPilihanIntent(id: id, isian: .pocketTujuan)) { label }
-                case .nominal, .judul, .tanggal, .pengeluaranAsal:
-                    Button(intent: BukaHasilBacaIntent(id: id)) { label }
                 case .samaLewati: Button(intent: LewatiIntent(id: id)) { label }
-                // Disediakan sistem di bawah kartu.
-                case .nanti, .konfirmasi, .bedaSimpan: label
+                // Tombol disediakan sistem di bawah kartu. Nominal, Judul, Tanggal, dan Pengeluaran asal tidak bisa
+                // diisi di snippet, dan kartu sistem tidak bisa ditutup dari kode: ubahnya lewat Nanti, Perlu dicek.
+                case .nanti, .konfirmasi, .bedaSimpan, .nominal, .judul, .tanggal, .pengeluaranAsal: label
                 }
             })
     }
