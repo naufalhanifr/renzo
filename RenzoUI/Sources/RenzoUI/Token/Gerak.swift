@@ -74,6 +74,7 @@ extension EnvironmentValues {
 
 extension Gerak {
     @MainActor static var homeSudahMasuk = false
+    @MainActor static var grafikSudahTumbuh: Set<String> = []
 }
 
 private struct Masuk: ViewModifier {
@@ -102,5 +103,35 @@ extension View {
     /// Masuk bertahap: kelompok `urutan` (0...3) pudar naik, berjeda 60 ms. Reduce Motion: pudar bersamaan.
     @MainActor func masuk(_ urutan: Int, sudah: Bool = false) -> some View {
         modifier(Masuk(urutan: urutan, sudah: sudah))
+    }
+}
+
+/// Grafik tumbuh sekali per proses: `isi` menerima `false` (nilai dasar) lalu `true` (nilai sebenarnya).
+/// Reduce Motion: langsung nilai sebenarnya, hanya pudar.
+struct Tumbuh<Isi: View>: View {
+    private let kunci: String
+    private let pudarSaja: Bool
+    private let isi: (Bool) -> Isi
+    @State private var tumbuh: Bool
+    @State private var tampil: Bool
+    @Environment(\.accessibilityReduceMotion) private var diam
+
+    /// `pudarSaja`: grafik yang tidak punya nilai dasar (donat) hanya pudar masuk.
+    init(_ kunci: String, pudarSaja: Bool = false, @ViewBuilder isi: @escaping (Bool) -> Isi) {
+        self.kunci = kunci
+        self.pudarSaja = pudarSaja
+        self.isi = isi
+        let lama = Gerak.grafikSudahTumbuh.contains(kunci)
+        _tumbuh = State(initialValue: lama || UIAccessibility.isReduceMotionEnabled)
+        _tampil = State(initialValue: lama)
+    }
+
+    var body: some View {
+        isi(tumbuh)
+            .opacity(tampil || !(diam || pudarSaja) ? 1 : 0)
+            .onAppear {
+                Gerak.grafikSudahTumbuh.insert(kunci)
+                withAnimation(diam ? Gerak.pudar : Gerak.pindah) { (tumbuh, tampil) = (true, true) }
+            }
     }
 }

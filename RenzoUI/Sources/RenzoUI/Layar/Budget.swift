@@ -5,6 +5,7 @@ import SwiftUI
 /// Tab "Budget" di Stats.
 struct BudgetStats: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.accessibilityReduceMotion) private var diam
     @Query private var budget: [Budget]
     @Query private var transaksi: [Transaksi]
     @State private var atur = false
@@ -115,10 +116,14 @@ struct BudgetStats: View {
     }
 
     private func garisPakai(_ terpakai: Int, _ batas: Int) -> some View {
-        GeometryReader { ruang in
-            (terpakai > batas ? Warna.bahaya : Warna.aksi)
-                .frame(width: ruang.size.width * min(1, max(0, CGFloat(terpakai) / CGFloat(max(1, batas)))))
-                .clipShape(.capsule)
+        let rasio = min(1, max(0, CGFloat(terpakai) / CGFloat(max(1, batas))))
+        return Tumbuh("budget") { tumbuh in
+            GeometryReader { ruang in
+                (terpakai > batas ? Warna.bahaya : Warna.aksi)
+                    .frame(width: ruang.size.width * (tumbuh ? rasio : 0))
+                    .clipShape(.capsule)
+                    .animation(diam ? nil : Gerak.pindah, value: rasio)
+            }
         }
         .frame(height: 8)
         .background(Warna.subtle, in: .capsule)

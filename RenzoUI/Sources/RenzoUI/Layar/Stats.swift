@@ -161,6 +161,7 @@ private struct RingkasanStats: View {
     @State private var tren = Arus.pengeluaran
     @State private var kategori = Arus.pengeluaran
     @State private var cari: Kategori?
+    @Environment(\.accessibilityReduceMotion) private var diam
 
     let periode: Periode
     let tanggalMulai: Int
@@ -235,16 +236,21 @@ private struct RingkasanStats: View {
         return kartu("Tren") {
             SegmentedControl(Arus.allCases, terpilih: $tren)
             angkaKecil("Rata-rata per Periode", Rupiah.teks(rata))
-            Chart(Array(titik.enumerated()), id: \.offset) { i, t in
-                LineMark(x: .value("Periode", i), y: .value("Nilai", t.nilai))
-                    .foregroundStyle(Warna.teksPrimary)
-                PointMark(x: .value("Periode", i), y: .value("Nilai", t.nilai))
-                    .foregroundStyle(t.periode == periode ? tren.warna : Warna.teksPrimary)
+            let dasar = batasGrafik(titik.map(\.nilai))
+            Tumbuh("tren") { tumbuh in
+                Chart(Array(titik.enumerated()), id: \.offset) { i, t in
+                    let nilai = tumbuh ? t.nilai : dasar.lowerBound
+                    LineMark(x: .value("Periode", i), y: .value("Nilai", nilai))
+                        .foregroundStyle(Warna.teksPrimary)
+                    PointMark(x: .value("Periode", i), y: .value("Nilai", nilai))
+                        .foregroundStyle(t.periode == periode ? tren.warna : Warna.teksPrimary)
+                }
+                .chartXScale(domain: -0.5...(Double(titik.count) - 0.5))
+                .chartYScale(domain: dasar, range: .plotDimension(padding: 4))
+                .chartXAxis(.hidden)
+                .chartYAxis(.hidden)
+                .animation(diam ? nil : Gerak.pindah, value: titik.map(\.nilai))
             }
-            .chartXScale(domain: -0.5...(Double(titik.count) - 0.5))
-            .chartYScale(domain: batasGrafik(titik.map(\.nilai)), range: .plotDimension(padding: 4))
-            .chartXAxis(.hidden)
-            .chartYAxis(.hidden)
             .frame(height: 72)
             .accessibilityHidden(true)
             HStack(alignment: .top, spacing: 0) {
@@ -288,9 +294,12 @@ private struct RingkasanStats: View {
                 Text("Belum ada transaksi").gaya(.body, Warna.teksSecondary).frame(maxWidth: .infinity, minHeight: 62)
             } else {
                 HStack(spacing: Spasi.s16) {
-                    Chart(Array(bagian.enumerated()), id: \.offset) { i, b in
-                        SectorMark(angle: .value(b.nama, b.nilai), innerRadius: .ratio(0.62), angularInset: 1)
-                            .foregroundStyle(warnaBagian[min(i, 5)])
+                    Tumbuh("donat", pudarSaja: true) { _ in
+                        Chart(Array(bagian.enumerated()), id: \.offset) { i, b in
+                            SectorMark(angle: .value(b.nama, b.nilai), innerRadius: .ratio(0.62), angularInset: 1)
+                                .foregroundStyle(warnaBagian[min(i, 5)])
+                        }
+                        .animation(diam ? nil : Gerak.pindah, value: bagian.map(\.nilai))
                     }
                     .frame(width: 120, height: 120)
                     .accessibilityHidden(true)
