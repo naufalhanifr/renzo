@@ -1,0 +1,3 @@
+// Salin jadi Config/Local.xcconfig, lalu isi Team ID akun Apple di Mac ini.
+// Local.xcconfig tidak masuk git. Simulator tidak membutuhkannya.
+DEVELOPMENT_TEAM =

@@ -1,0 +1,12 @@
+import Foundation
+import Testing
+
+@Test func konfigurasiAppSesuaiPRD() {
+    let info = Bundle.main.infoDictionary ?? [:]
+    #expect(Bundle.main.bundleIdentifier == "com.evorastudio.renzo")
+    #expect(info["MinimumOSVersion"] as? String == "27.0")
+    #expect(info["UIDeviceFamily"] as? [Int] == [1])
+    #expect(info["UIUserInterfaceStyle"] as? String == "Light")
+    let orientasi = info["UISupportedInterfaceOrientations~iphone"] ?? info["UISupportedInterfaceOrientations"]
+    #expect(orientasi as? [String] == ["UIInterfaceOrientationPortrait"])
+}
