@@ -8,6 +8,11 @@ public enum ContohData {
     public static var hariIni: Date { tgl(12, 19, 14, 0) }
 
     public static func isi(_ context: ModelContext) throws {
+        func kabar(_ jenis: JenisPemberitahuan, _ judul: String, _ isi: String, _ sasaran: UUID, _ tanggal: Date) {
+            let baris = Pemberitahuan(jenis: jenis, judul: judul, isi: isi, tanggal: tanggal)
+            baris.sasaran = sasaran
+            context.insert(baris)
+        }
         try RenzoStore.isiAwal(context)
         try RenzoStore.pengaturan(context).pembukaanSelesai = true
         let kategori = try context.fetch(FetchDescriptor<Kategori>())
@@ -162,22 +167,14 @@ public enum ContohData {
             ("Bengkel Maju", 150_000, .notifikasi, tgl(12, 18, 17, 40)),
             ("Warung Pojok", 27_000, .notifikasi, tgl(12, 17, 12, 2)),
         ] {
-            context.insert(
-                PerluDicek(
-                    sumber: sumber, nominal: nominal, jenis: .pengeluaran, judul: "Bayar " + nama, tanggal: tanggal,
-                    pocket: gopay, kategori: k("Lainnya"), namaTerbaca: nama))
-            context.insert(
-                Pemberitahuan(
-                    jenis: .perluDicek, judul: "Transaksi perlu dicek",
-                    isi: "Bayar \(nama) · \(Rupiah.teks(nominal))", tanggal: tanggal))
+            let dicek = PerluDicek(
+                sumber: sumber, nominal: nominal, jenis: .pengeluaran, judul: "Bayar " + nama, tanggal: tanggal,
+                pocket: gopay, kategori: k("Lainnya"), namaTerbaca: nama)
+            context.insert(dicek)
+            kabar(.perluDicek, "Transaksi perlu dicek", "Bayar \(nama) · \(Rupiah.teks(nominal))", dicek.id, tanggal)
         }
-        context.insert(
-            Pemberitahuan(
-                jenis: .billsTerlewat, judul: "Bills terlewat", isi: "Iuran RT · Rp 55.000", tanggal: tgl(12, 16, 9, 0)))
-        context.insert(
-            Pemberitahuan(
-                jenis: .billsBesok, judul: "Bills jatuh tempo besok", isi: "Iuran RT · Rp 55.000",
-                tanggal: tgl(12, 14, 9, 0)))
+        kabar(.billsTerlewat, "Bills terlewat", "Iuran RT · Rp 55.000", iuran.id, tgl(12, 16, 9, 0))
+        kabar(.billsBesok, "Bills jatuh tempo besok", "Iuran RT · Rp 55.000", iuran.id, tgl(12, 14, 9, 0))
 
         for (nama, nominal) in [
             ("Makan", 2_000_000), ("Belanja", 2_000_000), ("Transport", 1_500_000), ("Hiburan", 1_000_000),
