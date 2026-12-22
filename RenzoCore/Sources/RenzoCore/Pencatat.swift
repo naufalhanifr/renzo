@@ -97,6 +97,7 @@ public enum Pencatat {
         simpan(perluDicek, app: app, pocket, context)
         perluDicek.gantikan = gantikan
         perluDicek.belumPasti = !hasil.pasti && jenis == .pengeluaran
+        perluDicek.sidik = hasil.sidik
         try context.simpanAtauBatal()
         return perluDicek
     }
@@ -131,6 +132,12 @@ public enum Pencatat {
             .compactMap(\.pocket)
         let calon = lewatApp.isEmpty ? aktif.filter { $0.jenis != .tunai && disebut($0.nama) } : lewatApp
         return Set(calon.map(\.id)).count == 1 ? calon.first : nil
+    }
+
+    /// Untuk parameter `ingat` di `Pembaca.baca`.
+    public static func ingatan(_ sidik: String, _ context: ModelContext) -> JenisTransaksi? {
+        let cocok = FetchDescriptor<IngatanJenis>(predicate: #Predicate { $0.sidik == sidik })
+        return (try? context.fetch(cocok))?.first?.jenis
     }
 
     /// `nil` bila judulnya bergantung pada Kategori (Pengeluaran tanpa nama).
@@ -168,6 +175,7 @@ public enum Pencatat {
         // Judul yang sudah diubah pemilik tidak ditimpa.
         let nama = perluDicek.namaTerbaca
         let otomatis = ["", nama, judulPilihan(perluDicek.jenis, nama)].contains(perluDicek.judul)
+        if perluDicek.belumPasti || jenis != perluDicek.jenis { perluDicek.jenisDipilih = true }
         perluDicek.belumPasti = false
         defer {
             if otomatis {
@@ -263,6 +271,10 @@ public enum Pencatat {
             let app = perluDicek.namaApp, !app.isEmpty, try self.pocket(app: app, context) == nil
         {
             context.insert(AplikasiNotifikasi(namaApp: app, pocket: pocket))
+        }
+        if perluDicek.jenisDipilih, let sidik = perluDicek.sidik {
+            // Pilihan terbaru menimpa yang lama (sidik unik).
+            context.insert(IngatanJenis(sidik: sidik, jenis: jenis))
         }
         try KelolaBills.hubungkan(transaksi, context)
         if jenis == .transfer, let diganti = perluDicek.gantikan {

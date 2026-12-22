@@ -6,7 +6,7 @@ public enum SkemaV1: VersionedSchema {
     public static var models: [any PersistentModel.Type] {
         [
             Pocket.self, AplikasiNotifikasi.self, Kategori.self, Transaksi.self, PerluDicek.self,
-            Bills.self, Budget.self, Pemberitahuan.self, Pengaturan.self,
+            Bills.self, Budget.self, Pemberitahuan.self, Pengaturan.self, IngatanJenis.self,
         ]
     }
 }

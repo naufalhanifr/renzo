@@ -54,3 +54,34 @@ func asalTopUp(isi: String, app: String) {
     #expect(jual?.masuk == true)
     #expect(jual?.pasti == true)
 }
+
+@Test(arguments: [
+    "Kamu telah mengirim Rp100.000 ke DODI KARANGAN",
+    "Kamu mengirimkan Rp100.000 ke Dodi Karangan.",
+    "Kamu telah membeli pulsa Rp50.000",
+    "Dana sebesar Rp75.000 telah ditransfer ke Dodi Karangan.",
+    "Pajak bunga Rp250 telah didebet",
+])
+func keluarTegas(isi: String) {
+    #expect(baca(isi)?.pasti == true)
+    #expect(baca(isi)?.masuk == false)
+}
+
+@Test(arguments: [
+    "Pembatalan transaksi Rp50.000 berhasil",
+    "Uang kembali Rp50.000 untuk Toko Karangan",
+    "Top up Rp100.000 berhasil",
+    "Transfer Rp100.000 ke rekening kamu",
+])
+func arahRagu(isi: String) {
+    #expect(baca(isi)?.pasti == false)
+}
+
+@Test(arguments: [
+    "Transfer Rp0 ke Dodi Karangan berhasil",
+    "Tabungan berjangka mulai Rp500.000, bunga 6% per tahun",
+    "Setujui pembayaran Rp250.000 di aplikasi dalam 3 menit",
+])
+func bukanUangBerpindah(isi: String) {
+    #expect(baca(isi) == nil)
+}

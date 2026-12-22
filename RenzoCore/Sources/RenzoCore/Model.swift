@@ -150,6 +150,9 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     public var gantikan: UUID?
     /// Arah uangnya tidak jelas: belum bisa dikonfirmasi sebelum pemilik memilih jenis.
     public var belumPasti: Bool = false
+    /// `HasilBaca.sidik`, dan apakah pemilik memilih atau membetulkan jenisnya.
+    public var sidik: String? = nil
+    public var jenisDipilih: Bool = false
 
     public init(
         sumber: Sumber, nominal: Int?, jenis: JenisTransaksi, judul: String, tanggal: Date,
@@ -226,6 +229,17 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
         self.isi = isi
         self.tanggal = tanggal
         dibaca = false
+    }
+}
+
+/// Jenis yang dipilih pemilik untuk satu bentuk kalimat notifikasi. Hanya sidiknya yang disimpan.
+@Model public final class IngatanJenis {
+    @Attribute(.unique) public var sidik: String
+    public var jenis: JenisTransaksi
+
+    public init(sidik: String, jenis: JenisTransaksi) {
+        self.sidik = sidik
+        self.jenis = jenis
     }
 }
 

@@ -22,7 +22,9 @@ public enum Cadangan {
         var budget: [G]
         var pemberitahuan: [N]
         var pengaturan: S
+        var ingatan: [I]
 
+        struct I: Codable { var sidik: String, jenis: JenisTransaksi }
         struct P: Codable {
             var id: UUID, nama: String, jenis: JenisPocket, saldoAwal: Int, disembunyikan: Bool, urutan: Int, dibuat: Date
         }
@@ -36,7 +38,7 @@ public enum Cadangan {
         struct D: Codable {
             var id: UUID, sumber: Sumber, nominal: Int?, jenis: JenisTransaksi, namaTerbaca: String?, judul: String
             var tanggal: Date, pocket: UUID?, pocketTujuan: UUID?, kategori: UUID?, refundDari: UUID?, dibuat: Date
-            var pengirim: UUID?, namaApp: String?, gantikan: UUID?, belumPasti: Bool
+            var pengirim: UUID?, namaApp: String?, gantikan: UUID?, belumPasti: Bool, sidik: String?, jenisDipilih: Bool
         }
         struct B: Codable {
             var id: UUID, jenis: JenisBills, nama: String, nominal: Int, jatuhTempoPertama: Date, ulang: Ulang
@@ -87,7 +89,8 @@ public enum Cadangan {
                     id: $0.id, sumber: $0.sumber, nominal: $0.nominal, jenis: $0.jenis, namaTerbaca: $0.namaTerbaca,
                     judul: $0.judul, tanggal: $0.tanggal, pocket: $0.pocket?.id, pocketTujuan: $0.pocketTujuan?.id,
                     kategori: $0.kategori?.id, refundDari: $0.refundDari?.id, dibuat: $0.dibuat,
-                    pengirim: $0.pengirim, namaApp: $0.namaApp, gantikan: $0.gantikan, belumPasti: $0.belumPasti)
+                    pengirim: $0.pengirim, namaApp: $0.namaApp, gantikan: $0.gantikan, belumPasti: $0.belumPasti,
+                    sidik: $0.sidik, jenisDipilih: $0.jenisDipilih)
             },
             bills: try semua(Bills.self, context).map {
                 .init(
@@ -104,7 +107,8 @@ public enum Cadangan {
             },
             pengaturan: .init(
                 tanggalMulaiPeriode: s.tanggalMulaiPeriode, saldoDisembunyikan: s.saldoDisembunyikan,
-                pocketTerakhir: s.pocketTerakhir, pembukaanSelesai: s.pembukaanSelesai))
+                pocketTerakhir: s.pocketTerakhir, pembukaanSelesai: s.pembukaanSelesai),
+            ingatan: try semua(IngatanJenis.self, context).map { .init(sidik: $0.sidik, jenis: $0.jenis) })
         return try JSONEncoder().encode(isi)
     }
 
@@ -130,6 +134,7 @@ public enum Cadangan {
             try semua(Kategori.self, context).forEach(context.delete)
             try semua(Pemberitahuan.self, context).forEach(context.delete)
             try semua(Pengaturan.self, context).forEach(context.delete)
+            try semua(IngatanJenis.self, context).forEach(context.delete)
             try pasang(isi, faceID: faceID, context)
             try context.save()
         } catch {
@@ -151,6 +156,7 @@ public enum Cadangan {
 
         return unik(isi.pocket.map(\.id)) && unik(isi.kategori.map(\.id)) && unik(isi.transaksi.map(\.id))
             && unik(isi.perluDicek.map(\.id)) && unik(isi.bills.map(\.id)) && unik(isi.pemberitahuan.map(\.id))
+            && unik(isi.ingatan.map(\.sidik)) && isi.ingatan.allSatisfy { pendek($0.sidik) }
             && unik(isi.aplikasi.map(\.namaApp)) && unik(isi.budget.map(\.kategori))
             && (1...31).contains(isi.pengaturan.tanggalMulaiPeriode)
             // Tanpa "Lainnya" di kedua jenis, mencatat tidak bisa jalan.
@@ -225,6 +231,7 @@ public enum Cadangan {
                 namaTerbaca: d.namaTerbaca)
             (baru.id, baru.dibuat, baru.pengirim, baru.namaApp, baru.gantikan, baru.belumPasti) =
                 (d.id, d.dibuat, d.pengirim, d.namaApp, d.gantikan, d.belumPasti)
+            (baru.sidik, baru.jenisDipilih) = (d.sidik, d.jenisDipilih)
             context.insert(baru)
             baru.pocket = d.pocket.flatMap { pocket[$0] }
             baru.pocketTujuan = d.pocketTujuan.flatMap { pocket[$0] }
@@ -240,6 +247,7 @@ public enum Cadangan {
             (baru.id, baru.dibaca) = (n.id, n.dibaca)
             context.insert(baru)
         }
+        for i in isi.ingatan { context.insert(IngatanJenis(sidik: i.sidik, jenis: i.jenis)) }
         let s = try RenzoStore.pengaturan(context)
         (s.tanggalMulaiPeriode, s.faceID, s.saldoDisembunyikan, s.pocketTerakhir, s.pembukaanSelesai) =
             (isi.pengaturan.tanggalMulaiPeriode, faceID, isi.pengaturan.saldoDisembunyikan,

@@ -32,7 +32,9 @@ struct CatatNotifikasiIntent: AppIntent {
             return .result()
         }
         guard
-            let hasil = Pembaca.baca(judul: judul ?? "", isi: isi ?? "", app: app, diterima: .now),
+            let hasil = Pembaca.baca(
+                judul: judul ?? "", isi: isi ?? "", app: app, diterima: .now,
+                ingat: { Pencatat.ingatan($0, context) }),
             let perluDicek = try Pencatat.simpanKePerluDicek(hasil, app: app, context)
         else { return .result() }
         try await tampilkanKartu(perluDicek, context)

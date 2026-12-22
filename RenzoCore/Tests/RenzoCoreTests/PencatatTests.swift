@@ -393,3 +393,24 @@ extension PencatatTests {
         #expect(try Pencatat.simpanDariGambar(hasil, baris: baris, sumber: .struk, context)?.pocket === gopay)
     }
 }
+
+extension PencatatTests {
+    @Test func pilihanJenisDiingatPerBentukKalimatDanApp() throws {
+        func baca(_ isi: String, _ app: String) throws -> HasilBaca {
+            try #require(
+                Pembaca.baca(judul: "", isi: isi, app: app, diterima: .now, ingat: { Pencatat.ingatan($0, context) }))
+        }
+        let pertama = try baca("Transfer Rp100.000 ke rekening kamu dari Budi Contoh berhasil", "GoPay")
+        #expect(!pertama.pasti)
+        let p = try #require(try Pencatat.simpanKePerluDicek(pertama, app: "GoPay", context))
+        try Pencatat.ubahJenis(p, menjadi: .pemasukan, context)
+        try Pencatat.konfirmasi(p, context)
+
+        let lagi = try baca("Transfer Rp7.500 ke rekening kamu dari Andi Karangan berhasil", "GoPay")
+        #expect(lagi.pasti && lagi.jenis == .pemasukan && lagi.masuk)
+        #expect(!(try baca("Transfer Rp7.500 ke rekening kamu dari Andi Karangan berhasil", "Gojek")).pasti)
+
+        let simpan = try #require(try semua(IngatanJenis.self).first)
+        #expect(simpan.sidik.count == 64 && simpan.sidik.allSatisfy(\.isHexDigit))
+    }
+}
