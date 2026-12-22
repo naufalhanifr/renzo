@@ -100,7 +100,9 @@ extension View {
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .task(id: isi) {
                         AccessibilityNotification.Announcement(isi.teks).post()
-                        try? await Task.sleep(for: .seconds(2.5))
+                        // 2,5 detik, dicicil: waktu selagi utas utama sibuk (mis. sesudah impor besar) tidak
+                        // ikut terhitung, supaya Toast tidak habis sebelum sempat tergambar.
+                        for _ in 0..<25 { try? await Task.sleep(for: .milliseconds(100)) }
                         if !Task.isCancelled { pesan.wrappedValue = nil }
                     }
             }
