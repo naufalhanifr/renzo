@@ -15,7 +15,8 @@ struct IsianPocket {
     var keteranganAplikasi: String { aplikasi.isEmpty ? "Pilih app" : "\(aplikasi.count) terhubung" }
 
     var pesanGalat: String? {
-        switch galat {
+        // Pilihan app tetap diingat; dijelaskan sebelum disimpan bahwa Tunai tidak memakainya.
+        switch jenis == .tunai && !aplikasi.isEmpty ? .tunaiTanpaAplikasi : galat {
         case nil: nil
         case .namaKosong: "Isi nama dulu."
         case .namaSudahDipakai: "Nama ini sudah dipakai."

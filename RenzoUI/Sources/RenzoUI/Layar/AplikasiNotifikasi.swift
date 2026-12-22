@@ -9,6 +9,8 @@ private struct DaftarAplikasi: View {
     /// Keterangan di kanan, dan apakah baris bisa diketuk.
     let keadaan: (String) -> (keterangan: String?, aktif: Bool)
     let ketuk: (String) -> Void
+    @Environment(\.tautanShortcut) private var tautan
+    @State private var panduanLain = false
 
     var body: some View {
         let kelompok = AplikasiDidukung.Kelompok.allCases.compactMap { k in
@@ -32,7 +34,17 @@ private struct DaftarAplikasi: View {
             .padding(.vertical, Spasi.s4)
             .permukaan(Warna.card, elevasi: .satu)
         }
+        KartuBaris {
+            Button { panduanLain = true } label: { BarisIsian("App tidak ada di daftar", nilai: "") }
+                .buttonStyle(.plain)
+        }
+        .fullScreenCover(isPresented: $panduanLain) { PanduanAppLain(tautan: tautan) }
     }
+}
+
+extension EnvironmentValues {
+    /// Link "Tambah Shortcut" untuk layar di dalam form, yang tidak menerimanya lewat argumen.
+    @Entry var tautanShortcut: URL?
 }
 
 /// Mencentang app membuka lembar pilih Pocket; perubahan langsung tersimpan. Dipakai pembukaan dan More.
@@ -43,7 +55,6 @@ struct AplikasiLangsung: View {
     @State private var cari = ""
     @State private var dipilih: String?
     @State private var tambahPocket = false
-    @State private var panduanLain = false
     let tautan: URL?
 
     var body: some View {
@@ -60,13 +71,8 @@ struct AplikasiLangsung: View {
                     dipilih = app
                 }
             }
-            KartuBaris {
-                Button { panduanLain = true } label: { BarisIsian("App tidak ada di daftar", nilai: "") }
-                    .buttonStyle(.plain)
-            }
         }
         .bottomSheet(tampil: Binding(get: { dipilih != nil }, set: { if !$0 { dipilih = nil } })) { lembar }
-        .fullScreenCover(isPresented: $panduanLain) { PanduanAppLain(tautan: tautan) }
     }
 
     private var lembar: some View {

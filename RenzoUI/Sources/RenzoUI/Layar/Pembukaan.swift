@@ -57,6 +57,7 @@ public struct Pembukaan: View {
             .background(Warna.page)
             .animation(.default, value: langkah)
             .toast($pesanToast)
+            .environment(\.tautanShortcut, tautan)
     }
 
     @ViewBuilder private var layar: some View {
@@ -75,7 +76,7 @@ public struct Pembukaan: View {
             susunan(tengah: true) {
                 AnimasiOnboarding()
                 judul("Hai, selamat datang di Renzo",
-                      "Renzo mencatat uang keluar dan masuk dari notifikasi, screenshot, dan foto struk. Datamu tetap di HP ini.")
+                      "Renzo mencatat uang keluar dan masuk dari notifikasi, screenshot, dan foto struk. Datamu disimpan di HP ini.")
             } aksi: {
                 Button("Mulai") { langkah = pocket.isEmpty ? .pocket : .periode }.buttonStyle(.utama)
             }
@@ -109,11 +110,13 @@ public struct Pembukaan: View {
                 }
             } aksi: {
                 Button("Lanjut") {
-                    simpan { $0.tanggalMulaiPeriode = tanggalMulai }
                     langkah = .faceID
                 }
                 .buttonStyle(.utama)
             }
+            // Disimpan tiap diganti, supaya pilihan tidak hilang bila app ditutup di tengah pembukaan.
+            .onAppear { tanggalMulai = (try? RenzoStore.pengaturan(context))?.tanggalMulaiPeriode ?? 1 }
+            .onChange(of: tanggalMulai) { simpan { $0.tanggalMulaiPeriode = tanggalMulai } }
         case .faceID:
             susunan(titik: 3) {
                 AnimasiOnboarding()
@@ -187,6 +190,8 @@ public struct Pembukaan: View {
                     .frame(maxWidth: .infinity, minHeight: ruang.size.height, alignment: tengah ? .center : .top)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                // Isi yang digulir tidak boleh menimpa status bar.
+                .clipped()
                 .scrollDismissesKeyboard(.interactively)
             }
             HStack(spacing: Spasi.s12) { aksi }

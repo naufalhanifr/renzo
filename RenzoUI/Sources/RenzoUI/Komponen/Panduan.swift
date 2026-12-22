@@ -134,7 +134,7 @@ struct LangkahBackTap: View {
             LangkahTimeline(3, Text("Pilih \(tebal("Double Tap")) atau \(tebal("Triple Tap")).")) {
                 GambarIOS(nama: "panduanBackTap3")
             }
-            LangkahTimeline(4, Text("Ketuk \(tebal("Shortcuts")), lalu pilih \(tebal("Catat Renzo"))."), terakhir: true) {
+            LangkahTimeline(4, Text("Ketuk \(tebal("Shortcuts")), lalu pilih \(tebal("Baca Layar Renzo"))."), terakhir: true) {
                 GambarIOS(nama: "panduanBackTap4")
             }
         }
