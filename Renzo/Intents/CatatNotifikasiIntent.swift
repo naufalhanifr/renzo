@@ -30,7 +30,7 @@ struct CatatNotifikasiIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult {
         let app = AplikasiDidukung.nama(idApp: idApp) ?? namaApp ?? ""
         let context = try Penyimpanan.wadah().mainContext
-        let waktu = min(diterima ?? .now, .now)
+        let waktu = diterima.flatMap { (Pencatat.tanggalAwal...Date.now).contains($0) ? $0 : nil } ?? .now
         if (judul ?? "").isEmpty, (isi ?? "").isEmpty {
             try Pencatat.tandaiTidakTerbaca(app: app, tanggal: waktu, context)
             return .result()

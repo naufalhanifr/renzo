@@ -104,8 +104,11 @@ public enum Pencatat {
         return perluDicek
     }
 
-    /// Tanggal Transaksi tidak boleh di masa depan. Dipakai juga oleh isian manual dan edit.
-    public static func tanggalSah(_ tanggal: Date) -> Date { min(tanggal, .now) }
+    /// 1 Januari 2000. Daftar Periode berjalan bulan demi bulan, jadi tanggal yang terlalu jauh membuatnya macet.
+    public static let tanggalAwal = Calendar.renzo.date(from: DateComponents(year: 2000, month: 1, day: 1))!
+
+    /// Tanggal Transaksi: sejak `tanggalAwal` sampai sekarang. Dipakai juga oleh isian manual dan edit.
+    public static func tanggalSah(_ tanggal: Date) -> Date { max(min(tanggal, .now), tanggalAwal) }
 
     /// Hasil baca screenshot atau struk. Screenshot: Pocket dari nama bank atau e-wallet di teks, kosong bila
     /// tidak ketemu atau lebih dari satu. Struk: Pocket terakhir dipakai. `nil` bila sudah tercatat.

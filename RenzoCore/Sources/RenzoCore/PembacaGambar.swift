@@ -28,7 +28,7 @@ public enum PembacaGambar {
 }
 
 extension Pembaca {
-    /// `nil` bila tidak ada angka, atau bukti transaksinya gagal atau tertunda.
+    /// `nil` bila tidak ada satu pun isian yang terbaca, atau bukti transaksinya gagal atau tertunda.
     public static func baca(baris: [String], diterima: Date, kalender: Calendar = .renzo) -> HasilBaca? {
         let baris = baris.prefix(200).map { rapikan(String($0.prefix(200))) }.filter { !$0.isEmpty }
         let semua = baris.joined(separator: "\n")
@@ -52,7 +52,6 @@ extension Pembaca {
             let berRupiah = Set(baris.filter { $0.memuat(#"\b(rp|idr)\b|\brp\.?\s?\d"#) }.compactMap(angkaBaris))
             nominal = berRupiah.count == 1 ? berRupiah.first : nil
         }
-        guard nominal != nil || baris.contains(where: { angkaBaris($0) != nil }) else { return nil }
 
         let masuk = semua.memuat(#"\b(dana masuk|uang masuk|diterima dari|transfer masuk|received from)\b"#)
         let isiSaldo = semua.memuat(#"\btop ?up\b|\bisi saldo\b"#)
@@ -78,6 +77,11 @@ extension Pembaca {
             nama = baris.first { $0.memuat(#"\p{L}{3}"#) && !$0.memuat(#"\b(struk|receipt|bukti)\b"#) }
         }
         if tunai { nama = "Tunai" }
+        let terbacaTanggal = tanggal(semua, kalender)
+        // "Tidak terbaca" hanya bila tidak ada satu pun isian; nominal saja yang kosong diisi pemilik.
+        guard nominal != nil || nama != nil || terbacaTanggal != nil
+                || baris.contains(where: { angkaBaris($0) != nil })
+        else { return nil }
         if let n = nama, n == n.uppercased() { nama = n.capitalized }
 
         let judul = nama.map { n in
@@ -89,7 +93,7 @@ extension Pembaca {
         }
         return HasilBaca(
             nominal: nominal, jenis: jenis, masuk: masuk, namaTerbaca: nama, judul: judul,
-            tanggal: tanggal(semua, kalender) ?? diterima,
+            tanggal: terbacaTanggal ?? diterima,
             tebakanKategori: tebakKategori(nama, semua, jenis), biaya: jenis == .pengeluaran ? biaya : nil)
     }
 

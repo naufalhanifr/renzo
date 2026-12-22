@@ -60,6 +60,54 @@ import Testing
         #expect(try context.fetch(FetchDescriptor<Pocket>()).first?.nama == panjang)
     }
 
+    @Test(arguments: [-1e18, 1e18])
+    func tanggalYangDiubahDitolak(detik: Double) throws {
+        context.insert(Pocket(nama: "Uji", jenis: .bank))
+        try context.save()
+        let p = try #require(try context.fetch(FetchDescriptor<Pocket>()).first)
+        p.dibuat = Date(timeIntervalSinceReferenceDate: detik)
+        let file = try Cadangan.ekspor(context)
+        #expect(throws: GalatCadangan.rusak) { try Cadangan.impor(file, context) }
+    }
+
+    private func ditolak() throws {
+        try context.save()
+        let file = try Cadangan.ekspor(context)
+        #expect(throws: GalatCadangan.rusak) { try Cadangan.impor(file, context) }
+    }
+
+    @Test func transaksiSebelum2000Ditolak() throws {
+        #expect(Pencatat.tanggalSah(.distantPast) == Pencatat.tanggalAwal)
+        let p = Pocket(nama: "Uji", jenis: .bank)
+        context.insert(p)
+        context.insert(
+            Transaksi(jenis: .pengeluaran, nominal: 1, judul: "Uji", tanggal: Pencatat.tanggalAwal - 1, pocket: p))
+        try ditolak()
+    }
+
+    @Test func terlaluBanyakPocketDitolak() throws {
+        for i in 0..<1_000 {
+            context.insert(Pocket(nama: "P\(i)", jenis: .bank, saldoAwal: Rupiah.maksimum * 100))
+        }
+        try context.save()
+        try Cadangan.impor(try Cadangan.ekspor(context), context)
+        let semua = try context.fetch(FetchDescriptor<Pocket>())
+        #expect(Hitung.saldoTotal(semua) == Rupiah.maksimum * 100 * 1_000)
+        context.insert(Pocket(nama: "Lebih", jenis: .bank))
+        try ditolak()
+    }
+
+    @Test func jumlahYangBisaMeluapDitolak() throws {
+        let p = Pocket(nama: "Uji", jenis: .bank)
+        context.insert(p)
+        let banyak = (0..<40_001).map { _ in
+            Transaksi(jenis: .penyesuaian, nominal: Rupiah.maksimum * 100, judul: "Uji", tanggal: .now, pocket: nil)
+        }
+        banyak.forEach(context.insert)
+        p.transaksi = banyak
+        try ditolak()
+    }
+
     @Test func urutanYangDiubahDitolak() throws {
         context.insert(Pocket(nama: "Uji", jenis: .bank, urutan: Int.max))
         try context.save()
@@ -125,4 +173,10 @@ func yangBerkejadianTidakDibuang(isi: String) {
         judul: "Pembayaran berhasil", isi: "Pembayaran berhasil. Nominal Rp65.000. Tujuan: KLINIK KARANGAN.",
         app: "GoPay", diterima: .now)
     #expect(hasil?.namaTerbaca == "Klinik Karangan")
+}
+
+@Test func gambarTanpaNominalTetapTerisi() {
+    let hasil = Pembaca.baca(baris: ["Merchant: Toko Karangan", "19 Des 2026 10:15", "GoPay"], diterima: .now)
+    #expect(hasil != nil && hasil?.nominal == nil && hasil?.namaTerbaca == "Toko Karangan")
+    #expect(Pembaca.baca(baris: ["Halo", "Selamat pagi"], diterima: .now) == nil)
 }

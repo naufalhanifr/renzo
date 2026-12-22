@@ -125,7 +125,17 @@ public enum Cadangan {
         struct Versi: Decodable { var versi: Int }
         guard let v = try? JSONDecoder().decode(Versi.self, from: data) else { throw GalatCadangan.rusak }
         guard v.versi == versi else { throw GalatCadangan.versiTidakDikenal }
-        guard let isi = try? JSONDecoder().decode(Isi.self, from: data), sah(isi) else { throw GalatCadangan.rusak }
+        // Tanggal yang sangat jauh membuat layar yang berjalan bulan demi bulan macet.
+        let pembaca = JSONDecoder()
+        pembaca.dateDecodingStrategy = .custom { isian in
+            let nilai = try isian.singleValueContainer()
+            let tanggal = Date(timeIntervalSinceReferenceDate: try nilai.decode(Double.self))
+            guard (Date.distantPast...Date.distantFuture).contains(tanggal) else {
+                throw DecodingError.dataCorruptedError(in: nilai, debugDescription: "tanggal di luar batas")
+            }
+            return tanggal
+        }
+        guard let isi = try? pembaca.decode(Isi.self, from: data), sah(isi) else { throw GalatCadangan.rusak }
 
         let faceID = try RenzoStore.pengaturan(context).faceID
         do {
@@ -166,7 +176,13 @@ public enum Cadangan {
         let bills = Set(isi.bills.map(\.id))
         func ada(_ id: UUID?, _ di: Set<UUID>) -> Bool { id.map(di.contains) ?? true }
 
-        return unik(isi.pocket.map(\.id)) && unik(isi.kategori.map(\.id)) && unik(isi.transaksi.map(\.id))
+        // Saldo dan total dijumlahkan sebagai Int; file yang jumlahnya bisa meluap ditolak.
+        let jumlah =
+            isi.pocket.reduce(0) { $0 + abs(Double($1.saldoAwal)) }
+            + isi.transaksi.reduce(0) { $0 + abs(Double($1.nominal)) }
+
+        return jumlah <= 4e18 && isi.pocket.count <= 1_000 && isi.kategori.count <= 1_000
+            && isi.transaksi.allSatisfy { $0.tanggal >= Pencatat.tanggalAwal } && unik(isi.pocket.map(\.id)) && unik(isi.kategori.map(\.id)) && unik(isi.transaksi.map(\.id))
             && unik(isi.perluDicek.map(\.id)) && unik(isi.bills.map(\.id)) && unik(isi.pemberitahuan.map(\.id))
             && unik(isi.ingatan.map(\.sidik)) && isi.ingatan.allSatisfy { pendek($0.sidik) }
             && unik(isi.aplikasi.map(\.namaApp)) && unik(isi.budget.map(\.kategori))
