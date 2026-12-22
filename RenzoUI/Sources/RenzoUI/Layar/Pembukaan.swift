@@ -24,6 +24,7 @@ public struct Pembukaan: View {
     @State private var tanggalMulai = 1
 
     @State private var pesanToast: PesanToast?
+    @State private var shortcutTerkirim = false
 
     let aktifkanFaceID: () async -> HasilFaceID
 
@@ -140,14 +141,14 @@ public struct Pembukaan: View {
                       "Shortcuts meneruskan notifikasi bank dan e-wallet ke Renzo. Bisa dibuka lagi dari More.")
                 LangkahShortcuts()
             } aksi: {
-                Button("Lewati") { langkah = .aplikasi }.buttonStyle(.ketiga)
-                Button("Tambah Shortcut") {
-                    // Pindah setelah Shortcuts dipilih; menu yang ditutup begitu saja bisa dicoba lagi.
-                    if !PasangShortcut.buka("Catat Renzo", terkirim: { langkah = .aplikasi }) {
-                        pesanToast = .shortcutGagal
-                    }
+                // Tetap di sini sesudah Shortcuts dipilih, supaya langkah "Enabled" masih terbaca saat kembali.
+                if shortcutTerkirim {
+                    Button("Tambah Shortcut", action: tambahShortcut).buttonStyle(.kedua)
+                    Button("Lanjut") { langkah = .aplikasi }.buttonStyle(.utama)
+                } else {
+                    Button("Lewati") { langkah = .aplikasi }.buttonStyle(.ketiga)
+                    Button("Tambah Shortcut", action: tambahShortcut).buttonStyle(.utama)
                 }
-                .buttonStyle(.utama)
             }
         case .aplikasi:
             susunan(titik: 4) {
@@ -167,6 +168,10 @@ public struct Pembukaan: View {
                 Button("Selesai") { selesai() }.buttonStyle(.utama)
             }
         }
+    }
+
+    private func tambahShortcut() {
+        if !PasangShortcut.buka("Catat Renzo", terkirim: { shortcutTerkirim = true }) { pesanToast = .shortcutGagal }
     }
 
     /// Titik langkah, isi yang bisa digulir, dan tombol yang menempel di bawah.
