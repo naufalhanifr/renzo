@@ -16,9 +16,10 @@ public enum Pencatat {
     /// App di luar daftar disimpan dengan Pocket kosong.
     @discardableResult
     public static func simpanKePerluDicek(
-        _ hasil: HasilBaca, app: String, sumber: Sumber = .notifikasi, _ context: ModelContext
+        _ hasil: HasilBaca, app: String, sumber: Sumber = .notifikasi, pocketCadangan: Pocket? = nil,
+        _ context: ModelContext
     ) throws -> PerluDicek? {
-        let pocket = try pocket(app: app, context)
+        let pocket = try pocket(app: app, context) ?? pocketCadangan
         // Screenshot dan struk diminta pemilik sendiri, jadi selalu disimpan walau app-nya tidak dikenali.
         if pocket == nil, sumber == .notifikasi, app.isEmpty || AplikasiDidukung.cocokkan(app) != nil { return nil }
 
@@ -98,6 +99,38 @@ public enum Pencatat {
         perluDicek.belumPasti = !hasil.pasti && jenis == .pengeluaran
         try context.simpanAtauBatal()
         return perluDicek
+    }
+
+    /// Hasil baca screenshot atau struk. Screenshot: Pocket dari nama bank atau e-wallet di teks, kosong bila
+    /// tidak ketemu atau lebih dari satu. Struk: Pocket terakhir dipakai. `nil` bila sudah tercatat.
+    @discardableResult
+    public static func simpanDariGambar(
+        _ hasil: HasilBaca, baris: [String], sumber: Sumber, _ context: ModelContext
+    ) throws -> PerluDicek? {
+        var pocket: Pocket?
+        if sumber == .struk {
+            let terakhir = try RenzoStore.pengaturan(context).pocketTerakhir
+            pocket = try pocketAktif(context).first { $0.id == terakhir }
+        } else {
+            pocket = try pocketDiTeks(baris, context)
+        }
+        return try simpanKePerluDicek(hasil, app: "", sumber: sumber, pocketCadangan: pocket, context)
+    }
+
+    /// Baris tujuan tidak ikut dicari, karena menyebut bank penerima.
+    private static func pocketDiTeks(_ baris: [String], _ context: ModelContext) throws -> Pocket? {
+        let teks = baris.filter { !$0.memuat(#"^\W*(bank )?(tujuan|penerima|ke|nama penerima|merchant)\b"#) }
+            .map { " " + NamaTeks.kata($0).joined(separator: " ") + " " }
+        func disebut(_ nama: String) -> Bool {
+            let kata = NamaTeks.kata(nama).joined(separator: " ")
+            return !kata.isEmpty && teks.contains { $0.contains(" " + kata + " ") }
+        }
+        let aktif = try pocketAktif(context)
+        // Nama app yang dicentang lebih pasti daripada nama Pocket.
+        let lewatApp = try context.fetch(FetchDescriptor<AplikasiNotifikasi>()).filter { disebut($0.namaApp) }
+            .compactMap(\.pocket)
+        let calon = lewatApp.isEmpty ? aktif.filter { $0.jenis != .tunai && disebut($0.nama) } : lewatApp
+        return Set(calon.map(\.id)).count == 1 ? calon.first : nil
     }
 
     /// `nil` bila judulnya bergantung pada Kategori (Pengeluaran tanpa nama).

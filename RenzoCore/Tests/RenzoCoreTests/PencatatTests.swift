@@ -375,3 +375,21 @@ extension PencatatTests {
         #expect(try Pencatat.konfirmasi(p, context).jenis == .pemasukan)
     }
 }
+
+extension PencatatTests {
+    @Test func screenshotMemilihPocketDariTeks() throws {
+        let baris = ["Livin' by Mandiri", "Transfer Berhasil", "Penerima Budi Contoh", "Bank Tujuan BCA", "Nominal Rp50.000"]
+        let hasil = try #require(Pembaca.baca(baris: baris, diterima: .now))
+        let p = try #require(try Pencatat.simpanDariGambar(hasil, baris: baris, sumber: .screenshot, context))
+        #expect(p.pocket?.nama == "Mandiri")
+        #expect(p.sumber == .screenshot)
+    }
+
+    @Test func strukMemakaiPocketTerakhir() throws {
+        let gopay = try #require(try semua(Pocket.self).first { $0.nama == "GoPay" })
+        try RenzoStore.pengaturan(context).pocketTerakhir = gopay.id
+        let baris = ["TOKO KARANGAN", "Kasir 1", "TOTAL 25.000", "TUNAI 30.000"]
+        let hasil = try #require(Pembaca.baca(baris: baris, diterima: .now))
+        #expect(try Pencatat.simpanDariGambar(hasil, baris: baris, sumber: .struk, context)?.pocket === gopay)
+    }
+}
