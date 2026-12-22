@@ -28,9 +28,7 @@ public enum RenzoStore {
 
     /// Mengisi Kategori bawaan dan Pengaturan saat pertama dibuka. Aman dipanggil berulang.
     public static func isiAwal(_ context: ModelContext) throws {
-        if try context.fetchCount(FetchDescriptor<Pengaturan>()) == 0 {
-            context.insert(Pengaturan())
-        }
+        _ = try pengaturan(context)
         if try context.fetchCount(FetchDescriptor<Kategori>()) == 0 {
             let pengeluaran = [
                 ("Makan", "katMakan"), ("Belanja", "katBelanja"), ("Transport", "katTransport"),
@@ -48,5 +46,13 @@ public enum RenzoStore {
             }
         }
         try context.save()
+    }
+
+    /// Baris Pengaturan yang tunggal. Ubah isinya langsung, lalu `context.save()`.
+    public static func pengaturan(_ context: ModelContext) throws -> Pengaturan {
+        if let ada = try context.fetch(FetchDescriptor<Pengaturan>()).first { return ada }
+        let baru = Pengaturan()
+        context.insert(baru)
+        return baru
     }
 }

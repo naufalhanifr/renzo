@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 import SwiftData
 
@@ -198,3 +199,4 @@ public enum ContohData {
         Calendar.renzo.date(from: DateComponents(year: tahun, month: bulan, day: hari, hour: jam, minute: menit))!
     }
 }
+#endif
