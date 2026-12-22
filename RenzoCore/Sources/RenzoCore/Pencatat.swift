@@ -163,6 +163,7 @@ public enum Pencatat {
         {
             context.insert(AplikasiNotifikasi(namaApp: app, pocket: pocket))
         }
+        try KelolaBills.hubungkan(transaksi, context)
         context.delete(perluDicek)
         if jenis == .transfer { try buangPasanganDiPerluDicek(transaksi, kecuali: perluDicek, context) }
         try context.simpanAtauBatal()
