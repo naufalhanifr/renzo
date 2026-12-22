@@ -33,7 +33,7 @@ struct HalamanIsian<Isi: View, Kanan: View, Aksi: View>: View {
             }
             .scrollDismissesKeyboard(.interactively)
             if Aksi.self != EmptyView.self {
-                HStack(spacing: Spasi.s12) { aksi }
+                BarisTombol { aksi }
                     .padding(.horizontal, Spasi.s16)
                     .padding(.vertical, Spasi.s12)
             }

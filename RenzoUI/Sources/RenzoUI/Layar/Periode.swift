@@ -129,6 +129,8 @@ struct KisiKalender: View {
                 tombol(tanggal, perHari[tanggal], terpilih: tanggal == terpilih)
             }
         }
+        // Tujuh kolom tidak muat di ukuran huruf terbesar; nominal terpotong lebih buruk daripada huruf dibatasi.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private func tombol(_ tanggal: Date, _ hari: RiwayatHari?, terpilih: Bool) -> some View {
@@ -144,6 +146,8 @@ struct KisiKalender: View {
             }
             .lineLimit(1)
             .minimumScaleFactor(0.5)
+            // Jarak antarsel, supaya nominal tidak menempel saat teks besar.
+            .padding(.horizontal, Spasi.s2)
             .padding(.vertical, Spasi.s4)
             .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity, alignment: .top)
             .background {

@@ -197,7 +197,7 @@ public struct Pembukaan: View {
                 .clipped()
                 .scrollDismissesKeyboard(.interactively)
             }
-            HStack(spacing: Spasi.s12) { aksi }
+            BarisTombol { aksi }
                 .padding(.horizontal, Spasi.s16)
                 .padding(.bottom, Spasi.s12)
         }

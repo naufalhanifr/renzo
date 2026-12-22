@@ -28,7 +28,7 @@ struct DetailPocket: View {
             KartuRingkasan(
                 label: "\(pocket.nama) · \(pocket.jenis.label)",
                 nilai: sembunyi ? "Rp ••••••" : Rupiah.teks(Hitung.saldo(pocket)), keterangan: "Saldo saat ini")
-            HStack(spacing: Spasi.s12) {
+            BarisTombol {
                 Button("Transfer") { transfer = true }.buttonStyle(.kedua)
                 Button("Sesuaikan saldo") { sesuaikan = true }.buttonStyle(.kedua)
             }

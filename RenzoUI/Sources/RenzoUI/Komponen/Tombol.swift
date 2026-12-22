@@ -52,6 +52,44 @@ extension ButtonStyle where Self == GayaTombol {
     public static var ketiga: GayaTombol { GayaTombol(tipe: .tertiary) }
 }
 
+/// Tombol berpasangan: berdampingan sama lebar, atau ditumpuk dengan tombol utama di atas
+/// bila labelnya tidak muat satu baris.
+struct BarisTombol: Layout {
+    private let jarak = Spasi.s12
+
+    private func lebarSama(_ lebar: CGFloat, _ tombol: Subviews) -> CGFloat? {
+        let tiap = (lebar - jarak * CGFloat(tombol.count - 1)) / CGFloat(max(1, tombol.count))
+        return tombol.count < 2 || tombol.allSatisfy { $0.sizeThatFits(.unspecified).width <= tiap } ? tiap : nil
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let lebar = proposal.replacingUnspecifiedDimensions().width
+        let tiap = lebarSama(lebar, subviews)
+        let tinggi = subviews.map { $0.sizeThatFits(.init(width: tiap ?? lebar, height: nil)).height }
+        return CGSize(
+            width: lebar,
+            height: tiap != nil ? tinggi.max()! : tinggi.reduce(0, +) + jarak * CGFloat(subviews.count - 1))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        if let tiap = lebarSama(bounds.width, subviews) {
+            var x = bounds.minX
+            for t in subviews {
+                t.place(at: CGPoint(x: x, y: bounds.minY), proposal: .init(width: tiap, height: bounds.height))
+                x += tiap + jarak
+            }
+        } else {
+            var y = bounds.minY
+            for t in subviews.reversed() {
+                let ukuran = ProposedViewSize(width: bounds.width, height: nil)
+                t.place(at: CGPoint(x: bounds.minX, y: y), proposal: ukuran)
+                y += t.sizeThatFits(ukuran).height + jarak
+            }
+        }
+    }
+}
+
 /// Tombol ikon di header: lingkaran 36, area sentuh 44.
 public struct TombolIkon: View {
     let ikon: String

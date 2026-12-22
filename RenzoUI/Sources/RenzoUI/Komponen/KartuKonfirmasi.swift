@@ -61,7 +61,11 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     public var body: some View {
         VStack(spacing: ringkas ? Spasi.s4 : Spasi.s8) {
             Text(kepala).gaya(.label, Warna.teksSecondary).accessibilityAddTraits(.isHeader)
-                .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.5)
+                // Selebar ikon hapus di kedua sisi, supaya judul tidak menimpanya.
+                .padding(.horizontal, hapus == nil ? 0 : 48)
+                .frame(maxWidth: .infinity, minHeight: hapus == nil ? nil : 44)
                 .overlay(alignment: .trailing) {
                     if let hapus {
                         Button(action: hapus) {
@@ -123,7 +127,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
             }
             isian(.tanggal) { BarisIsian("Tanggal", nilai: Tanggal.lengkap(tanggal), panah: !tombolSistem, ringkas: ringkas) }
             if !tombolSistem {
-                HStack(spacing: Spasi.s12) {
+                BarisTombol {
                     tombol(mirip == nil ? .nanti : .samaLewati, AnyView(Text(mirip == nil ? "Nanti" : "Sama, lewati")))
                         .buttonStyle(.kedua)
                     tombol(mirip == nil ? .konfirmasi : .bedaSimpan, AnyView(Text(mirip == nil ? "Konfirmasi" : "Beda, simpan")))

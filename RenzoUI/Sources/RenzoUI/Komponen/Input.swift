@@ -31,6 +31,7 @@ public struct Input: View {
             TextField("", text: $nilai, prompt: Text(contoh).foregroundStyle(Warna.teksTertiary))
                 .gaya(.body, aktif ? Warna.teksPrimary : Warna.teksDisabled)
                 .focused($fokus)
+                .onChange(of: nilai) { nilai.batasiNama() }
                 .padding(.horizontal, Spasi.s16)
                 .frame(minHeight: 48)
                 .permukaan(

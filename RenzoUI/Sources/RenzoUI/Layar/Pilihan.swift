@@ -67,7 +67,10 @@ struct LembarTanggal: View {
 
     var body: some View {
         VStack(spacing: Spasi.s12) {
-            DatePicker("Tanggal", selection: $tanggal, displayedComponents: komponen)
+            // Transaksi tidak boleh di masa depan; jatuh tempo Bills (tanggal saja) boleh.
+            DatePicker(
+                "Tanggal", selection: $tanggal, in: ...(komponen == .date ? .distantFuture : Date.now),
+                displayedComponents: komponen)
                 .datePickerStyle(.graphical)
                 .tint(Warna.aksi)
                 .environment(\.calendar, .renzo)

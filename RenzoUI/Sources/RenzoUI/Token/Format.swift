@@ -29,7 +29,8 @@ extension JenisTransaksi {
     func teks(_ nominal: Int) -> String {
         switch self {
         case .pengeluaran: Rupiah.teks(-nominal)
-        case .pemasukan, .refund: "+" + Rupiah.teks(nominal)
+        // Nol selalu "Rp 0" tanpa tanda.
+        case .pemasukan, .refund: (nominal == 0 ? "" : "+") + Rupiah.teks(nominal)
         case .transfer, .penyesuaian: Rupiah.teks(nominal)
         }
     }

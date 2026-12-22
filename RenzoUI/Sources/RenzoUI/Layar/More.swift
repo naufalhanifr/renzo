@@ -192,9 +192,7 @@ private struct PengaturanPengingat: View {
 
     var body: some View {
         let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
-        let daftar = semua.filter { $0.jenis == .bills }
-            .map { (bills: $0, tempo: $0.tempoTampil(periode, hariIni: hariIni)) }
-            .sorted { $0.tempo > $1.tempo }
+        let daftar = urutBills(semua.filter { $0.jenis == .bills }, periode: periode, hariIni: hariIni)
         HalamanIsian("Pengingat Bills", kembali: { tutup() }) {
             if ditolak {
                 Banner("Notifikasi belum diizinkan", pesan: "Pengingat tidak bisa dikirim.", nada: .peringatan)

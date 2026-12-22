@@ -29,7 +29,7 @@ public struct Dialog<Aksi: View>: View {
                 Text(isi).gaya(.body, Warna.teksSecondary)
             }
             .multilineTextAlignment(.center)
-            HStack(spacing: Spasi.s12) { aksi }
+            BarisTombol { aksi }
         }
         .padding(Spasi.s16)
         .frame(maxWidth: 320)

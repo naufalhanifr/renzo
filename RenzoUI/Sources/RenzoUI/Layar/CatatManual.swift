@@ -176,6 +176,7 @@ struct CatatManual: View {
             case .pemasukan: ketik.isEmpty ? "Pemasukan" : ketik
             case .pengeluaran: ketik.isEmpty ? "Bayar \(kategori?.nama.lowercased() ?? "")" : ketik
             }
+        let tanggal = Pencatat.tanggalSah(tanggal)
         let ke = jenis == .transfer ? tujuan : nil
         let golongan = jenis == .transfer ? nil : kategori
         if let milik {

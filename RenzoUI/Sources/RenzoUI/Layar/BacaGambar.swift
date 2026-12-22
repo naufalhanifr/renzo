@@ -70,12 +70,12 @@ struct BacaGambar: View {
         case .membaca: menunggu
         case .ditolak:
             kosong(
-                "Kamera belum diizinkan", "Izinkan kamera di Settings, atau pilih foto dari galeri.",
+                "camera", "Kamera belum diizinkan", "Izinkan kamera di Settings, atau pilih foto dari galeri.",
                 kiri: ("Pilih dari galeri", { galeri = true }),
                 kanan: ("Buka Settings", { buka(URL(string: UIApplication.openSettingsURLString)!) }))
         case .gagal:
             kosong(
-                struk ? "Struk tidak terbaca" : "Screenshot tidak terbaca",
+                "warning32", struk ? "Struk tidak terbaca" : "Screenshot tidak terbaca",
                 struk
                     ? "Nominalnya tidak ketemu. Foto ulang, atau isi sendiri."
                     : "Nominalnya tidak ketemu. Pilih gambar lain, atau isi sendiri.",
@@ -106,7 +106,7 @@ struct BacaGambar: View {
             .clipShape(.rect(cornerRadius: Radius.lembar))
             .padding(.horizontal, Spasi.s16)
             .padding(.top, Spasi.s12)
-            HStack(spacing: Spasi.s12) {
+            BarisTombol {
                 Button("Pilih dari galeri") { galeri = true }.buttonStyle(.kedua)
                 Button("Ambil foto") {
                     kamera.ambil { data in
@@ -147,15 +147,15 @@ struct BacaGambar: View {
     }
 
     private func kosong(
-        _ judul: String, _ teks: String, kiri: (String, () -> Void), kanan: (String, () -> Void)
+        _ ikon: String, _ judul: String, _ teks: String, kiri: (String, () -> Void), kanan: (String, () -> Void)
     ) -> some View {
         VStack(spacing: 0) {
             ScrollView {
-                EmptyState(ikon: "warning32", judul: judul, isi: teks)
-                    .padding(.top, 96)
+                EmptyState(ikon: ikon, judul: judul, isi: teks)
             }
+            .defaultScrollAnchor(.center, for: .alignment)
             .scrollBounceBehavior(.basedOnSize)
-            HStack(spacing: Spasi.s12) {
+            BarisTombol {
                 Button(kiri.0, action: kiri.1).buttonStyle(.kedua)
                 Button(kanan.0, action: kanan.1).buttonStyle(.utama)
             }

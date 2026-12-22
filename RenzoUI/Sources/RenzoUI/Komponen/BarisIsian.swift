@@ -13,6 +13,7 @@ public struct BarisIsian: View {
     var ringkas = false
     /// Nilai yang tidak bisa diubah di form.
     var redup = false
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
     public init(
         _ label: String, nilai: String, menonjol: Bool = false, pemisah: Bool = false, panah: Bool = true,
@@ -29,12 +30,19 @@ public struct BarisIsian: View {
     }
 
     public var body: some View {
+        // Huruf sangat besar: nilai turun ke bawah label supaya kata tidak terpotong.
+        let bertumpuk = ukuranHuruf.isAccessibilitySize
+        let susunan = bertumpuk
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spasi.s2))
+            : AnyLayout(HStackLayout(spacing: Spasi.s12))
         HStack(spacing: Spasi.s12) {
-            Text(label).gaya(.body, galat ? Warna.bahaya : Warna.teksSecondary)
-            Text(nilai)
-                .gaya(menonjol ? .subtitleMedium : .body, redup ? Warna.teksSecondary : Warna.teksPrimary)
-                .multilineTextAlignment(.trailing)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+            susunan {
+                Text(label).gaya(.body, galat ? Warna.bahaya : Warna.teksSecondary)
+                Text(nilai)
+                    .gaya(menonjol ? .subtitleMedium : .body, redup ? Warna.teksSecondary : Warna.teksPrimary)
+                    .multilineTextAlignment(bertumpuk ? .leading : .trailing)
+                    .frame(maxWidth: .infinity, alignment: bertumpuk ? .leading : .trailing)
+            }
             if panah { Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary) }
         }
         .padding(.horizontal, menonjol ? 13 : Spasi.s12)
@@ -125,6 +133,14 @@ public struct BarisTeks: View {
         }
         .contentShape(.rect)
         .onTapGesture { fokus = true }
+        .onChange(of: teks) { if !angka { teks.batasiNama() } }
+    }
+}
+
+extension String {
+    /// Sama dengan batas nama dan judul di RenzoCore, supaya tidak terpotong diam-diam saat disimpan.
+    mutating func batasiNama() {
+        if count > 100 { self = String(prefix(100)) }
     }
 }
 

@@ -33,6 +33,15 @@ extension StatusBills {
     fileprivate var urutan: Int { self == .akanDatang ? 0 : self == .terlewat ? 1 : 2 }
 }
 
+/// Urutan daftar Bills: belum lunas dulu, jatuh tempo terdekat di atas.
+func urutBills(_ semua: [Bills], periode: Periode, hariIni: Date) -> [(bills: Bills, tempo: Date, status: StatusBills)] {
+    semua.map { b in
+        let tempo = b.tempoTampil(periode, hariIni: hariIni)
+        return (bills: b, tempo: tempo, status: Hitung.statusBills(b, jatuhTempo: tempo, hariIni: hariIni))
+    }
+    .sorted { ($0.status.urutan, $0.tempo, $0.bills.nama) < ($1.status.urutan, $1.tempo, $1.bills.nama) }
+}
+
 /// "Bills" dan "Subs": sama, beda jenis dan ringkasannya.
 struct DaftarBills: View {
     @Environment(\.dismiss) private var tutup
@@ -48,11 +57,7 @@ struct DaftarBills: View {
     var body: some View {
         let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
         let daftar = semua.filter { $0.jenis == jenis }
-        let baris = daftar.map { b in
-            let tempo = b.tempoTampil(periode, hariIni: hariIni)
-            return (bills: b, tempo: tempo, status: Hitung.statusBills(b, jatuhTempo: tempo, hariIni: hariIni))
-        }
-        .sorted { ($0.status.urutan, $0.tempo, $0.bills.nama) < ($1.status.urutan, $1.tempo, $1.bills.nama) }
+        let baris = urutBills(daftar, periode: periode, hariIni: hariIni)
         HalamanIsian(jenis.nama, kembali: { tutup() }) {
             if daftar.isEmpty {
                 EmptyState(
@@ -357,12 +362,7 @@ struct BillsStats: View {
     let hariIni: Date
 
     var body: some View {
-        let baris = semua.filter { $0.jenis == .bills }
-            .map { b in
-                let tempo = b.tempoTampil(periode, hariIni: hariIni)
-                return (bills: b, tempo: tempo, status: Hitung.statusBills(b, jatuhTempo: tempo, hariIni: hariIni))
-            }
-            .sorted { ($0.status.urutan, $0.tempo, $0.bills.nama) < ($1.status.urutan, $1.tempo, $1.bills.nama) }
+        let baris = urutBills(semua.filter { $0.jenis == .bills }, periode: periode, hariIni: hariIni)
         VStack(spacing: Spasi.s8) {
             Text("Bills").gaya(.subtitle).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)

@@ -20,7 +20,7 @@ public struct Terkunci: View {
                     ? "Face ID belum berhasil. Kamu bisa mencoba lagi."
                     : "Buka dengan Face ID untuk melihat uangmu.")
             Spacer(minLength: 0)
-            HStack(spacing: Spasi.s12) {
+            BarisTombol {
                 if gagal {
                     Button("Pakai passcode iPhone") { buka(true) }.buttonStyle(.ketiga)
                     Button("Coba lagi") { buka(false) }.buttonStyle(.utama)
