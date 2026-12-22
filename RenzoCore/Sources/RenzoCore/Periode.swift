@@ -43,6 +43,9 @@ public struct Periode: Hashable, Sendable {
 }
 
 extension Calendar {
+    /// Tanggal tanpa jam disimpan pukul 12.00 supaya harinya tidak bergeser saat zona waktu pindah.
+    func siang(_ tanggal: Date) -> Date { date(bySettingHour: 12, minute: 0, second: 0, of: tanggal)! }
+
     /// Tanggal ke-`hari` di bulan itu, atau hari terakhir bila bulannya lebih pendek.
     func tanggal(_ hari: Int, diBulan bulan: Date) -> Date {
         let awal = dateInterval(of: .month, for: bulan)!.start

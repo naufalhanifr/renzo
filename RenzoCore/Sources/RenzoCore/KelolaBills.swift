@@ -47,7 +47,7 @@ public enum KelolaBills {
         hasil.jenis = isian.jenis
         hasil.nama = nama
         hasil.nominal = isian.nominal
-        hasil.jatuhTempoPertama = isian.jatuhTempoPertama
+        hasil.jatuhTempoPertama = Calendar.renzo.siang(isian.jatuhTempoPertama)
         hasil.ulang = isian.ulang
         hasil.pocket = isian.pocket
         hasil.kategori = isian.kategori
@@ -72,7 +72,7 @@ public enum KelolaBills {
         guard let kategori = bills.kategori else { throw GalatBills.kategoriKosong }
         let transaksi = Transaksi(
             jenis: .pengeluaran, nominal: bills.nominal, judul: "Bayar " + bills.nama, tanggal: tanggal, pocket: pocket,
-            kategori: kategori, bills: bills, jatuhTempoDibayar: jatuhTempo)
+            kategori: kategori, bills: bills, jatuhTempoDibayar: Calendar.renzo.siang(jatuhTempo))
         context.insert(transaksi)
         try context.simpanAtauBatal()
         return transaksi
@@ -92,7 +92,7 @@ public enum KelolaBills {
             })
         else { return }
         transaksi.bills = bills
-        transaksi.jatuhTempoDibayar = jatuhTempo
+        transaksi.jatuhTempoDibayar = Calendar.renzo.siang(jatuhTempo)
     }
 }
 

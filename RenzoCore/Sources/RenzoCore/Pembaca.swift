@@ -26,7 +26,12 @@ public enum Pembaca {
     public static func baca(judul: String, isi: String, app: String, diterima: Date) -> HasilBaca? {
         let semua = rapikan(String(String.UnicodeScalarView((judul + "\n" + isi).unicodeScalars.prefix(1_000))))
         // Catatan bebas dari pengirim tidak boleh menentukan jenis, nama, atau nominal.
+        // "Top-up", "Rp1.500 .000", "50.000 rupiah", dan "Transfer 50.000 ke" disamakan dulu.
         let teks = semua.ganti(#"\b(catatan|pesan|berita|keterangan|note)\s*:[^\n]*"#, "")
+            .ganti(#"\btop-up\b"#, "top up")
+            .ganti(#"(\d) ([.,]\d{3})(?!\d)"#, "$1$2")
+            .ganti(#"(?<![\d.,]|Rp|Rp |IDR |Rp\.|Rp\. )(\d{1,3}(?:\.\d{3})+) rupiah\b"#, "Rp$1")
+            .ganti(#"\b(transfer|trf|sebesar) (\d{1,3}(?:\.\d{3})+)(?![\d.])"#, "$1 Rp$2")
         guard !bukanTransaksi(teks) else { return nil }
         // Titik di dalam nominal tidak boleh dibaca sebagai akhir kalimat.
         let tanpaNominal = teks.ganti(polaNominal, "¤")
@@ -43,9 +48,17 @@ public enum Pembaca {
         let tanpaAngka = tanpaNominal.ganti(#"(?<![A-Za-z0-9])(?=[x-]*[\d*•])[\dx*•-]{4,}"#, "¤")
         let tunai = tarikTunai || setorTunai
         let terbaca = refund || setorTunai ? true : tarikTunai ? false : arah(tanpaAngka, isiSaldo: isiSaldo)
-        let masuk = terbaca == true
+        var masuk = terbaca == true
         var nama = tunai ? "Tunai" : nama(tanpaAngka, masuk: masuk, isiSaldo: isiSaldo)
-        if let n = nama, n.lowercased() == app.lowercased() { nama = nil }
+        if let n = nama, n.lowercased() == app.lowercased() || n.lowercased().hasPrefix("top up") { nama = nil }
+        // "Isi saldo DANA via BCA" di DANA: tujuannya app ini sendiri, jadi yang dicari asalnya.
+        if isiSaldo, nama == nil,
+            let asal = teks.semua(#"\b(?:via|dari(?: top ?up)?)\s+("# + bank + #")\b"#).first?.grup[0],
+            asal.lowercased() != app.lowercased()
+        {
+            nama = asal
+            masuk = true
+        }
 
         let jenis: JenisTransaksi =
             refund ? .refund : isiSaldo || tunai ? .transfer : masuk ? .pemasukan : .pengeluaran
@@ -231,7 +244,7 @@ public enum Pembaca {
     }
 
     private static let akhirNama =
-        #"(?=\s*(?:¤|\n|$|[,!?(;]|\.(?:\s|$)|:|\s-\s)|\s+(?:sebesar|senilai|sejumlah|seharga|pada|tgl|tanggal|jam|pukul|berhasil|sukses|telah|sudah|udah|mengirim|on|at|using|from|to|successful|via|dengan|menggunakan|pakai|melalui|lewat|dari|ke|di|untuk|yang|no|ref|was|is|has|a/n|a\.n\.?|an\.)\b)"#
+        #"(?=\s*(?:¤|\n|$|[,!?(;]|(?<!\b\p{L})\.(?:\s|$)|:|\s-\s)|\s+\d{1,2}(?:[/-]\d{1,2}|\s+(?:jan|feb|mar|apr|mei|jun|jul|agu|sep|okt|nov|des)\p{L}*)\b|\s+(?:sebesar|senilai|sejumlah|seharga|pada|tgl|tanggal|jam|pukul|berhasil|sukses|telah|sudah|udah|mengirim(?:kan)?|mentransfer|kirim|on|at|using|from|to|successful|via|dengan|menggunakan|pakai|melalui|lewat|dari|ke|di|untuk|yang|no|ref|was|is|has|a/n|a\.n\.?|an\.)\b)"#
 
     private static func nama(_ teks: String, masuk: Bool, isiSaldo: Bool) -> String? {
         // "ke BCA - NAMA" dan "ke BCA 0000123456 NAMA": banknya dibuang bersama awalan nama di `bersihkan`.
@@ -241,10 +254,14 @@ public enum Pembaca {
             isiSaldo && !masuk
             ? [#"\btop ?up(?: saldo)?\s+"#, #"\bisi saldo\s+"#, #"\bke\s+"#]
             : masuk
-                ? [#"\ba\.?/?n\.?\s+"#, #"\bdari\s+"#, #"\bfrom\s+"#, #"^(?=[^\n]{0,40}\b(?:mengirim|sent you)\b)"#]
+                ? [#"\ba\.?/?n\.?\s+"#, #"\bdari\s+"#, #"\bfrom\s+"#]
                 : [#"\ba\.?/?n\.?\s+"#, #"\b(?:ke|kepada|to)\s+(?:¤\s*)?"#, #"\bdi\s+"#, #"\bat\s+"#, #"\b(?:pembayaran|bayar|pembelian|untuk)\s+"#]
+        // "Andi udah kirim Rp…": pengirim adalah subjek kalimat.
+        let subjek = #"^(?=[^\n]{0,40}\b(?:(?:udah|sudah|telah) kirim(?:kan)?|mengirim(?:kan)?|mentransfer|sent you)\b)"#
         // Refund menyebut tokonya langsung: "Refund Toko X".
-        let pola = masuk && !isiSaldo ? depan + [#"\b(?:refund|pengembalian dana)\s+(?:dari\s+)?"#] : depan
+        let pola =
+            isiSaldo ? depan
+            : masuk ? depan + [subjek, #"\b(?:refund|pengembalian dana)\s+(?:dari\s+)?"#] : depan + [subjek]
         for awal in pola {
             for cocok in teks.semua(awal + #"([^\s¤].{0,60}?)"# + akhirNama) {
                 if let nama = bersihkan(cocok.grup[0]!, simpanBank: isiSaldo) { return nama }
@@ -254,20 +271,22 @@ public enum Pembaca {
     }
 
     private static let bank =
-        #"bank central asia|bank jago|bank mandiri|bank bri|bank bni|bank bca|bca digital|bca|bri|bni|bsi|btn|mandiri|jago|seabank|cimb niaga|cimb|permatabank|permata|danamon|blu|jenius|smbc|btpn|bank neo|neobank|allo bank|superbank|krom|gopay|ovo|dana|shopeepay|linkaja|astrapay"#
+        #"bank central asia|bank syariah indonesia|bank dki|bank mega|bank jateng|bank jatim|bank bjb|bank jago|bank mandiri|bank bri|bank bni|bank bca|bca digital|bca|bri|bni|bsi|btn|mandiri|jago|seabank|cimb niaga|cimb|permatabank|permata|danamon|blu|jenius|smbc|btpn|bank neo|neobank|allo bank|superbank|krom|gopay|ovo|dana|shopeepay|linkaja|astrapay"#
 
     /// Membuang nama bank di depan nama orang, dan menolak kata umum seperti "rekening kamu".
     private static func bersihkan(_ mentah: String, simpanBank: Bool) -> String? {
         var nama = mentah.trimmingCharacters(in: .whitespaces.union(.punctuationCharacters))
         nama = nama.ganti(#"^(rekening|rek|akun|saldo|merchant|toko merchant)\b\.?\s*"#, "")
-        if !simpanBank {
+        // "Dana Karangan Store" nama usaha, bukan orang di DANA.
+        let usaha = nama.memuat(#"\b(store|shop|salon|toko|warung|cafe|kafe|resto|studio|laundry|mart)$"#)
+        if !simpanBank, !usaha {
             let tanpaBank = nama.ganti(#"^(?:"# + bank + #")\b[\s-]*"#, "")
             if !tanpaBank.isEmpty { nama = tanpaBank }
         }
         nama = nama.trimmingCharacters(in: .whitespaces.union(.punctuationCharacters))
         if nama.count < 2
-            || nama.memuat(
-                #"^(paket|pulsa|tagihan|cicilan|pesanan|order|you|your|kamu|anda|mu|nya|ini|itu|sini|dana|uang|transfer|berhasil|sukses|telah|sudah|udah|qris|tunai|aplikasi|app|transaksi|pembayaran|nominal|total|tujuan|penerima|pengirim|teman|dompet)\b"#)
+            || !usaha && nama.memuat(
+                #"^(paket|pulsa|tagihan|cicilan|pesanan|order|you|your|kamu|anda|mu|nya|(teman|total)( (kamu|anda|mu|tagihan|pembayaran|belanja|transaksi))?$|ini|itu|sini|dana|uang|transfer|berhasil|sukses|telah|sudah|udah|qris|tunai|aplikasi|app|transaksi|pembayaran|nominal|tujuan|penerima|pengirim|dompet)\b"#)
         {
             // "DANA" juga nama e-wallet, jadi hanya boleh saat Top up.
             if !(simpanBank && nama.lowercased() == "dana") { return nil }

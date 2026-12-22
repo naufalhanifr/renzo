@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 public enum GalatCatat: Error, Equatable {
-    case jenisBelumPasti, nominalKosong, pocketKosong, pocketTujuanKosong, kategoriKosong, pengeluaranAsalKosong
+    case jenisBelumPasti, nominalKosong, pocketKosong, pocketTujuanKosong, kategoriKosong, pengeluaranAsalKosong, refundMelebihi
 }
 
 /// Mengubah hasil baca menjadi Perlu dicek, lalu menjadi Transaksi setelah dikonfirmasi pemilik.
@@ -212,6 +212,9 @@ public enum Pencatat {
         if jenis == .transfer, tujuan == nil || tujuan === pocket { throw GalatCatat.pocketTujuanKosong }
         let asal = jenis == .refund ? perluDicek.refundDari : nil
         if jenis == .refund, asal == nil { throw GalatCatat.pengeluaranAsalKosong }
+        if let asal, nominal > asal.nominal - asal.refund.reduce(0, { $0 + $1.nominal }) {
+            throw GalatCatat.refundMelebihi
+        }
         let kategori = jenis == .refund ? asal?.kategori : jenis == .transfer ? nil : perluDicek.kategori
         if jenis == .pengeluaran || jenis == .pemasukan, kategori == nil { throw GalatCatat.kategoriKosong }
 

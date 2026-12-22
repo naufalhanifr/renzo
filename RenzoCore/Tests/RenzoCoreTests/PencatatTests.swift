@@ -93,6 +93,20 @@ import Testing
         #expect(try semua(PerluDicek.self).count == 1)
     }
 
+    @Test func dobelBelumDikonfirmasiJadiMiripSetelahSatuDicatat() throws {
+        let a = try #require(try terima("Bayar Rp45.000 ke Warung Karangan berhasil"))
+        let b = try #require(try terima("Bayar Rp45.000 ke Warung Karangan berhasil", app: "Gojek"))
+        try Pencatat.konfirmasi(a, context)
+        #expect(try Pencatat.mirip(b, context)?.id == a.id)
+    }
+
+    @Test func refundTidakBolehMelebihiAsal() throws {
+        let asal = try Pencatat.konfirmasi(#require(try terima("Rp45.000 ke Warung Karangan.")), context)
+        let refund = try #require(try terima("Refund Rp900.000 dari Warung Karangan udah masuk.", menit: 30))
+        refund.refundDari = asal
+        #expect(throws: GalatCatat.refundMelebihi) { try Pencatat.konfirmasi(refund, context) }
+    }
+
     @Test func tidakMiripBilaNominalAtauPocketBeda() throws {
         try Pencatat.konfirmasi(#require(try terima("Rp45.000 ke Warung Sederhana.")), context)
         #expect(try Pencatat.mirip(#require(try terima("Rp45.001 ke Warung Sederhana.")), context) == nil)
