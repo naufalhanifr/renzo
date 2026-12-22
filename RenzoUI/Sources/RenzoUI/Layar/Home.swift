@@ -13,6 +13,10 @@ public struct Home: View {
     @State private var tampilan = Tampilan.daily
     @State private var kategori = false
     @State private var cek = false
+    @State private var cari = false
+    @State private var pilihPeriode = false
+    /// Awal Periode yang dipilih; `nil` berarti Periode berjalan.
+    @State private var dipilih: Date?
     @State private var dilihat: Transaksi?
 
     let hariIni: Date
@@ -25,11 +29,12 @@ public struct Home: View {
     }
 
     public var body: some View {
-        let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
+        let tanggalMulai = pengaturan.first?.tanggalMulaiPeriode ?? 1
+        let periode = Periode(tanggalMulai: tanggalMulai, memuat: dipilih ?? hariIni)
+        let semuaPeriode = Periode.daftar(transaksi, tanggalMulai: tanggalMulai, hariIni: hariIni)
         VStack(spacing: 0) {
-            // Tujuan tombol di header dan pintasan dibuat di M2.
-            HeaderLayar(sub: "Periode", judul: periode.label, ketukJudul: {}) {
-                TombolIkon(ikon: "search20", label: "Cari") {}
+            HeaderLayar(sub: "Periode", judul: periode.label, ketukJudul: { pilihPeriode = true }) {
+                TombolIkon(ikon: "search20", label: "Cari") { cari = true }
                 TombolNotifikasi(hariIni: hariIni)
             }
             ScrollView {
@@ -37,7 +42,23 @@ public struct Home: View {
                     ringkasan(periode)
                     pintasan
                     SegmentedControl(Tampilan.allCases, terpilih: $tampilan)
-                    if tampilan == .daily { daily(periode) }
+                    switch tampilan {
+                    case .daily: daily(periode)
+                    case .monthly:
+                        if transaksi.isEmpty {
+                            kosong
+                        } else {
+                            RiwayatBulanan(transaksi: transaksi, daftar: semuaPeriode) {
+                                dipilih = $0.mulai
+                                tampilan = .daily
+                            }
+                        }
+                    case .calendar:
+                        RiwayatKalender(
+                            periode: periode, riwayat: RiwayatHari.susun(transaksi, perluDicek, di: periode),
+                            hariIni: hariIni, buka: buka
+                        ) { dilihat = $0 }
+                    }
                 }
                 .padding(.horizontal, Spasi.s16)
                 .padding(.top, Spasi.s12)
@@ -47,6 +68,13 @@ public struct Home: View {
         .background(Warna.page)
         .fullScreenCover(isPresented: $kategori) { DaftarKategori() }
         .fullScreenCover(isPresented: $cek) { DaftarPerluDicek() }
+        .fullScreenCover(isPresented: $cari) { Cari() }
+        .bottomSheet(tampil: $pilihPeriode) {
+            LembarPeriode(daftar: semuaPeriode, terpilih: periode) {
+                dipilih = $0.mulai
+                pilihPeriode = false
+            }
+        }
         .detailTransaksi($dilihat)
     }
 
@@ -71,12 +99,13 @@ public struct Home: View {
         }
     }
 
+    private var kosong: some View {
+        EmptyState(ikon: "receipt", judul: "Belum ada transaksi", isi: "Transaksi Periode ini akan muncul di sini.")
+    }
+
     @ViewBuilder private func daily(_ periode: Periode) -> some View {
         let riwayat = RiwayatHari.susun(transaksi, perluDicek, di: periode)
-        if riwayat.isEmpty {
-            EmptyState(
-                ikon: "receipt", judul: "Belum ada transaksi", isi: "Transaksi Periode ini akan muncul di sini.")
-        }
+        if riwayat.isEmpty { kosong }
         ForEach(riwayat) { KartuHari(hari: $0, buka: buka) { dilihat = $0 } }
     }
 }

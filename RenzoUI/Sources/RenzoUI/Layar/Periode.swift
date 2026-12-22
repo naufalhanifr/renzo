@@ -1,0 +1,153 @@
+import RenzoCore
+import SwiftUI
+
+extension Periode {
+    /// Dari Periode yang memuat `hariIni` mundur sampai Transaksi paling lama; terbaru dulu.
+    static func daftar(_ transaksi: [Transaksi], tanggalMulai: Int, hariIni: Date) -> [Periode] {
+        var daftar = [Periode(tanggalMulai: tanggalMulai, memuat: hariIni)]
+        let paling = transaksi.map(\.tanggal).min() ?? hariIni
+        while paling < daftar.last!.mulai {
+            daftar.append(Periode(tanggalMulai: tanggalMulai, memuat: daftar.last!.mulai.addingTimeInterval(-1)))
+        }
+        return daftar
+    }
+}
+
+/// Lembar "Pilih Periode".
+struct LembarPeriode: View {
+    let daftar: [Periode]
+    let terpilih: Periode
+    let pilih: (Periode) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spasi.s12) {
+            Text("Pilih Periode").gaya(.subtitle).accessibilityAddTraits(.isHeader)
+            LazyVStack(spacing: Spasi.s12) {
+                ForEach(daftar, id: \.self) { p in
+                    BarisRadio(p.label, terpilih: p == terpilih) { pilih(p) }
+                }
+            }
+        }
+    }
+}
+
+/// Tampilan "Monthly": satu baris per Periode.
+struct RiwayatBulanan: View {
+    let transaksi: [Transaksi]
+    let daftar: [Periode]
+    let pilih: (Periode) -> Void
+
+    var body: some View {
+        LazyVStack(spacing: 0) {
+            ForEach(daftar, id: \.self) { p in
+                let total = Hitung.total(transaksi, di: p)
+                Button { pilih(p) } label: {
+                    HStack(spacing: Spasi.s12) {
+                        VStack(alignment: .leading, spacing: Spasi.s2) {
+                            Text(p.label).gaya(.bodyMedium)
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: Spasi.s8) { nominal(total) }
+                                VStack(alignment: .leading, spacing: Spasi.s2) { nominal(total) }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
+                    }
+                    .padding(Spasi.s12)
+                    .overlay(alignment: .bottom) {
+                        if p != daftar.last { Garis() }
+                    }
+                    .contentShape(.rect)
+                    .accessibilityElement(children: .combine)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .permukaan(Warna.card, elevasi: .satu)
+    }
+
+    @ViewBuilder private func nominal(_ total: Hitung.Total) -> some View {
+        Text(JenisTransaksi.pemasukan.teks(total.pemasukan)).gaya(.label, Warna.pemasukan)
+        Text(JenisTransaksi.pengeluaran.teks(total.pengeluaran)).gaya(.label, Warna.pengeluaran)
+    }
+}
+
+/// Tampilan "Calendar": hari-hari satu Periode, dan riwayat tanggal yang diketuk di bawahnya.
+struct RiwayatKalender: View {
+    let periode: Periode
+    let riwayat: [RiwayatHari]
+    let hariIni: Date
+    let buka: (PerluDicek) -> Void
+    let lihat: (Transaksi) -> Void
+
+    @State private var diketuk: Date?
+
+    private let kalender = Calendar.renzo
+
+    var body: some View {
+        let awal = kalender.startOfDay(for: periode.memuat(hariIni) ? hariIni : periode.selesai)
+        // Pilihan dari Periode lain tidak dipakai lagi.
+        let terpilih = diketuk.flatMap { periode.memuat($0) ? $0 : nil } ?? awal
+        let perHari = Dictionary(uniqueKeysWithValues: riwayat.map { ($0.id, $0) })
+        VStack(spacing: Spasi.s12) {
+            kisi(perHari, terpilih: terpilih)
+            if let hari = perHari[terpilih] {
+                KartuHari(hari: hari, buka: buka, lihat: lihat)
+            } else {
+                HeaderHari(hari: Tanggal.hari(terpilih), masuk: nil, keluar: nil)
+                    .permukaan(Warna.card, elevasi: .satu)
+            }
+        }
+    }
+
+    private func kisi(_ perHari: [Date: RiwayatHari], terpilih: Date) -> some View {
+        // Minggu dimulai hari Senin.
+        let geser = (kalender.component(.weekday, from: periode.mulai) + 5) % 7
+        let jumlah = kalender.dateComponents([.day], from: periode.mulai, to: periode.batas).day!
+        let sel = (-geser..<(geser + jumlah + 6) / 7 * 7 - geser).map {
+            kalender.date(byAdding: .day, value: $0, to: periode.mulai)!
+        }
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 0) {
+            ForEach(["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"], id: \.self) { nama in
+                Text(nama).gaya(.label, Warna.teksSecondary).lineLimit(1).minimumScaleFactor(0.5)
+                    .frame(minHeight: 32)
+                    .accessibilityHidden(true)
+            }
+            ForEach(sel, id: \.self) { tanggal in
+                tombol(tanggal, perHari[tanggal], terpilih: tanggal == terpilih)
+            }
+        }
+        .padding(Spasi.s8)
+        .permukaan(Warna.card, elevasi: .satu)
+    }
+
+    private func tombol(_ tanggal: Date, _ hari: RiwayatHari?, terpilih: Bool) -> some View {
+        let didalam = periode.memuat(tanggal)
+        let masuk = hari.flatMap { $0.masuk == 0 ? nil : "+" + Rupiah.ringkas($0.masuk) }
+        let keluar = hari.flatMap { $0.keluar == 0 ? nil : Rupiah.ringkas(-$0.keluar) }
+        return Button { diketuk = tanggal } label: {
+            VStack(spacing: 0) {
+                Text("\(kalender.component(.day, from: tanggal))")
+                    .gaya(.body, didalam ? Warna.teksPrimary : Warna.teksTertiary)
+                if let masuk { Text(masuk).gaya(.label, Warna.pemasukan) }
+                if let keluar { Text(keluar).gaya(.label, Warna.pengeluaran) }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .padding(.top, Spasi.s4)
+            .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity, alignment: .top)
+            .background {
+                if terpilih {
+                    Color.clear.permukaan(Warna.subtle, radius: Radius.isi, garis: Warna.aksi)
+                }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(!didalam)
+        .accessibilityLabel(
+            [Tanggal.hari(tanggal), masuk.map { "masuk \($0)" }, keluar.map { "keluar \($0)" }]
+                .compactMap(\.self).joined(separator: ", "))
+        .accessibilityAddTraits(terpilih ? .isSelected : [])
+    }
+}

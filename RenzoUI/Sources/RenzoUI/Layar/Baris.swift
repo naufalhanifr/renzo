@@ -2,7 +2,7 @@ import RenzoCore
 import SwiftUI
 
 extension BarisTransaksi {
-    init(_ t: Transaksi, pemisah: Bool) {
+    init(_ t: Transaksi, denganTanggal: Bool = false, pemisah: Bool) {
         let golongan: String? = switch t.jenis {
         case .pengeluaran: t.kategori?.nama
         case .pemasukan: "Pemasukan"
@@ -14,7 +14,8 @@ extension BarisTransaksi {
         self.init(
             ikon: t.jenis == .penyesuaian ? "edit20" : t.jenis == .transfer ? "transfer" : t.kategori?.ikon ?? "katLainnya", judul: t.judul,
             subjudul: [golongan, pocket].compactMap(\.self).joined(separator: " · "),
-            nominal: t.jenis.teks(t.nominal), warna: t.jenis.warna, pemisah: pemisah, jam: Tanggal.jam(t.tanggal))
+            nominal: t.jenis.teks(t.nominal), warna: t.jenis.warna, pemisah: pemisah,
+            jam: denganTanggal ? Tanggal.tanpaHari(t.tanggal) : Tanggal.jam(t.tanggal))
     }
 
     /// `denganTanggal`: daftar yang tidak dikelompokkan per hari.
