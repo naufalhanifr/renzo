@@ -18,14 +18,23 @@ public struct Home: View {
     @State private var pilihPeriode = false
     /// Awal Periode yang dipilih; `nil` berarti Periode berjalan.
     @State private var dipilih: Date?
+    @State private var diketuk: Date?
     @State private var dilihat: Transaksi?
 
     let hariIni: Date
     let buka: (PerluDicek) -> Void
+    let bukaBudget: () -> Void
+    /// Diisi Stats: tampilkan Calendar di tanggal ini.
+    @Binding var tanggalKalender: Date?
 
     /// `buka`: baris Perlu dicek diketuk.
-    public init(hariIni: Date = .now, buka: @escaping (PerluDicek) -> Void) {
+    public init(
+        hariIni: Date = .now, tanggalKalender: Binding<Date?> = .constant(nil), bukaBudget: @escaping () -> Void = {},
+        buka: @escaping (PerluDicek) -> Void
+    ) {
         self.hariIni = hariIni
+        _tanggalKalender = tanggalKalender
+        self.bukaBudget = bukaBudget
         self.buka = buka
     }
 
@@ -58,7 +67,7 @@ public struct Home: View {
                         RiwayatKalender(
                             periode: periode, riwayat: RiwayatHari.susun(transaksi, perluDicek, di: periode),
                             hariIni: hariIni, buka: buka
-                        ) { dilihat = $0 }
+                        , lihat: { dilihat = $0 }, diketuk: $diketuk)
                     }
                 }
                 .padding(.horizontal, Spasi.s16)
@@ -67,6 +76,11 @@ public struct Home: View {
             }
         }
         .background(Warna.page)
+        .onChange(of: tanggalKalender, initial: true) {
+            guard let tanggal = tanggalKalender else { return }
+            (tampilan, dipilih, diketuk) = (.calendar, tanggal, tanggal)
+            tanggalKalender = nil
+        }
         .fullScreenCover(isPresented: $kategori) { DaftarKategori() }
         .fullScreenCover(isPresented: $cek) { DaftarPerluDicek() }
         .fullScreenCover(isPresented: $cari) { Cari() }
@@ -93,7 +107,7 @@ public struct Home: View {
             Spacer(minLength: 0)
             TilePintasan(ikon: "subs", label: "Subs") { bills = .subs }
             Spacer(minLength: 0)
-            TilePintasan(ikon: "budget", label: "Budget") {}
+            TilePintasan(ikon: "budget", label: "Budget", aksi: bukaBudget)
             Spacer(minLength: 0)
             TilePintasan(ikon: "kategori", label: "Kategori") { kategori = true }
             Spacer(minLength: 0)

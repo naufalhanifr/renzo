@@ -7,6 +7,8 @@ struct Kerangka: View {
     @State private var tab = TabRenzo.home
     @State private var catat = false
     @State private var kartu: PerluDicek?
+    @State private var bagianStats = BagianStats.ringkasan
+    @State private var tanggalKalender: Date?
 
     var body: some View {
         TabView(selection: $tab) {
@@ -26,9 +28,14 @@ struct Kerangka: View {
 
     @ViewBuilder private func layar(_ item: TabRenzo) -> some View {
         switch item {
-        case .home: Home(hariIni: hariIni) { kartu = $0 }
+        case .home:
+            Home(hariIni: hariIni, tanggalKalender: $tanggalKalender, bukaBudget: { (tab, bagianStats) = (.stats, .budget) }) {
+                kartu = $0
+            }
         case .pocket: DaftarPocket()
-        case .stats, .more:
+        case .stats:
+            Stats(hariIni: hariIni, bagian: $bagianStats) { (tab, tanggalKalender) = (.home, $0) }
+        case .more:
             VStack(spacing: 0) {
                 HeaderLayar(judul: item.rawValue)
                 Spacer(minLength: 0)

@@ -79,8 +79,7 @@ struct RiwayatKalender: View {
     let hariIni: Date
     let buka: (PerluDicek) -> Void
     let lihat: (Transaksi) -> Void
-
-    @State private var diketuk: Date?
+    @Binding var diketuk: Date?
 
     private let kalender = Calendar.renzo
 
@@ -90,7 +89,9 @@ struct RiwayatKalender: View {
         let terpilih = diketuk.flatMap { periode.memuat($0) ? $0 : nil } ?? awal
         let perHari = Dictionary(uniqueKeysWithValues: riwayat.map { ($0.id, $0) })
         VStack(spacing: Spasi.s12) {
-            kisi(perHari, terpilih: terpilih)
+            KisiKalender(periode: periode, perHari: perHari, terpilih: terpilih) { diketuk = $0 }
+                .padding(Spasi.s8)
+                .permukaan(Warna.card, elevasi: .satu)
             if let hari = perHari[terpilih] {
                 KartuHari(hari: hari, buka: buka, lihat: lihat)
             } else {
@@ -100,7 +101,18 @@ struct RiwayatKalender: View {
         }
     }
 
-    private func kisi(_ perHari: [Date: RiwayatHari], terpilih: Date) -> some View {
+}
+
+/// Hari-hari satu Periode dengan Pemasukan dan Pengeluarannya.
+struct KisiKalender: View {
+    let periode: Periode
+    let perHari: [Date: RiwayatHari]
+    let terpilih: Date?
+    let pilih: (Date) -> Void
+
+    private let kalender = Calendar.renzo
+
+    var body: some View {
         // Minggu dimulai hari Senin.
         let geser = (kalender.component(.weekday, from: periode.mulai) + 5) % 7
         let jumlah = kalender.dateComponents([.day], from: periode.mulai, to: periode.batas).day!
@@ -117,15 +129,13 @@ struct RiwayatKalender: View {
                 tombol(tanggal, perHari[tanggal], terpilih: tanggal == terpilih)
             }
         }
-        .padding(Spasi.s8)
-        .permukaan(Warna.card, elevasi: .satu)
     }
 
     private func tombol(_ tanggal: Date, _ hari: RiwayatHari?, terpilih: Bool) -> some View {
         let didalam = periode.memuat(tanggal)
         let masuk = hari.flatMap { $0.masuk == 0 ? nil : "+" + Rupiah.ringkas($0.masuk) }
         let keluar = hari.flatMap { $0.keluar == 0 ? nil : Rupiah.ringkas(-$0.keluar) }
-        return Button { diketuk = tanggal } label: {
+        return Button { pilih(tanggal) } label: {
             VStack(spacing: 0) {
                 Text("\(kalender.component(.day, from: tanggal))")
                     .gaya(.body, didalam ? Warna.teksPrimary : Warna.teksTertiary)

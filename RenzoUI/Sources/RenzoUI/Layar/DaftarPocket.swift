@@ -8,9 +8,7 @@ public struct DaftarPocket: View {
     @Query(filter: #Predicate<Pocket> { !$0.disembunyikan }, sort: \Pocket.urutan) private var pocket: [Pocket]
     @Query(filter: #Predicate<Pocket> { $0.disembunyikan }) private var tersembunyi: [Pocket]
     @Query private var pengaturan: [Pengaturan]
-    @State private var dibuang: Pocket?
     @State private var lihatTersembunyi = false
-    @State private var pesan: PesanToast?
     @State private var dibuka: Pocket?
     @State private var tambah = false
 
@@ -58,25 +56,9 @@ public struct DaftarPocket: View {
             }
         }
         .background(Warna.page)
-        .fullScreenCover(item: $dibuka, onDismiss: buang) { p in
-            DetailPocket(pocket: p) {
-                dibuang = p
-                dibuka = nil
-            }
-        }
+        .detailPocket($dibuka)
         .fullScreenCover(isPresented: $lihatTersembunyi) { PocketSembunyi() }
-        .toast($pesan)
         .fullScreenCover(isPresented: $tambah) { TambahPocket() }
-    }
-
-    private func buang() {
-        guard let p = dibuang else { return }
-        dibuang = nil
-        do {
-            if try !KelolaPocket.hapus(p, context) { try KelolaPocket.sembunyikan(p, context) }
-        } catch {
-            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
-        }
     }
 
     private func kartu(_ p: Pocket, _ saldo: String) -> some View {
@@ -94,5 +76,40 @@ public struct DaftarPocket: View {
         .permukaan(Warna.card, elevasi: .satu)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    /// Membuka detail Pocket. Menyembunyikan atau menghapus dilakukan setelah layarnya tertutup.
+    func detailPocket(_ dibuka: Binding<Pocket?>) -> some View {
+        modifier(AlurPocket(dibuka: dibuka))
+    }
+}
+
+private struct AlurPocket: ViewModifier {
+    @Environment(\.modelContext) private var context
+    @Binding var dibuka: Pocket?
+    @State private var dibuang: Pocket?
+    @State private var pesan: PesanToast?
+
+    func body(content: Content) -> some View {
+        content
+            .fullScreenCover(item: $dibuka, onDismiss: buang) { p in
+                DetailPocket(pocket: p) {
+                    dibuang = p
+                    dibuka = nil
+                }
+            }
+            .toast($pesan)
+    }
+
+    private func buang() {
+        guard let p = dibuang else { return }
+        dibuang = nil
+        do {
+            if try !KelolaPocket.hapus(p, context) { try KelolaPocket.sembunyikan(p, context) }
+        } catch {
+            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+        }
     }
 }

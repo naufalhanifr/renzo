@@ -141,14 +141,7 @@ struct DetailPocket: View {
         for t in semua where t.jenis == .pengeluaran && t.pocket === pocket && periode.memuat(t.tanggal) {
             per[t.kategori?.nama ?? "Lainnya", default: 0] += t.nominal - t.refund.reduce(0) { $0 + $1.nominal }
         }
-        var urut = per.filter { $0.value > 0 }.map { (nama: $0.key, nilai: $0.value) }
-            .sorted { ($0.nilai, $1.nama) > ($1.nilai, $0.nama) }
-        guard urut.count > 4 else { return urut }
-        let sisa = urut[4...].reduce(0) { $0 + $1.nilai }
-        urut.removeSubrange(4...)
-        if let i = urut.firstIndex(where: { $0.nama == "Lainnya" }) { urut[i].nilai += sisa }
-        else { urut.append(("Lainnya", sisa)) }
-        return urut
+        return porsiTeratas(per.map { ($0.key, $0.value) }, banyak: 4)
     }
 
     private func warnaPorsi(_ i: Int) -> Color {
@@ -156,4 +149,12 @@ struct DetailPocket: View {
         return Color(
             red: Double(nilai >> 16) / 255, green: Double(nilai >> 8 & 0xFF) / 255, blue: Double(nilai & 0xFF) / 255)
     }
+}
+
+/// Yang terbesar sebanyak `banyak`, lalu "Lainnya" (beserta sisanya) selalu paling bawah.
+func porsiTeratas(_ per: [(String, Int)], banyak: Int) -> [(nama: String, nilai: Int)] {
+    let ada = per.filter { $0.1 > 0 }.map { (nama: $0.0, nilai: $0.1) }
+    let urut = ada.filter { $0.nama != "Lainnya" }.sorted { ($0.nilai, $1.nama) > ($1.nilai, $0.nama) }
+    let lainnya = (ada.filter { $0.nama == "Lainnya" } + urut.dropFirst(banyak)).reduce(0) { $0 + $1.nilai }
+    return Array(urut.prefix(banyak)) + (lainnya > 0 ? [("Lainnya", lainnya)] : [])
 }

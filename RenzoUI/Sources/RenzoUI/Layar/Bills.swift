@@ -244,7 +244,7 @@ extension Ulang {
     fileprivate var nama: String { self == .bulanan ? "Tiap bulan" : "Tiap tahun" }
 }
 
-private struct FormBills: View {
+struct FormBills: View {
     private enum Lembar: Int, Identifiable {
         case tanggal, pocket, kategori
         var id: Int { rawValue }
@@ -343,5 +343,71 @@ private struct FormBills: View {
         } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
         }
+    }
+}
+
+/// Tab "Bills" di Stats.
+struct BillsStats: View {
+    @Query private var semua: [Bills]
+    @State private var tambah = false
+    @Binding var dibuka: Bills?
+    @Binding var pesan: PesanToast?
+
+    let periode: Periode
+    let hariIni: Date
+
+    var body: some View {
+        let baris = semua.filter { $0.jenis == .bills }
+            .map { b in
+                let tempo = b.tempoTampil(periode, hariIni: hariIni)
+                return (bills: b, tempo: tempo, status: Hitung.statusBills(b, jatuhTempo: tempo, hariIni: hariIni))
+            }
+            .sorted { ($0.status.urutan, $0.tempo, $0.bills.nama) < ($1.status.urutan, $1.tempo, $1.bills.nama) }
+        VStack(spacing: Spasi.s8) {
+            Text("Bills").gaya(.subtitle).frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            if baris.isEmpty {
+                EmptyState(
+                    ikon: "bills", judul: "Belum ada Bills",
+                    isi: "Tambahkan tagihan rutin supaya diingatkan sehari sebelum jatuh tempo.")
+            }
+            LazyVStack(spacing: 0) {
+                ForEach(baris, id: \.bills.id) { item in
+                    Button { dibuka = item.bills } label: { kartu(item) }.buttonStyle(.plain)
+                        .overlay(alignment: .bottom) {
+                            if item.bills !== baris.last?.bills { Warna.pemisah.frame(height: 1) }
+                        }
+                }
+            }
+            Button("Tambah") { tambah = true }.buttonStyle(.kedua).accessibilityLabel("Tambah Bills")
+        }
+        .padding(Spasi.s12)
+        .permukaan(Warna.card, elevasi: .satu)
+        .fullScreenCover(isPresented: $tambah) { FormBills(jenis: .bills, hariIni: hariIni) { pesan = $0 } }
+    }
+
+    private func kartu(_ item: (bills: Bills, tempo: Date, status: StatusBills)) -> some View {
+        let hari = Calendar.renzo.dateComponents(
+            [.day], from: Calendar.renzo.startOfDay(for: hariIni), to: Calendar.renzo.startOfDay(for: item.tempo)).day!
+        let keterangan = switch item.status {
+        case .akanDatang: hari == 0 ? "Hari ini" : "\(hari) hari lagi"
+        case .terlewat: "Terlewat"
+        case .lunas: "Lunas"
+        }
+        return HStack(spacing: Spasi.s12) {
+            Ubin(ikon: "bills", ukuran: .baris)
+            VStack(alignment: .leading, spacing: Spasi.s2) {
+                Text(item.bills.nama).gaya(.body)
+                Text(Tanggal.tanpaHari(item.tempo)).gaya(.label, Warna.teksSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: Spasi.s2) {
+                Text(JenisTransaksi.pengeluaran.teks(item.bills.nominal)).gaya(.body, Warna.pengeluaran)
+                Text(keterangan).gaya(.label, Warna.teksSecondary)
+            }
+        }
+        .padding(.vertical, Spasi.s8)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
     }
 }

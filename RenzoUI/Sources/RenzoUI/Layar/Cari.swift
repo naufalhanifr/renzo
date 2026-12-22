@@ -8,11 +8,20 @@ struct Cari: View {
     @Query private var transaksi: [Transaksi]
     @State private var kata = ""
     @State private var dilihat: Transaksi?
+    /// Dari Stats: hanya Periode ini.
+    var periode: Periode?
+
+    init() {}
+
+    init(kategori: Kategori, periode: Periode) {
+        _kata = State(initialValue: kategori.nama)
+        self.periode = periode
+    }
 
     var body: some View {
-        let hasil = Hitung.cari(kata, di: transaksi)
+        let hasil = Hitung.cari(kata, di: transaksi.filter { periode?.memuat($0.tanggal) ?? true })
         HalamanIsian("Cari", kembali: { tutup() }) {
-            Input("Semua Periode", contoh: "Judul, Kategori, Pocket, nominal", nilai: $kata)
+            Input(periode.map { "\($0.pendek) \(Calendar.renzo.component(.year, from: $0.selesai))" } ?? "Semua Periode", contoh: "Judul, Kategori, Pocket, nominal", nilai: $kata)
                 .autocorrectionDisabled()
             if !hasil.isEmpty {
                 LazyVStack(spacing: 0) {

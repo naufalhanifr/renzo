@@ -1,0 +1,371 @@
+import Charts
+import RenzoCore
+import SwiftData
+import SwiftUI
+
+public enum BagianStats: String, CaseIterable, Sendable { case ringkasan = "Ringkasan", budget = "Budget", bills = "Bills" }
+
+/// Pilihan di kartu Tren dan Kategori.
+private enum Arus: String, CaseIterable {
+    case pengeluaran = "Pengeluaran", pemasukan = "Pemasukan", transfer = "Transfer"
+
+    var warna: Color {
+        self == .pengeluaran ? Warna.pengeluaran : self == .pemasukan ? Warna.pemasukan : Warna.teksPrimary
+    }
+
+    func jumlah(_ transaksi: [Transaksi], di periode: Periode) -> Int {
+        switch self {
+        case .pengeluaran: Hitung.total(transaksi, di: periode).pengeluaran
+        case .pemasukan: Hitung.total(transaksi, di: periode).pemasukan
+        case .transfer:
+            transaksi.reduce(0) { $1.jenis == .transfer && periode.memuat($1.tanggal) ? $0 + $1.nominal : $0 }
+        }
+    }
+
+    /// Nilai per Pocket; Refund mengurangi Pocket asal Pengeluarannya.
+    func perPocket(_ transaksi: [Transaksi], di periode: Periode) -> [(pocket: Pocket, nilai: Int)] {
+        var per: [UUID: (pocket: Pocket, nilai: Int)] = [:]
+        for t in transaksi {
+            guard let pocket = t.jenis == .refund ? t.refundDari?.pocket : t.pocket else { continue }
+            let nilai = jumlah([t], di: periode)
+            if nilai != 0 { per[pocket.id, default: (pocket, 0)].nilai += nilai }
+        }
+        return per.values.filter { $0.nilai > 0 }.sorted { ($0.nilai, $1.pocket.urutan) > ($1.nilai, $0.pocket.urutan) }
+    }
+}
+
+private let warnaBagian: [Color] = [
+    Warna.teksPrimary, Warna.teksSecondary, Color(hex: 0x50545F), Warna.teksTertiary, Warna.teksDisabled,
+    Warna.garisStrong,
+]
+
+public struct Stats: View {
+    @Query private var transaksi: [Transaksi]
+    @Query private var pengaturan: [Pengaturan]
+    @State private var dipilih: Date?
+    @State private var pilihPeriode = false
+    @State private var cari = false
+    // Dibuka dan diberi kabar dari sini, supaya toast-nya tidak ikut tergulir bersama isi.
+    @State private var detailBills: Bills?
+    @State private var detailPocket: Pocket?
+    @State private var pesan: PesanToast?
+
+    let hariIni: Date
+    @Binding var bagian: BagianStats
+    /// Tanggal di kalender diketuk: dibuka di Home.
+    let bukaKalender: (Date) -> Void
+
+    public init(hariIni: Date = .now, bagian: Binding<BagianStats>, bukaKalender: @escaping (Date) -> Void) {
+        self.hariIni = hariIni
+        _bagian = bagian
+        self.bukaKalender = bukaKalender
+    }
+
+    public var body: some View {
+        let tanggalMulai = pengaturan.first?.tanggalMulaiPeriode ?? 1
+        let semua = Periode.daftar(transaksi, tanggalMulai: tanggalMulai, hariIni: hariIni)
+        let periode = Periode(tanggalMulai: tanggalMulai, memuat: dipilih ?? hariIni)
+        VStack(spacing: 0) {
+            HeaderLayar(judul: "Stats", kanan: {
+                TombolIkon(ikon: "search20", label: "Cari") { cari = true }
+                TombolNotifikasi(hariIni: hariIni)
+            })
+            ScrollView {
+                VStack(spacing: Spasi.s12) {
+                    pil(semua, periode)
+                    SegmentedControl(BagianStats.allCases, terpilih: $bagian)
+                    switch bagian {
+                    case .ringkasan:
+                        RingkasanStats(
+                            periode: periode, tanggalMulai: tanggalMulai, hariIni: hariIni, dilihat: $detailPocket,
+                            bukaKalender: bukaKalender)
+                    case .budget: BudgetStats(pesan: $pesan, periode: periode, hariIni: hariIni)
+                    case .bills: BillsStats(dibuka: $detailBills, pesan: $pesan, periode: periode, hariIni: hariIni)
+                    }
+                }
+                .padding(.horizontal, Spasi.s16)
+                .padding(.top, Spasi.s12)
+                .padding(.bottom, Spasi.s24)
+            }
+        }
+        .background(Warna.page)
+        .fullScreenCover(isPresented: $cari) { Cari() }
+        .detailBills($detailBills, hariIni: hariIni)
+        .detailPocket($detailPocket)
+        .toast($pesan)
+        .bottomSheet(tampil: $pilihPeriode) {
+            LembarPeriode(daftar: semua, terpilih: periode) {
+                dipilih = $0.mulai
+                pilihPeriode = false
+            }
+        }
+    }
+
+    /// Tombol kalender, lalu paling banyak tiga Periode yang berurutan sampai yang dipilih ikut tampil.
+    private func pil(_ semua: [Periode], _ periode: Periode) -> some View {
+        let awal = max(0, (semua.firstIndex(of: periode) ?? 0) - 2)
+        let tampil = Array(semua.dropFirst(awal).prefix(3).reversed())
+        return ScrollView(.horizontal) {
+            HStack(spacing: Spasi.s8) {
+                TombolIkon(ikon: "calendar", label: "Pilih Periode") { pilihPeriode = true }
+                ForEach(tampil, id: \.self) { p in
+                    let aktif = p == periode
+                    Button { dipilih = p.mulai } label: {
+                        Text(p.pendek)
+                            .gaya(.label, aktif ? Warna.teksOnPrimary : Warna.teksPrimary)
+                            .padding(.horizontal, Spasi.s16)
+                            .frame(minHeight: 36)
+                            .background(aktif ? Warna.aksi : Warna.card, in: .capsule)
+                            .overlay { if !aktif { Capsule().strokeBorder(Warna.garisStrong) } }
+                            .frame(minHeight: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(p.label)
+                    .accessibilityAddTraits(aktif ? .isSelected : [])
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+}
+
+extension Periode {
+    /// `1 – 31 Des`, atau `25 Nov – 24 Des`.
+    var pendek: String {
+        Calendar.renzo.isDate(mulai, equalTo: selesai, toGranularity: .month)
+            ? "\(Calendar.renzo.component(.day, from: mulai)) – \(Tanggal.pendek(selesai))"
+            : "\(Tanggal.pendek(mulai)) – \(Tanggal.pendek(selesai))"
+    }
+}
+
+private struct RingkasanStats: View {
+    @Query private var transaksi: [Transaksi]
+    @Query private var bills: [Bills]
+    @Query private var perluDicek: [PerluDicek]
+    @State private var tren = Arus.pengeluaran
+    @State private var kategori = Arus.pengeluaran
+    @State private var cari: Kategori?
+
+    let periode: Periode
+    let tanggalMulai: Int
+    let hariIni: Date
+    @Binding var dilihat: Pocket?
+    let bukaKalender: (Date) -> Void
+
+    var body: some View {
+        if periode.memuat(hariIni) { aman }
+        kartuTren
+        kartuKategori
+        kalender
+    }
+
+    @ViewBuilder private var aman: some View {
+        let belum = Hitung.billsBelumLunas(bills, di: periode)
+        let angka = Hitung.amanDibelanjakan(
+            total: Hitung.total(transaksi, di: periode).total, billsBelumLunas: belum, periode: periode,
+            hariIni: hariIni)
+        let terpakai = RiwayatHari.susun(transaksi, [], di: periode)
+            .first { $0.id == Calendar.renzo.startOfDay(for: hariIni) }?.keluar ?? 0
+        KartuRingkasan(
+            label: "Aman dibelanjakan hari ini", nilai: Rupiah.teks(angka.perHari),
+            keterangan: "per hari · \(angka.sisaHari) hari lagi · \(Rupiah.teks(terpakai)) terpakai")
+        HStack(alignment: .top, spacing: Spasi.s12) {
+            angkaKecil("Bebas Periode", Rupiah.teks(angka.bebasPeriode))
+            angkaKecil("Bills", Rupiah.teks(belum))
+        }
+        .padding(Spasi.s12)
+        .permukaan(Warna.card, elevasi: .satu)
+    }
+
+    private func angkaKecil(_ label: String, _ nilai: String, _ warna: Color = Warna.teksPrimary) -> some View {
+        VStack(alignment: .leading, spacing: Spasi.s2) {
+            Text(label).gaya(.label, Warna.teksSecondary)
+            Text(nilai).gaya(.body, warna)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func kartu(_ judul: String, keterangan: String? = nil, @ViewBuilder isi: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: Spasi.s12) {
+            HStack {
+                Text(judul).gaya(.subtitle).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: Spasi.s8)
+                if let keterangan { Text(keterangan).gaya(.body, Warna.teksSecondary) }
+            }
+            isi()
+        }
+        .padding(Spasi.s12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .permukaan(Warna.card, elevasi: .satu)
+    }
+
+    private var kartuTren: some View {
+        // Enam Periode sampai yang dipilih, tidak lebih awal dari Transaksi pertama.
+        var daftar = [periode]
+        let paling = transaksi.map(\.tanggal).min() ?? periode.mulai
+        while daftar.count < 6, paling < daftar[0].mulai {
+            daftar.insert(Periode(tanggalMulai: tanggalMulai, memuat: daftar[0].mulai.addingTimeInterval(-1)), at: 0)
+        }
+        let titik = daftar.map { (periode: $0, nilai: tren.jumlah(transaksi, di: $0)) }
+        let rata = titik.reduce(0) { $0 + $1.nilai } / titik.count
+        return kartu("Tren") {
+            SegmentedControl(Arus.allCases, terpilih: $tren)
+            angkaKecil("Rata-rata per Periode", Rupiah.teks(rata))
+            Chart(Array(titik.enumerated()), id: \.offset) { i, t in
+                LineMark(x: .value("Periode", i), y: .value("Nilai", t.nilai))
+                    .foregroundStyle(Warna.teksPrimary)
+                PointMark(x: .value("Periode", i), y: .value("Nilai", t.nilai))
+                    .foregroundStyle(t.periode == periode ? tren.warna : Warna.teksPrimary)
+            }
+            .chartXScale(domain: -0.5...(Double(titik.count) - 0.5))
+            .chartYScale(domain: .automatic(includesZero: false))
+            .chartXAxis(.hidden)
+            .chartYAxis(.hidden)
+            .frame(height: 72)
+            .accessibilityHidden(true)
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(titik, id: \.periode) { t in
+                    VStack(spacing: Spasi.s2) {
+                        Text(Rupiah.ringkas(t.nilai)).gaya(.label, t.periode == periode ? tren.warna : Warna.teksPrimary)
+                        Text(Tanggal.bulan(t.periode.selesai)).gaya(.label, Warna.teksSecondary)
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            HStack(alignment: .top) {
+                if titik.count > 1 { angkaKecil("Periode lalu", Rupiah.teks(titik[titik.count - 2].nilai)) }
+                angkaKecil("Periode ini", Rupiah.teks(titik.last!.nilai), tren.warna)
+            }
+        }
+    }
+
+    private var bagianKategori: [(nama: String, nilai: Int, kategori: Kategori?)] {
+        switch kategori {
+        case .pengeluaran, .pemasukan:
+            let per = Hitung.perKategori(transaksi, jenis: kategori == .pemasukan ? .pemasukan : .pengeluaran, di: periode)
+            let nama = Dictionary(per.map { ($0.kategori.nama, $0.kategori) }) { a, _ in a }
+            return porsiTeratas(per.map { ($0.kategori.nama, $0.total) }, banyak: 5)
+                .map { ($0.nama, $0.nilai, nama[$0.nama]) }
+        case .transfer:
+            // Transfer tidak punya Kategori, jadi dikelompokkan per Pocket tujuan.
+            var per: [String: Int] = [:]
+            for t in transaksi where t.jenis == .transfer && periode.memuat(t.tanggal) {
+                per[t.pocketTujuan?.nama ?? "Lainnya", default: 0] += t.nominal
+            }
+            return porsiTeratas(per.map { ($0.key, $0.value) }, banyak: 5).map { ($0.nama, $0.nilai, nil) }
+        }
+    }
+
+    private var kartuKategori: some View {
+        let bagian = bagianKategori
+        let jumlah = bagian.reduce(0) { $0 + $1.nilai }
+        let persen = { (nilai: Int) in Int((Double(nilai) / Double(max(1, jumlah)) * 100).rounded()) }
+        let perPocket = kategori.perPocket(transaksi, di: periode)
+        let jumlahPocket = perPocket.reduce(0) { $0 + $1.nilai }
+        return kartu("Kategori") {
+            SegmentedControl(Arus.allCases, terpilih: $kategori)
+            if bagian.isEmpty {
+                Text("Belum ada transaksi").gaya(.body, Warna.teksSecondary).frame(maxWidth: .infinity, minHeight: 62)
+            } else {
+                HStack(spacing: Spasi.s16) {
+                    Chart(Array(bagian.enumerated()), id: \.offset) { i, b in
+                        SectorMark(angle: .value(b.nama, b.nilai), innerRadius: .ratio(0.62), angularInset: 1)
+                            .foregroundStyle(warnaBagian[min(i, 5)])
+                    }
+                    .frame(width: 120, height: 120)
+                    .accessibilityHidden(true)
+                    angkaBesar("Total \(kategori.rawValue)", Rupiah.teks(jumlah))
+                }
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(bagian.enumerated()), id: \.element.nama) { i, b in
+                        let baris = HStack(spacing: Spasi.s8) {
+                            Circle().fill(warnaBagian[min(i, 5)]).frame(width: 8, height: 8).accessibilityHidden(true)
+                            Text(b.nama).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(Rupiah.teks(b.nilai)).gaya(.body)
+                            Text("\(persen(b.nilai))%").gaya(.label, Warna.teksSecondary)
+                                .frame(minWidth: 36, alignment: .trailing)
+                        }
+                        .frame(minHeight: 44)
+                        .overlay(alignment: .bottom) { if i < bagian.count - 1 { Warna.pemisah.frame(height: 1) } }
+                        .contentShape(.rect)
+                        .accessibilityElement(children: .combine)
+                        // "Lainnya" gabungan beberapa Kategori, jadi tidak membuka apa pun.
+                        if let k = b.kategori, b.nama != "Lainnya" {
+                            Button { cari = k } label: { baris }.buttonStyle(.plain)
+                        } else {
+                            baris
+                        }
+                    }
+                }
+                Text("Per Pocket").gaya(.body).accessibilityAddTraits(.isHeader)
+                batang(perPocket.map(\.nilai), jumlahPocket)
+                LazyVStack(spacing: 0) {
+                    ForEach(perPocket, id: \.pocket.id) { p in
+                        Button { dilihat = p.pocket } label: {
+                            barisPocket(p.pocket, p.nilai, persen: Int((Double(p.nilai) / Double(max(1, jumlahPocket)) * 100).rounded()))
+                        }
+                        .buttonStyle(.plain)
+                        .overlay(alignment: .bottom) {
+                            if p.pocket !== perPocket.last?.pocket { Warna.pemisah.frame(height: 1) }
+                        }
+                    }
+                }
+            }
+        }
+        .fullScreenCover(item: $cari) { Cari(kategori: $0, periode: periode) }
+    }
+
+    private func angkaBesar(_ label: String, _ nilai: String) -> some View {
+        VStack(alignment: .leading, spacing: Spasi.s2) {
+            Text(label).gaya(.label, Warna.teksSecondary)
+            Text(nilai).gaya(.title).lineLimit(1).minimumScaleFactor(0.5)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func batang(_ nilai: [Int], _ jumlah: Int) -> some View {
+        GeometryReader { ruang in
+            HStack(spacing: 0) {
+                ForEach(Array(nilai.enumerated()), id: \.offset) { i, n in
+                    warnaBagian[min(i, 5)].frame(width: ruang.size.width * CGFloat(n) / CGFloat(max(1, jumlah)))
+                }
+            }
+        }
+        .frame(height: 8)
+        .clipShape(.capsule)
+        .accessibilityHidden(true)
+    }
+
+    private func barisPocket(_ pocket: Pocket, _ nilai: Int, persen: Int) -> some View {
+        HStack(spacing: Spasi.s12) {
+            Ubin(ikon: "pocket", ukuran: .baris)
+            VStack(alignment: .leading, spacing: Spasi.s2) {
+                Text(pocket.nama).gaya(.body).lineLimit(1)
+                Text(pocket.jenis.label).gaya(.label, Warna.teksSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: Spasi.s2) {
+                Text(Rupiah.teks(nilai)).gaya(.body)
+                Text("\(persen)%").gaya(.label, Warna.teksSecondary)
+            }
+        }
+        .padding(.vertical, Spasi.s8)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var kalender: some View {
+        let hari = RiwayatHari.susun(transaksi, perluDicek, di: periode)
+        return kartu("Kalender", keterangan: "\(Tanggal.bulan(periode.selesai)) \(Calendar.renzo.component(.year, from: periode.selesai))") {
+            KisiKalender(
+                periode: periode, perHari: Dictionary(uniqueKeysWithValues: hari.map { ($0.id, $0) }),
+                terpilih: periode.memuat(hariIni) ? Calendar.renzo.startOfDay(for: hariIni) : nil, pilih: bukaKalender)
+        }
+    }
+}
