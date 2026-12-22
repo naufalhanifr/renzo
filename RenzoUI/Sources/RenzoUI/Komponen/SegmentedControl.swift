@@ -3,6 +3,8 @@ import SwiftUI
 public struct SegmentedControl<Pilihan: Hashable & RawRepresentable<String>>: View {
     let pilihan: [Pilihan]
     @Binding var terpilih: Pilihan
+    @Namespace private var ruang
+    @Environment(\.accessibilityReduceMotion) private var diam
 
     public init(_ pilihan: [Pilihan], terpilih: Binding<Pilihan>) {
         self.pilihan = pilihan
@@ -22,11 +24,7 @@ public struct SegmentedControl<Pilihan: Hashable & RawRepresentable<String>>: Vi
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .frame(maxWidth: .infinity, minHeight: 36)
-                        .background {
-                            if dipilih {
-                                Color.clear.permukaan(Warna.card, radius: Radius.isi, elevasi: .duaTerang)
-                            }
-                        }
+                        .matchedGeometryEffect(id: item, in: ruang)
                         .padding(.horizontal, Spasi.s2)
                         .padding(.vertical, Spasi.s4)
                         .contentShape(.rect)
@@ -35,6 +33,15 @@ public struct SegmentedControl<Pilihan: Hashable & RawRepresentable<String>>: Vi
                 .accessibilityAddTraits(dipilih ? .isSelected : [])
             }
         }
+        // Penanda bergeser ke pilihan baru. Reduce Motion: pudar pindah tempat.
+        .background {
+            Color.clear.permukaan(Warna.card, radius: Radius.isi, elevasi: .duaTerang)
+                .matchedGeometryEffect(id: terpilih, in: ruang, isSource: false)
+                .id(diam ? terpilih : nil)
+                .transition(.opacity)
+                .accessibilityHidden(true)
+        }
+        .animation(diam ? Gerak.pudar : Gerak.pindah, value: terpilih)
         .padding(.horizontal, Spasi.s2)
         .permukaan(Warna.subtle)
     }
