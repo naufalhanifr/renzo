@@ -71,7 +71,6 @@ import SwiftUI
 }
 
 private struct LayarKunci: View {
-    @Environment(\.scenePhase) private var fase
     let terbuka: () -> Void
     @State private var gagal = false
     @State private var sudahMinta = false
@@ -79,11 +78,17 @@ private struct LayarKunci: View {
     var body: some View {
         Terkunci(gagal: gagal) { passcode in minta(passcode: passcode) }
             // Jendela ini dibuat juga saat app pindah ke belakang; Face ID baru diminta saat tampil lagi.
-            .task(id: fase) {
-                guard fase == .active, !sudahMinta else { return }
-                sudahMinta = true
-                minta(passcode: false)
+            // Jendela terpisah tidak mendapat `scenePhase`, jadi keadaannya dibaca dari UIKit.
+            .onAppear { mintaOtomatis() }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                mintaOtomatis()
             }
+    }
+
+    private func mintaOtomatis() {
+        guard UIApplication.shared.applicationState == .active, !sudahMinta else { return }
+        sudahMinta = true
+        minta(passcode: false)
     }
 
     private func minta(passcode: Bool) {
