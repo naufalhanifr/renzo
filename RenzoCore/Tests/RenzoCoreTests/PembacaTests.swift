@@ -149,3 +149,43 @@ func kategoriDitebak(nama: String, kategori: String?) {
     _ = baca(Kasus(judul: "Transfer berhasil", isi: "Rp" + panjang))
     #expect(ContinuousClock.now - mulai < .seconds(1))
 }
+
+/// Bug 1–11: (kalimat, nominal, jenis, uang masuk, nama).
+@Test(arguments: [
+    ("Pembelian paket data Rp50.000 berhasil.", 50_000, JenisTransaksi.pengeluaran, false, String?.none),
+    ("Paket internet Rp75.000 berhasil dibeli.", 75_000, .pengeluaran, false, nil),
+    ("Pulsa Rp25.000 untuk 0800000000 berhasil dibeli.", 25_000, .pengeluaran, false, nil),
+    ("Pembayaran pesanan Rp88.000 ke Toko Karangan berhasil. Pesanan sedang diproses.", 88_000, .pengeluaran, false, "Toko Karangan"),
+    ("Pembayaran tagihan internet Rp385.000 jatuh tempo 28 Des berhasil.", 385_000, .pengeluaran, false, nil),
+    ("Autodebet cicilan Rp500.000 berhasil dilakukan.", 500_000, .pengeluaran, false, nil),
+    ("Saldo kamu berkurang Rp45.000 untuk pembayaran ke Warung Karangan.", 45_000, .pengeluaran, false, "Warung Karangan"),
+    ("Saldo kamu terpotong Rp12.000.", 12_000, .pengeluaran, false, nil),
+    ("Andi Karangan mengirim Rp75.000 ke kamu.", 75_000, .pemasukan, true, "Andi Karangan"),
+    ("Setor tunai Rp1.000.000 berhasil.", 1_000_000, .transfer, true, "Tunai"),
+    ("You paid Rp45.000 to Warung Karangan.", 45_000, .pengeluaran, false, "Warung Karangan"),
+    ("You received Rp250.000 from Andi Karangan.", 250_000, .pemasukan, true, "Andi Karangan"),
+    ("Transfer of Rp100.000 to Ratna Karangan successful.", 100_000, .pengeluaran, false, "Ratna Karangan"),
+    ("m-Transfer: BERHASIL 19/12 12:30:00 Ke 0000123456 DODI KARANGAN Rp 50,000.00", 50_000, .pengeluaran, false, "Dodi Karangan"),
+    ("Order Rp30.000 berhasil.", 30_000, .pengeluaran, false, nil),
+])
+func transaksiSelesaiTidakHilang(isi: String, nominal: Int, jenis: JenisTransaksi, masuk: Bool, nama: String?) throws {
+    let hasil = try #require(baca(Kasus(isi: isi, nominal: 0)))
+    #expect(hasil.nominal == nominal)
+    #expect(hasil.jenis == jenis)
+    #expect(hasil.masuk == masuk)
+    #expect(hasil.namaTerbaca == nama)
+}
+
+@Test(arguments: [
+    "Kamu menerima tagihan Rp75.000 dari Andi Karangan.",
+    "Andi Karangan meminta Rp50.000 dari kamu.",
+    "Permintaan uang Rp20.000 dari Andi Karangan sudah masuk.",
+    "Andi Karangan ngajak patungan Rp20.000, sudah dibuat.",
+    "Andi Karangan requested Rp50.000 from you.",
+    "Payment of Rp45.000 to Warung Karangan failed.",
+    "Your payment of Rp45.000 is pending.",
+    "Get 50% off, pay with transfer and win Rp10.000 reward!",
+    "Tagihan internet Rp385.000 jatuh tempo besok, sudah bisa dibayar.",
+    "Your OTP is 482913 for payment Rp500.000.",
+])
+func belumAtauBukanTransaksi(isi: String) { #expect(baca(Kasus(isi: isi, nominal: 0)) == nil) }

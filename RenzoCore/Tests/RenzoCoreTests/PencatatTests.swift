@@ -160,6 +160,12 @@ import Testing
         #expect(dana.jenis == .pengeluaran && dana.pocket === mandiri && dana.pocketTujuan == nil)
     }
 
+    @Test func setorTunaiDariTunai() throws {
+        let p = try #require(try terima("Setor tunai Rp500.000 berhasil.", app: "Livin' by Mandiri"))
+        #expect(p.jenis == .transfer && p.pocket?.nama == "Tunai" && p.pocketTujuan === mandiri)
+        #expect(p.judul == "Tunai ke Mandiri")
+    }
+
     @Test func refundDipasangkanHanyaBilaPersisDanSatuCalon() throws {
         let refund = "Refund Rp127.000 dari Minimarket Harapan udah masuk."
         let kosong = try #require(try terima(refund))
