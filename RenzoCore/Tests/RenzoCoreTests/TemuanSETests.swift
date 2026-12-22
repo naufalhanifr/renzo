@@ -110,3 +110,19 @@ import Testing
         #expect(besok.tanggal <= .now)
     }
 }
+
+@Test(arguments: [
+    "Pembayaran Rp25.000 di Toko Karangan dapat diskon.",
+    "Transaksi QRIS Rp18.000 sedang diproses di Warung Karangan, cek promo lainnya.",
+    "Beli pulsa Rp20.000 pakai voucher. Nikmati terus layanan kami.",
+])
+func yangBerkejadianTidakDibuang(isi: String) {
+    #expect(Pembaca.baca(judul: "Info", isi: isi, app: "GoPay", diterima: .now) != nil)
+}
+
+@Test func namaSesudahTujuan() {
+    let hasil = Pembaca.baca(
+        judul: "Pembayaran berhasil", isi: "Pembayaran berhasil. Nominal Rp65.000. Tujuan: KLINIK KARANGAN.",
+        app: "GoPay", diterima: .now)
+    #expect(hasil?.namaTerbaca == "Klinik Karangan")
+}
