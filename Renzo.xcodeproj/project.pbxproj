@@ -236,6 +236,7 @@
 		A10000000000000000000053 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				INFOPLIST_KEY_CFBundleDisplayName = Renzo;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Renzo memakai kamera untuk membaca foto struk.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Renzo memakai Face ID supaya hanya kamu yang bisa membuka catatan keuanganmu.";
@@ -250,6 +251,7 @@
 		A10000000000000000000054 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				INFOPLIST_KEY_CFBundleDisplayName = Renzo;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Renzo memakai kamera untuk membaca foto struk.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Renzo memakai Face ID supaya hanya kamu yang bisa membuka catatan keuanganmu.";

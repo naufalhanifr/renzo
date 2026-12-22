@@ -9,4 +9,6 @@ import Testing
     #expect(info["UIUserInterfaceStyle"] as? String == "Light")
     let orientasi = info["UISupportedInterfaceOrientations~iphone"] ?? info["UISupportedInterfaceOrientations"]
     #expect(orientasi as? [String] == ["UIInterfaceOrientationPortrait"])
+    let ikon = (info["CFBundleIcons"] as? [String: Any])?["CFBundlePrimaryIcon"] as? [String: Any]
+    #expect(ikon?["CFBundleIconName"] as? String == "AppIcon")
 }
