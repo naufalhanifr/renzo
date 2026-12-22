@@ -117,8 +117,9 @@ public enum Hitung {
     }
 
     private static func dibayar(_ bills: Bills, _ jatuhTempo: Date, _ kalender: Calendar) -> Bool {
+        // Per bulan, bukan per hari: tanggal Bills bisa diubah sesudah dibayar, dan tempo hanya satu per bulan.
         bills.pembayaran.contains { t in
-            t.jatuhTempoDibayar.map { kalender.isDate($0, inSameDayAs: jatuhTempo) } == true
+            t.jatuhTempoDibayar.map { kalender.isDate($0, equalTo: jatuhTempo, toGranularity: .month) } == true
         }
     }
 

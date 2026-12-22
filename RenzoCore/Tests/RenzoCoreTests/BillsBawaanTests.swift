@@ -71,6 +71,30 @@ import Testing
         #expect(ditagih(baru, tgl(12, 2)) == [tgl(12, 5)])
     }
 
+    private func status(_ b: Bills, _ tempo: Date) -> StatusBills {
+        Hitung.statusBills(b, jatuhTempo: tempo, hariIni: tgl(12, 20))
+    }
+
+    @Test func tanggalDiubahSesudahDibayarTetapLunas() throws {
+        let b = try bills(tgl(11, 5))
+        try KelolaBills.tandaiLunas(b, jatuhTempo: tgl(11, 5), tanggal: tgl(11, 5), context)
+        // Pembayaran November tidak melunasi Desember.
+        #expect(status(b, tgl(12, 5)) == .terlewat)
+        try KelolaBills.tandaiLunas(b, jatuhTempo: tgl(12, 5), tanggal: tgl(12, 5), context)
+        b.jatuhTempoPertama = tgl(11, 10)
+        #expect(status(b, tgl(12, 10)) == .lunas)
+        #expect(ditagih(b, tgl(12, 20)) == [tgl(12, 10)])
+        #expect(ditagih(b, tgl(12, 26), mulai: 25) == [tgl(1, 10, 2027)])
+    }
+
+    @Test func tempoTanggal31() throws {
+        let b = try bills(tgl(10, 31))
+        try KelolaBills.tandaiLunas(b, jatuhTempo: tgl(11, 30), tanggal: tgl(11, 30), context)
+        #expect(status(b, tgl(11, 30)) == .lunas)
+        #expect(status(b, tgl(10, 31)) == .terlewat)
+        #expect(status(b, tgl(12, 31)) == .akanDatang)
+    }
+
     @Test func kabarMenyebutTemponyaDanTidakLebihDariSatuPeriode() throws {
         _ = try bills(tgl(9, 30))
         try Kabar.perbarui(context, hariIni: tgl(12, 29))

@@ -80,7 +80,7 @@ func tgl(_ tahun: Int, _ bulan: Int, _ hari: Int, _ jam: Int = 0, _ menit: Int =
 
     @Test func billsDanAmanDibelanjakan() throws {
         let bills = try context.fetch(FetchDescriptor<Bills>())
-        let belum = Hitung.billsBelumLunas(bills, di: des)
+        let belum = Hitung.billsBelumLunas(bills, di: des, hariIni: ContohData.hariIni)
         #expect(belum == 1_240_000)
         let aman = Hitung.amanDibelanjakan(
             total: 9_854_000, billsBelumLunas: belum, periode: des, hariIni: ContohData.hariIni)
@@ -97,7 +97,8 @@ func tgl(_ tahun: Int, _ bulan: Int, _ hari: Int, _ jam: Int = 0, _ menit: Int =
         #expect(status("Iuran RT") == .terlewat)
         #expect(status("Air PDAM") == .lunas)
         let musik = bills.first { $0.nama == "Nada Musik" }!
-        #expect(Hitung.jatuhTempo(musik, di: des).isEmpty)
+        #expect(status("Nada Musik") == .lunas)
+        #expect(Hitung.jatuhTempo(musik, di: des) == [tgl(2026, 12, 1)])
         #expect(Hitung.jatuhTempoBerikutnya(musik, sejak: ContohData.hariIni) == tgl(2027, 1, 1))
     }
 

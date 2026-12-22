@@ -52,7 +52,7 @@ public enum ContohData {
         let pdam = bills(.bills, "Air PDAM", 120_000, tgl(9, 5), mandiri, k("Lainnya"))
         // Detail Subs di Figma menulis Mandiri, tetapi rincian Mandiri di Detail Pocket tidak memuat Hiburan.
         // Dibayar dari Jago supaya angka Per Pocket tetap cocok.
-        let musik = bills(.subs, "Nada Musik", 55_000, tgl(1, 1, tahun: 2027), jago, k("Hiburan"))
+        let musik = bills(.subs, "Nada Musik", 55_000, tgl(12, 1), jago, k("Hiburan"))
         let film = bills(.subs, "Layar Film", 65_000, tgl(9, 4), jago, k("Hiburan"))
         let awan = bills(.subs, "Awan Simpan", 54_000, tgl(9, 9), jago, k("Hiburan"))
 
