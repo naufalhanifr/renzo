@@ -18,6 +18,12 @@ public struct TabBar: View {
     @Binding var aktif: TabRenzo
     let tambah: () -> Void
 
+    /// Tiap tab punya TabBar sendiri, jadi letak pil terakhir diingat di luar tampilan.
+    @MainActor private static var terakhir: TabRenzo?
+    @State private var pil: TabRenzo?
+    @Namespace private var ruang
+    @Environment(\.accessibilityReduceMotion) private var diam
+
     public init(aktif: Binding<TabRenzo>, tambah: @escaping () -> Void) {
         _aktif = aktif
         self.tambah = tambah
@@ -48,6 +54,12 @@ public struct TabBar: View {
         .padding(.horizontal, Spasi.s16)
         // Batang tetap satu ukuran seperti tab bar bawaan; huruf besar dilihat lewat tekan lama.
         .dynamicTypeSize(...DynamicTypeSize.large)
+        // Pil muncul di tab yang ditinggalkan lalu pindah ke tab ini.
+        .onAppear {
+            pil = Self.terakhir ?? aktif
+            Self.terakhir = aktif
+            Task { withAnimation(diam ? Gerak.pudar : Gerak.pindah) { pil = aktif } }
+        }
     }
 
     private func tab(_ tab: TabRenzo) -> some View {
@@ -61,6 +73,9 @@ public struct TabBar: View {
                 Text(tab.rawValue).gaya(.label, dipilih ? Warna.teksPrimary : Warna.teksSecondary)
             }
             .frame(width: 56, height: 56)
+            .background {
+                if (pil ?? aktif) == tab { penanda }
+            }
             .contentShape(.rect)
         }
         .buttonStyle(.baris)
@@ -69,5 +84,15 @@ public struct TabBar: View {
             Text(tab.rawValue)
         }
         .accessibilityAddTraits(dipilih ? .isSelected : [])
+    }
+
+    /// Reduce Motion: pil pudar di tempat lama lalu muncul di tempat baru, tanpa geser.
+    @ViewBuilder private var penanda: some View {
+        let bentuk = Capsule().fill(Warna.subtle).overlay { Capsule().strokeBorder(Warna.garisSubtle) }
+        if diam {
+            bentuk.transition(.opacity)
+        } else {
+            bentuk.matchedGeometryEffect(id: "pil", in: ruang)
+        }
     }
 }
