@@ -27,7 +27,9 @@ struct CatatManual: View {
     @State private var judul = ""
     /// `nil` selama tidak diganti: yang disimpan jam saat tombol diketuk.
     @State private var tanggalDipilih: Date?
-    private var tanggal: Date { tanggalDipilih ?? Jam.sekarang() }
+    @Environment(\.hariIni) private var hariIni
+    // `hariIni` ikut dibaca supaya baris Tanggal digambar ulang saat hari berganti.
+    private var tanggal: Date { tanggalDipilih ?? max(hariIni, Jam.sekarang()) }
     @State private var lembar: Lembar?
     @State private var galat: String?
     @State private var pesan: PesanToast?

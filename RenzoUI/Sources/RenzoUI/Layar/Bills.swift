@@ -49,11 +49,12 @@ private func urut(_ semua: [TempoBills], hariIni: Date) -> [BarisTempo] {
         }
 }
 
-/// Daftar Bills: satu baris per jatuh tempo, belum lunas dulu, jatuh tempo terdekat di atas.
-func urutTagihan(_ semua: [Bills], periode: Periode, hariIni: Date) -> [BarisTempo] {
+/// Satu baris per jatuh tempo, urut status lalu jatuh tempo.
+/// `berikutnya`: Bills tanpa jatuh tempo di Periode ini tetap tampil dengan yang berikutnya, supaya bisa dibuka.
+func urutTagihan(_ semua: [Bills], periode: Periode, hariIni: Date, berikutnya: Bool) -> [BarisTempo] {
     urut(semua.flatMap { b in
         var tempo = Hitung.jatuhTempoDitagih(b, di: periode, hariIni: hariIni)
-        if Hitung.jatuhTempo(b, di: periode).isEmpty {
+        if berikutnya && Hitung.jatuhTempo(b, di: periode).isEmpty {
             tempo.append(Hitung.jatuhTempoBerikutnya(b, sejak: hariIni))
         }
         return tempo.map { TempoBills(bills: b, tempo: $0) }
@@ -80,7 +81,7 @@ struct DaftarBills: View {
     var body: some View {
         let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
         let daftar = semua.filter { $0.jenis == jenis }
-        let baris = urutTagihan(daftar, periode: periode, hariIni: hariIni)
+        let baris = urutTagihan(daftar, periode: periode, hariIni: hariIni, berikutnya: true)
         HalamanIsian(jenis.nama, kembali: { tutup() }) {
             if daftar.isEmpty {
                 EmptyState(
@@ -390,14 +391,16 @@ struct BillsStats: View {
     let hariIni: Date
 
     var body: some View {
-        let baris = urutTagihan(semua, periode: periode, hariIni: hariIni)
+        let baris = urutTagihan(semua, periode: periode, hariIni: hariIni, berikutnya: false)
         VStack(spacing: Spasi.s8) {
             Text("Bills").gaya(.subtitle).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
             if baris.isEmpty {
                 EmptyState(
-                    ikon: "bills", judul: "Belum ada Bills",
-                    isi: "Tambahkan tagihan rutin supaya diingatkan sehari sebelum jatuh tempo.")
+                    ikon: "bills", judul: semua.isEmpty ? "Belum ada Bills" : "Tidak ada Bills",
+                    isi: semua.isEmpty
+                        ? "Tambahkan tagihan rutin supaya diingatkan sehari sebelum jatuh tempo."
+                        : "Tidak ada yang jatuh tempo di Periode ini.")
             }
             LazyVStack(spacing: 0) {
                 ForEach(baris, id: \.item.id) { b in

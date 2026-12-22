@@ -59,6 +59,8 @@ private struct FormKategori: View {
     @State private var galat: GalatKategori?
     @State private var dialog = false
     @State private var pesan: PesanToast?
+    @Query private var bills: [Bills]
+    @Query private var perluDicek: [PerluDicek]
     let milik: Kategori?
 
     init(_ milik: Kategori?, jenis: JenisKategori) {
@@ -125,16 +127,25 @@ private struct FormKategori: View {
 
     @ViewBuilder private var konfirmasi: some View {
         if let milik {
-            let jumlah = milik.transaksi.count
-            // Hanya akibat yang benar-benar terjadi yang disebut.
-            let isi =
-                "\(jumlah) Transaksi pindah ke Lainnya"
-                + (milik.budget == nil ? "." : " dan Budget \(milik.nama) terhapus.")
-            Dialog("Hapus \(milik.nama)?", isi: isi, bahaya: true) {
+            Dialog("Hapus \(milik.nama)?", isi: akibatHapus(milik), bahaya: true) {
                 Button("Batal") { dialog = false }.buttonStyle(.kedua)
                 Button("Hapus") { hapus(milik) }.buttonStyle(.utama)
             }
         }
+    }
+
+    private func akibatHapus(_ kategori: Kategori) -> String {
+        // Hanya akibat yang benar-benar terjadi yang disebut.
+        let pindah = [
+            (kategori.transaksi.count, "Transaksi"), (bills.filter { $0.kategori === kategori }.count, "Bills"),
+            (perluDicek.filter { $0.kategori === kategori }.count, "Perlu dicek"),
+        ].filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }
+        var akibat: [String] = []
+        if !pindah.isEmpty {
+            akibat.append(pindah.formatted(.list(type: .and).locale(Locale(identifier: "id_ID"))) + " pindah ke Lainnya")
+        }
+        if kategori.budget != nil { akibat.append("Budget \(kategori.nama) terhapus") }
+        return akibat.isEmpty ? "Kategori ini belum dipakai." : akibat.joined(separator: " dan ") + "."
     }
 
     private func hapus(_ kategori: Kategori) {
