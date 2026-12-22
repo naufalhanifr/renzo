@@ -11,3 +11,9 @@ xcuserdata/
 *.mobileprovision
 .env*
 Config/Local.xcconfig
+# Data pemakai dan file shortcut hasil build.
+*.shortcut
+*.csv
+*.store
+*.store-shm
+*.store-wal
