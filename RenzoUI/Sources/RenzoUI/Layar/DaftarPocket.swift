@@ -6,7 +6,11 @@ import SwiftUI
 public struct DaftarPocket: View {
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<Pocket> { !$0.disembunyikan }, sort: \Pocket.urutan) private var pocket: [Pocket]
+    @Query(filter: #Predicate<Pocket> { $0.disembunyikan }) private var tersembunyi: [Pocket]
     @Query private var pengaturan: [Pengaturan]
+    @State private var dibuang: Pocket?
+    @State private var lihatTersembunyi = false
+    @State private var pesan: PesanToast?
     @State private var dibuka: Pocket?
     @State private var tambah = false
 
@@ -37,6 +41,14 @@ public struct DaftarPocket: View {
                             }
                         }
                     }
+                    if !tersembunyi.isEmpty {
+                        KartuBaris {
+                            Button { lihatTersembunyi = true } label: {
+                                BarisIsian("Pocket disembunyikan", nilai: "\(tersembunyi.count)")
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                     Button("Tambah Pocket") { tambah = true }.buttonStyle(.kedua)
                 }
                 .padding(.horizontal, Spasi.s16)
@@ -45,8 +57,25 @@ public struct DaftarPocket: View {
             }
         }
         .background(Warna.page)
-        .fullScreenCover(item: $dibuka) { DetailPocket(pocket: $0) }
+        .fullScreenCover(item: $dibuka, onDismiss: buang) { p in
+            DetailPocket(pocket: p) {
+                dibuang = p
+                dibuka = nil
+            }
+        }
+        .fullScreenCover(isPresented: $lihatTersembunyi) { PocketSembunyi() }
+        .toast($pesan)
         .fullScreenCover(isPresented: $tambah) { TambahPocket() }
+    }
+
+    private func buang() {
+        guard let p = dibuang else { return }
+        dibuang = nil
+        do {
+            if try !KelolaPocket.hapus(p, context) { try KelolaPocket.sembunyikan(p, context) }
+        } catch {
+            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+        }
     }
 
     private func kartu(_ p: Pocket, _ saldo: String) -> some View {

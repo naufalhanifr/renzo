@@ -2,7 +2,7 @@ import SwiftUI
 
 /// `Button` di Figma. Tombol utama ditaruh paling kanan.
 public struct GayaTombol: ButtonStyle {
-    enum Tipe { case primary, secondary, tertiary }
+    enum Tipe { case primary, secondary, tertiary, destructive }
 
     let tipe: Tipe
     @Environment(\.isEnabled) private var aktif
@@ -21,7 +21,7 @@ public struct GayaTombol: ButtonStyle {
 
     private var warnaTeks: Color {
         if !aktif { return Warna.teksDisabled }
-        return tipe == .primary ? Warna.teksOnPrimary : Warna.teksPrimary
+        return tipe == .primary || tipe == .destructive ? Warna.teksOnPrimary : Warna.teksPrimary
     }
 
     private func latar(_ ditekan: Bool) -> Color {
@@ -29,6 +29,7 @@ public struct GayaTombol: ButtonStyle {
         case .primary: aktif ? (ditekan ? Warna.aksiPressed : Warna.aksi) : Warna.aksiDisabled
         case .secondary: ditekan ? Warna.subtle : Warna.card
         case .tertiary: ditekan ? Warna.subtle : .clear
+        case .destructive: Warna.bahaya.opacity(ditekan ? 0.85 : 1)
         }
     }
 
@@ -42,6 +43,7 @@ public struct GayaTombol: ButtonStyle {
         case .primary: .duaGelap
         case .secondary: .duaTerang
         case .tertiary: nil
+        case .destructive: .duaGelap
         }
     }
 }
@@ -50,6 +52,8 @@ extension ButtonStyle where Self == GayaTombol {
     public static var utama: GayaTombol { GayaTombol(tipe: .primary) }
     public static var kedua: GayaTombol { GayaTombol(tipe: .secondary) }
     public static var ketiga: GayaTombol { GayaTombol(tipe: .tertiary) }
+    /// Untuk menghapus yang tidak bisa dibatalkan.
+    public static var hapus: GayaTombol { GayaTombol(tipe: .destructive) }
 }
 
 /// Tombol ikon di header: lingkaran 36, area sentuh 44.

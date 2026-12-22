@@ -1,13 +1,15 @@
 import SwiftUI
 
-/// `Dialog` tipe Normal. Hanya ditutup lewat tombolnya.
+/// `Dialog` Normal, atau dengan ikon bahaya. Hanya ditutup lewat tombolnya.
 public struct Dialog<Aksi: View>: View {
     let judul: String
     let isi: String
     let aksi: Aksi
+    var bahaya = false
 
     /// `aksi`: paling banyak dua tombol, tombol utama di kanan.
-    public init(_ judul: String, isi: String, @ViewBuilder aksi: () -> Aksi) {
+    public init(_ judul: String, isi: String, bahaya: Bool = false, @ViewBuilder aksi: () -> Aksi) {
+        self.bahaya = bahaya
         self.judul = judul
         self.isi = isi
         self.aksi = aksi()
@@ -15,6 +17,13 @@ public struct Dialog<Aksi: View>: View {
 
     public var body: some View {
         VStack(spacing: Spasi.s12) {
+            if bahaya {
+                Image(ikon: "danger")
+                    .foregroundStyle(Warna.bahaya)
+                    .frame(width: 48, height: 48)
+                    .background(Warna.latarBahaya, in: .circle)
+                    .accessibilityHidden(true)
+            }
             VStack(spacing: Spasi.s8) {
                 Text(judul).gaya(.subtitle).accessibilityAddTraits(.isHeader)
                 Text(isi).gaya(.body, Warna.teksSecondary)

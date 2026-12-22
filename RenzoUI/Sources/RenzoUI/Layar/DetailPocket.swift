@@ -10,8 +10,13 @@ struct DetailPocket: View {
     @Query private var pengaturan: [Pengaturan]
     @State private var transfer = false
     @State private var pilihApp = false
+    @State private var sesuaikan = false
+    @State private var edit = false
+    @State private var dialog = false
     @State private var pesan: PesanToast?
     let pocket: Pocket
+    /// Disembunyikan atau dihapus dilakukan setelah layar ini tertutup.
+    let buang: () -> Void
 
     var body: some View {
         let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: .now)
@@ -22,7 +27,10 @@ struct DetailPocket: View {
             KartuRingkasan(
                 label: "\(pocket.nama) · \(pocket.jenis.label)",
                 nilai: sembunyi ? "Rp ••••••" : Rupiah.teks(Hitung.saldo(pocket)), keterangan: "Saldo saat ini")
-            Button("Transfer") { transfer = true }.buttonStyle(.kedua)
+            HStack(spacing: Spasi.s12) {
+                Button("Transfer") { transfer = true }.buttonStyle(.kedua)
+                Button("Sesuaikan saldo") { sesuaikan = true }.buttonStyle(.kedua)
+            }
             ringkasan(periode)
             if pocket.jenis != .tunai {
                 KartuBaris {
@@ -40,7 +48,13 @@ struct DetailPocket: View {
                     ikon: "receipt", judul: "Belum ada transaksi", isi: "Transaksi Periode ini akan muncul di sini.")
             }
             ForEach(riwayat) { KartuHari(hari: $0) }
+        } kanan: {
+            TombolIkon(ikon: "edit", label: "Edit Pocket") { edit = true }
+            TombolIkon(ikon: "trash", label: "Hapus Pocket") { dialog = true }
         }
+        .lapisan(dialog) { konfirmasi }
+        .fullScreenCover(isPresented: $edit) { TambahPocket(ubah: pocket) {} }
+        .fullScreenCover(isPresented: $sesuaikan) { SesuaikanSaldo(pocket) { pesan = $0 } }
         .fullScreenCover(isPresented: $transfer) { CatatManual(transferDari: pocket) { pesan = $0 } }
         .fullScreenCover(isPresented: $pilihApp) {
             PilihAplikasi(awal: Set(pocket.aplikasi.map(\.namaApp)), milik: pocket) { pilihan in
@@ -50,6 +64,25 @@ struct DetailPocket: View {
             }
         }
         .toast($pesan)
+    }
+
+    private var konfirmasi: some View {
+        // Yang sudah punya Transaksi hanya bisa disembunyikan.
+        let hapus = KelolaPocket.bisaDihapus(pocket)
+        return Dialog(
+            hapus ? "Hapus \(pocket.nama)?" : "Sembunyikan \(pocket.nama)?",
+            isi: hapus
+                ? "Pocket ini belum punya Transaksi dan akan dihapus permanen."
+                : "Pocket hilang dari daftar dan Saldo total, app notifikasinya dilepas. Transaksinya tetap ada di Riwayat dan Stats.",
+            bahaya: true
+        ) {
+            Button("Batal") { dialog = false }.buttonStyle(.kedua)
+            if hapus {
+                Button("Hapus") { buang() }.buttonStyle(.hapus)
+            } else {
+                Button("Sembunyikan") { buang() }.buttonStyle(.utama)
+            }
+        }
     }
 
     private func ringkasan(_ periode: Periode) -> some View {
