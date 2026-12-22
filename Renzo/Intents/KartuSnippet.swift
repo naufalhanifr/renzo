@@ -53,19 +53,16 @@ struct KartuSnippet: SnippetIntent {
         case .kategori:
             let jenis: JenisKategori = hasil.jenis == .pemasukan ? .pemasukan : .pengeluaran
             terpilih = hasil.kategori?.id
-            var daftar = try context.fetch(FetchDescriptor<Kategori>(sortBy: [SortDescriptor(\.urutan)]))
-                .filter { $0.jenis == jenis }
-            // Saran di urutan pertama, sama seperti di app.
-            if let i = daftar.firstIndex(where: { $0.id == terpilih }) { daftar.insert(daftar.remove(at: i), at: 0) }
-            pilihan = daftar.map { ($0.id, $0.nama, $0.ikon) }
+            let semua = try context.fetch(FetchDescriptor<Kategori>()).filter { $0.jenis == jenis }
+            pilihan = DaftarPilihan.kategori(semua, terpilih: terpilih).isi.map { ($0.id, $0.nama, $0.ikon) }
             judul = "Pilih Kategori"
         case .pocket, .pocketTujuan:
             let tujuan = isian == .pocketTujuan
             let kecuali = tujuan ? hasil.pocket?.id : hasil.jenis == .transfer ? hasil.pocketTujuan?.id : nil
             terpilih = tujuan ? hasil.pocketTujuan?.id : hasil.pocket?.id
-            pilihan = try context.fetch(FetchDescriptor<Pocket>(sortBy: [SortDescriptor(\.urutan)]))
+            let semua = try context.fetch(FetchDescriptor<Pocket>())
                 .filter { !$0.disembunyikan && $0.id != kecuali }
-                .map { ($0.id, $0.nama, nil) }
+            pilihan = DaftarPilihan.pocket(semua, terpilih: terpilih).isi.map { ($0.id, $0.nama, nil) }
             judul = "Pilih Pocket"
         }
         return KartuPilihan(judul: judul, pilihan: pilihan, terpilih: terpilih) { dipilih, label in
