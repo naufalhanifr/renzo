@@ -78,7 +78,7 @@ struct AplikasiLangsung: View {
             Text("Pocket untuk \(app)").gaya(.subtitle).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 ForEach(pocket.filter { $0.jenis != .tunai }) { p in
-                    Button { pasang(app, ke: p) } label: {
+                    Button { Getar.pilih(); pasang(app, ke: p) } label: {
                         BarisIsian(p.nama, nilai: Rupiah.teks(Hitung.saldo(p)))
                     }
                     .buttonStyle(.baris)

@@ -16,7 +16,7 @@ struct LembarPocket: View {
             Text(judul).gaya(.subtitle).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 ForEach(daftar) { p in
-                    Button { pilih(p) } label: { BarisIsian(p.nama, nilai: Rupiah.teks(Hitung.saldo(p))) }
+                    Button { Getar.pilih(); pilih(p) } label: { BarisIsian(p.nama, nilai: Rupiah.teks(Hitung.saldo(p))) }
                         .buttonStyle(.baris)
                 }
                 // Tanpa pilihan lain (misalnya Transfer dengan satu Pocket), lembarnya tidak boleh buntu.
@@ -95,7 +95,7 @@ struct LembarPengeluaranAsal: View {
             }
             VStack(spacing: 0) {
                 ForEach(daftar) { t in
-                    Button { pilih(t) } label: {
+                    Button { Getar.pilih(); pilih(t) } label: {
                         BarisTransaksi(
                             ikon: t.kategori?.ikon ?? "katLainnya", judul: t.judul, subjudul: Tanggal.lengkap(t.tanggal),
                             nominal: t.jenis.teks(t.nominal), warna: t.jenis.warna)

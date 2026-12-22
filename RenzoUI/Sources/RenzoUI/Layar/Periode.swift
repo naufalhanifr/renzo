@@ -25,7 +25,7 @@ struct LembarPeriode: View {
             Text("Pilih Periode").gaya(.subtitle).accessibilityAddTraits(.isHeader)
             LazyVStack(spacing: Spasi.s12) {
                 ForEach(daftar, id: \.self) { p in
-                    BarisRadio(p.label, terpilih: p == terpilih) { pilih(p) }
+                    BarisRadio(p.label, terpilih: p == terpilih) { Getar.pilih(); pilih(p) }
                 }
             }
         }
@@ -42,7 +42,7 @@ struct RiwayatBulanan: View {
         LazyVStack(spacing: 0) {
             ForEach(daftar, id: \.self) { p in
                 let total = Hitung.total(transaksi, di: p)
-                Button { pilih(p) } label: {
+                Button { Getar.pilih(); pilih(p) } label: {
                     HStack(spacing: Spasi.s12) {
                         VStack(alignment: .leading, spacing: Spasi.s2) {
                             Text(p.label).gaya(.bodyMedium)

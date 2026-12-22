@@ -121,6 +121,7 @@ private struct FormKategori: View {
                 .disabled(nama.trimmingCharacters(in: .whitespaces).isEmpty)
         }
         .onChange(of: nama) { galat = nil }
+        .onChange(of: galat) { if galat != nil { Getar.galat() } }
         .lapisan(dialog) { konfirmasi }
         .toast($pesan)
     }
@@ -129,7 +130,10 @@ private struct FormKategori: View {
         if let milik {
             Dialog("Hapus \(milik.nama)?", isi: akibatHapus(milik), bahaya: true) {
                 Button("Batal") { dialog = false }.buttonStyle(.kedua)
-                Button("Hapus") { hapus(milik) }.buttonStyle(.utama)
+                Button("Hapus") {
+                    Getar.hapus()
+                    hapus(milik)
+                }.buttonStyle(.utama)
             }
         }
     }

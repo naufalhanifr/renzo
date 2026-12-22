@@ -142,6 +142,7 @@ struct TambahPocket: View {
             .disabled(!isian.lengkap)
         }
         .onChange(of: isian.nama) { isian.galat = nil }
+        .onChange(of: isian.galat) { if isian.galat != nil { Getar.galat() } }
         .fullScreenCover(isPresented: $pilihApp) {
             PilihAplikasi(awal: isian.aplikasi, milik: milik) { isian.aplikasi = $0 }
         }

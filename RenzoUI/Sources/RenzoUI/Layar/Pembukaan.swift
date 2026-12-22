@@ -94,6 +94,7 @@ public struct Pembukaan: View {
                     .disabled(!isian.lengkap)
             }
             .onChange(of: isian.nama) { isian.galat = nil }
+            .onChange(of: isian.galat) { if isian.galat != nil { Getar.galat() } }
             .fullScreenCover(isPresented: $pilihApp) {
                 PilihAplikasi(awal: isian.aplikasi) { isian.aplikasi = $0 }
             }

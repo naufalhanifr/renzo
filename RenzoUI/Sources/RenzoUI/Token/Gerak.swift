@@ -57,3 +57,12 @@ extension View {
     /// Angka bergulir saat nilainya berubah selagi tampil, tidak saat layar dibuka.
     func angkaBergerak(_ teks: String) -> some View { modifier(AngkaBergerak(teks: teks)) }
 }
+
+/// Getar hanya untuk lima hal ini. Dipanggil langsung dari aksinya, bukan lewat `.sensoryFeedback`, karena
+/// lembar dan dialog sering sudah hilang sebelum sempat memicu getarnya.
+@MainActor enum Getar {
+    static func pilih() { UISelectionFeedbackGenerator().selectionChanged() }
+    static func tersimpan() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+    static func hapus() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+    static func galat() { UINotificationFeedbackGenerator().notificationOccurred(.error) }
+}

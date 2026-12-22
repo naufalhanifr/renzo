@@ -117,7 +117,10 @@ public struct Stats: View {
                     HStack(spacing: Spasi.s8) {
                         ForEach(tampil, id: \.self) { p in
                             let aktif = p == periode
-                            Button { dipilih = p.mulai } label: {
+                            Button {
+                                if !aktif { Getar.pilih() }
+                                dipilih = p.mulai
+                            } label: {
                                 Text(p.pendek)
                                     .gaya(.label, aktif ? Warna.teksOnPrimary : Warna.teksPrimary)
                                     .padding(.horizontal, Spasi.s16)

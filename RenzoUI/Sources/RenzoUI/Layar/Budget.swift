@@ -236,6 +236,7 @@ private struct NominalBudget: View {
         }
         .background(Warna.page)
         .onChange(of: nominal) { galat = nil }
+        .onChange(of: galat) { if galat != nil { Getar.galat() } }
         .lapisan(dialog) {
             Dialog(
                 "Hapus Budget \(kategori.nama)?", isi: "\(kategori.nama) tidak punya batas lagi. Transaksinya tetap ada.",
@@ -243,6 +244,7 @@ private struct NominalBudget: View {
             ) {
                 Button("Batal") { dialog = false }.buttonStyle(.kedua)
                 Button("Hapus") {
+                    Getar.hapus()
                     simpan(0)
                     tutup()
                 }

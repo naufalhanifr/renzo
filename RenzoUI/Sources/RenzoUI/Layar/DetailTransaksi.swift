@@ -78,7 +78,10 @@ private struct DetailTransaksi: View {
         .lapisan(dialog) {
             Dialog("Hapus transaksi?", isi: "Saldo Pocket dihitung ulang. Tidak bisa dibatalkan.", bahaya: true) {
                 Button("Batal") { dialog = false }.buttonStyle(.kedua)
-                Button("Hapus", action: hapus).buttonStyle(.utama)
+                Button("Hapus") {
+                    Getar.hapus()
+                    hapus()
+                }.buttonStyle(.utama)
             }
         }
         .fullScreenCover(isPresented: $edit) { CatatManual(ubah: transaksi) { pesan = $0 } }

@@ -80,7 +80,10 @@ struct DetailPocket: View {
             bahaya: true
         ) {
             Button("Batal") { dialog = false }.buttonStyle(.kedua)
-            Button(hapus ? "Hapus" : "Sembunyikan") { buang() }.buttonStyle(.utama)
+            Button(hapus ? "Hapus" : "Sembunyikan") {
+                if hapus { Getar.hapus() }
+                buang()
+            }.buttonStyle(.utama)
         }
     }
 

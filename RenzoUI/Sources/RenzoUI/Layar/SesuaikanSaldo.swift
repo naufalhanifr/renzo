@@ -48,6 +48,7 @@ struct SesuaikanSaldo: View {
         }
         .background(Warna.page)
         .onChange(of: sebenarnya) { galat = nil }
+        .onChange(of: galat) { if galat != nil { Getar.galat() } }
         .bottomSheet(tampil: $pilih) {
             LembarPocket {
                 pocket = $0

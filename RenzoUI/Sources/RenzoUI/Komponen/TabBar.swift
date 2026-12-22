@@ -52,7 +52,10 @@ public struct TabBar: View {
 
     private func tab(_ tab: TabRenzo) -> some View {
         let dipilih = tab == aktif
-        return Button { aktif = tab } label: {
+        return Button {
+            if tab != aktif { Getar.pilih() }
+            aktif = tab
+        } label: {
             VStack(spacing: Spasi.s2) {
                 Image(ikon: tab.ikon).foregroundStyle(dipilih ? Warna.ikonPrimary : Warna.ikonSecondary)
                 Text(tab.rawValue).gaya(.label, dipilih ? Warna.teksPrimary : Warna.teksSecondary)

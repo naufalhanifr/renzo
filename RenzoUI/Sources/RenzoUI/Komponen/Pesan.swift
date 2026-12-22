@@ -99,6 +99,7 @@ extension View {
                     .padding(.top, Spasi.s4)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .task(id: isi) {
+                        if isi.nada == .sukses { Getar.tersimpan() }
                         AccessibilityNotification.Announcement(isi.teks).post()
                         // 2,5 detik, dicicil: waktu selagi utas utama sibuk (mis. sesudah impor besar) tidak
                         // ikut terhitung, supaya Toast tidak habis sebelum sempat tergambar.

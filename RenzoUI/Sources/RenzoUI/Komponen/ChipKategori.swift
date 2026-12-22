@@ -15,7 +15,10 @@ public struct ChipKategori: View {
     }
 
     public var body: some View {
-        Button(action: ketuk) {
+        Button {
+            Getar.pilih()
+            ketuk()
+        } label: {
             LabelChip(nama: nama, ikon: ikon, terpilih: terpilih)
         }
         .buttonStyle(.kartu)

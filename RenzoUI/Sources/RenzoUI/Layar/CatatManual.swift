@@ -111,6 +111,7 @@ struct CatatManual: View {
         .ignoresSafeArea(.keyboard)
         .onAppear(perform: isiAwal)
         .onChange(of: nominal) { galat = nil }
+        .onChange(of: galat) { if galat != nil { Getar.galat() } }
         .onChange(of: jenis) {
             kategori = nil
             // Judul otomatis Transfer tidak dipakai untuk jenis lain.

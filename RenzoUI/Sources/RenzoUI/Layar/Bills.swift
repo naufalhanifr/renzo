@@ -234,7 +234,10 @@ private struct DetailBills: View {
                 bahaya: true
             ) {
                 Button("Batal") { dialog = false }.buttonStyle(.kedua)
-                Button("Hapus", action: hapus).buttonStyle(.utama)
+                Button("Hapus") {
+                    Getar.hapus()
+                    hapus()
+                }.buttonStyle(.utama)
             }
         }
         .fullScreenCover(isPresented: $edit) {
@@ -336,6 +339,7 @@ struct FormBills: View {
         }
         .sheet(item: $lembar) { LembarUbah(isi: isiLembar($0)) }
         .onChange(of: nama) { galat = nil }
+        .onChange(of: galat) { if galat != nil { Getar.galat() } }
         .toast($pesan)
     }
 

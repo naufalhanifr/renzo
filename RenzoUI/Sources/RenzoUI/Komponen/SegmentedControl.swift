@@ -13,7 +13,10 @@ public struct SegmentedControl<Pilihan: Hashable & RawRepresentable<String>>: Vi
         HStack(spacing: 0) {
             ForEach(pilihan, id: \.self) { item in
                 let dipilih = item == terpilih
-                Button { terpilih = item } label: {
+                Button {
+                    if item != terpilih { Getar.pilih() }
+                    terpilih = item
+                } label: {
                     Text(item.rawValue)
                         .gaya(.label, dipilih ? Warna.teksPrimary : Warna.teksSecondary)
                         .lineLimit(1)

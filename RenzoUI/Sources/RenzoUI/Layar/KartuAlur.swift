@@ -32,6 +32,7 @@ private struct KartuAlur: ViewModifier {
                 Dialog("Hapus transaksi?", isi: "Transaksi ini belum tercatat. Tidak bisa dibatalkan.", bahaya: true) {
                     Button("Batal") { mauHapus = false }.buttonStyle(.kedua)
                     Button("Hapus") {
+                        Getar.hapus()
                         mauHapus = false
                         if let kartu { lewati(kartu, pesan: PesanToast("Transaksi dihapus", nada: .info)) }
                     }
@@ -172,7 +173,7 @@ private struct DaftarJenis: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(JenisTransaksi.pilihan, id: \.self) { item in
-                BarisRadio(item.nama, terpilih: item == terpilih) { pilih(item) }
+                BarisRadio(item.nama, terpilih: item == terpilih) { Getar.pilih(); pilih(item) }
             }
         }
     }
@@ -186,7 +187,7 @@ private struct LembarJenis: View {
             Text("Pilih Jenis").gaya(.subtitle).accessibilityAddTraits(.isHeader)
             VStack(spacing: Spasi.s12) {
                 ForEach(JenisTransaksi.pilihan, id: \.self) { item in
-                    Button { pilih(item) } label: {
+                    Button { Getar.pilih(); pilih(item) } label: {
                         BarisIsian(item.nama, nilai: "", pemisah: item != JenisTransaksi.pilihan.last, panah: false)
                     }
                     .buttonStyle(.baris)
