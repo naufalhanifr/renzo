@@ -6,7 +6,8 @@ extension Periode {
     static func daftar(_ transaksi: [Transaksi], tanggalMulai: Int, hariIni: Date) -> [Periode] {
         var daftar = [Periode(tanggalMulai: tanggalMulai, memuat: hariIni)]
         let paling = transaksi.map(\.tanggal).min() ?? hariIni
-        while paling < daftar.last!.mulai {
+        // Paling banyak 100 tahun: tanggal ngawur dari file cadangan tidak boleh membuat app macet.
+        while paling < daftar.last!.mulai, daftar.count < 1_200 {
             daftar.append(Periode(tanggalMulai: tanggalMulai, memuat: daftar.last!.mulai.addingTimeInterval(-1)))
         }
         return daftar
