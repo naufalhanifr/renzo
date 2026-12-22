@@ -135,3 +135,38 @@ struct Tumbuh<Isi: View>: View {
             }
     }
 }
+
+extension AnyTransition {
+    /// Pudar sambil membesar dari `skala`. Reduce Motion: pudar saja.
+    @MainActor static func muncul(dari skala: CGFloat) -> AnyTransition {
+        UIAccessibility.isReduceMotionEnabled ? .opacity : .scale(scale: skala).combined(with: .opacity)
+    }
+
+    /// Isi yang berganti: yang baru pudar masuk, yang lama langsung hilang supaya susunan tidak bergeser dua kali.
+    static var ganti: AnyTransition { .asymmetric(insertion: .opacity.animation(Gerak.pudar), removal: .identity) }
+}
+
+private struct GeserGalat<Nilai: Equatable>: ViewModifier {
+    let galat: Nilai
+    @Environment(\.accessibilityReduceMotion) private var diam
+
+    func body(content: Content) -> some View {
+        content.animation(diam ? nil : Gerak.pindah, value: galat)
+    }
+}
+
+private struct PudarMasuk: ViewModifier {
+    @State private var tampil = false
+
+    func body(content: Content) -> some View {
+        content.opacity(tampil ? 1 : 0).onAppear { withAnimation(Gerak.pudar) { tampil = true } }
+    }
+}
+
+extension View {
+    /// Isi di bawah pesan galat bergeser halus saat pesannya muncul atau hilang. Reduce Motion: langsung.
+    func geserGalat(_ galat: some Equatable) -> some View { modifier(GeserGalat(galat: galat)) }
+
+    /// Keadaan kosong atau gagal. Jangan dipakai pada baris yang digulir.
+    func pudarMasuk() -> some View { modifier(PudarMasuk()) }
+}
