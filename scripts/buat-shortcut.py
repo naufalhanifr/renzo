@@ -116,25 +116,46 @@ def semua():
         isi=teks("Body"),
         namaApp=teks("App"),
         idApp=teks("App", "Bundle Identifier"),
+        # Waktu notifikasi tiba; Current Date akan terlambat bila run-nya mengantre.
+        diterima=teks("Date"),
     )
-    layar = str(uuid.uuid4()).upper()
-    gambar = {
-        "Value": {"Type": "ActionOutput", "OutputUUID": layar, "OutputName": "Screenshot"},
-        "WFSerializationType": "WFTextTokenAttachment",
-    }
     return {
         "Catat Renzo": shortcut([catat], [pemicu(APPS)]),
         "Catat Renzo Lain": shortcut([catat], [pemicu([])]),
-        "Baca Layar Renzo": shortcut(
-            [
-                {
-                    "WFWorkflowActionIdentifier": "is.workflow.actions.takescreenshot",
-                    "WFWorkflowActionParameters": {"UUID": layar},
-                },
-                aksi_renzo("BacaScreenshotIntent", gambar=gambar),
-            ]
-        ),
+        "Baca Layar Renzo": baca_layar(),
     }
+
+
+def lampiran(**nilai):
+    return {"Value": nilai, "WFSerializationType": "WFTextTokenAttachment"}
+
+
+def baca_layar():
+    """Gambar dari Share Sheet dipakai langsung; tanpa gambar (Back Tap), layar dipotret dulu."""
+    grup, hasil, potret = (str(uuid.uuid4()).upper() for _ in range(3))
+    masukan = lampiran(Type="ExtensionInput")
+
+    def aksi(nama, **parameter):
+        return {"WFWorkflowActionIdentifier": f"is.workflow.actions.{nama}", "WFWorkflowActionParameters": parameter}
+
+    def cabang(mode, **parameter):
+        return aksi("conditional", GroupingIdentifier=grup, WFControlFlowMode=mode, **parameter)
+
+    isi = shortcut(
+        [
+            # 100 = "has any value"
+            cabang(0, WFCondition=100, WFInput={"Type": "Variable", "Variable": masukan}),
+            aksi("getvariable", WFVariable=masukan),
+            cabang(1),
+            aksi("takescreenshot", UUID=potret),
+            cabang(2, UUID=hasil),
+            aksi_renzo("BacaScreenshotIntent", gambar=lampiran(Type="ActionOutput", OutputUUID=hasil, OutputName="If Result")),
+        ]
+    )
+    isi["WFWorkflowTypes"] = ["ActionExtension"]
+    isi["WFWorkflowInputContentItemClasses"] = ["WFImageContentItem"]
+    isi["WFWorkflowHasShortcutInputVariables"] = True
+    return isi
 
 
 def main():
