@@ -1,0 +1,70 @@
+import SwiftUI
+
+public enum TabRenzo: String, CaseIterable {
+    case home = "Home", stats = "Stats", pocket = "Pocket", more = "More"
+
+    var ikon: String {
+        switch self {
+        case .home: "home"
+        case .stats: "stats"
+        case .pocket: "pocket"
+        case .more: "more"
+        }
+    }
+}
+
+/// Pil kaca di bawah layar. Tombol + di tengah bukan tab, melainkan membuka menu catat.
+public struct TabBar: View {
+    @Binding var aktif: TabRenzo
+    let tambah: () -> Void
+
+    public init(aktif: Binding<TabRenzo>, tambah: @escaping () -> Void) {
+        _aktif = aktif
+        self.tambah = tambah
+    }
+
+    public var body: some View {
+        HStack(spacing: 0) {
+            tab(.home)
+            Spacer(minLength: 0)
+            tab(.stats)
+            Spacer(minLength: 0)
+            Button(action: tambah) {
+                Image(ikon: "plus")
+                    .foregroundStyle(Warna.teksOnPrimary)
+                    .frame(width: 48, height: 48)
+                    .background(Warna.aksi, in: .circle)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Tambah")
+            Spacer(minLength: 0)
+            tab(.pocket)
+            Spacer(minLength: 0)
+            tab(.more)
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, Spasi.s6)
+        .glassEffect(.regular.tint(.white.opacity(0.4)), in: .capsule)
+        .padding(.horizontal, 25)
+        // Batang tetap satu ukuran seperti tab bar bawaan; huruf besar dilihat lewat tekan lama.
+        .dynamicTypeSize(...DynamicTypeSize.large)
+    }
+
+    private func tab(_ tab: TabRenzo) -> some View {
+        let dipilih = tab == aktif
+        return Button { aktif = tab } label: {
+            VStack(spacing: Spasi.s2) {
+                Image(ikon: tab.ikon).foregroundStyle(dipilih ? Warna.ikonPrimary : Warna.ikonSecondary)
+                Text(tab.rawValue).gaya(.label, dipilih ? Warna.teksPrimary : Warna.teksSecondary)
+            }
+            .frame(width: 56, height: 56)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityShowsLargeContentViewer {
+            Image(ikon: tab.ikon)
+            Text(tab.rawValue)
+        }
+        .accessibilityAddTraits(dipilih ? .isSelected : [])
+    }
+}

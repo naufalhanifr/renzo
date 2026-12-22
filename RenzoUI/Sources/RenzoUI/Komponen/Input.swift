@@ -1,0 +1,44 @@
+import SwiftUI
+
+/// `Input` tipe Teks di Figma.
+public struct Input: View {
+    let label: String
+    let contoh: String
+    @Binding var nilai: String
+    var galat: String?
+
+    @FocusState private var fokus: Bool
+    @Environment(\.isEnabled) private var aktif
+
+    public init(_ label: String, contoh: String = "", nilai: Binding<String>, galat: String? = nil) {
+        self.label = label
+        self.contoh = contoh
+        _nilai = nilai
+        self.galat = galat
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: Spasi.s6) {
+            Text(label)
+                .gaya(.label, aktif ? Warna.teksSecondary : Warna.teksDisabled)
+                .accessibilityHidden(true)
+            TextField("", text: $nilai, prompt: Text(contoh).foregroundStyle(Warna.teksTertiary))
+                .gaya(.body, aktif ? Warna.teksPrimary : Warna.teksDisabled)
+                .focused($fokus)
+                .padding(.horizontal, Spasi.s16)
+                .frame(minHeight: 48)
+                .permukaan(
+                    aktif ? Warna.card : Warna.subtle,
+                    garis: galat != nil ? Warna.bahaya : fokus ? Warna.garisFocus : Warna.garisStrong,
+                    tebalGaris: galat != nil || fokus ? 2 : 1
+                )
+                .contentShape(.rect)
+                .onTapGesture { fokus = true }
+                .accessibilityLabel(label)
+                .accessibilityHint(galat ?? "")
+            if let galat {
+                Text(galat).gaya(.label, Warna.bahaya).accessibilityHidden(true)
+            }
+        }
+    }
+}

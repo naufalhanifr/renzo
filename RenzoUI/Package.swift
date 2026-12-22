@@ -7,7 +7,7 @@ let package = Package(
     products: [.library(name: "RenzoUI", targets: ["RenzoUI"])],
     dependencies: [.package(path: "../RenzoCore")],
     targets: [
-        .target(name: "RenzoUI", dependencies: ["RenzoCore"]),
+        .target(name: "RenzoUI", dependencies: ["RenzoCore"], resources: [.process("Resources")]),
         .testTarget(name: "RenzoUITests", dependencies: ["RenzoUI"]),
     ]
 )

@@ -1,0 +1,74 @@
+import SwiftUI
+
+/// `Dialog` tipe Normal. Hanya ditutup lewat tombolnya.
+public struct Dialog<Aksi: View>: View {
+    let judul: String
+    let isi: String
+    let aksi: Aksi
+
+    /// `aksi`: paling banyak dua tombol, tombol utama di kanan.
+    public init(_ judul: String, isi: String, @ViewBuilder aksi: () -> Aksi) {
+        self.judul = judul
+        self.isi = isi
+        self.aksi = aksi()
+    }
+
+    public var body: some View {
+        VStack(spacing: Spasi.s12) {
+            VStack(spacing: Spasi.s8) {
+                Text(judul).gaya(.subtitle).accessibilityAddTraits(.isHeader)
+                Text(isi).gaya(.body, Warna.teksSecondary)
+            }
+            .multilineTextAlignment(.center)
+            HStack(spacing: Spasi.s12) { aksi }
+        }
+        .padding(Spasi.s16)
+        .frame(maxWidth: 320)
+        .permukaan(Warna.card, radius: Radius.lembar, elevasi: .tiga)
+    }
+}
+
+extension View {
+    /// Menaruh Dialog atau Kartu Konfirmasi di atas layar dengan latar gelap yang tidak bisa diketuk.
+    public func lapisan<Isi: View>(
+        _ tampil: Bool, letak: Alignment = .center, @ViewBuilder isi: () -> Isi
+    ) -> some View {
+        accessibilityHidden(tampil).overlay {
+            if tampil {
+                ZStack(alignment: letak) {
+                    Warna.tirai.ignoresSafeArea().accessibilityHidden(true)
+                    isi().padding(.horizontal, Spasi.s16)
+                }
+                .accessibilityAddTraits(.isModal)
+                .transition(.opacity)
+            }
+        }
+    }
+
+    /// Lembar bawah setinggi isinya, dengan garis di tengah atas. Digeser atau diketuk di luar untuk menutup.
+    public func bottomSheet<Isi: View>(tampil: Binding<Bool>, @ViewBuilder isi: @escaping () -> Isi) -> some View {
+        sheet(isPresented: tampil) { LembarBawah(isi: isi()) }
+    }
+}
+
+private struct LembarBawah<Isi: View>: View {
+    let isi: Isi
+    @State private var tinggi: CGFloat = 0
+
+    var body: some View {
+        ScrollView {
+            isi
+                .padding([.horizontal, .bottom], Spasi.s16)
+                .padding(.top, Spasi.s24)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { tinggi = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .overlay(alignment: .top) {
+            Capsule().fill(Warna.garisStrong).frame(width: 40, height: 4).padding(.top, Spasi.s8)
+                .accessibilityHidden(true)
+        }
+        .presentationDetents([.height(max(tinggi, 1))])
+        .presentationCornerRadius(Radius.lembar)
+        .presentationBackground(Warna.card)
+    }
+}
