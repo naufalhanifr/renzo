@@ -50,6 +50,9 @@ public enum Pembaca {
     private static func tanpaEkor(_ teks: String) -> String {
         let inti = teks.ganti(#"([.!?])[ \t]+(?=(yuk|ayo|jangan|dapatkan|dapetin|nikmati|ajak|promo|info)\b)"#, "$1\n")
             .ganti(#"\b(jika|kalau|apabila)\b[^\n]*"#, "")
+            // Syarat dan uang kembali yang belum terjadi bukan tanda Refund. Titik di dalam nominal dilewati.
+            .ganti(#"\b(bila|dalam hal)\b(?:[^.!?\n]|\.(?=\d))*"#, "")
+            .ganti(#"(?:(?<=[.!?,;] )|^)(?:[^.!?\n,;]|\.(?=\d))*\b(akan|bisa|dapat) (di ?)?(kembalikan|refund)\b(?:[^.!?\n]|\.(?=\d))*"#, "")
             .ganti(#"^[ \t]*(yuk|ayo|jangan|dapatkan|dapetin|nikmati|ajak|promo|info)\b[^\n]*"#, "")
         // Bila nominalnya justru ada di ekor, teks utuh yang dipakai.
         return inti.memuat(polaNominal) || !teks.memuat(polaNominal) ? inti : teks
