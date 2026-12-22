@@ -24,6 +24,8 @@ struct CatatNotifikasiIntent: AppIntent {
         }
     }
 
+    @MainActor private static var kartuTampil = false
+
     @MainActor func perform() async throws -> some IntentResult {
         let app = AplikasiDidukung.nama(idApp: idApp) ?? namaApp ?? ""
         let context = try Penyimpanan.wadah().mainContext
@@ -35,6 +37,10 @@ struct CatatNotifikasiIntent: AppIntent {
             let hasil = Pembaca.baca(judul: judul ?? "", isi: isi ?? "", app: app, diterima: .now),
             let perluDicek = try Pencatat.simpanKePerluDicek(hasil, app: app, context)
         else { return .result() }
+        // iOS menolak kartu kedua selagi yang pertama tampil; yang menyusul cukup menunggu di Perlu dicek.
+        guard !Self.kartuTampil else { return .result() }
+        Self.kartuTampil = true
+        defer { Self.kartuTampil = false }
         let id = perluDicek.id
         let mirip = try Pencatat.mirip(perluDicek, context) != nil
         // "Nanti", kartu yang diusap, dan waktu habis melempar galat yang sama, jadi penolakan tidak boleh

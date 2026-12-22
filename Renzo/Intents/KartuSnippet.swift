@@ -18,7 +18,7 @@ struct KartuSnippet: SnippetIntent {
         let context = try Penyimpanan.wadah().mainContext
         guard let hasil = try cariHasilBaca(id, context) else {
             let tersimpan = try cariTransaksi(id, context) != nil
-            return .result(view: KabarKartu(tersimpan ? "Transaksi tersimpan" : "Dilewati"))
+            return .result(view: KabarKartu(tersimpan ? "Transaksi tersimpan" : "Dilewati. Tidak ada yang dicatat."))
         }
         if let isian = BukaPilihanIntent.terbuka[id] {
             return .result(view: try daftarPilihan(isian, hasil, context))
