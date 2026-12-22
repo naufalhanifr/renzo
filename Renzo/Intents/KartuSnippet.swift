@@ -20,22 +20,58 @@ struct KartuSnippet: SnippetIntent {
             let tersimpan = try cariTransaksi(id, context) != nil
             return .result(view: KabarKartu(tersimpan ? "Transaksi tersimpan" : "Dilewati"))
         }
-        if NantiIntent.ditunda.contains(id) { return .result(view: KabarKartu("Masuk Perlu dicek")) }
+        if let isian = BukaPilihanIntent.terbuka[id] {
+            return .result(view: try daftarPilihan(isian, hasil, context))
+        }
         let mirip = try Pencatat.mirip(hasil, context)
         return .result(
             view: KartuKonfirmasi(
                 nominal: hasil.nominal, jenis: hasil.jenis, judul: hasil.judul, kategori: hasil.kategori?.nama,
                 pocket: hasil.pocket?.nama, tanggal: hasil.tanggal, pocketTujuan: hasil.pocketTujuan?.nama,
                 pengeluaranAsal: hasil.refundDari.map { ($0.tanggal, $0.nominal) },
-                mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) }
+                mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) }, ringkas: true, tombolSistem: true
             ) { aksi, label in
                 switch aksi {
-                case .konfirmasi, .bedaSimpan: Button(intent: KonfirmasiTransaksiIntent(id: id)) { label }
+                case .kategori: Button(intent: BukaPilihanIntent(id: id, isian: .kategori)) { label }
+                case .pocket: Button(intent: BukaPilihanIntent(id: id, isian: .pocket)) { label }
+                case .pocketTujuan: Button(intent: BukaPilihanIntent(id: id, isian: .pocketTujuan)) { label }
+                case .nominal, .judul, .tanggal, .pengeluaranAsal:
+                    Button(intent: BukaHasilBacaIntent(id: id)) { label }
                 case .samaLewati: Button(intent: LewatiIntent(id: id)) { label }
-                case .nanti: Button(intent: NantiIntent(id: id)) { label }
-                default: label
+                // Disediakan sistem di bawah kartu.
+                case .nanti, .konfirmasi, .bedaSimpan: label
                 }
             })
+    }
+
+    @MainActor private func daftarPilihan(_ isian: IsianPilihan, _ hasil: PerluDicek, _ context: ModelContext) throws
+        -> some View
+    {
+        let judul: String
+        let pilihan: [(id: UUID, nama: String, ikon: String?)]
+        let terpilih: UUID?
+        switch isian {
+        case .kategori:
+            let jenis: JenisKategori = hasil.jenis == .pemasukan ? .pemasukan : .pengeluaran
+            terpilih = hasil.kategori?.id
+            var daftar = try context.fetch(FetchDescriptor<Kategori>(sortBy: [SortDescriptor(\.urutan)]))
+                .filter { $0.jenis == jenis }
+            // Saran di urutan pertama, sama seperti di app.
+            if let i = daftar.firstIndex(where: { $0.id == terpilih }) { daftar.insert(daftar.remove(at: i), at: 0) }
+            pilihan = daftar.map { ($0.id, $0.nama, $0.ikon) }
+            judul = "Pilih Kategori"
+        case .pocket, .pocketTujuan:
+            let tujuan = isian == .pocketTujuan
+            let kecuali = tujuan ? hasil.pocket?.id : hasil.jenis == .transfer ? hasil.pocketTujuan?.id : nil
+            terpilih = tujuan ? hasil.pocketTujuan?.id : hasil.pocket?.id
+            pilihan = try context.fetch(FetchDescriptor<Pocket>(sortBy: [SortDescriptor(\.urutan)]))
+                .filter { !$0.disembunyikan && $0.id != kecuali }
+                .map { ($0.id, $0.nama, nil) }
+            judul = "Pilih Pocket"
+        }
+        return KartuPilihan(judul: judul, pilihan: pilihan, terpilih: terpilih) { dipilih, label in
+            Button(intent: PilihIntent(id: id, pilihan: dipilih)) { label }
+        }
     }
 }
 

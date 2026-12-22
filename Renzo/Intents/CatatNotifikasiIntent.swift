@@ -24,14 +24,33 @@ struct CatatNotifikasiIntent: AppIntent {
         }
     }
 
-    // shortcut: kartu berupa snippet hasil, jadi ada tombol "Done" bawaan di bawahnya. `requestConfirmation`
-    // tidak menampilkan apa pun saat dipanggil dari automation (simulator iOS 27.3).
-    @MainActor func perform() async throws -> some IntentResult & ShowsSnippetIntent {
+    @MainActor func perform() async throws -> some IntentResult {
         let app = AplikasiDidukung.nama(idApp: idApp) ?? namaApp ?? ""
+        let context = try Penyimpanan.wadah().mainContext
         guard
             let hasil = Pembaca.baca(judul: judul ?? "", isi: isi ?? "", app: app, diterima: .now),
-            let perluDicek = try Pencatat.simpanKePerluDicek(hasil, app: app, Penyimpanan.wadah().mainContext)
-        else { return .result(snippetIntent: EmptySnippetIntent()) }
-        return .result(snippetIntent: KartuSnippet(id: perluDicek.id))
+            let perluDicek = try Pencatat.simpanKePerluDicek(hasil, app: app, context)
+        else { return .result() }
+        let id = perluDicek.id
+        let mirip = try Pencatat.mirip(perluDicek, context) != nil
+        // "Nanti", kartu yang diusap, dan waktu habis melempar galat yang sama, jadi penolakan tidak boleh
+        // menghapus apa pun: hasil bacanya tetap di Perlu dicek.
+        try await requestConfirmation(
+            actionName: .custom(
+                acceptLabel: mirip ? "Beda, simpan" : "Konfirmasi", acceptAlternatives: [],
+                denyLabel: "Nanti", denyAlternatives: [], destructive: false),
+            snippetIntent: KartuSnippet(id: id))
+        // Dibaca ulang: isinya bisa sudah diubah atau dilewati lewat kartu.
+        guard let akhir = try cariHasilBaca(id.uuidString, context) else { return .result() }
+        do { try Pencatat.konfirmasi(akhir, context) } catch is GalatCatat { throw GalatKartu.belumLengkap }
+        return .result()
+    }
+}
+
+enum GalatKartu: Error, CustomLocalizedStringResourceConvertible {
+    case belumLengkap
+
+    var localizedStringResource: LocalizedStringResource {
+        "Isinya belum lengkap. Buka Perlu dicek di Renzo untuk melengkapi."
     }
 }
