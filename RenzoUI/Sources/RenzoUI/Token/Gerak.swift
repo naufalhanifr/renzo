@@ -74,6 +74,8 @@ extension EnvironmentValues {
 
 extension Gerak {
     @MainActor static var homeSudahMasuk = false
+    /// `true` hanya untuk tampilan pertama sesudah app dibuka.
+    @MainActor static var baruDibuka = true
     @MainActor static var grafikSudahTumbuh: Set<String> = []
 }
 
@@ -95,8 +97,13 @@ private struct Masuk: ViewModifier {
             .onChange(of: menungguKunci, initial: true) {
                 guard !tampil, !menungguKunci else { return }
                 // Jeda awal: saat app baru dibuka, layar peluncuran masih memudar menutupi gerak ini.
-                let jeda = 0.25
+                let jeda = Gerak.baruDibuka ? 0.25 : 0
                 withAnimation(diam ? Gerak.pudar.delay(jeda) : Gerak.pindah.delay(jeda + Double(urutan) * 0.06)) { tampil = true }
+                // Ditunda sebentar, supaya semua kelompok di tampilan pertama mendapat jeda yang sama.
+                Task {
+                    try? await Task.sleep(for: .seconds(0.25))
+                    Gerak.baruDibuka = false
+                }
             }
     }
 }
