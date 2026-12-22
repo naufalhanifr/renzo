@@ -87,6 +87,7 @@ struct BukaHasilBacaIntent: AppIntent {
 
     @MainActor func perform() async throws -> some IntentResult {
         Tujuan.bersama.hasilBaca = UUID(uuidString: id)
+        CatatNotifikasiIntent.menunggu[id]?.cancel()
         return .result()
     }
 }

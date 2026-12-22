@@ -24,9 +24,15 @@ struct CatatNotifikasiIntent: AppIntent {
         }
     }
 
+    @MainActor static var menunggu: [String: Task<Void, Error>] = [:]
+
     @MainActor func perform() async throws -> some IntentResult {
         let app = AplikasiDidukung.nama(idApp: idApp) ?? namaApp ?? ""
         let context = try Penyimpanan.wadah().mainContext
+        if (judul ?? "").isEmpty, (isi ?? "").isEmpty {
+            try Pencatat.tandaiTidakTerbaca(app: app, tanggal: .now, context)
+            return .result()
+        }
         guard
             let hasil = Pembaca.baca(judul: judul ?? "", isi: isi ?? "", app: app, diterima: .now),
             let perluDicek = try Pencatat.simpanKePerluDicek(hasil, app: app, context)
@@ -35,11 +41,17 @@ struct CatatNotifikasiIntent: AppIntent {
         let mirip = try Pencatat.mirip(perluDicek, context) != nil
         // "Nanti", kartu yang diusap, dan waktu habis melempar galat yang sama, jadi penolakan tidak boleh
         // menghapus apa pun: hasil bacanya tetap di Perlu dicek.
-        try await requestConfirmation(
-            actionName: .custom(
-                acceptLabel: mirip ? "Beda, simpan" : "Konfirmasi", acceptAlternatives: [],
-                denyLabel: "Nanti", denyAlternatives: [], destructive: false),
-            snippetIntent: KartuSnippet(id: id))
+        let tunggu = Task { @MainActor in
+            try await requestConfirmation(
+                actionName: .custom(
+                    acceptLabel: mirip ? "Beda, simpan" : "Konfirmasi", acceptAlternatives: [],
+                    denyLabel: "Nanti", denyAlternatives: [], destructive: false),
+                snippetIntent: KartuSnippet(id: id))
+        }
+        // Dibatalkan saat app dibuka dari kartu, supaya kartu sistem tidak menutupi kartu di app.
+        Self.menunggu[id.uuidString] = tunggu
+        defer { Self.menunggu[id.uuidString] = nil }
+        try await tunggu.value
         // Dibaca ulang: isinya bisa sudah diubah atau dilewati lewat kartu.
         guard let akhir = try cariHasilBaca(id.uuidString, context) else { return .result() }
         do { try Pencatat.konfirmasi(akhir, context) } catch is GalatCatat { throw GalatKartu.belumLengkap }
