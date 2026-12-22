@@ -53,7 +53,9 @@ public struct JudulBagian: View {
     public var body: some View {
         Tumpuk {
             Text(judul).gaya(.bodyMedium, Warna.teksSecondary).frame(maxWidth: .infinity, alignment: .leading)
-            if let keterangan { Text(keterangan).gaya(.bodyMedium, Warna.teksSecondary).nominalUtuh() }
+            if let keterangan {
+                Text(keterangan).gaya(.bodyMedium, Warna.teksSecondary).nominalUtuh().angkaBergerak(keterangan)
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -82,8 +84,11 @@ public struct BarisCentang: View {
                     .fill(terpilih ? Warna.aksi : Warna.card)
                     .strokeBorder(terpilih ? Warna.aksi : aktif ? Warna.garisStrong : Warna.garisSubtle, lineWidth: 2)
                     .overlay {
-                        if terpilih { Image(ikon: "check").foregroundStyle(Warna.teksOnPrimary) }
+                        if terpilih {
+                            Image(ikon: "check").foregroundStyle(Warna.teksOnPrimary).transition(.muncul(dari: 0.5))
+                        }
                     }
+                    .animation(Gerak.pudar, value: terpilih)
                     .frame(width: 24, height: 24)
                 Text(judul)
                     .gaya(.body, aktif ? Warna.teksPrimary : Warna.teksDisabled)
@@ -133,7 +138,10 @@ public struct BarisRadio: View {
             HStack(spacing: Spasi.s12) {
                 Circle()
                     .strokeBorder(terpilih ? Warna.aksi : Warna.garisStrong, lineWidth: 2)
-                    .overlay { if terpilih { Circle().fill(Warna.aksi).frame(width: 12, height: 12) } }
+                    .overlay {
+                        if terpilih { Circle().fill(Warna.aksi).frame(width: 12, height: 12).transition(.muncul(dari: 0.5)) }
+                    }
+                    .animation(Gerak.pudar, value: terpilih)
                     .frame(width: 24, height: 24)
                 Text(judul).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
             }

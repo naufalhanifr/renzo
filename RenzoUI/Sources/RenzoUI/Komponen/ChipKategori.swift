@@ -19,7 +19,7 @@ public struct ChipKategori: View {
             Getar.pilih()
             ketuk()
         } label: {
-            LabelChip(nama: nama, ikon: ikon, terpilih: terpilih)
+            LabelChip(nama: nama, ikon: ikon, terpilih: terpilih).animation(Gerak.pudar, value: terpilih)
         }
         .buttonStyle(.kartu)
         .accessibilityAddTraits(terpilih ? .isSelected : [])

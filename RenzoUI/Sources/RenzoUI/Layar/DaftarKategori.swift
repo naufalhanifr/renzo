@@ -92,6 +92,7 @@ private struct FormKategori: View {
                 Text(galat == .namaKosong ? "Isi nama dulu." : "Nama ini sudah dipakai.")
                     .gaya(.label, Warna.bahaya)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(.opacity.animation(Gerak.pudar))
             }
             Text("Ikon").gaya(.body, Warna.teksSecondary).frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 0) {
@@ -111,6 +112,7 @@ private struct FormKategori: View {
                     .accessibilityAddTraits(dipilih ? .isSelected : [])
                 }
             }
+            .animation(Gerak.pudar, value: ikon)
         } kanan: {
             if let milik, !milik.bawaan {
                 TombolIkon(ikon: "trash", label: "Hapus Kategori") { dialog = true }
@@ -122,6 +124,7 @@ private struct FormKategori: View {
         }
         .onChange(of: nama) { galat = nil }
         .onChange(of: galat) { if galat != nil { Getar.galat() } }
+        .geserGalat(galat)
         .lapisan(dialog) { konfirmasi }
         .toast($pesan)
     }
