@@ -35,11 +35,13 @@ public enum Cadangan {
             var id: UUID, jenis: JenisTransaksi, nominal: Int, judul: String, namaTerbaca: String?, tanggal: Date
             var pocket: UUID, pocketTujuan: UUID?, kategori: UUID?, bills: UUID?, jatuhTempoDibayar: Date?
             var refundDari: UUID?, sumber: Sumber, notifikasiDibuang: Bool, pengirim: UUID?, dibuat: Date
+            var sidikGambar: String?
         }
         struct D: Codable {
             var id: UUID, sumber: Sumber, nominal: Int?, jenis: JenisTransaksi, namaTerbaca: String?, judul: String
             var tanggal: Date, pocket: UUID?, pocketTujuan: UUID?, kategori: UUID?, refundDari: UUID?, dibuat: Date
             var pengirim: UUID?, namaApp: String?, gantikan: UUID?, belumPasti: Bool, sidik: String?, jenisDipilih: Bool
+            var sidikGambar: String?
         }
         struct B: Codable {
             var id: UUID, jenis: JenisBills, nama: String, nominal: Int, jatuhTempoPertama: Date, ulang: Ulang
@@ -82,7 +84,7 @@ public enum Cadangan {
                         tanggal: t.tanggal, pocket: pocket.id, pocketTujuan: t.pocketTujuan?.id,
                         kategori: t.kategori?.id, bills: t.bills?.id, jatuhTempoDibayar: t.jatuhTempoDibayar,
                         refundDari: t.refundDari?.id, sumber: t.sumber, notifikasiDibuang: t.notifikasiDibuang,
-                        pengirim: t.pengirim, dibuat: t.dibuat)
+                        pengirim: t.pengirim, dibuat: t.dibuat, sidikGambar: t.sidikGambar)
                 }
             },
             perluDicek: try semua(PerluDicek.self, context).map {
@@ -91,7 +93,7 @@ public enum Cadangan {
                     judul: $0.judul, tanggal: $0.tanggal, pocket: $0.pocket?.id, pocketTujuan: $0.pocketTujuan?.id,
                     kategori: $0.kategori?.id, refundDari: $0.refundDari?.id, dibuat: $0.dibuat,
                     pengirim: $0.pengirim, namaApp: $0.namaApp, gantikan: $0.gantikan, belumPasti: $0.belumPasti,
-                    sidik: $0.sidik, jenisDipilih: $0.jenisDipilih)
+                    sidik: $0.sidik, jenisDipilih: $0.jenisDipilih, sidikGambar: $0.sidikGambar)
             },
             bills: try semua(Bills.self, context).map {
                 .init(
@@ -177,12 +179,12 @@ public enum Cadangan {
             && isi.transaksi.allSatisfy {
                 ($0.jenis == .penyesuaian ? saldo($0.nominal) : wajar($0.nominal))
                     && pocket.contains($0.pocket) && ada($0.pocketTujuan, pocket) && ada($0.kategori, kategori)
-                    && ada($0.bills, bills) && ada($0.refundDari, transaksi) && pendek($0.judul, $0.namaTerbaca)
+                    && ada($0.bills, bills) && ada($0.refundDari, transaksi) && pendek($0.judul, $0.namaTerbaca, $0.sidikGambar)
             }
             && isi.perluDicek.allSatisfy {
                 $0.nominal.map(wajar) ?? true && ada($0.pocket, pocket) && ada($0.pocketTujuan, pocket)
                     && ada($0.kategori, kategori) && ada($0.refundDari, transaksi)
-                    && pendek($0.judul, $0.namaTerbaca, $0.namaApp, $0.sidik)
+                    && pendek($0.judul, $0.namaTerbaca, $0.namaApp, $0.sidik, $0.sidikGambar)
             }
             && isi.bills.allSatisfy {
                 wajar($0.nominal) && ada($0.pocket, pocket) && ada($0.kategori, kategori) && pendek($0.nama)
@@ -227,6 +229,7 @@ public enum Cadangan {
                 namaTerbaca: t.namaTerbaca, jatuhTempoDibayar: t.jatuhTempoDibayar, sumber: t.sumber)
             (baru.id, baru.notifikasiDibuang, baru.pengirim, baru.dibuat) =
                 (t.id, t.notifikasiDibuang, t.pengirim, t.dibuat)
+            baru.sidikGambar = t.sidikGambar
             context.insert(baru)
             transaksi[t.id] = baru
         }
@@ -247,7 +250,7 @@ public enum Cadangan {
                 namaTerbaca: d.namaTerbaca)
             (baru.id, baru.dibuat, baru.pengirim, baru.namaApp, baru.gantikan, baru.belumPasti) =
                 (d.id, d.dibuat, d.pengirim, d.namaApp, d.gantikan, d.belumPasti)
-            (baru.sidik, baru.jenisDipilih) = (d.sidik, d.jenisDipilih)
+            (baru.sidik, baru.jenisDipilih, baru.sidikGambar) = (d.sidik, d.jenisDipilih, d.sidikGambar)
             context.insert(baru)
             baru.pocket = d.pocket.flatMap { pocket[$0] }
             baru.pocketTujuan = d.pocketTujuan.flatMap { pocket[$0] }

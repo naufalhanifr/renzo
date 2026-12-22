@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import SwiftData
 
@@ -23,12 +24,13 @@ public enum Pencatat {
         // Screenshot dan struk diminta pemilik sendiri, jadi selalu disimpan walau app-nya tidak dikenali.
         if pocket == nil, sumber == .notifikasi, app.isEmpty || AplikasiDidukung.cocokkan(app) != nil { return nil }
 
+        let tanggal = tanggalSah(hasil.tanggal)
         var jenis = hasil.jenis
         var masuk = hasil.masuk
         var nama = hasil.namaTerbaca
         var lawan: Pocket?
         // "Top Up OVO Cash" di app OVO menyebut dirinya sendiri, bukan lawan transfer.
-        if jenis == .transfer, let pocket, let n = nama,
+        if jenis == .transfer, let pocket, let n = nama, !NamaTeks.kata(pocket.nama).isEmpty,
             NamaTeks.kata(n).starts(with: NamaTeks.kata(pocket.nama))
         {
             nama = nil
@@ -52,7 +54,7 @@ public enum Pencatat {
         var gantikan: UUID?
         if lawan == nil, let pocket, let nama, let nominal = hasil.nominal, jenis == .pengeluaran || jenis == .pemasukan,
             let pasangan = try pasanganAntarRekening(
-                nominal, nama, pocket, arah: jenis == .pemasukan ? .pengeluaran : .pemasukan, hasil.tanggal, context)
+                nominal, nama, pocket, arah: jenis == .pemasukan ? .pengeluaran : .pemasukan, tanggal, context)
         {
             masuk = jenis == .pemasukan
             jenis = .transfer
@@ -65,12 +67,12 @@ public enum Pencatat {
             simpan(
                 PerluDicek(
                     sumber: sumber, nominal: biaya, jenis: .pengeluaran, judul: "Biaya admin",
-                    tanggal: hasil.tanggal, pocket: pocket, kategori: admin), app: app, pocket, context)
+                    tanggal: tanggal, pocket: pocket, kategori: admin), app: app, pocket, context)
         }
         if let nominal = hasil.nominal, let pocket,
             try buangPasanganTransfer(
                 nominal, pocket, masuk: masuk, lawan: lawan,
-                tanpaNama: nama == nil && hasil.jenis == .transfer, hasil.tanggal, context)
+                tanpaNama: nama == nil && hasil.jenis == .transfer, tanggal, context)
         {
             try context.simpanAtauBatal()
             return nil
@@ -92,7 +94,7 @@ public enum Pencatat {
             sumber: sumber, nominal: hasil.nominal, jenis: jenis,
             judul: !hasil.pasti && jenis == .pengeluaran
                 ? nama ?? "" : judul(hasil, jenis, dari: dari, ke: ke, kategori),
-            tanggal: hasil.tanggal, pocket: dari,
+            tanggal: tanggal, pocket: dari,
             pocketTujuan: ke, kategori: kategori, namaTerbaca: nama, refundDari: asal)
         simpan(perluDicek, app: app, pocket, context)
         perluDicek.gantikan = gantikan
@@ -102,12 +104,25 @@ public enum Pencatat {
         return perluDicek
     }
 
+    /// Tanggal Transaksi tidak boleh di masa depan. Dipakai juga oleh isian manual dan edit.
+    public static func tanggalSah(_ tanggal: Date) -> Date { min(tanggal, .now) }
+
     /// Hasil baca screenshot atau struk. Screenshot: Pocket dari nama bank atau e-wallet di teks, kosong bila
     /// tidak ketemu atau lebih dari satu. Struk: Pocket terakhir dipakai. `nil` bila sudah tercatat.
+    /// Gambar yang sama mengembalikan entri yang masih menunggu.
     @discardableResult
     public static func simpanDariGambar(
         _ hasil: HasilBaca, baris: [String], sumber: Sumber, _ context: ModelContext
     ) throws -> PerluDicek? {
+        let sidik = sidikGambar(baris)
+        if let menunggu = try context.fetch(FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.sidikGambar == sidik }))
+            .first
+        {
+            return menunggu
+        }
+        guard try context.fetchCount(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.sidikGambar == sidik })) == 0
+        else { return nil }
+
         var pocket: Pocket?
         if sumber == .struk {
             let terakhir = try RenzoStore.pengaturan(context).pocketTerakhir
@@ -115,7 +130,17 @@ public enum Pencatat {
         } else {
             pocket = try pocketDiTeks(baris, context)
         }
-        return try simpanKePerluDicek(hasil, app: "", sumber: sumber, pocketCadangan: pocket, context)
+        let baru = try simpanKePerluDicek(hasil, app: "", sumber: sumber, pocketCadangan: pocket, context)
+        baru?.sidikGambar = sidik
+        try context.simpanAtauBatal()
+        return baru
+    }
+
+    /// Sidik teks di gambar, tanpa jam di bilah status. Teksnya sendiri tidak disimpan.
+    private static func sidikGambar(_ baris: [String]) -> String {
+        let jamStatus = baris.first?.memuat(#"^\W*\d{1,2}[.:]\d{2}\b"#) == true
+        let isi = baris.dropFirst(jamStatus ? 1 : 0).joined(separator: "\n")
+        return SHA256.hash(data: Data(isi.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     /// Baris tujuan tidak ikut dicari, karena menyebut bank penerima.
@@ -261,10 +286,11 @@ public enum Pencatat {
 
         let transaksi = Transaksi(
             jenis: jenis, nominal: nominal,
-            judul: perluDicek.judul == "Transfer" ? tujuan.map { "\(pocket.nama) ke \($0.nama)" } ?? "Transfer" : perluDicek.judul, tanggal: perluDicek.tanggal, pocket: pocket,
+            judul: perluDicek.judul == "Transfer" ? tujuan.map { "\(pocket.nama) ke \($0.nama)" } ?? "Transfer" : perluDicek.judul, tanggal: tanggalSah(perluDicek.tanggal), pocket: pocket,
             pocketTujuan: tujuan, kategori: kategori, namaTerbaca: perluDicek.namaTerbaca, refundDari: asal,
             sumber: perluDicek.sumber)
         transaksi.id = perluDicek.id
+        transaksi.sidikGambar = perluDicek.sidikGambar
         context.insert(transaksi)
         transaksi.pengirim = perluDicek.pengirim
         if perluDicek.pengirim == nil, perluDicek.sumber == .notifikasi, pocket.jenis != .tunai,

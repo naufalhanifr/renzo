@@ -65,7 +65,11 @@ enum NamaTeks {
         String(nama.trimmingCharacters(in: .whitespacesAndNewlines).prefix(panjangMaksimum))
     }
 
-    static func sama(_ a: String, _ b: String) -> Bool { kata(a) == kata(b) }
+    static func sama(_ a: String, _ b: String) -> Bool {
+        // Nama tanpa huruf atau angka (emoji) dibandingkan apa adanya.
+        let (x, y) = (kata(a), kata(b))
+        return x.isEmpty && y.isEmpty ? a == b : x == y
+    }
 }
 
 public enum GalatPocket: Error, Equatable {
@@ -141,7 +145,7 @@ public enum KelolaPocket {
         let selisih = sebenarnya - Hitung.saldo(pocket)
         guard selisih != 0 else { return nil }
         let transaksi = Transaksi(
-            jenis: .penyesuaian, nominal: selisih, judul: "Sesuaikan saldo", tanggal: tanggal, pocket: pocket)
+            jenis: .penyesuaian, nominal: selisih, judul: "Sesuaikan saldo", tanggal: Pencatat.tanggalSah(tanggal), pocket: pocket)
         context.insert(transaksi)
         try context.simpanAtauBatal()
         return transaksi
@@ -164,7 +168,7 @@ public enum KelolaPocket {
         _ nama: String, _ saldoAwal: Int, kecuali sendiri: Pocket?, _ context: ModelContext
     ) throws -> (nama: String, semua: [Pocket]) {
         let nama = NamaTeks.rapikan(nama)
-        guard !NamaTeks.kata(nama).isEmpty else { throw GalatPocket.namaKosong }
+        guard !nama.isEmpty else { throw GalatPocket.namaKosong }
         // Galatnya dipakai juga untuk di atas batas: isian di app tidak bisa melewati 12 digit.
         guard (0...Rupiah.maksimum).contains(saldoAwal) else { throw GalatPocket.saldoAwalNegatif }
         let semua = try context.fetch(FetchDescriptor<Pocket>())

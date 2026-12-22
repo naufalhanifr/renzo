@@ -66,6 +66,13 @@ extension Pembaca {
             let isi = sisa.isEmpty && i + 1 < baris.count ? baris[i + 1] : sisa
             if isi.memuat(#"\p{L}{2}"#) { nama = isi }
         }
+        // Nama toko tanpa label: baris atas yang jelas nama usaha. Selain itu lebih baik kosong.
+        if nama == nil, !masuk, !isiSaldo {
+            nama = baris.prefix(4).first {
+                $0.memuat(#"^(toko|warung|kedai|resto|rumah makan|cafe|kafe|depot|apotek|salon|laundry|bakery|swalayan|minimarket)\b|\b(mart|store|shop|studio)$"#)
+                    && angkaBaris($0) == nil
+            }
+        }
         // Struk: baris teratas biasanya nama toko.
         if nama == nil, semua.memuat(#"\b(subtotal|kembali(an)?|tunai|kasir)\b"#) {
             nama = baris.first { $0.memuat(#"\p{L}{3}"#) && !$0.memuat(#"\b(struk|receipt|bukti)\b"#) }

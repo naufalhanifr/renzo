@@ -30,6 +30,19 @@ import Testing
         #expect(hasil.jenis == .refund)
     }
 
+    @Test(arguments: [
+        ("Kamu membayar Rp27.000 ke Laundry Karangan. Pengembalian dana maksimal 7 hari.", JenisTransaksi.pengeluaran, "Laundry Karangan"),
+        ("Kamu membayar Rp27.000 ke Laundry Karangan. Refund diproses bila ada kendala.", .pengeluaran, "Laundry Karangan"),
+        ("Kamu membayar Rp27.000 ke Laundry Karangan. Barang yang dibeli tidak dapat dikembalikan.", .pengeluaran, "Laundry Karangan"),
+        ("Pesanan dibatalkan. Rp31.000 sudah dikembalikan ke saldo kamu.", .refund, nil),
+        ("Dana Rp66.000 telah dikembalikan karena transaksi dibatalkan.", .refund, nil),
+    ] as [(String, JenisTransaksi, String?)])
+    func kalimatBernominalYangMenentukan(isi: String, jenis: JenisTransaksi, nama: String?) throws {
+        let hasil = try #require(Pembaca.baca(judul: "Transaksi berhasil", isi: isi, app: "OVO", diterima: .now))
+        #expect(hasil.jenis == jenis)
+        if let nama { #expect(hasil.namaTerbaca == nama) }
+    }
+
     @Test func nilaiBatasBisaDipulihkan() throws {
         let p = try KelolaPocket.buat(nama: panjang, jenis: .bank, saldoAwal: Rupiah.maksimum, context)
         #expect(p.nama.count == 100)
@@ -52,5 +65,48 @@ import Testing
         try context.save()
         let file = try Cadangan.ekspor(context)
         #expect(throws: GalatCadangan.rusak) { try Cadangan.impor(file, context) }
+    }
+}
+
+@MainActor struct TemuanFETests {
+    let wadah = try! RenzoStore.container(inMemory: true)
+    var context: ModelContext { wadah.mainContext }
+    let struk = ["Toko Sumber Rejeki", "Total Bayar", "Rp 47.500", "19 Des 2026 10:15", "GoPay"]
+
+    init() throws { try RenzoStore.isiAwal(context) }
+
+    private func masuk(_ baris: [String]) throws -> PerluDicek? {
+        let hasil = try #require(Pembaca.baca(baris: baris, diterima: .now))
+        return try Pencatat.simpanDariGambar(hasil, baris: baris, sumber: .screenshot, context)
+    }
+
+    @Test func namaTokoDiBarisAtas() throws {
+        #expect(try masuk(struk)?.judul == "Bayar Toko Sumber Rejeki")
+    }
+
+    @Test func gambarSamaTidakDobel() throws {
+        _ = try KelolaPocket.buat(nama: "GoPay", jenis: .ewallet, saldoAwal: 0, context)
+        let pertama = try #require(try masuk(["10.15"] + struk))
+        #expect(try masuk(["10.17"] + struk) === pertama)
+        let lain = try masuk(struk.map { $0.replacingOccurrences(of: "10:15", with: "10:40") })
+        #expect(lain != nil && lain !== pertama)
+        try Pencatat.konfirmasi(pertama, context)
+        #expect(try masuk(struk) == nil)
+    }
+
+    @Test func namaEmojiDiterimaKosongDitolak() throws {
+        _ = try KelolaPocket.buat(nama: "🐷", jenis: .bank, saldoAwal: 0, context)
+        _ = try KelolaPocket.buat(nama: "🐟", jenis: .bank, saldoAwal: 0, context)
+        #expect(throws: (any Error).self) { try KelolaPocket.buat(nama: "  ", jenis: .bank, saldoAwal: 0, context) }
+        #expect(throws: (any Error).self) { try KelolaPocket.buat(nama: "🐷", jenis: .bank, saldoAwal: 0, context) }
+    }
+
+    @Test func tanggalMasaDepanTidakDipakai() throws {
+        let p = try KelolaPocket.buat(nama: "Uji", jenis: .bank, saldoAwal: 0, context)
+        let t = try #require(
+            try KelolaPocket.sesuaikanSaldo(p, menjadi: 5_000, tanggal: .now + 86_400, context))
+        #expect(t.tanggal <= .now)
+        let besok = try #require(try masuk(["Toko Uji", "Total", "Rp 5.000", "1 Jan 2030 10:00"]))
+        #expect(besok.tanggal <= .now)
     }
 }

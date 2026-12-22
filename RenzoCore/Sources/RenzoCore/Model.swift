@@ -99,6 +99,8 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     @Relationship(inverse: \Transaksi.refundDari) public var refund: [Transaksi] = []
     @Relationship(inverse: \PerluDicek.refundDari) var perluDicekRefund: [PerluDicek] = []
     public var sumber: Sumber
+    /// Sidik teks gambar asalnya, supaya gambar yang sama tidak masuk dua kali.
+    public var sidikGambar: String? = nil
     /// Transfer ini sudah membuang satu notifikasi pasangannya.
     public var notifikasiDibuang: Bool
     /// Pocket dari app pengirim notifikasinya; pasangan Transfer harus datang dari Pocket yang lain.
@@ -153,6 +155,7 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     /// `HasilBaca.sidik`, dan apakah pemilik memilih atau membetulkan jenisnya.
     public var sidik: String? = nil
     public var jenisDipilih: Bool = false
+    public var sidikGambar: String? = nil
 
     public init(
         sumber: Sumber, nominal: Int?, jenis: JenisTransaksi, judul: String, tanggal: Date,

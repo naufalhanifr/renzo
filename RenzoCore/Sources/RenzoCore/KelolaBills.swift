@@ -36,7 +36,7 @@ public enum KelolaBills {
     @discardableResult
     public static func simpan(_ isian: IsianBills, ke bills: Bills? = nil, _ context: ModelContext) throws -> Bills {
         let nama = NamaTeks.rapikan(isian.nama)
-        guard !NamaTeks.kata(nama).isEmpty else { throw GalatBills.namaKosong }
+        guard !nama.isEmpty else { throw GalatBills.namaKosong }
         guard (1...Rupiah.maksimum).contains(isian.nominal) else { throw GalatBills.nominalKosong }
         guard isian.pocket != nil else { throw GalatBills.pocketKosong }
         guard isian.kategori != nil else { throw GalatBills.kategoriKosong }
@@ -67,6 +67,7 @@ public enum KelolaBills {
     public static func tandaiLunas(
         _ bills: Bills, jatuhTempo: Date, tanggal: Date = .now, _ context: ModelContext
     ) throws -> Transaksi? {
+        let tanggal = Pencatat.tanggalSah(tanggal)
         guard Hitung.statusBills(bills, jatuhTempo: jatuhTempo, hariIni: tanggal) != .lunas else { return nil }
         guard let pocket = bills.pocket else { throw GalatBills.pocketKosong }
         guard let kategori = bills.kategori else { throw GalatBills.kategoriKosong }
