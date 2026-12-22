@@ -30,17 +30,38 @@ import SwiftUI
 @MainActor final class Kunci {
     static let bersama = Kunci()
     private var jendela: UIWindow?
+    private var penutup: UIWindow?
 
     func kunci() {
-        guard jendela == nil, Autentikasi.adaPasscode,
-              let adegan = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first
+        guard jendela == nil,
+              let baru = jendelaBaru(.alert + 1, LayarKunci { [weak self] in self?.buka() })
         else { return }
+        baru.rootViewController?.view.accessibilityViewIsModal = true
+        jendela = baru
+    }
+
+    /// Penutup polos selama app tidak aktif, supaya App Switcher tidak memuat isinya.
+    /// Tidak meminta Face ID: dialog Face ID sendiri juga membuat app tidak aktif.
+    func tutup() {
+        guard penutup == nil, jendela == nil else { return }
+        penutup = jendelaBaru(.alert + 2, Warna.page.ignoresSafeArea())
+    }
+
+    func lepasTutup() {
+        penutup?.isHidden = true
+        penutup = nil
+    }
+
+    private func jendelaBaru(_ tingkat: UIWindow.Level, _ isi: some View) -> UIWindow? {
+        guard Autentikasi.adaPasscode,
+              let adegan = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first
+        else { return nil }
         let baru = UIWindow(windowScene: adegan)
-        baru.windowLevel = .alert + 1
-        baru.rootViewController = UIHostingController(rootView: LayarKunci { [weak self] in self?.buka() })
+        baru.windowLevel = tingkat
+        baru.rootViewController = UIHostingController(rootView: isi)
         baru.overrideUserInterfaceStyle = .light
         baru.isHidden = false
-        jendela = baru
+        return baru
     }
 
     private func buka() {

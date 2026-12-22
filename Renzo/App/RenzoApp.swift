@@ -57,6 +57,10 @@ private struct Akar: View {
             }
         }
         .onAppear { if terkunci { Kunci.bersama.kunci() } }
-        .onChange(of: fase) { if fase == .background, terkunci { Kunci.bersama.kunci() } }
+        .onChange(of: fase) {
+            guard fase != .active else { return Kunci.bersama.lepasTutup() }
+            guard terkunci else { return }
+            if fase == .background { Kunci.bersama.kunci() } else { Kunci.bersama.tutup() }
+        }
     }
 }
