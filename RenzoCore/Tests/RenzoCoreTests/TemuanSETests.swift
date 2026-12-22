@@ -180,3 +180,15 @@ func yangBerkejadianTidakDibuang(isi: String) {
     #expect(hasil != nil && hasil?.nominal == nil && hasil?.namaTerbaca == "Toko Karangan")
     #expect(Pembaca.baca(baris: ["Halo", "Selamat pagi"], diterima: .now) == nil)
 }
+
+@Test(arguments: [
+    (["Transfer Berhasil", "Nama Penerima Budi Contoh", "Nominal Rp 50.000"], "Transfer ke Budi Contoh"),
+    (["m-Transfer BERHASIL", "Ke 0000000000", "Penerima Budi Contoh", "Jumlah Rp 50.000", "Biaya transfer Rp 2.500"], "Transfer ke Budi Contoh"),
+    (["Pembayaran QRIS Berhasil", "Merchant Karangan Jaya", "Total Rp 50.000"], "Bayar Karangan Jaya"),
+    (["Transfer Berhasil", "Penerima Toko Karangan", "Nominal Rp 50.000"], "Bayar Toko Karangan"),
+    (["Berhasil", "Penerima Budi Contoh", "Nominal Rp 50.000"], "Bayar Budi Contoh"),
+])
+func judulBuktiTransfer(baris: [String], judul: String) {
+    let hasil = Pembaca.baca(baris: baris, diterima: .now)
+    #expect(hasil?.judul == judul && hasil?.jenis == .pengeluaran)
+}

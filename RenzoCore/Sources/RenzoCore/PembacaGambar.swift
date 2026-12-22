@@ -84,11 +84,17 @@ extension Pembaca {
         else { return nil }
         if let n = nama, n == n.uppercased() { nama = n.capitalized }
 
+        // Judul saja, sama dengan notifikasi. Ada tanda toko atau pembayaran berarti ragu: tetap "Bayar".
+        let keOrang =
+            semua.ganti(#"\bbiaya (transfer|admin\w*)\b"#, "").memuat(#"\btransfer\b|\b(rekening|bank) (tujuan|penerima)\b"#)
+            && !semua.memuat(
+                #"\b(qris|merchant|toko|warung|kedai|resto|cafe|kafe|struk|subtotal|kasir|kembalian|belanja|pembelian|pembayaran|bayar|mart|store|shop)\b"#)
+
         let judul = nama.map { n in
             switch jenis {
             case .pemasukan: "Transfer dari " + n
             case .transfer: "Top up " + n
-            default: "Bayar " + n
+            default: (keOrang ? "Transfer ke " : "Bayar ") + n
             }
         }
         return HasilBaca(
