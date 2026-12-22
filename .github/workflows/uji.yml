@@ -22,5 +22,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: scripts/uji.sh ci
+      - run: scripts/cek-rilis.sh ci
       - if: failure()
-        run: tail -n 200 .build/ci/uji.log
+        run: tail -n 200 .build/ci/*.log

@@ -1,5 +1,6 @@
 #!/bin/bash
-# Build Renzo bertanda tangan lalu pasang ke iPhone yang sudah dipasangkan.
+# Build Renzo Release bertanda tangan lalu pasang ke iPhone yang sudah dipasangkan.
+# Memasang di atas versi lama, jadi data di HP tetap ada. Jangan hapus app-nya dulu.
 # Pakai: scripts/pasang.sh [--build-saja]
 # Butuh Config/Local.xcconfig (contoh: Config/Local.example.xcconfig).
 set -euo pipefail
@@ -22,13 +23,13 @@ udid=$(xcrun devicectl list devices --json-output - 2>/dev/null | jq -r '
 # Log memuat Team ID dan UDID, jadi hanya ringkasan tersamar yang ditampilkan.
 ringkas() { grep -E 'error:|^\*\* ' "$log" | sed -E "s/$udid/<udid>/g; s/[^ ]+@[^ ]+/<email>/g; s/\"[^\"]*\"/\"…\"/g; s/\([A-Z0-9]{10}\)/(…)/g" | sort -u || true; }
 
-xcodebuild build -project Renzo.xcodeproj -scheme Renzo -destination "id=$udid" \
+xcodebuild build -project Renzo.xcodeproj -scheme Renzo -configuration Release -destination "id=$udid" \
   -derivedDataPath "$hasil" -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
   >"$log" 2>&1 || { ringkas; echo "Log: $log"; exit 1; }
 ringkas
 [ "${1:-}" = --build-saja ] && exit 0
 
 xcrun devicectl device install app --device "$udid" \
-  "$hasil/Build/Products/Debug-iphoneos/Renzo.app" >>"$log" 2>&1 ||
+  "$hasil/Build/Products/Release-iphoneos/Renzo.app" >>"$log" 2>&1 ||
   { echo "Pemasangan gagal. Log: $log" >&2; exit 1; }
 echo "Renzo terpasang."
