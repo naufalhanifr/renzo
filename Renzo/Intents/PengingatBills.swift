@@ -6,7 +6,7 @@ import UserNotifications
 /// Notifikasi lokal H-1. Dipanggil saat app dibuka dan setiap Bills berubah atau dibayar.
 enum PengingatBills {
     /// Mengganti seluruh jadwal lama. Izin notifikasi diminta hanya bila ada yang perlu diingatkan.
-    // shortcut: hanya jatuh tempo berikutnya per Bills; bulan sesudahnya terjadwal saat app dibuka lagi.
+    // shortcut: hanya tiga jatuh tempo per Bills; selebihnya terjadwal saat app dibuka lagi.
     @MainActor static func jadwalkan(_ context: ModelContext) async throws {
         let daftar = Kabar.pengingat(try context.fetch(FetchDescriptor<Bills>()))
         let pusat = UNUserNotificationCenter.current()

@@ -95,6 +95,47 @@ import Testing
         #expect(status(b, tgl(12, 31)) == .akanDatang)
     }
 
+    private func ubah(_ b: Bills, tempo: Date, jadi: Date, ulang: Ulang? = nil) throws {
+        try KelolaBills.simpan(
+            IsianBills(
+                jenis: b.jenis, nama: b.nama, nominal: b.nominal, jatuhTempoPertama: jadi, ulang: ulang ?? b.ulang,
+                pocket: b.pocket, kategori: b.kategori), ke: b, tempoDiedit: tempo, context)
+    }
+
+    private func pertama(_ b: Bills) -> Date { Calendar.renzo.startOfDay(for: b.jatuhTempoPertama) }
+
+    @Test func gantiHariTidakMenghapusTagihanLalu() throws {
+        let b = try bills(tgl(9, 29))
+        try ubah(b, tempo: tgl(12, 29), jadi: tgl(12, 28))
+        #expect(pertama(b) == tgl(9, 28))
+        #expect(ditagih(b, tgl(12, 2)) == [tgl(11, 28), tgl(12, 28)])
+        try ubah(b, tempo: tgl(12, 28), jadi: tgl(12, 28))
+        #expect(pertama(b) == tgl(9, 28))
+        try ubah(b, tempo: tgl(12, 28), jadi: tgl(1, 5, 2027))
+        #expect(pertama(b) == tgl(1, 5, 2027))
+    }
+
+    @Test func gantiKeTanggal31DanFebruari() throws {
+        let b = try bills(tgl(9, 29))
+        // September tidak punya tanggal 31: asalnya mundur ke Agustus.
+        try ubah(b, tempo: tgl(12, 29), jadi: tgl(12, 31))
+        #expect(pertama(b) == tgl(8, 31))
+        #expect(ditagih(b, tgl(12, 2)) == [tgl(11, 30), tgl(12, 31)])
+        let feb = try bills(tgl(1, 31))
+        try ubah(feb, tempo: tgl(2, 28), jadi: tgl(2, 27))
+        #expect(pertama(feb) == tgl(1, 27))
+        let kabisat = try bills(tgl(2, 28, 2026), ulang: .tahunan)
+        try ubah(kabisat, tempo: tgl(2, 28, 2028), jadi: tgl(2, 29, 2028))
+        #expect(pertama(kabisat) == tgl(2, 29, 2024))
+    }
+
+    @Test func pengingatTigaTempoBelumLunas() throws {
+        let b = try bills(tgl(12, 20))
+        try KelolaBills.tandaiLunas(b, jatuhTempo: tgl(1, 20, 2027), tanggal: tgl(12, 1), context)
+        let hari = Kabar.pengingat([b], sekarang: tgl(12, 2)).map { Calendar.renzo.startOfDay(for: $0.waktu) }
+        #expect(hari == [tgl(12, 19), tgl(2, 19, 2027), tgl(3, 19, 2027)])
+    }
+
     @Test func kabarMenyebutTemponyaDanTidakLebihDariSatuPeriode() throws {
         _ = try bills(tgl(9, 30))
         try Kabar.perbarui(context, hariIni: tgl(12, 29))

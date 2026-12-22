@@ -48,9 +48,11 @@ import Testing
         #expect(try context.fetch(FetchDescriptor<Pemberitahuan>()).map(\.jenis) == [.billsBesok])
         try Kabar.perbarui(context, hariIni: tgl(2026, 12, 22))
         #expect(try context.fetch(FetchDescriptor<Pemberitahuan>()).contains { $0.jenis == .billsTerlewat })
-        #expect(Kabar.pengingat([b], sekarang: tgl(2026, 12, 18)).map(\.waktu) == [tgl(2026, 12, 19, 9, 0)])
+        #expect(
+            Kabar.pengingat([b], sekarang: tgl(2026, 12, 18)).map(\.waktu)
+                == [tgl(2026, 12, 19, 9, 0), tgl(2027, 1, 19, 9, 0), tgl(2027, 2, 19, 9, 0)])
         // Jam pengingatnya sudah lewat: pakai bulan berikutnya.
-        #expect(Kabar.pengingat([b], sekarang: tgl(2026, 12, 19, 10, 0)).map(\.waktu) == [tgl(2027, 1, 19, 9, 0)])
+        #expect(Kabar.pengingat([b], sekarang: tgl(2026, 12, 19, 10, 0)).first?.waktu == tgl(2027, 1, 19, 9, 0))
     }
 
     @Test func kabarMemakaiTeksDanWaktuKejadian() throws {
@@ -68,7 +70,7 @@ import Testing
         let dua = ["Iuran RT", "Air"].map {
             Bills(jenis: .bills, nama: $0, nominal: 50_000, jatuhTempoPertama: tgl(2026, 12, 20), pocket: nil, kategori: nil)
         }
-        #expect(Kabar.pengingat(dua, sekarang: tgl(2026, 12, 18)).map(\.isi) == ["Air dan 1 lainnya"])
+        #expect(Kabar.pengingat(dua, sekarang: tgl(2026, 12, 18)).map(\.isi) == Array(repeating: "Air dan 1 lainnya", count: 3))
     }
 
     @Test func budgetPerKategoriDanCari() throws {

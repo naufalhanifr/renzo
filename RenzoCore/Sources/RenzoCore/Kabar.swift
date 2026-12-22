@@ -69,18 +69,19 @@ public enum Kabar {
         public let isi: String
     }
 
-    /// Satu pengingat per hari, dari jatuh tempo berikutnya tiap Bills yang Pengingatnya menyala.
+    /// Satu pengingat per hari, dari tiga jatuh tempo belum Lunas berikutnya tiap Bills yang Pengingatnya menyala.
     public static func pengingat(_ bills: [Bills], sekarang: Date = .now, kalender: Calendar = .renzo) -> [Pengingat] {
         var perWaktu: [Date: [String]] = [:]
         for b in bills.filter(\.pengingat).sorted(by: { $0.nama < $1.nama }) {
             var sejak = sekarang
-            while true {
+            var sisa = 3
+            while sisa > 0 {
                 let tempo = Hitung.jatuhTempoBerikutnya(b, sejak: sejak, kalender: kalender)
                 let kemarin = kalender.date(byAdding: .day, value: -1, to: tempo)!
                 let waktu = kalender.date(bySettingHour: 9, minute: 0, second: 0, of: kemarin)!
                 if waktu > sekarang {
                     perWaktu[waktu, default: []].append(b.nama)
-                    break
+                    sisa -= 1
                 }
                 sejak = kalender.date(byAdding: .day, value: 1, to: tempo)!
             }

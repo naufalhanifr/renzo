@@ -32,14 +32,18 @@ public struct IsianBills {
 }
 
 public enum KelolaBills {
-    /// `bills` kosong berarti membuat baru.
+    /// `bills` kosong berarti membuat baru. `tempoDiedit` = jatuh tempo yang dibuka di form edit; saat itu
+    /// `isian.jatuhTempoPertama` adalah tanggal yang tampil di form.
     @discardableResult
-    public static func simpan(_ isian: IsianBills, ke bills: Bills? = nil, _ context: ModelContext) throws -> Bills {
+    public static func simpan(
+        _ isian: IsianBills, ke bills: Bills? = nil, tempoDiedit: Date? = nil, _ context: ModelContext
+    ) throws -> Bills {
         let nama = NamaTeks.rapikan(isian.nama)
         guard !nama.isEmpty else { throw GalatBills.namaKosong }
         guard (1...Rupiah.maksimum).contains(isian.nominal) else { throw GalatBills.nominalKosong }
         guard isian.pocket != nil else { throw GalatBills.pocketKosong }
         guard isian.kategori != nil else { throw GalatBills.kategoriKosong }
+        let pertama = pertama(isian, bills, tempoDiedit)
         let hasil = bills ?? Bills(
             jenis: isian.jenis, nama: nama, nominal: isian.nominal, jatuhTempoPertama: isian.jatuhTempoPertama,
             pocket: nil, kategori: nil)
@@ -47,13 +51,31 @@ public enum KelolaBills {
         hasil.jenis = isian.jenis
         hasil.nama = nama
         hasil.nominal = isian.nominal
-        hasil.jatuhTempoPertama = Calendar.renzo.siang(isian.jatuhTempoPertama)
+        hasil.jatuhTempoPertama = Calendar.renzo.siang(pertama)
         hasil.ulang = isian.ulang
         hasil.pocket = isian.pocket
         hasil.kategori = isian.kategori
         hasil.pengingat = isian.pengingat
         try context.simpanAtauBatal()
         return hasil
+    }
+
+    /// Ganti hari di bulan yang sama hanya mengganti hari jatuh tempo pertama, supaya tagihan Periode lalu tidak
+    /// hilang. Pindah bulan atau ganti Ulang memakai tanggal baru.
+    private static func pertama(_ isian: IsianBills, _ bills: Bills?, _ tempoDiedit: Date?) -> Date {
+        let baru = isian.jatuhTempoPertama
+        let kalender = Calendar.renzo
+        guard let bills, let tempoDiedit, isian.ulang == bills.ulang,
+            kalender.isDate(baru, equalTo: tempoDiedit, toGranularity: .month)
+        else { return baru }
+        if kalender.isDate(baru, inSameDayAs: tempoDiedit) { return bills.jatuhTempoPertama }
+        let hari = kalender.component(.day, from: baru)
+        var bulan = kalender.dateInterval(of: .month, for: bills.jatuhTempoPertama)!.start
+        // Bulan asal tidak punya tanggal itu (31, atau 29 Februari): mundur, supaya harinya tidak terpotong.
+        while kalender.range(of: .day, in: .month, for: bulan)!.count < hari {
+            bulan = kalender.date(byAdding: .month, value: bills.ulang == .tahunan ? -12 : -1, to: bulan)!
+        }
+        return kalender.tanggal(hari, diBulan: bulan)
     }
 
     /// Pembayaran yang sudah tercatat tetap ada sebagai Pengeluaran biasa.
