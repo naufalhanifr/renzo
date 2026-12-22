@@ -115,3 +115,32 @@ struct TitikLangkah: View {
         .accessibilityLabel("Langkah \(aktif) dari 4")
     }
 }
+
+/// `Checkbox dan Radio` tipe Radio.
+public struct BarisRadio: View {
+    let judul: String
+    let terpilih: Bool
+    let ketuk: () -> Void
+
+    public init(_ judul: String, terpilih: Bool, ketuk: @escaping () -> Void) {
+        self.judul = judul
+        self.terpilih = terpilih
+        self.ketuk = ketuk
+    }
+
+    public var body: some View {
+        Button(action: ketuk) {
+            HStack(spacing: Spasi.s12) {
+                Circle()
+                    .strokeBorder(terpilih ? Warna.aksi : Warna.garisStrong, lineWidth: 2)
+                    .overlay { if terpilih { Circle().fill(Warna.aksi).frame(width: 12, height: 12) } }
+                    .frame(width: 24, height: 24)
+                Text(judul).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(terpilih ? .isSelected : [])
+    }
+}

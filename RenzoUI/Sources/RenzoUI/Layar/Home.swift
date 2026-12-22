@@ -81,43 +81,14 @@ public struct Home: View {
                 ForEach(hari.baris) { item in
                     let terakhir = item.id == hari.baris.last?.id
                     switch item {
-                    case .transaksi(let t): baris(t, pemisah: !terakhir)
+                    case .transaksi(let t): BarisTransaksi(t, pemisah: !terakhir)
                     case .perluDicek(let p):
-                        Button { buka(p) } label: { baris(p, pemisah: !terakhir) }.buttonStyle(.plain)
+                        Button { buka(p) } label: { BarisTransaksi(p, pemisah: !terakhir) }.buttonStyle(.plain)
                     }
                 }
             }
             .permukaan(Warna.card, elevasi: .satu)
         }
-    }
-
-    private func baris(_ t: Transaksi, pemisah: Bool) -> some View {
-        let golongan: String? = switch t.jenis {
-        case .pengeluaran: t.kategori?.nama
-        case .pemasukan: "Pemasukan"
-        case .transfer: "Transfer"
-        case .penyesuaian: "Penyesuaian"
-        case .refund: "Refund"
-        }
-        let pocket = t.jenis == .transfer ? nil : t.pocket?.nama
-        return BarisTransaksi(
-            ikon: t.kategori?.ikon ?? "katLainnya", judul: t.judul,
-            subjudul: [golongan, pocket, Tanggal.jam(t.tanggal)].compactMap(\.self).joined(separator: " · "),
-            nominal: t.jenis.teks(t.nominal), warna: t.jenis.warna, pemisah: pemisah)
-    }
-
-    private func baris(_ p: PerluDicek, pemisah: Bool) -> some View {
-        let sumber = switch p.sumber {
-        case .notifikasi: "Notifikasi"
-        case .screenshot: "Dari screenshot"
-        case .struk: "Dari struk"
-        case .manual: "Manual"
-        }
-        return BarisTransaksi(
-            ikon: p.kategori?.ikon ?? "katLainnya", judul: p.judul,
-            subjudul: "\(sumber) · \(Tanggal.jam(p.tanggal))",
-            nominal: p.nominal.map(Rupiah.teks) ?? "Rp –", warna: Warna.teksSecondary,
-            perluDicek: true, pemisah: pemisah)
     }
 }
 

@@ -77,3 +77,34 @@ public struct EmptyState: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+/// Isi Toast yang sedang tampil.
+public struct PesanToast: Equatable {
+    let teks: String
+    let nada: Nada
+
+    public init(_ teks: String, nada: Nada = .sukses) {
+        self.teks = teks
+        self.nada = nada
+    }
+}
+
+extension View {
+    /// Toast di atas layar, hilang sendiri.
+    public func toast(_ pesan: Binding<PesanToast?>) -> some View {
+        overlay(alignment: .top) {
+            if let isi = pesan.wrappedValue {
+                Toast(isi.teks, nada: isi.nada)
+                    .padding(.horizontal, Spasi.s16)
+                    .padding(.top, Spasi.s4)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .task(id: isi) {
+                        AccessibilityNotification.Announcement(isi.teks).post()
+                        try? await Task.sleep(for: .seconds(2.5))
+                        if !Task.isCancelled { pesan.wrappedValue = nil }
+                    }
+            }
+        }
+        .animation(.default, value: pesan.wrappedValue)
+    }
+}

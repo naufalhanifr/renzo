@@ -19,9 +19,7 @@ struct Kerangka: View {
             // Menu catat dibuat di M2.
             TabBar(aktif: $tab) {}
         }
-        .lapisan(kartu != nil, letak: .bottom) {
-            if let kartu { kartuKonfirmasi(kartu) }
-        }
+        .kartuKonfirmasi($kartu)
     }
 
     @ViewBuilder private func layar(_ item: TabRenzo) -> some View {
@@ -33,19 +31,6 @@ struct Kerangka: View {
                 Spacer(minLength: 0)
             }
             .background(Warna.page)
-        }
-    }
-
-    private func kartuKonfirmasi(_ hasil: PerluDicek) -> some View {
-        KartuKonfirmasi(
-            nominal: hasil.nominal, jenis: hasil.jenis, judul: hasil.judul, kategori: hasil.kategori?.nama,
-            pocket: hasil.pocket?.nama, tanggal: hasil.tanggal, pocketTujuan: hasil.pocketTujuan?.nama,
-            pengeluaranAsal: hasil.refundDari.map { ($0.tanggal, $0.nominal) }
-        ) { aksi, label in
-            switch aksi {
-            case .nanti: Button { kartu = nil } label: { label }
-            default: label
-            }
         }
     }
 

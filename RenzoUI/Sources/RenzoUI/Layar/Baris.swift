@@ -1,0 +1,34 @@
+import RenzoCore
+import SwiftUI
+
+extension BarisTransaksi {
+    init(_ t: Transaksi, pemisah: Bool) {
+        let golongan: String? = switch t.jenis {
+        case .pengeluaran: t.kategori?.nama
+        case .pemasukan: "Pemasukan"
+        case .transfer: "Transfer"
+        case .penyesuaian: nil
+        case .refund: "Refund"
+        }
+        let pocket = t.jenis == .transfer ? nil : t.pocket?.nama
+        self.init(
+            ikon: t.jenis == .penyesuaian ? "edit20" : t.kategori?.ikon ?? "katLainnya", judul: t.judul,
+            subjudul: [golongan, pocket, Tanggal.jam(t.tanggal)].compactMap(\.self).joined(separator: " · "),
+            nominal: t.jenis.teks(t.nominal), warna: t.jenis.warna, pemisah: pemisah)
+    }
+
+    /// `denganTanggal`: daftar yang tidak dikelompokkan per hari.
+    init(_ p: PerluDicek, denganTanggal: Bool = false, pemisah: Bool) {
+        let sumber = switch p.sumber {
+        case .notifikasi: "Notifikasi"
+        case .screenshot: "Dari screenshot"
+        case .struk: "Dari struk"
+        case .manual: "Manual"
+        }
+        self.init(
+            ikon: p.kategori?.ikon ?? "katLainnya", judul: p.judul,
+            subjudul: "\(sumber) · \(denganTanggal ? Tanggal.lengkap(p.tanggal) : Tanggal.jam(p.tanggal))",
+            nominal: p.nominal.map(Rupiah.teks) ?? "Rp –", warna: Warna.teksSecondary,
+            perluDicek: true, pemisah: pemisah)
+    }
+}

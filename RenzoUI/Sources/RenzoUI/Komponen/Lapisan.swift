@@ -47,11 +47,12 @@ extension View {
 
     /// Lembar bawah setinggi isinya, dengan garis di tengah atas. Digeser atau diketuk di luar untuk menutup.
     public func bottomSheet<Isi: View>(tampil: Binding<Bool>, @ViewBuilder isi: @escaping () -> Isi) -> some View {
-        sheet(isPresented: tampil) { LembarBawah(isi: isi()) }
+        sheet(isPresented: tampil) { LembarUbah(isi: isi()) }
     }
 }
 
-private struct LembarBawah<Isi: View>: View {
+/// Lembar bawah setinggi isinya.
+struct LembarUbah<Isi: View>: View {
     let isi: Isi
     @State private var tinggi: CGFloat = 0
 
