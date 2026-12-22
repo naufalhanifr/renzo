@@ -11,6 +11,7 @@ private struct KartuAlur: ViewModifier {
 
     @Environment(\.modelContext) private var context
     @Binding var kartu: PerluDicek?
+    @Query private var antrean: [PerluDicek]
     @State private var ubah: Ubah?
     @State private var pesan: PesanToast?
 
@@ -26,6 +27,13 @@ private struct KartuAlur: ViewModifier {
                 }
             }
             .toast($pesan)
+            // Sudah dikonfirmasi atau dilewati dari kartu iOS: kartu di app ikut tertutup.
+            .onChange(of: antrean.map(\.persistentModelID)) { _, masih in
+                if let id = kartu?.persistentModelID, !masih.contains(id) {
+                    ubah = nil
+                    kartu = nil
+                }
+            }
     }
 
     private func tampilan(_ p: PerluDicek) -> some View {

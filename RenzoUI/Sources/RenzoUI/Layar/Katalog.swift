@@ -58,6 +58,10 @@ public struct Katalog: View {
                     Diukur { kartu(mirip: ("Bayar Warung Sederhana", 45_000, waktu), ringkas: true) }
                     Diukur { kartu(nominal: 500_000, jenis: .transfer, ringkas: true) }
                     Diukur { kartu(nominal: 27_000, jenis: .refund, ringkas: true) }
+                    KartuKonfirmasi(
+                        nominal: 500_000, jenis: .transfer, judul: "Transfer", kategori: nil, pocket: "Mandiri",
+                        tanggal: waktu, ringkas: true, tombolSistem: true
+                    ) { _, label in Button {} label: { label } }
                 }
                 .padding(.horizontal, Spasi.s16)
             }

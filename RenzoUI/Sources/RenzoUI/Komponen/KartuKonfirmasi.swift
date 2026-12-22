@@ -60,7 +60,9 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                 isian(.judul) { Text(judul).gaya(.body).multilineTextAlignment(.center) }
             }
             if nominal == nil {
-                isian(.nominal) { Text("Isi nominal").gaya(.body, Warna.info).underline() }
+                isian(.nominal) {
+                    Text("Isi nominal").gaya(.body, tombolSistem ? Warna.teksSecondary : Warna.info).underline(!tombolSistem)
+                }
             }
             if let mirip {
                 Banner(
@@ -72,16 +74,21 @@ public struct KartuKonfirmasi<Tombol: View>: View {
             }
             switch jenis {
             case .transfer:
-                isian(.pocket) { BarisIsian("Dari", nilai: pocket ?? "–", menonjol: true, ringkas: ringkas) }
-                isian(.pocketTujuan) { BarisIsian("Ke", nilai: pocketTujuan ?? "–", pemisah: true, ringkas: ringkas) }
+                isian(.pocket) { BarisIsian("Dari", nilai: pocket ?? "Pilih Pocket", menonjol: true, ringkas: ringkas) }
+                isian(.pocketTujuan) { BarisIsian("Ke", nilai: pocketTujuan ?? "Pilih Pocket", pemisah: true, ringkas: ringkas) }
             case .refund:
-                isian(.pengeluaranAsal) { BarisIsian("Pengeluaran asal", nilai: asal ?? "–", menonjol: true, ringkas: ringkas) }
-                isian(.pocket) { BarisIsian("Pocket", nilai: pocket ?? "–", pemisah: true, ringkas: ringkas) }
+                isian(.pengeluaranAsal) {
+                    // Di kartu sistem baris ini tidak bisa diketuk, jadi tidak menonjol dan tanpa panah.
+                    BarisIsian(
+                        "Pengeluaran asal", nilai: asal ?? (tombolSistem ? "–" : "Pilih Pengeluaran"),
+                        menonjol: !tombolSistem, panah: !tombolSistem, ringkas: ringkas)
+                }
+                isian(.pocket) { BarisIsian("Pocket", nilai: pocket ?? "Pilih Pocket", pemisah: true, ringkas: ringkas) }
             case .pengeluaran, .pemasukan, .penyesuaian:
                 isian(.kategori) { BarisIsian("Kategori", nilai: kategori ?? "–", menonjol: true, ringkas: ringkas) }
-                isian(.pocket) { BarisIsian("Pocket", nilai: pocket ?? "–", pemisah: true, ringkas: ringkas) }
+                isian(.pocket) { BarisIsian("Pocket", nilai: pocket ?? "Pilih Pocket", pemisah: true, ringkas: ringkas) }
             }
-            isian(.tanggal) { BarisIsian("Tanggal", nilai: Tanggal.lengkap(tanggal), ringkas: ringkas) }
+            isian(.tanggal) { BarisIsian("Tanggal", nilai: Tanggal.lengkap(tanggal), panah: !tombolSistem, ringkas: ringkas) }
             if !tombolSistem {
                 HStack(spacing: Spasi.s12) {
                     tombol(mirip == nil ? .nanti : .samaLewati, AnyView(Text(mirip == nil ? "Nanti" : "Sama, lewati")))

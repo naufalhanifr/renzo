@@ -4,6 +4,8 @@ import SwiftUI
 
 /// Daftar app per kelompok dengan kotak centang dan pencarian.
 private struct DaftarAplikasi: View {
+    /// App di luar daftar yang sudah tersambung lewat "Catat Renzo Lain".
+    let lain: [String]
     let cari: String
     let terpilih: (String) -> Bool
     /// Keterangan di kanan, dan apakah baris bisa diketuk.
@@ -12,16 +14,19 @@ private struct DaftarAplikasi: View {
     @State private var panduanLain = false
 
     var body: some View {
-        let kelompok = AplikasiDidukung.Kelompok.allCases.compactMap { k in
-            let app = AplikasiDidukung.daftar(k).filter { cari.isEmpty || $0.localizedCaseInsensitiveContains(cari) }
-            return app.isEmpty ? nil : (k, app)
+        let semua =
+            AplikasiDidukung.Kelompok.allCases.map { ($0.rawValue, AplikasiDidukung.daftar($0)) }
+            + [("Lainnya", lain.filter { !AplikasiDidukung.semua.contains($0) }.sorted())]
+        let kelompok = semua.compactMap { judul, daftar in
+            let app = daftar.filter { cari.isEmpty || $0.localizedCaseInsensitiveContains(cari) }
+            return app.isEmpty ? nil : (judul, app)
         }
         if kelompok.isEmpty {
             EmptyState(
                 ikon: "search32", judul: "App tidak ditemukan", isi: "Tambahkan lewat \"App tidak ada di daftar\".")
         }
         ForEach(kelompok, id: \.0) { k, daftar in
-            JudulBagian(k.rawValue)
+            JudulBagian(k)
             VStack(spacing: 0) {
                 ForEach(daftar, id: \.self) { app in
                     let k = keadaan(app)
@@ -52,7 +57,7 @@ struct AplikasiLangsung: View {
     var body: some View {
         VStack(spacing: Spasi.s12) {
             Input("Cari app", contoh: "Cari app", nilai: $cari, tanpaLabel: true)
-            DaftarAplikasi(cari: cari) { app in
+            DaftarAplikasi(lain: aplikasi.map(\.namaApp), cari: cari) { app in
                 pemilik(app) != nil
             } keadaan: { app in
                 (pemilik(app)?.nama, true)
@@ -120,7 +125,7 @@ struct PilihAplikasi: View {
     var body: some View {
         HalamanIsian("Aplikasi notifikasi", kembali: { tutup() }) {
             Input("Cari app", contoh: "Cari app", nilai: $cari, tanpaLabel: true)
-            DaftarAplikasi(cari: cari) { pilihan.contains($0) } keadaan: { app in
+            DaftarAplikasi(lain: aplikasi.map(\.namaApp), cari: cari) { pilihan.contains($0) } keadaan: { app in
                 guard let p = aplikasi.first(where: { $0.namaApp == app })?.pocket, p !== milik else {
                     return (nil, true)
                 }
