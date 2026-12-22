@@ -97,3 +97,46 @@ func terpakaiBerartiKeluar(kata: String) {
     #expect(baca("Pembayaran Rp75.000 ke Toko Karangan sudah diterima")?.masuk == false)
     #expect(baca("Pembayaran kamu Rp75.000 sudah diterima")?.pasti == true)
 }
+
+@Test(arguments: [
+    ("Honor Rp900.000 sudah cair ke rekeningmu", JenisTransaksi.pemasukan),
+    ("Barang retur diterima. Rp12.000 balik ke OVO kamu", .refund),
+    ("Rp80.000 dari rekening BNI kamu sudah jadi saldo OVO", .transfer),
+    ("Tono Uji bayar patungan ke kamu Rp17.500", .pemasukan),
+])
+func uangMasukDikenali(isi: String, jenis: JenisTransaksi) {
+    let hasil = baca(isi, "OVO")
+    #expect(hasil?.jenis == jenis && hasil?.masuk == true && hasil?.pasti == true)
+    if jenis == .transfer { #expect(hasil?.namaTerbaca == "BNI") }
+}
+
+@Test(arguments: [
+    "Jangan beritahu angka 135790 ke siapa pun. Dipakai untuk bayar Rp10.000",
+    "Ada permintaan bayar Rp10.000 dari perangkat lain",
+    "Punya Rp500.000 nganggur? Bisa jadi cuan",
+    "Jangan lupa, besok ada autodebet Rp10.000",
+    "Pemasukanmu minggu ini Rp10.000",
+    "Kantong Sepeda kamu sudah Rp10.000",
+])
+func kabarBukanTransaksi(isi: String) {
+    #expect(baca(isi) == nil)
+}
+
+@Test(arguments: [
+    ("Pembayaran QRIS\nSalon Karangan\nRp10.000", "Salon Karangan"),
+    ("+ Rp10.000 · Tono Uji", "Tono Uji"),
+    ("Kiriman Rp10.000 dari Tono Uji mendarat", "Tono Uji"),
+    ("Transfer dana masuk\nPengirim: TONO UJI\nJumlah: Rp10.000", "Tono Uji"),
+    ("Tono Uji sent you Rp10.000", "Tono Uji"),
+    ("Tono Uji bayar patungan ke kamu Rp17.500", "Tono Uji"),
+])
+func namaDiBentukLain(isi: String, nama: String) {
+    let terbaca = baca(isi)?.namaTerbaca
+    #expect(terbaca == nama, "\(terbaca ?? "nil")")
+}
+
+@Test func valasMasukPerluDicekTanpaNominal() {
+    let hasil = baca("You paid USD 3.50 at TOKO KARANGAN")
+    #expect(hasil != nil && hasil?.nominal == nil && hasil?.jenis == .pengeluaran)
+    #expect(baca("Trx Rp40.000 rek 1111 BERHASIL")?.pasti == false)
+}
