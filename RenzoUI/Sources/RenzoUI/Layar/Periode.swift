@@ -134,7 +134,7 @@ struct RiwayatKalender: View {
             }
             .lineLimit(1)
             .minimumScaleFactor(0.5)
-            .padding(.top, Spasi.s4)
+            .padding(.vertical, Spasi.s4)
             .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity, alignment: .top)
             .background {
                 if terpilih {
