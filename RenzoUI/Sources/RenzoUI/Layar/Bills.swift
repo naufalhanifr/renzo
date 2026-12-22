@@ -16,7 +16,7 @@ extension JenisBills: @retroactive Identifiable {
 extension Bills {
     /// Jatuh tempo yang ditampilkan: milik Periode berjalan, atau yang berikutnya bila Periode ini tidak punya.
     // shortcut: jatuh tempo Periode lalu yang belum dibayar tidak muncul lagi di sini; tambahkan bila perlu ditandai.
-    fileprivate func tempoTampil(_ periode: Periode, hariIni: Date) -> Date {
+    func tempoTampil(_ periode: Periode, hariIni: Date) -> Date {
         Hitung.jatuhTempo(self, di: periode).first ?? Hitung.jatuhTempoBerikutnya(self, sejak: hariIni)
     }
 }

@@ -35,12 +35,7 @@ struct Kerangka: View {
         case .pocket: DaftarPocket()
         case .stats:
             Stats(hariIni: hariIni, bagian: $bagianStats) { (tab, tanggalKalender) = (.home, $0) }
-        case .more:
-            VStack(spacing: 0) {
-                HeaderLayar(judul: item.rawValue)
-                Spacer(minLength: 0)
-            }
-            .background(Warna.page)
+        case .more: More(hariIni: hariIni)
         }
     }
 

@@ -1,0 +1,297 @@
+import RenzoCore
+import SwiftData
+import SwiftUI
+import UserNotifications
+
+extension EnvironmentValues {
+    /// Meminta Face ID atau passcode. App yang mengisinya.
+    @Entry public var autentikasi: @MainActor () async -> HasilFaceID = { .batal }
+}
+
+/// Tab "More": pengaturan Transaksi, app, dan data.
+public struct More: View {
+    private enum Tujuan: String, Identifiable {
+        case periode, shortcuts, aplikasi, backTap, pengingat, faceID
+        var id: Self { self }
+    }
+
+    @Query private var pengaturan: [Pengaturan]
+    @Query private var semuaBills: [Bills]
+    @State private var tujuan: Tujuan?
+    let hariIni: Date
+
+    public init(hariIni: Date = .now) { self.hariIni = hariIni }
+
+    public var body: some View {
+        let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
+        let bills = semuaBills.filter { $0.jenis == .bills }
+        VStack(spacing: 0) {
+            HeaderLayar(judul: "More", kanan: { TombolNotifikasi(hariIni: hariIni) })
+            ScrollView {
+                VStack(spacing: Spasi.s12) {
+                    JudulBagian("Transaksi")
+                    KartuMenu {
+                        baris(
+                            "calendar", "Periode",
+                            "\(Calendar.renzo.component(.day, from: periode.mulai)) – \(Calendar.renzo.component(.day, from: periode.selesai))",
+                            .periode)
+                        baris("info", "Setup Shortcuts", nil, .shortcuts)
+                        baris("kategori", "Aplikasi notifikasi", nil, .aplikasi)
+                        baris("backtap", "Back Tap", nil, .backTap, pemisah: false)
+                    }
+                    JudulBagian("Pengaturan")
+                    KartuMenu {
+                        baris(
+                            "bell", "Pengingat Bills",
+                            bills.isEmpty ? nil : "\(bills.filter(\.pengingat).count) dari \(bills.count) aktif", .pengingat)
+                        baris(
+                            "faceid20", "Face ID", pengaturan.first?.faceID == true ? "Aktif" : "Nonaktif", .faceID,
+                            pemisah: false)
+                    }
+                }
+                .padding(.horizontal, Spasi.s16)
+                .padding(.vertical, Spasi.s12)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .background(Warna.page)
+        .fullScreenCover(item: $tujuan) { layar($0) }
+    }
+
+    @ViewBuilder private func layar(_ tujuan: Tujuan) -> some View {
+        switch tujuan {
+        case .periode: AturPeriode(hariIni: hariIni)
+        case .shortcuts: PanduanShortcuts()
+        case .aplikasi: HalamanAplikasi()
+        case .backTap: PanduanBackTap()
+        case .pengingat: PengaturanPengingat(hariIni: hariIni)
+        case .faceID: PengaturanFaceID()
+        }
+    }
+
+    private func baris(
+        _ ikon: String, _ judul: String, _ keterangan: String?, _ ke: Tujuan, pemisah: Bool = true
+    ) -> some View {
+        Button { tujuan = ke } label: {
+            HStack(spacing: Spasi.s12) {
+                Ubin(ikon: ikon, ukuran: .baris)
+                VStack(alignment: .leading, spacing: Spasi.s2) {
+                    Text(judul).gaya(.body)
+                    if let keterangan { Text(keterangan).gaya(.label, Warna.teksSecondary) }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
+            }
+            .padding(.vertical, Spasi.s12)
+            .frame(minHeight: 60)
+            .overlay(alignment: .bottom) { if pemisah { Warna.pemisah.frame(height: 1) } }
+            .contentShape(.rect)
+            .accessibilityElement(children: .combine)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct KartuMenu<Isi: View>: View {
+    @ViewBuilder let isi: Isi
+
+    var body: some View {
+        VStack(spacing: 0) { isi }
+            .padding(.horizontal, Spasi.s12)
+            .permukaan(Warna.card, elevasi: .satu)
+    }
+}
+
+private struct AturPeriode: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var tutup
+    @Environment(\.billsBerubah) private var billsBerubah
+    @State private var tanggalMulai = 1
+    @State private var pesan: PesanToast?
+    let hariIni: Date
+
+    var body: some View {
+        HalamanIsian("Periode", kembali: { tutup() }) {
+            KartuBaris {
+                BarisPilih("Mulai tanggal", pilihan: Array(1...31), nilai: $tanggalMulai, pemisah: true) { "\($0)" }
+                BarisIsian("Periode ini", nilai: Periode(tanggalMulai: tanggalMulai, memuat: hariIni).label, panah: false)
+            }
+            Text("Berlaku untuk semua Pocket. Bila tanggalnya tidak ada di bulan itu, Periode mulai di hari terakhir.")
+                .gaya(.body, Warna.teksSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } aksi: {
+            Button("Simpan", action: simpan).buttonStyle(.utama)
+        }
+        .onAppear { tanggalMulai = (try? RenzoStore.pengaturan(context))?.tanggalMulaiPeriode ?? 1 }
+        .toast($pesan)
+    }
+
+    private func simpan() {
+        do {
+            try RenzoStore.pengaturan(context).tanggalMulaiPeriode = tanggalMulai
+            try context.save()
+            billsBerubah()
+            tutup()
+        } catch {
+            context.rollback()
+            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+        }
+    }
+}
+
+private struct PanduanShortcuts: View {
+    @Environment(\.dismiss) private var tutup
+    @State private var pesan: PesanToast?
+
+    var body: some View {
+        HalamanIsian("Setup Shortcuts", kembali: { tutup() }) {
+            LangkahShortcuts()
+        } aksi: {
+            Button("Selesai") { tutup() }.buttonStyle(.kedua)
+            Button("Tambah Shortcut") {
+                if !PasangShortcut.buka("Catat Renzo") { pesan = .shortcutGagal }
+            }
+            .buttonStyle(.utama)
+        }
+        .toast($pesan)
+    }
+}
+
+private struct PanduanBackTap: View {
+    @Environment(\.dismiss) private var tutup
+
+    var body: some View {
+        HalamanIsian("Back Tap", kembali: { tutup() }) {
+            LangkahBackTap()
+        } aksi: {
+            Button("Selesai") { tutup() }.buttonStyle(.utama)
+        }
+    }
+}
+
+private struct HalamanAplikasi: View {
+    @Environment(\.dismiss) private var tutup
+
+    var body: some View {
+        HalamanIsian("Aplikasi notifikasi", kembali: { tutup() }) { AplikasiLangsung() }
+    }
+}
+
+private struct PengaturanPengingat: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var tutup
+    @Environment(\.openURL) private var buka
+    @Environment(\.scenePhase) private var fase
+    @Environment(\.billsBerubah) private var billsBerubah
+    @Query(sort: \Bills.nama) private var semua: [Bills]
+    @Query private var pengaturan: [Pengaturan]
+    @State private var ditolak = false
+    @State private var pesan: PesanToast?
+    let hariIni: Date
+
+    var body: some View {
+        let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
+        let daftar = semua.filter { $0.jenis == .bills }
+            .map { (bills: $0, tempo: $0.tempoTampil(periode, hariIni: hariIni)) }
+            .sorted { $0.tempo > $1.tempo }
+        HalamanIsian("Pengingat Bills", kembali: { tutup() }) {
+            if ditolak {
+                Banner("Notifikasi belum diizinkan", pesan: "Pengingat tidak bisa dikirim.", nada: .peringatan)
+            }
+            if daftar.isEmpty {
+                EmptyState(
+                    ikon: "bills", judul: "Belum ada Bills",
+                    isi: "Tambahkan tagihan rutin supaya diingatkan sehari sebelum jatuh tempo.")
+            } else {
+                KartuMenu {
+                    ForEach(daftar, id: \.bills.id) { d in
+                        Toggle(isOn: Binding(get: { d.bills.pengingat }, set: { atur(d.bills, $0) })) {
+                            HStack(spacing: Spasi.s12) {
+                                Ubin(ikon: "calendar", ukuran: .baris)
+                                VStack(alignment: .leading, spacing: Spasi.s2) {
+                                    Text(d.bills.nama).gaya(.body)
+                                    Text("\(Tanggal.tanpaHari(d.tempo)) · \(Rupiah.teks(d.bills.nominal))")
+                                        .gaya(.label, Warna.teksSecondary)
+                                }
+                            }
+                        }
+                        .tint(Warna.aksi)
+                        .padding(.vertical, Spasi.s12)
+                        .overlay(alignment: .bottom) {
+                            if d.bills !== daftar.last?.bills { Warna.pemisah.frame(height: 1) }
+                        }
+                    }
+                }
+                Text("Pengingat dikirim sehari sebelum jatuh tempo.")
+                    .gaya(.label, Warna.teksSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } aksi: {
+            if ditolak {
+                Button("Buka Settings") { buka(URL(string: UIApplication.openSettingsURLString)!) }
+                    .buttonStyle(.utama)
+            }
+        }
+        // Diperiksa lagi sepulang dari Settings.
+        .task(id: fase) {
+            ditolak = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+        }
+        .toast($pesan)
+    }
+
+    private func atur(_ bills: Bills, _ nyala: Bool) {
+        bills.pengingat = nyala
+        do {
+            try context.save()
+            billsBerubah()
+        } catch {
+            context.rollback()
+            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+        }
+    }
+}
+
+private struct PengaturanFaceID: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var tutup
+    @Environment(\.autentikasi) private var autentikasi
+    @Query private var pengaturan: [Pengaturan]
+    @State private var menunggu = false
+    @State private var pesan: PesanToast?
+
+    var body: some View {
+        HalamanIsian("Face ID", kembali: { tutup() }) {
+            KartuBaris {
+                BarisSakelar(
+                    "Kunci dengan Face ID",
+                    nyala: Binding(get: { pengaturan.first?.faceID == true }, set: { atur($0) }))
+                Garis()
+                BarisIsian("Cadangan", nilai: "Passcode iPhone", panah: false)
+            }
+        }
+        .toast($pesan)
+    }
+
+    /// Menyalakan maupun mematikan sama-sama meminta Face ID; batal berarti sakelarnya tetap.
+    private func atur(_ nyala: Bool) {
+        guard !menunggu else { return }
+        menunggu = true
+        Task {
+            defer { menunggu = false }
+            switch await autentikasi() {
+            case .batal: return
+            // Tanpa passcode tidak ada yang bisa diminta: boleh dimatikan, tidak bisa dinyalakan.
+            case .tanpaPasscode where nyala: return pesan = .tanpaPasscode
+            default: break
+            }
+            do {
+                try RenzoStore.pengaturan(context).faceID = nyala
+                try context.save()
+            } catch {
+                context.rollback()
+                pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+            }
+        }
+    }
+}

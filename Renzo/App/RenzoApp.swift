@@ -55,6 +55,7 @@ private struct Akar: View {
                 Kerangka()
                     .onChange(of: fase, initial: true) { if fase == .active { kabari() } }
                     .environment(\.billsBerubah, kabari)
+                    .environment(\.autentikasi, Autentikasi.aktifkan)
             } else {
                 Pembukaan { await Autentikasi.aktifkan() }
             }
