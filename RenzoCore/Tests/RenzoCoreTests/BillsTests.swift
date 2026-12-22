@@ -53,6 +53,13 @@ import Testing
         #expect(Kabar.pengingat([b], sekarang: tgl(2026, 12, 19, 10, 0)).map(\.waktu) == [tgl(2027, 1, 19, 9, 0)])
     }
 
+    @Test func pengingatSehariDigabungTanpaNominal() {
+        let dua = ["Iuran RT", "Air"].map {
+            Bills(jenis: .bills, nama: $0, nominal: 50_000, jatuhTempoPertama: tgl(2026, 12, 20), pocket: nil, kategori: nil)
+        }
+        #expect(Kabar.pengingat(dua, sekarang: tgl(2026, 12, 18)).map(\.isi) == ["Air dan 1 lainnya"])
+    }
+
     @Test func budgetPerKategoriDanCari() throws {
         try KelolaBudget.atur(listrik, nominal: 500_000, context)
         #expect(listrik.budget?.nominal == 500_000)
