@@ -210,6 +210,10 @@ public enum Pembaca {
         if teks.memuat(#"\b(mengirim(kan)?|mentransfer|kirim(kan)?)\b[^\n]{0,60}\b(ke|kepada|untuk)\b[^\n]{0,30}\b(kamu|anda)\b|\bsent you\b"#) {
             return true
         }
+        // Tanda + atau − yang menempel di nominal sudah tegas.
+        if teks.memuat(#"(?<![^\s(:])\+¤"#) { return true }
+        if teks.memuat(#"(?<![^\s(:])[-−]¤"#) { return false }
+        if teks.memuat(#"\bmasuk ke (rekening|rek|saldo|akun|"# + bank + #")(\s+\p{L}+)?\s*(kamu|anda|mu)\b"#) { return true }
         if isiSaldo { return teks.memuat(#"\b(dari|ditambahkan|bertambah)\b"#) }
         // "Pembayaran diterima" tetap uang keluar.
         let teks = teks.ganti(#"\b(pembayaran|bayar(an)?)\b[^.!?\n]{0,30}\bditerima\b"#, "pembayaran")

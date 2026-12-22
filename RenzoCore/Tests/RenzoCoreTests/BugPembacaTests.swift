@@ -114,6 +114,21 @@ func laporanQA(l: Laporan) { #expect(!meleset(l)) }
 @Test(arguments: laporan.enumerated().filter { $0.offset % 3 == 2 }.map(\.element))
 func laporanQADisisihkan(l: Laporan) { #expect(!meleset(l)) }
 
+@Test(arguments: [
+    ("Dana sebesar Rp 2.000.000,- telah masuk ke rekening Anda dari PT KARANGAN JAYA", true, 2_000_000),
+    ("Bunga Rp1.250 telah masuk ke rekening kamu.", true, 1_250),
+    ("Transaksi sukses. -Rp45.000 di TOKO KARANGAN", false, 45_000),
+    ("Rp30.000 sudah masuk ke GoPay kamu", true, 30_000),
+    ("+Rp15.000 ke saldo", true, 15_000),
+])
+func arahTegas(isi: String, masuk: Bool, nominal: Int) {
+    let hasil = Pembaca.baca(judul: "", isi: isi, app: "Uji", diterima: .now)
+    #expect(hasil?.pasti == true)
+    #expect(hasil?.masuk == masuk)
+    #expect(hasil?.nominal == nominal)
+    if isi.contains("PT KARANGAN") { #expect(hasil?.namaTerbaca == "PT Karangan Jaya") }
+}
+
 @Test func biayaAdminDipisah() {
     let hasil = Pembaca.baca(
         judul: "", isi: "Transfer Rp500.000 ke DODI KARANGAN berhasil. Biaya admin Rp6.500", app: "BCA mobile",
