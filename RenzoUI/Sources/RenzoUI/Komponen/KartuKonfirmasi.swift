@@ -26,12 +26,17 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     let mirip: Mirip?
     let ringkas: Bool
     let tombolSistem: Bool
+    /// Hanya kartu di app: ada baris "Jenis" di paling atas.
+    let ubahJenis: (() -> Void)?
+    /// Arah uang tidak terbaca, jadi jenis harus dipilih dulu.
+    let belumPasti: Bool
     let tombol: (AksiKartu, AnyView) -> Tombol
 
     public init(
         nominal: Int?, jenis: JenisTransaksi, judul: String, kategori: String?, pocket: String?, tanggal: Date,
         pocketTujuan: String? = nil, pengeluaranAsal: PengeluaranAsal? = nil, mirip: Mirip? = nil,
-        ringkas: Bool = false, tombolSistem: Bool = false, @ViewBuilder tombol: @escaping (AksiKartu, AnyView) -> Tombol
+        ringkas: Bool = false, tombolSistem: Bool = false, belumPasti: Bool = false, ubahJenis: (() -> Void)? = nil,
+        @ViewBuilder tombol: @escaping (AksiKartu, AnyView) -> Tombol
     ) {
         self.nominal = nominal
         self.jenis = jenis
@@ -44,6 +49,8 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         self.mirip = mirip
         self.ringkas = ringkas
         self.tombolSistem = tombolSistem
+        self.belumPasti = belumPasti
+        self.ubahJenis = ubahJenis
         self.tombol = tombol
     }
 
@@ -51,12 +58,12 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         VStack(spacing: ringkas ? Spasi.s4 : Spasi.s8) {
             Text(kepala).gaya(.label, Warna.teksSecondary).accessibilityAddTraits(.isHeader)
             isian(.nominal) {
-                Text(nominal.map(jenis.teks) ?? "Rp –")
-                    .gaya(.display, nominal == nil ? Warna.teksTertiary : jenis.warna)
+                Text(nominal.map(belumPasti ? Rupiah.teks : jenis.teks) ?? "Rp –")
+                    .gaya(.display, nominal == nil ? Warna.teksTertiary : belumPasti ? Warna.teksPrimary : jenis.warna)
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
             }
-            if jenis != .transfer {
+            if jenis != .transfer, !judul.isEmpty {
                 isian(.judul) { Text(judul).gaya(.body).multilineTextAlignment(.center) }
             }
             if nominal == nil {
@@ -72,7 +79,17 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                         : "\(mirip.judul) \(Rupiah.teks(mirip.nominal)) sudah tercatat jam \(Tanggal.jam(mirip.tanggal)).",
                     nada: .peringatan, radius: Radius.isi, jarak: ringkas ? Spasi.s8 : 13)
             }
+            if let ubahJenis {
+                Button(action: ubahJenis) {
+                    BarisIsian(
+                        "Jenis", nilai: belumPasti ? "Pilih Jenis" : jenis.nama, menonjol: belumPasti,
+                        pemisah: !belumPasti, ringkas: ringkas)
+                }
+                .buttonStyle(.plain)
+            }
             switch jenis {
+            case _ where belumPasti:
+                isian(.pocket) { BarisIsian("Pocket", nilai: pocket ?? "Pilih Pocket", pemisah: true, ringkas: ringkas) }
             case .transfer:
                 isian(.pocket) { BarisIsian("Dari", nilai: pocket ?? "Pilih Pocket", menonjol: true, ringkas: ringkas) }
                 isian(.pocketTujuan) { BarisIsian("Ke", nilai: pocketTujuan ?? "Pilih Pocket", pemisah: true, ringkas: ringkas) }
@@ -112,7 +129,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         case .refund: asal
         case .pengeluaran, .pemasukan, .penyesuaian: kategori
         }
-        return nominal != nil && pocket != nil && golongan != nil
+        return !belumPasti && nominal != nil && pocket != nil && golongan != nil
     }
 
     private var asal: String? {
@@ -120,6 +137,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     }
 
     private var kepala: String {
+        // Selama belum pasti, `jenis` hanya pengisi (Pengeluaran).
         switch jenis {
         case .pengeluaran, .penyesuaian: "Konfirmasi transaksi"
         case .pemasukan: "Konfirmasi Pemasukan"
@@ -130,5 +148,17 @@ public struct KartuKonfirmasi<Tombol: View>: View {
 
     private func isian(_ aksi: AksiKartu, @ViewBuilder label: () -> some View) -> some View {
         tombol(aksi, AnyView(label())).buttonStyle(.plain)
+    }
+}
+
+extension JenisTransaksi {
+    var nama: String {
+        switch self {
+        case .pengeluaran: "Pengeluaran"
+        case .pemasukan: "Pemasukan"
+        case .transfer: "Transfer"
+        case .refund: "Refund"
+        case .penyesuaian: "Penyesuaian"
+        }
     }
 }

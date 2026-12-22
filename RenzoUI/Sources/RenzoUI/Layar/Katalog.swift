@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Semua komponen dan variannya untuk dibandingkan dengan Figma. Tidak ikut rilis.
 public struct Katalog: View {
-    public enum Bagian: String, CaseIterable { case komponen, lapisan, kartu, mirip, belum, transfer, refund, dialog, sheet, ringkas, terkunci, gagal, pilihan }
+    public enum Bagian: String, CaseIterable { case komponen, lapisan, kartu, mirip, belum, transfer, refund, dialog, sheet, ringkas, terkunci, gagal, pilihan, jenis }
 
     let bagian: Bagian
     @State private var teks = ""
@@ -48,6 +48,16 @@ public struct Katalog: View {
                         nominal: 45_000, jenis: .pengeluaran, judul: "Bayar Warung Sederhana", kategori: "Makan",
                         pocket: "GoPay", tanggal: waktu, mirip: ("Bayar Warung Sederhana", 45_000, waktu),
                         ringkas: true, tombolSistem: true
+                    ) { _, label in Button {} label: { label } }
+                }
+            }
+            .padding(.horizontal, Spasi.s16)
+        case .jenis:
+            VStack(spacing: Spasi.s12) {
+                ForEach([false, true], id: \.self) { belum in
+                    KartuKonfirmasi(
+                        nominal: 45_000, jenis: .pengeluaran, judul: belum ? "" : "Bayar Warung Sederhana",
+                        kategori: "Makan", pocket: "GoPay", tanggal: waktu, belumPasti: belum, ubahJenis: {}
                     ) { _, label in Button {} label: { label } }
                 }
             }

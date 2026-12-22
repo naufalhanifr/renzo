@@ -5,7 +5,7 @@ import SwiftUI
 /// Kartu Konfirmasi di dalam app beserta lembar-lembar untuk mengubah isinya.
 private struct KartuAlur: ViewModifier {
     private enum Ubah: String, Identifiable {
-        case nominal, judul, kategori, pocket, pocketTujuan, pengeluaranAsal, tanggal
+        case nominal, judul, jenis, kategori, pocket, pocketTujuan, pengeluaranAsal, tanggal
         var id: String { rawValue }
     }
 
@@ -42,7 +42,8 @@ private struct KartuAlur: ViewModifier {
             nominal: p.nominal, jenis: p.jenis, judul: p.judul, kategori: p.kategori?.nama, pocket: p.pocket?.nama,
             tanggal: p.tanggal, pocketTujuan: p.pocketTujuan?.nama,
             pengeluaranAsal: p.refundDari.map { ($0.tanggal, $0.nominal) },
-            mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) }
+            mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) }, belumPasti: p.belumPasti,
+            ubahJenis: { ubah = .jenis }
         ) { aksi, label in
             Button {
                 switch aksi {
@@ -63,15 +64,22 @@ private struct KartuAlur: ViewModifier {
         }
     }
 
+    private func gantiJenis(_ p: PerluDicek, _ jenis: JenisTransaksi) {
+        do { try Pencatat.ubahJenis(p, menjadi: jenis, context) } catch {
+            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+        }
+        ubah = nil
+    }
+
     @ViewBuilder private func lembar(_ bagian: Ubah, _ p: PerluDicek) -> some View {
         switch bagian {
         case .nominal:
-            UbahNominal(jenis: p.jenis, nominal: p.nominal) { jenis, nominal in
-                if jenis != p.jenis { p.kategori = nil }
-                p.jenis = jenis
+            UbahNominal(jenis: p.belumPasti ? nil : p.jenis, nominal: p.nominal) { jenis, nominal in
                 p.nominal = nominal
-                tersimpan()
+                if let jenis, p.belumPasti || jenis != p.jenis { gantiJenis(p, jenis) } else { tersimpan() }
             }
+        case .jenis:
+            LembarJenis(terpilih: p.belumPasti ? nil : p.jenis) { gantiJenis(p, $0) }
         case .judul:
             UbahJudul(judul: p.judul) { p.judul = $0; tersimpan() }
         case .kategori:
@@ -123,18 +131,15 @@ extension View {
 }
 
 private struct UbahNominal: View {
-    @State var jenis: JenisTransaksi
+    /// `nil` selama belum dipilih; menyimpan nominal tidak boleh ikut memilihkan jenis.
+    @State var jenis: JenisTransaksi?
     @State var nominal: Int?
-    let simpan: (JenisTransaksi, Int) -> Void
+    let simpan: (JenisTransaksi?, Int) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spasi.s12) {
             Text("Ubah jenis dan nominal").gaya(.subtitle).accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) {
-                ForEach([JenisTransaksi.pengeluaran, .pemasukan, .transfer, .refund], id: \.self) { item in
-                    BarisRadio(nama(item), terpilih: item == jenis) { jenis = item }
-                }
-            }
+            DaftarJenis(terpilih: jenis) { jenis = $0 }
             NominalBesar(nilai: nominal)
             Keypad(nilai: $nominal)
             Button("Simpan") { simpan(jenis, nominal ?? 0) }
@@ -142,14 +147,29 @@ private struct UbahNominal: View {
                 .disabled((nominal ?? 0) == 0)
         }
     }
+}
 
-    private func nama(_ jenis: JenisTransaksi) -> String {
-        switch jenis {
-        case .pengeluaran: "Pengeluaran"
-        case .pemasukan: "Pemasukan"
-        case .transfer: "Transfer"
-        case .refund: "Refund"
-        case .penyesuaian: "Penyesuaian"
+private struct DaftarJenis: View {
+    let terpilih: JenisTransaksi?
+    let pilih: (JenisTransaksi) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach([JenisTransaksi.pengeluaran, .pemasukan, .transfer, .refund], id: \.self) { item in
+                BarisRadio(item.nama, terpilih: item == terpilih) { pilih(item) }
+            }
+        }
+    }
+}
+
+private struct LembarJenis: View {
+    let terpilih: JenisTransaksi?
+    let pilih: (JenisTransaksi) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spasi.s12) {
+            Text("Pilih Jenis").gaya(.subtitle).accessibilityAddTraits(.isHeader)
+            DaftarJenis(terpilih: terpilih, pilih: pilih)
         }
     }
 }
