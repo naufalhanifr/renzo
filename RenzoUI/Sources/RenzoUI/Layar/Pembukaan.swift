@@ -3,6 +3,16 @@ import SwiftData
 import SwiftUI
 
 /// Splash, sapaan, tiga langkah setup, lalu panduan Shortcuts, app notifikasi, dan Back Tap.
+/// Hasil permintaan "Aktifkan Face ID".
+public enum HasilFaceID: Sendable {
+    case aktif, batal, tanpaPasscode
+}
+
+extension PesanToast {
+    /// Tanpa passcode tidak ada yang mengunci, jadi Face ID tidak boleh tampil aktif.
+    static let tanpaPasscode = PesanToast("Aktifkan passcode iPhone dulu.", nada: .bahaya)
+}
+
 public struct Pembukaan: View {
     enum Langkah: Int { case splash, sapaan, pocket, periode, faceID, shortcuts, aplikasi, backTap }
 
@@ -14,15 +24,17 @@ public struct Pembukaan: View {
     @State private var pilihApp = false
     @State private var tanggalMulai = 1
 
-    let tautan: URL?
-    let aktifkanFaceID: () async -> Bool
+    @State private var pesanToast: PesanToast?
 
-    /// `tautan`: link "Tambah Shortcut". `aktifkanFaceID`: meminta autentikasi, `true` bila berhasil.
-    public init(tautan: URL?, aktifkanFaceID: @escaping () async -> Bool) {
+    let tautan: URL?
+    let aktifkanFaceID: () async -> HasilFaceID
+
+    /// `tautan`: link "Tambah Shortcut". `aktifkanFaceID`: meminta autentikasi.
+    public init(tautan: URL?, aktifkanFaceID: @escaping () async -> HasilFaceID) {
         self.init(mulai: .splash, tautan: tautan, aktifkanFaceID: aktifkanFaceID)
     }
 
-    init(mulai: Langkah, tautan: URL?, aktifkanFaceID: @escaping () async -> Bool) {
+    init(mulai: Langkah, tautan: URL?, aktifkanFaceID: @escaping () async -> HasilFaceID) {
         _langkah = State(initialValue: mulai)
         self.tautan = tautan
         self.aktifkanFaceID = aktifkanFaceID
@@ -36,7 +48,7 @@ public struct Pembukaan: View {
             "shortcuts": .shortcuts, "aplikasi": .aplikasi, "backtap": .backTap,
         ]
         guard let mulai = semua[bagian] else { return nil }
-        self.init(mulai: mulai, tautan: nil) { false }
+        self.init(mulai: mulai, tautan: nil) { .batal }
     }
     #endif
 
@@ -44,6 +56,7 @@ public struct Pembukaan: View {
         layar
             .background(Warna.page)
             .animation(.default, value: langkah)
+            .toast($pesanToast)
     }
 
     @ViewBuilder private var layar: some View {
@@ -110,9 +123,13 @@ public struct Pembukaan: View {
                 Button("Nanti saja") { langkah = .shortcuts }.buttonStyle(.ketiga)
                 Button("Aktifkan Face ID") {
                     Task {
-                        guard await aktifkanFaceID() else { return }
-                        simpan { $0.faceID = true }
-                        langkah = .shortcuts
+                        switch await aktifkanFaceID() {
+                        case .aktif:
+                            simpan { $0.faceID = true }
+                            langkah = .shortcuts
+                        case .tanpaPasscode: pesanToast = .tanpaPasscode
+                        case .batal: break
+                        }
                     }
                 }
                 .buttonStyle(.utama)

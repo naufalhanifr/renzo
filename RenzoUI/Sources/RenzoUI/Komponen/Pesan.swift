@@ -79,7 +79,7 @@ public struct EmptyState: View {
 }
 
 /// Isi Toast yang sedang tampil.
-public struct PesanToast: Equatable {
+public struct PesanToast: Equatable, Sendable {
     let teks: String
     let nada: Nada
 

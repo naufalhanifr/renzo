@@ -15,6 +15,11 @@ import SwiftUI
         }
     }
 
+    static func aktifkan() async -> HasilFaceID {
+        guard adaPasscode else { return .tanpaPasscode }
+        return await minta(passcode: true) ? .aktif : .batal
+    }
+
     /// Tanpa passcode di HP tidak ada yang bisa diminta, jadi data tidak boleh terkunci selamanya.
     static var adaPasscode: Bool {
         LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)

@@ -8,7 +8,7 @@ extension Image {
 }
 
 /// Arti sebuah pesan. Dipakai Toast dan Banner.
-public enum Nada {
+public enum Nada: Sendable {
     case sukses, info, peringatan, bahaya
 
     var warna: Color {
