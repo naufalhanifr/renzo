@@ -30,7 +30,7 @@ extension StatusBills {
         }
     }
 
-    fileprivate var urutan: Int { self == .akanDatang ? 0 : self == .terlewat ? 1 : 2 }
+    fileprivate var urutan: Int { self == .terlewat ? 0 : self == .akanDatang ? 1 : 2 }
 }
 
 /// Satu jatuh tempo satu Bills: baris daftar, sekaligus yang dibuka di Detail.
