@@ -38,7 +38,8 @@ struct CatatNotifikasiIntent: AppIntent {
             let perluDicek = try Pencatat.simpanKePerluDicek(hasil, app: app, context)
         else { return .result() }
         // iOS menolak kartu kedua selagi yang pertama tampil; yang menyusul cukup menunggu di Perlu dicek.
-        guard !Self.kartuTampil else { return .result() }
+        // Jenis yang belum pasti hanya bisa dipilih di Renzo, jadi tanpa kartu.
+        guard !Self.kartuTampil, !perluDicek.belumPasti else { return .result() }
         Self.kartuTampil = true
         defer { Self.kartuTampil = false }
         let id = perluDicek.id

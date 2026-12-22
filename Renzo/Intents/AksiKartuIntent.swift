@@ -1,13 +1,6 @@
 import AppIntents
-import Observation
 import RenzoCore
 import SwiftData
-
-/// Hasil baca yang harus dibuka app: isian yang tidak bisa diubah di dalam snippet.
-@Observable @MainActor final class Tujuan {
-    static let bersama = Tujuan()
-    var hasilBaca: UUID?
-}
 
 /// Isian yang pilihannya tampil di dalam kartu snippet.
 enum IsianPilihan: String, AppEnum {
