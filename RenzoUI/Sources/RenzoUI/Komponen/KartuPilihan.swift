@@ -24,6 +24,8 @@ public struct KartuPilihan<Tombol: View>: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: Spasi.s8) {
             Text(judul).gaya(.subtitle).accessibilityAddTraits(.isHeader)
+            // Di atas daftar, supaya tidak terpotong bila pilihannya banyak.
+            tombol(nil, AnyView(Text("Kembali"))).buttonStyle(.kedua)
             Alir(jarak: Spasi.s6) {
                 ForEach(pilihan, id: \.id) { item in
                     let dipilih = item.id == terpilih
@@ -32,7 +34,6 @@ public struct KartuPilihan<Tombol: View>: View {
                         .accessibilityAddTraits(dipilih ? .isSelected : [])
                 }
             }
-            tombol(nil, AnyView(Text("Kembali"))).buttonStyle(.kedua)
         }
         .padding(Spasi.s8)
         .permukaan(Warna.card, garis: Warna.garisSubtle, elevasi: .tiga)
