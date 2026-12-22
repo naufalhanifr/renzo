@@ -46,6 +46,18 @@ public enum Pencatat {
             jenis = masuk ? .pemasukan : .pengeluaran
         }
 
+        // Transfer antar bank milik sendiri: kedua app menyebut nama pemilik, bukan nama Pocket.
+        var gantikan: UUID?
+        if lawan == nil, let pocket, let nama, let nominal = hasil.nominal, jenis == .pengeluaran || jenis == .pemasukan,
+            let pasangan = try pasanganAntarRekening(
+                nominal, nama, pocket, arah: jenis == .pemasukan ? .pengeluaran : .pemasukan, hasil.tanggal, context)
+        {
+            masuk = jenis == .pemasukan
+            jenis = .transfer
+            lawan = pasangan.pocket
+            gantikan = pasangan.id
+        }
+
         if let biaya = hasil.biaya, jenis == .pengeluaran || jenis == .transfer {
             let admin = try kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Biaya admin", context)
             simpan(
@@ -79,6 +91,7 @@ public enum Pencatat {
             judul: judul(hasil, jenis, dari: dari, ke: ke, kategori), tanggal: hasil.tanggal, pocket: dari,
             pocketTujuan: ke, kategori: kategori, namaTerbaca: nama, refundDari: asal)
         simpan(perluDicek, app: app, pocket, context)
+        perluDicek.gantikan = gantikan
         try context.simpanAtauBatal()
         return perluDicek
     }
@@ -128,8 +141,9 @@ public enum Pencatat {
         let pocket = [perluDicek.pocket, perluDicek.pocketTujuan].compactMap { $0?.id }
         // Transaksi yang berasal dari hasil baca ini sendiri bukan Mirip.
         let sendiri = perluDicek.id
+        let diganti = perluDicek.gantikan
         return try transaksi(nominal, dekat: perluDicek.tanggal, context).first { t in
-            t.id != sendiri && t.jenis != .penyesuaian && [t.pocket, t.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true }
+            t.id != sendiri && t.id != diganti && t.jenis != .penyesuaian && [t.pocket, t.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true }
         }
     }
 
@@ -164,6 +178,10 @@ public enum Pencatat {
             context.insert(AplikasiNotifikasi(namaApp: app, pocket: pocket))
         }
         try KelolaBills.hubungkan(transaksi, context)
+        if jenis == .transfer, let diganti = perluDicek.gantikan {
+            try hapus(diganti, context)
+            transaksi.notifikasiDibuang = true
+        }
         context.delete(perluDicek)
         if jenis == .transfer { try buangPasanganDiPerluDicek(transaksi, kecuali: perluDicek, context) }
         try context.simpanAtauBatal()
@@ -215,6 +233,37 @@ public enum Pencatat {
         guard let pasangan else { return }
         context.delete(pasangan)
         transfer.notifikasiDibuang = true
+    }
+
+    // MARK: Transfer antar rekening sendiri
+
+    /// Catatan berlawanan arah di Pocket lain dengan nominal dan nama terbaca sama dalam 10 menit.
+    private static func pasanganAntarRekening(
+        _ nominal: Int, _ nama: String, _ pocket: Pocket, arah: JenisTransaksi, _ tanggal: Date,
+        _ context: ModelContext
+    ) throws -> (id: UUID, pocket: Pocket)? {
+        for p in try context.fetch(FetchDescriptor<PerluDicek>(sortBy: [SortDescriptor(\.tanggal)]))
+        where p.jenis == arah && p.nominal == nominal && abs(p.tanggal.timeIntervalSince(tanggal)) <= selangMirip
+            && p.namaTerbaca.map({ NamaTeks.sama($0, nama) }) == true
+        {
+            if let lain = p.pocket, lain !== pocket { return (p.id, lain) }
+        }
+        for t in try transaksi(nominal, dekat: tanggal, context)
+        where t.jenis == arah && t.sumber != .manual && t.bills == nil && t.refund.isEmpty
+            && t.namaTerbaca.map({ NamaTeks.sama($0, nama) }) == true
+        {
+            if let lain = t.pocket, lain !== pocket { return (t.id, lain) }
+        }
+        return nil
+    }
+
+    private static func hapus(_ id: UUID, _ context: ModelContext) throws {
+        for p in try context.fetch(FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.id == id })) {
+            context.delete(p)
+        }
+        for t in try context.fetch(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == id })) {
+            context.delete(t)
+        }
     }
 
     // MARK: Pencarian

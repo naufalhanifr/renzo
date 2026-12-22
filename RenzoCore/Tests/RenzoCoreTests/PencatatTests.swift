@@ -296,3 +296,46 @@ extension PencatatTests {
         #expect(try semua(Pemberitahuan.self).count == 2)
     }
 }
+
+extension PencatatTests {
+    @Test(arguments: [
+        "Rp25.000 udah dikirim ke BCA 0000123456 BUDI CONTOH.", "Rp25.000 udah dikirim ke BCA BUDI CONTOH.",
+    ])
+    func namaSesudahBankTerbaca(isi: String) throws {
+        let p = try #require(try terima(isi, judul: "Transfer berhasil"))
+        #expect(p.judul == "Transfer ke Budi Contoh" && p.jenis == .pengeluaran)
+    }
+
+    private func jago() throws -> Pocket {
+        let p = Pocket(nama: "Jago", jenis: .bank, urutan: 4)
+        context.insert(p)
+        context.insert(AplikasiNotifikasi(namaApp: "Jago", pocket: p))
+        try context.save()
+        return p
+    }
+
+    private var keluar: String { "Transfer Rp200.000 ke BUDI CONTOH berhasil." }
+    private var masuk: String { "Kamu menerima Rp200.000 dari Budi Contoh." }
+
+    @Test(arguments: [true, false], [true, false])
+    func transferAntarRekeningSendiriJadiSatu(keluarDulu: Bool, pertamaDikonfirmasi: Bool) throws {
+        let jago = try jago()
+        let urutan = [("Livin' by Mandiri", keluar), ("Jago", masuk)]
+        let (a, b) = keluarDulu ? (urutan[0], urutan[1]) : (urutan[1], urutan[0])
+        let pertama = try #require(try terima(a.1, app: a.0))
+        if pertamaDikonfirmasi { try Pencatat.konfirmasi(pertama, context) }
+        let kedua = try #require(try terima(b.1, app: b.0, menit: 2))
+        #expect(kedua.jenis == .transfer && kedua.pocket === mandiri && kedua.pocketTujuan === jago)
+        #expect(try Pencatat.mirip(kedua, context) == nil)
+        try Pencatat.konfirmasi(kedua, context)
+        #expect(try semua(Transaksi.self).map(\.jenis) == [.transfer])
+        #expect(try semua(PerluDicek.self).isEmpty)
+    }
+
+    @Test func namaBedaTidakDigabung() throws {
+        _ = try jago()
+        _ = try terima(keluar, app: "Livin' by Mandiri")
+        let p = try #require(try terima("Kamu menerima Rp200.000 dari Andi Karangan.", app: "Jago", menit: 1))
+        #expect(p.jenis == .pemasukan)
+    }
+}

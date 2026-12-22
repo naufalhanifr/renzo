@@ -146,6 +146,8 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     public var pengirim: UUID?
     /// App pengirim. App di luar daftar disambungkan ke Pocket yang dipilih saat dikonfirmasi.
     public var namaApp: String?
+    /// Catatan pertama dari transfer antar rekening sendiri; digantikan saat Transfer ini dikonfirmasi.
+    public var gantikan: UUID?
 
     public init(
         sumber: Sumber, nominal: Int?, jenis: JenisTransaksi, judul: String, tanggal: Date,

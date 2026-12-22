@@ -213,11 +213,12 @@ public enum Pembaca {
     }
 
     private static let akhirNama =
-        #"(?=\s*(?:¤|\n|$|[,!?(;]|\.(?:\s|$)|:|\s-\s)|\s+(?:sebesar|senilai|sejumlah|seharga|pada|tgl|tanggal|jam|pukul|berhasil|sukses|telah|sudah|udah|mengirim|on|at|using|from|to|successful|via|dengan|menggunakan|pakai|melalui|lewat|dari|ke|di|untuk|yang|no|ref|a/n|a\.n\.?|an\.)\b)"#
+        #"(?=\s*(?:¤|\n|$|[,!?(;]|\.(?:\s|$)|:|\s-\s)|\s+(?:sebesar|senilai|sejumlah|seharga|pada|tgl|tanggal|jam|pukul|berhasil|sukses|telah|sudah|udah|mengirim|on|at|using|from|to|successful|via|dengan|menggunakan|pakai|melalui|lewat|dari|ke|di|untuk|yang|no|ref|was|is|has|a/n|a\.n\.?|an\.)\b)"#
 
     private static func nama(_ teks: String, masuk: Bool, isiSaldo: Bool) -> String? {
-        // "ke BCA - NAMA": banknya dibuang bersama awalan nama di `bersihkan`.
-        let teks = teks.ganti(#"\b("# + bank + #")\s+-\s+(?=\p{L})"#, "$1 ")
+        // "ke BCA - NAMA" dan "ke BCA 0000123456 NAMA": banknya dibuang bersama awalan nama di `bersihkan`.
+        // Nomor rekening sudah jadi "¤".
+        let teks = teks.ganti(#"\b("# + bank + #")(?:\s+-|\s*¤)+\s+(?=\p{L})"#, "$1 ")
         let depan =
             isiSaldo && !masuk
             ? [#"\btop ?up(?: saldo)?\s+"#, #"\bisi saldo\s+"#, #"\bke\s+"#]
