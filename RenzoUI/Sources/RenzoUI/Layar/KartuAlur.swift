@@ -43,7 +43,8 @@ private struct KartuAlur: ViewModifier {
             tanggal: p.tanggal, pocketTujuan: p.pocketTujuan?.nama,
             pengeluaranAsal: p.refundDari.map { ($0.tanggal, $0.nominal) },
             mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) }, belumPasti: p.belumPasti,
-            ubahJenis: { ubah = .jenis }
+            ubahJenis: { ubah = .jenis },
+            hapus: { lewati(p, pesan: PesanToast("Transaksi dihapus", nada: .info)) }
         ) { aksi, label in
             Button {
                 switch aksi {
@@ -79,7 +80,7 @@ private struct KartuAlur: ViewModifier {
                 if let jenis, p.belumPasti || jenis != p.jenis { gantiJenis(p, jenis) } else { tersimpan() }
             }
         case .jenis:
-            LembarJenis(terpilih: p.belumPasti ? nil : p.jenis) { gantiJenis(p, $0) }
+            LembarJenis { gantiJenis(p, $0) }
         case .judul:
             UbahJudul(judul: p.judul) { p.judul = $0; tersimpan() }
         case .kategori:
@@ -115,9 +116,12 @@ private struct KartuAlur: ViewModifier {
         }
     }
 
-    private func lewati(_ p: PerluDicek) {
+    private func lewati(_ p: PerluDicek, pesan berhasil: PesanToast? = nil) {
         kartu = nil
-        do { try Pencatat.lewati(p, context) } catch {
+        do {
+            try Pencatat.lewati(p, context)
+            pesan = berhasil
+        } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
         }
     }
@@ -155,7 +159,7 @@ private struct DaftarJenis: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ForEach([JenisTransaksi.pengeluaran, .pemasukan, .transfer, .refund], id: \.self) { item in
+            ForEach(JenisTransaksi.pilihan, id: \.self) { item in
                 BarisRadio(item.nama, terpilih: item == terpilih) { pilih(item) }
             }
         }
@@ -163,13 +167,19 @@ private struct DaftarJenis: View {
 }
 
 private struct LembarJenis: View {
-    let terpilih: JenisTransaksi?
     let pilih: (JenisTransaksi) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spasi.s12) {
             Text("Pilih Jenis").gaya(.subtitle).accessibilityAddTraits(.isHeader)
-            DaftarJenis(terpilih: terpilih, pilih: pilih)
+            VStack(spacing: Spasi.s12) {
+                ForEach(JenisTransaksi.pilihan, id: \.self) { item in
+                    Button { pilih(item) } label: {
+                        BarisIsian(item.nama, nilai: "", pemisah: item != JenisTransaksi.pilihan.last, panah: false)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
     }
 }
@@ -187,4 +197,9 @@ private struct UbahJudul: View {
                 .disabled(judul.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
     }
+}
+
+extension JenisTransaksi {
+    /// Yang bisa dipilih pemilik; penyesuaian hanya dibuat "Sesuaikan saldo".
+    fileprivate static let pilihan: [JenisTransaksi] = [.pengeluaran, .pemasukan, .transfer, .refund]
 }

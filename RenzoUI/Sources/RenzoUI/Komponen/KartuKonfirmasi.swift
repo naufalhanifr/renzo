@@ -30,12 +30,15 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     let ubahJenis: (() -> Void)?
     /// Arah uang tidak terbaca, jadi jenis harus dipilih dulu.
     let belumPasti: Bool
+    /// Hanya kartu di app: ikon hapus untuk yang ternyata bukan transaksi.
+    let hapus: (() -> Void)?
     let tombol: (AksiKartu, AnyView) -> Tombol
 
     public init(
         nominal: Int?, jenis: JenisTransaksi, judul: String, kategori: String?, pocket: String?, tanggal: Date,
         pocketTujuan: String? = nil, pengeluaranAsal: PengeluaranAsal? = nil, mirip: Mirip? = nil,
         ringkas: Bool = false, tombolSistem: Bool = false, belumPasti: Bool = false, ubahJenis: (() -> Void)? = nil,
+        hapus: (() -> Void)? = nil,
         @ViewBuilder tombol: @escaping (AksiKartu, AnyView) -> Tombol
     ) {
         self.nominal = nominal
@@ -51,12 +54,25 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         self.tombolSistem = tombolSistem
         self.belumPasti = belumPasti
         self.ubahJenis = ubahJenis
+        self.hapus = hapus
         self.tombol = tombol
     }
 
     public var body: some View {
         VStack(spacing: ringkas ? Spasi.s4 : Spasi.s8) {
             Text(kepala).gaya(.label, Warna.teksSecondary).accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .trailing) {
+                    if let hapus {
+                        Button(action: hapus) {
+                            Image(ikon: "trash").foregroundStyle(Warna.ikonPrimary)
+                                .frame(width: 44, height: 44)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Hapus")
+                    }
+                }
             isian(.nominal) {
                 Text(nominal.map(belumPasti ? Rupiah.teks : jenis.teks) ?? "Rp –")
                     .gaya(.display, nominal == nil ? Warna.teksTertiary : belumPasti ? Warna.teksPrimary : jenis.warna)

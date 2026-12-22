@@ -29,6 +29,6 @@ extension BarisTransaksi {
             ikon: p.kategori?.ikon ?? "katLainnya", judul: p.judul.isEmpty ? "Pilih Jenis" : p.judul,
             subjudul: "\(sumber) · \(denganTanggal ? Tanggal.lengkap(p.tanggal) : Tanggal.jam(p.tanggal))",
             nominal: p.nominal.map(Rupiah.teks) ?? "Rp –", warna: Warna.teksSecondary,
-            perluDicek: true, pemisah: pemisah)
+            perluDicek: !denganTanggal, pemisah: pemisah)
     }
 }

@@ -13,6 +13,7 @@ public struct Home: View {
     @Query(filter: #Predicate<Pemberitahuan> { !$0.dibaca }) private var belumDibaca: [Pemberitahuan]
     @State private var tampilan = Tampilan.daily
     @State private var kategori = false
+    @State private var cek = false
     @State private var dilihat: Transaksi?
 
     let hariIni: Date
@@ -46,6 +47,7 @@ public struct Home: View {
         }
         .background(Warna.page)
         .fullScreenCover(isPresented: $kategori) { DaftarKategori() }
+        .fullScreenCover(isPresented: $cek) { DaftarPerluDicek() }
         .detailTransaksi($dilihat)
     }
 
@@ -66,7 +68,7 @@ public struct Home: View {
             Spacer(minLength: 0)
             TilePintasan(ikon: "kategori", label: "Kategori") { kategori = true }
             Spacer(minLength: 0)
-            TilePintasan(ikon: "warning", label: "Cek", jumlah: perluDicek.count) {}
+            TilePintasan(ikon: "warning", label: "Cek", jumlah: perluDicek.count) { cek = true }
         }
     }
 

@@ -12,7 +12,7 @@ struct DaftarPerluDicek: View {
         HalamanIsian("Perlu dicek", kembali: { tutup() }) {
             if daftar.isEmpty {
                 EmptyState(
-                    ikon: "receipt", judul: "Semua sudah dicek",
+                    ikon: "success", judul: "Semua sudah dicek",
                     isi: "Tidak ada transaksi yang menunggu konfirmasi.")
                 .containerRelativeFrame(.vertical) { tinggi, _ in tinggi * 0.8 }
             } else {
