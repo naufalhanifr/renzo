@@ -110,10 +110,14 @@ struct DetailPocket: View {
                 ForEach(Array(bagian.enumerated()), id: \.element.nama) { i, b in
                     HStack(spacing: Spasi.s8) {
                         Circle().fill(warnaPorsi(i)).frame(width: 8, height: 8).accessibilityHidden(true)
-                        Text(b.nama).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(Rupiah.teks(b.nilai)).gaya(.body)
-                        Text("\(Int((Double(b.nilai) / Double(jumlah) * 100).rounded()))%")
-                            .gaya(.label, Warna.teksSecondary).frame(minWidth: 32, alignment: .trailing)
+                        Tumpuk {
+                            Text(b.nama).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
+                            HStack(spacing: Spasi.s8) {
+                                Text(Rupiah.teks(b.nilai)).gaya(.body).nominalUtuh()
+                                Text("\(Int((Double(b.nilai) / Double(jumlah) * 100).rounded()))%")
+                                    .gaya(.label, Warna.teksSecondary).frame(minWidth: 32, alignment: .trailing)
+                            }
+                        }
                     }
                     .padding(.vertical, Spasi.s12)
                     .overlay(alignment: .bottom) { if i < bagian.count - 1 { Warna.pemisah.frame(height: 1) } }
@@ -127,9 +131,9 @@ struct DetailPocket: View {
     }
 
     private func baris(_ label: String, _ nilai: String, _ warna: Color, garis: Bool = true) -> some View {
-        HStack(spacing: Spasi.s8) {
+        Tumpuk {
             Text(label).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
-            Text(nilai).gaya(.body, warna)
+            Text(nilai).gaya(.body, warna).nominalUtuh()
         }
         .padding(.vertical, Spasi.s12)
         .overlay(alignment: .bottom) { if garis { Warna.pemisah.frame(height: 1) } }

@@ -36,7 +36,7 @@ private struct DaftarNotifikasi: View {
                 .containerRelativeFrame(.vertical) { tinggi, _ in tinggi * 0.8 }
             }
             ForEach(kelompok, id: \.key) { hari, daftar in
-                HStack(spacing: Spasi.s8) {
+                Tumpuk {
                     Text(judul(hari)).gaya(.body, Warna.teksSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityAddTraits(.isHeader)
@@ -76,7 +76,7 @@ private struct DaftarNotifikasi: View {
             Ubin(ikon: p.jenis == .billsBesok || p.jenis == .billsTerlewat ? "bills" : "warning", ukuran: .baris)
             VStack(alignment: .leading, spacing: Spasi.s2) {
                 Text(p.judul).gaya(.body)
-                Text(p.isi).gaya(.label, Warna.teksSecondary)
+                Text(p.isi.rpUtuh).gaya(.label, Warna.teksSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: Spasi.s8) {

@@ -39,7 +39,8 @@ public struct BarisTransaksi: View {
             susunan {
                 VStack(alignment: .leading, spacing: Spasi.s2) {
                     Text(judul).gaya(.body)
-                    if let jam {
+                    // Huruf sangat besar: subjudul turun baris di batas kata, tidak dipotong "…".
+                    if let jam, !bertumpuk {
                         HStack(spacing: 0) {
                             Text(subjudul).lineLimit(1)
                             Text(subjudul.isEmpty ? jam : " · \(jam)").fixedSize()
@@ -48,12 +49,13 @@ public struct BarisTransaksi: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(subjudul.isEmpty ? jam : "\(subjudul), \(jam)")
                     } else {
-                        Text(subjudul).gaya(.label, Warna.teksSecondary)
+                        Text([subjudul, jam ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .gaya(.label, Warna.teksSecondary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: bertumpuk ? .leading : .trailing, spacing: Spasi.s4) {
-                    Text(nominal).gaya(.body, warna)
+                    Text(nominal).gaya(.body, warna).nominalUtuh()
                     if perluDicek { Lencana(teks: "Perlu dicek", nada: .peringatan, ikon: "warning16") }
                     lencana
                 }

@@ -48,7 +48,7 @@ struct BudgetStats: View {
             [.day], from: Calendar.renzo.startOfDay(for: hariIni), to: periode.selesai).day!
         return VStack(spacing: Spasi.s12) {
             judul("Budget", periode.memuat(hariIni) ? "\(sisaHari) hari lagi" : periode.pendek)
-            HStack(alignment: .top, spacing: Spasi.s8) {
+            Tumpuk(sejajar: .top) {
                 angka("Terpakai", Rupiah.teks(terpakai))
                 angka("Total budget", Rupiah.teks(batas))
                 angka("Sisa", Rupiah.teks(batas - terpakai), terpakai > batas ? Warna.bahaya : Warna.pemasukan)
@@ -73,6 +73,7 @@ struct BudgetStats: View {
                                     Text(b.kategori.nama).gaya(.body)
                                     Text(
                                         "Rp \(Rupiah.ringkas(b.terpakai, desimal: 2)) / \(Rupiah.ringkas(b.batas, desimal: 2)) · \(lewat ? "lebih" : "sisa") \(Rupiah.teks(abs(b.batas - b.terpakai)))"
+                                            .rpUtuh
                                     )
                                     .gaya(.label, lewat ? Warna.bahaya : Warna.teksSecondary)
                                 }

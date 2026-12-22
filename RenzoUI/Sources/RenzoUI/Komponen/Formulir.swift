@@ -51,9 +51,9 @@ public struct JudulBagian: View {
     }
 
     public var body: some View {
-        HStack(spacing: Spasi.s8) {
+        Tumpuk {
             Text(judul).gaya(.bodyMedium, Warna.teksSecondary).frame(maxWidth: .infinity, alignment: .leading)
-            if let keterangan { Text(keterangan).gaya(.bodyMedium, Warna.teksSecondary) }
+            if let keterangan { Text(keterangan).gaya(.bodyMedium, Warna.teksSecondary).nominalUtuh() }
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)

@@ -151,6 +151,7 @@ extension Periode {
 }
 
 private struct RingkasanStats: View {
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
     @Query private var transaksi: [Transaksi]
     @Query private var bills: [Bills]
     @Query private var perluDicek: [PerluDicek]
@@ -181,7 +182,7 @@ private struct RingkasanStats: View {
         KartuRingkasan(
             label: "Aman dibelanjakan hari ini", nilai: Rupiah.teks(angka.perHari),
             keterangan: "per hari · \(angka.sisaHari) hari lagi · \(Rupiah.teks(terpakai)) terpakai")
-        HStack(alignment: .top, spacing: Spasi.s12) {
+        Tumpuk(sejajar: .top, jarak: Spasi.s12) {
             angkaKecil("Bebas Periode", Rupiah.teks(angka.bebasPeriode))
             angkaKecil("Bills", Rupiah.teks(belum))
         }
@@ -192,7 +193,7 @@ private struct RingkasanStats: View {
     private func angkaKecil(_ label: String, _ nilai: String, _ warna: Color = Warna.teksPrimary) -> some View {
         VStack(alignment: .leading, spacing: Spasi.s2) {
             Text(label).gaya(.label, Warna.teksSecondary)
-            Text(nilai).gaya(.body, warna)
+            Text(nilai).gaya(.body, warna).nominalUtuh()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -255,7 +256,7 @@ private struct RingkasanStats: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-            HStack(alignment: .top) {
+            Tumpuk(sejajar: .top) {
                 if titik.count > 1 { angkaKecil("Periode lalu", Rupiah.teks(titik[titik.count - 2].nilai)) }
                 angkaKecil("Periode ini", Rupiah.teks(titik.last!.nilai), tren.warna)
             }
@@ -294,10 +295,14 @@ private struct RingkasanStats: View {
                     ForEach(Array(bagian.enumerated()), id: \.element.nama) { i, b in
                         let baris = HStack(spacing: Spasi.s8) {
                             Circle().fill(warnaBagian[min(i, 5)]).frame(width: 8, height: 8).accessibilityHidden(true)
-                            Text(b.nama).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
-                            Text(Rupiah.teks(b.nilai)).gaya(.body)
-                            Text("\(persen(b.nilai))%").gaya(.label, Warna.teksSecondary)
-                                .frame(minWidth: 36, alignment: .trailing)
+                            Tumpuk {
+                                Text(b.nama).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
+                                HStack(spacing: Spasi.s8) {
+                                    Text(Rupiah.teks(b.nilai)).gaya(.body).nominalUtuh()
+                                    Text("\(persen(b.nilai))%").gaya(.label, Warna.teksSecondary)
+                                        .frame(minWidth: 36, alignment: .trailing)
+                                }
+                            }
                         }
                         .frame(minHeight: 44)
                         .overlay(alignment: .bottom) { if i < bagian.count - 1 { Warna.pemisah.frame(height: 1) } }
@@ -354,14 +359,16 @@ private struct RingkasanStats: View {
     private func barisPocket(_ pocket: Pocket, _ nilai: Int, persen: Int) -> some View {
         HStack(spacing: Spasi.s12) {
             Ubin(ikon: "pocket", ukuran: .baris)
-            VStack(alignment: .leading, spacing: Spasi.s2) {
-                Text(pocket.nama).gaya(.body).lineLimit(1)
-                Text(pocket.jenis.label).gaya(.label, Warna.teksSecondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: Spasi.s2) {
-                Text(Rupiah.teks(nilai)).gaya(.body)
-                Text("\(persen)%").gaya(.label, Warna.teksSecondary)
+            Tumpuk(jarak: Spasi.s12) {
+                VStack(alignment: .leading, spacing: Spasi.s2) {
+                    Text(pocket.nama).gaya(.body).lineLimit(ukuranHuruf.isAccessibilitySize ? nil : 1)
+                    Text(pocket.jenis.label).gaya(.label, Warna.teksSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: ukuranHuruf.isAccessibilitySize ? .leading : .trailing, spacing: Spasi.s2) {
+                    Text(Rupiah.teks(nilai)).gaya(.body).nominalUtuh()
+                    Text("\(persen)%").gaya(.label, Warna.teksSecondary)
+                }
             }
         }
         .padding(.vertical, Spasi.s8)
