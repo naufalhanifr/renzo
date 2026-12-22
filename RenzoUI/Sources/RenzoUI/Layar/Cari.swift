@@ -33,6 +33,7 @@ struct Cari: View {
                     }
                 }
                 .permukaan(Warna.card, elevasi: .satu)
+                .transition(.ganti)
             } else if !kata.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 EmptyState(
                     ikon: "search32", judul: "Tidak ada hasil",

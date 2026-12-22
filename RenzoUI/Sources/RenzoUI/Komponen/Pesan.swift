@@ -75,6 +75,7 @@ public struct EmptyState: View {
         .padding(Spasi.s16)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
+        .pudarMasuk()
     }
 }
 

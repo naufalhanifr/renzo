@@ -93,12 +93,17 @@ struct RiwayatKalender: View {
             KisiKalender(periode: periode, perHari: perHari, terpilih: terpilih) { diketuk = $0 }
                 .padding(Spasi.s8)
                 .permukaan(Warna.card, elevasi: .satu)
-            if let hari = perHari[terpilih] {
-                KartuHari(hari: hari, buka: buka, lihat: lihat)
-            } else {
-                HeaderHari(hari: Tanggal.hari(terpilih), masuk: nil, keluar: nil)
-                    .permukaan(Warna.card, elevasi: .satu)
+            // Isi hari yang baru pudar masuk.
+            Group {
+                if let hari = perHari[terpilih] {
+                    KartuHari(hari: hari, buka: buka, lihat: lihat)
+                } else {
+                    HeaderHari(hari: Tanggal.hari(terpilih), masuk: nil, keluar: nil)
+                        .permukaan(Warna.card, elevasi: .satu)
+                }
             }
+            .id(terpilih)
+            .transition(.ganti)
         }
     }
 
@@ -154,6 +159,7 @@ struct KisiKalender: View {
             .background {
                 if terpilih {
                     Color.clear.permukaan(Warna.subtle, radius: Radius.isi, garis: Warna.aksi)
+                        .transition(.opacity.animation(Gerak.pudar))
                 }
             }
             .contentShape(.rect)

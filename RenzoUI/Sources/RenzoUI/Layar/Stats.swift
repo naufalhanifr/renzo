@@ -79,8 +79,10 @@ public struct Stats: View {
                         RingkasanStats(
                             periode: periode, tanggalMulai: tanggalMulai, hariIni: hariIni, dilihat: $detailPocket,
                             bukaKalender: bukaKalender)
-                    case .budget: BudgetStats(pesan: $pesan, periode: periode, hariIni: hariIni)
-                    case .bills: BillsStats(dibuka: $detailBills, pesan: $pesan, periode: periode, hariIni: hariIni)
+                        .transition(.ganti)
+                    case .budget: BudgetStats(pesan: $pesan, periode: periode, hariIni: hariIni).transition(.ganti)
+                    case .bills:
+                        BillsStats(dibuka: $detailBills, pesan: $pesan, periode: periode, hariIni: hariIni).transition(.ganti)
                     }
                 }
                 .padding(.horizontal, Spasi.s16)
@@ -131,6 +133,7 @@ public struct Stats: View {
                                     .contentShape(.rect)
                             }
                             .buttonStyle(.kartu)
+                            .animation(Gerak.pudar, value: aktif)
                             .accessibilityLabel(p.label)
                             .accessibilityAddTraits(aktif ? .isSelected : [])
                         }

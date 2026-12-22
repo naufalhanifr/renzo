@@ -45,7 +45,7 @@ public struct Home: View {
         let periode = Periode(tanggalMulai: tanggalMulai, memuat: dipilih ?? hariIni)
         let semuaPeriode = Periode.daftar(transaksi, tanggalMulai: tanggalMulai, hariIni: hariIni)
         VStack(spacing: 0) {
-            HeaderLayar(sub: "Periode", judul: periode.label, ketukJudul: { pilihPeriode = true }) {
+            HeaderLayar(sub: "Periode", judul: periode.label, terbuka: pilihPeriode, ketukJudul: { pilihPeriode = true }) {
                 TombolIkon(ikon: "search20", label: "Cari") { cari = true }
                 TombolNotifikasi()
             }
@@ -64,12 +64,14 @@ public struct Home: View {
                                 dipilih = $0.mulai
                                 tampilan = .daily
                             }
+                            .transition(.ganti)
                         }
                     case .calendar:
                         RiwayatKalender(
                             periode: periode, riwayat: RiwayatHari.susun(transaksi, perluDicek, di: periode),
                             hariIni: hariIni, buka: buka
                         , lihat: { dilihat = $0 }, diketuk: $diketuk)
+                        .transition(.ganti)
                     }
                 }
                 .padding(.horizontal, Spasi.s16)
@@ -139,7 +141,7 @@ public struct Home: View {
         ForEach(Array(riwayat.enumerated()), id: \.element.id) { i, hari in
             KartuHari(hari: hari, buka: buka) { dilihat = $0 }
                 .masuk(min(i + 1, 3), sudah: Gerak.homeSudahMasuk)
-                .transition(.opacity)
+                .transition(.asymmetric(insertion: .opacity.animation(Gerak.pudar), removal: .opacity))
         }
     }
 }
