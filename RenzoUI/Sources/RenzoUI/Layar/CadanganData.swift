@@ -1,0 +1,137 @@
+import RenzoCore
+import SwiftData
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// File cadangan dan CSV sementara untuk lembar bagikan. Isinya tidak terenkripsi, jadi tidak boleh tertinggal.
+public enum BerkasSementara {
+    private static let folder = URL.temporaryDirectory.appending(path: "bagikan", directoryHint: .isDirectory)
+
+    /// Juga dipanggil saat app dibuka, bila app tertutup selagi lembar bagikan tampil.
+    public static func bersihkan() {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// `selesai(true)` bila file benar-benar dikirim atau disimpan. File dihapus saat lembarnya ditutup.
+    @MainActor static func bagikan(_ data: Data, ekstensi: String, selesai: @escaping (Bool) -> Void) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let tanggal = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+        let file = folder.appending(path: "Renzo \(tanggal).\(ekstensi)")
+        try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        var atas = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController
+        while let lanjut = atas?.presentedViewController { atas = lanjut }
+        let lembar = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+        lembar.completionWithItemsHandler = { _, terkirim, _, _ in
+            bersihkan()
+            selesai(terkirim)
+        }
+        guard let atas else { return bersihkan() }
+        atas.present(lembar, animated: true)
+    }
+}
+
+/// "Cadangan data": ekspor, impor, dan CSV.
+struct CadanganData: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var tutup
+    @Environment(\.billsBerubah) private var billsBerubah
+    @State private var pilihFile = false
+    /// Isi file yang menunggu konfirmasi.
+    @State private var isiFile: Data?
+    @State private var berjalan = false
+    @State private var pesan: PesanToast?
+
+    var body: some View {
+        HalamanIsian("Cadangan data", kembali: { tutup() }) {
+            Text(
+                "Data disimpan di HP ini. Simpan juga file cadangan sendiri. Isinya bisa dibaca siapa pun yang punya file itu."
+            )
+            .gaya(.body, Warna.teksSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            BarisTombol {
+                Button { pilihFile = true } label: {
+                    if berjalan { ProgressView() } else { Text("Impor cadangan") }
+                }
+                .buttonStyle(.kedua)
+                .accessibilityLabel("Impor cadangan")
+                .accessibilityValue(berjalan ? "Sedang berjalan" : "")
+                Button("Ekspor cadangan") {
+                    bagikan(Cadangan.ekstensi, berhasil: "File cadangan tersimpan") { try Cadangan.ekspor(context) }
+                }
+                .buttonStyle(.utama)
+            }
+            KartuBaris {
+                Button { bagikan("csv", berhasil: nil) { try Cadangan.csv(context) } } label: {
+                    HStack(spacing: Spasi.s12) {
+                        Ubin(ikon: "export", ukuran: .baris)
+                        VStack(alignment: .leading, spacing: Spasi.s2) {
+                            Text("Ekspor CSV").gaya(.body)
+                            Text("Untuk dibuka di spreadsheet").gaya(.label, Warna.teksSecondary)
+                        }
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
+                    }
+                    .padding(Spasi.s12)
+                    .contentShape(.rect)
+                    .accessibilityElement(children: .combine)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .disabled(berjalan)
+        .interactiveDismissDisabled(berjalan)
+        .fileImporter(isPresented: $pilihFile, allowedContentTypes: [.data]) { hasil in
+            if case .success(let url) = hasil { baca(url) }
+        }
+        .lapisan(isiFile != nil) {
+            Dialog("Impor cadangan?", isi: "Semua data di Renzo sekarang akan diganti isi file cadangan.") {
+                Button("Batal") { isiFile = nil }.buttonStyle(.kedua)
+                Button("Impor", action: impor).buttonStyle(.utama)
+            }
+        }
+        .toast($pesan)
+    }
+
+    private var gagal: PesanToast { PesanToast("Impor gagal. Data lama tidak berubah.", nada: .bahaya) }
+
+    private func bagikan(_ ekstensi: String, berhasil: String?, _ isi: () throws -> Data) {
+        do {
+            try BerkasSementara.bagikan(isi(), ekstensi: ekstensi) { terkirim in
+                if terkirim, let berhasil { pesan = PesanToast(berhasil) }
+            }
+        } catch {
+            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+        }
+    }
+
+    private func baca(_ url: URL) {
+        let izin = url.startAccessingSecurityScopedResource()
+        defer { if izin { url.stopAccessingSecurityScopedResource() } }
+        // Ukuran diperiksa sebelum isinya dimuat ke memori.
+        guard let ukuran = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              ukuran <= Cadangan.ukuranMaksimum, let data = try? Data(contentsOf: url)
+        else { return pesan = gagal }
+        isiFile = data
+    }
+
+    private func impor() {
+        guard let data = isiFile else { return }
+        isiFile = nil
+        berjalan = true
+        Task {
+            // Beri satu kesempatan menggambar indikator; putarannya jalan sendiri selagi utas utama sibuk.
+            // shortcut: impor di utas utama; pindahkan ke konteks latar bila layar lain perlu tetap hidup.
+            try? await Task.sleep(for: .milliseconds(100))
+            do {
+                try Cadangan.impor(data, context)
+                billsBerubah()
+                pesan = PesanToast("Data berhasil diimpor")
+            } catch {
+                pesan = gagal
+            }
+            berjalan = false
+        }
+    }
+}

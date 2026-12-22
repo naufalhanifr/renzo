@@ -11,7 +11,7 @@ extension EnvironmentValues {
 /// Tab "More": pengaturan Transaksi, app, dan data.
 public struct More: View {
     private enum Tujuan: String, Identifiable {
-        case periode, shortcuts, aplikasi, backTap, pengingat, faceID
+        case periode, shortcuts, aplikasi, backTap, pengingat, faceID, cadangan
         var id: Self { self }
     }
 
@@ -48,6 +48,10 @@ public struct More: View {
                             "faceid20", "Face ID", pengaturan.first?.faceID == true ? "Aktif" : "Nonaktif", .faceID,
                             pemisah: false)
                     }
+                    JudulBagian("Data")
+                    KartuMenu {
+                        baris("export", "Cadangan data", "Ekspor, impor, CSV", .cadangan, pemisah: false)
+                    }
                 }
                 .padding(.horizontal, Spasi.s16)
                 .padding(.vertical, Spasi.s12)
@@ -66,6 +70,7 @@ public struct More: View {
         case .backTap: PanduanBackTap()
         case .pengingat: PengaturanPengingat(hariIni: hariIni)
         case .faceID: PengaturanFaceID()
+        case .cadangan: CadanganData()
         }
     }
 
