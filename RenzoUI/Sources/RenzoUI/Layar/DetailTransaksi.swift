@@ -1,0 +1,100 @@
+import RenzoCore
+import SwiftData
+import SwiftUI
+
+extension View {
+    /// Membuka "Detail transaksi". Penghapusan dilakukan setelah layarnya tertutup.
+    func detailTransaksi(_ dibuka: Binding<Transaksi?>) -> some View {
+        modifier(AlurDetail(dibuka: dibuka))
+    }
+}
+
+private struct AlurDetail: ViewModifier {
+    @Environment(\.modelContext) private var context
+    @Binding var dibuka: Transaksi?
+    @State private var dibuang: Transaksi?
+    @State private var pesan: PesanToast?
+
+    func body(content: Content) -> some View {
+        content
+            .fullScreenCover(item: $dibuka, onDismiss: hapus) { t in
+                DetailTransaksi(transaksi: t) {
+                    dibuang = t
+                    dibuka = nil
+                }
+            }
+            .toast($pesan)
+    }
+
+    private func hapus() {
+        guard let t = dibuang else { return }
+        dibuang = nil
+        context.delete(t)
+        do {
+            try context.save()
+            pesan = PesanToast("Transaksi dihapus", nada: .info)
+        } catch {
+            context.rollback()
+            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+        }
+    }
+}
+
+private struct DetailTransaksi: View {
+    @Environment(\.dismiss) private var tutup
+    @State private var edit = false
+    @State private var dialog = false
+    @State private var pesan: PesanToast?
+    let transaksi: Transaksi
+    let hapus: () -> Void
+
+    var body: some View {
+        let t = transaksi
+        HalamanIsian("Detail transaksi", kembali: { tutup() }) {
+            VStack(alignment: .leading, spacing: Spasi.s2) {
+                Text(t.judul).gaya(.label, Warna.teksSecondary)
+                Text(t.jenis.teks(t.nominal)).gaya(.display, t.jenis.warna).lineLimit(1).minimumScaleFactor(0.4)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            KartuBaris {
+                if t.jenis == .transfer {
+                    baris("Dari", t.pocket?.nama)
+                    baris("Ke", t.pocketTujuan?.nama)
+                } else {
+                    if t.jenis != .penyesuaian { baris("Kategori", t.kategori?.nama) }
+                    baris("Pocket", t.pocket?.nama)
+                }
+                baris("Tanggal", Tanggal.lengkap(t.tanggal))
+                baris("Cara catat", caraCatat, pemisah: false)
+            }
+        } kanan: {
+            // Refund dan Penyesuaian dibuat ulang, bukan diubah.
+            if t.jenis != .refund && t.jenis != .penyesuaian {
+                TombolIkon(ikon: "edit", label: "Edit transaksi") { edit = true }
+            }
+            TombolIkon(ikon: "trash", label: "Hapus transaksi") { dialog = true }
+        }
+        .lapisan(dialog) {
+            Dialog("Hapus transaksi?", isi: "Saldo Pocket dihitung ulang. Tidak bisa dibatalkan.", bahaya: true) {
+                Button("Batal") { dialog = false }.buttonStyle(.kedua)
+                Button("Hapus", action: hapus).buttonStyle(.utama)
+            }
+        }
+        .fullScreenCover(isPresented: $edit) { CatatManual(ubah: transaksi) { pesan = $0 } }
+        .toast($pesan)
+    }
+
+    private var caraCatat: String {
+        switch transaksi.sumber {
+        case .notifikasi: "Notifikasi"
+        case .screenshot: "Dari screenshot"
+        case .struk: "Dari struk"
+        case .manual: "Manual"
+        }
+    }
+
+    private func baris(_ label: String, _ nilai: String?, pemisah: Bool = true) -> some View {
+        BarisIsian(label, nilai: nilai ?? "–", pemisah: pemisah, panah: false)
+    }
+}

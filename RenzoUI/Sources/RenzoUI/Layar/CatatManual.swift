@@ -31,7 +31,22 @@ struct CatatManual: View {
     @State private var pesan: PesanToast?
     /// Diisi bila dibuka dari satu Pocket: hanya Transfer, dengan Pocket itu sebagai asal.
     var transferDari: Pocket?
+    /// Diisi untuk "Edit transaksi".
+    var milik: Transaksi?
     let tersimpan: (PesanToast) -> Void
+
+    init(ubah t: Transaksi, tersimpan: @escaping (PesanToast) -> Void) {
+        milik = t
+        self.tersimpan = tersimpan
+        _jenis = State(
+            initialValue: t.jenis == .pemasukan ? .pemasukan : t.jenis == .transfer ? .transfer : .pengeluaran)
+        _nominal = State(initialValue: t.nominal)
+        _pocket = State(initialValue: t.pocket)
+        _tujuan = State(initialValue: t.pocketTujuan)
+        _kategori = State(initialValue: t.kategori)
+        _judul = State(initialValue: t.judul)
+        _tanggal = State(initialValue: t.tanggal)
+    }
 
     init(transferDari: Pocket? = nil, tersimpan: @escaping (PesanToast) -> Void) {
         self.transferDari = transferDari
@@ -42,10 +57,11 @@ struct CatatManual: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HeaderHalaman(transferDari == nil ? "Catat manual" : "Transfer", kembali: { tutup() }) { EmptyView() }
+            HeaderHalaman(milik != nil ? "Edit transaksi" : transferDari == nil ? "Catat manual" : "Transfer", kembali: { tutup() }) { EmptyView() }
             ScrollView {
                 VStack(spacing: Spasi.s12) {
-                    if transferDari == nil { SegmentedControl(Jenis.allCases, terpilih: $jenis) }
+                    // Pengeluaran yang sudah di-Refund tidak boleh berganti jenis.
+                    if transferDari == nil && milik?.refund.isEmpty != false { SegmentedControl(Jenis.allCases, terpilih: $jenis) }
                     NominalBesar(nilai: nominal, galat: galat)
                     KartuBaris { isian }
                     if transferDari != nil {
@@ -71,7 +87,11 @@ struct CatatManual: View {
         .ignoresSafeArea(.keyboard)
         .onAppear(perform: isiAwal)
         .onChange(of: nominal) { galat = nil }
-        .onChange(of: jenis) { kategori = nil }
+        .onChange(of: jenis) {
+            kategori = nil
+            // Judul otomatis Transfer tidak dipakai untuk jenis lain.
+            if let milik, milik.jenis == .transfer, judul == milik.judul { judul = "" }
+        }
         .sheet(item: $lembar) { LembarUbah(isi: isiLembar($0)) }
         .toast($pesan)
     }
@@ -136,11 +156,24 @@ struct CatatManual: View {
             case .pemasukan: ketik.isEmpty ? "Pemasukan" : ketik
             case .pengeluaran: ketik.isEmpty ? "Bayar \(kategori?.nama.lowercased() ?? "")" : ketik
             }
-        context.insert(
-            Transaksi(
-                jenis: jenis.transaksi, nominal: nominal, judul: judulAkhir, tanggal: tanggal, pocket: pocket,
-                pocketTujuan: jenis == .transfer ? tujuan : nil, kategori: jenis == .transfer ? nil : kategori))
-        (try? RenzoStore.pengaturan(context))?.pocketTerakhir = pocket.id
+        let ke = jenis == .transfer ? tujuan : nil
+        let golongan = jenis == .transfer ? nil : kategori
+        if let milik {
+            milik.jenis = jenis.transaksi
+            milik.nominal = nominal
+            milik.judul = judulAkhir
+            milik.tanggal = tanggal
+            milik.pocket = pocket
+            milik.pocketTujuan = ke
+            milik.kategori = golongan
+            for refund in milik.refund { refund.kategori = golongan }
+        } else {
+            context.insert(
+                Transaksi(
+                    jenis: jenis.transaksi, nominal: nominal, judul: judulAkhir, tanggal: tanggal, pocket: pocket,
+                    pocketTujuan: ke, kategori: golongan))
+            (try? RenzoStore.pengaturan(context))?.pocketTerakhir = pocket.id
+        }
         do {
             try context.save()
         } catch {
@@ -148,7 +181,7 @@ struct CatatManual: View {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
             return
         }
-        tersimpan(PesanToast(jenis == .transfer ? "Transfer tersimpan" : "Transaksi tersimpan"))
+        tersimpan(PesanToast(jenis == .transfer && milik == nil ? "Transfer tersimpan" : "Transaksi tersimpan"))
         tutup()
     }
 }

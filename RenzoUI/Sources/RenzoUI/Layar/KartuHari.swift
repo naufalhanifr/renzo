@@ -5,6 +5,7 @@ import SwiftUI
 struct KartuHari: View {
     let hari: RiwayatHari
     var buka: (PerluDicek) -> Void = { _ in }
+    let lihat: (Transaksi) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -15,7 +16,9 @@ struct KartuHari: View {
             ForEach(hari.baris) { item in
                 let terakhir = item.id == hari.baris.last?.id
                 switch item {
-                case .transaksi(let t): BarisTransaksi(t, pemisah: !terakhir)
+                case .transaksi(let t):
+                    Button { lihat(t) } label: { BarisTransaksi(t, pemisah: !terakhir).contentShape(.rect) }
+                        .buttonStyle(.plain)
                 case .perluDicek(let p):
                     Button { buka(p) } label: { BarisTransaksi(p, pemisah: !terakhir) }.buttonStyle(.plain)
                 }

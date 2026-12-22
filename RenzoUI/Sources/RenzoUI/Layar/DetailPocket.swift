@@ -13,6 +13,7 @@ struct DetailPocket: View {
     @State private var sesuaikan = false
     @State private var edit = false
     @State private var dialog = false
+    @State private var dilihat: Transaksi?
     @State private var pesan: PesanToast?
     let pocket: Pocket
     /// Disembunyikan atau dihapus dilakukan setelah layar ini tertutup.
@@ -47,12 +48,13 @@ struct DetailPocket: View {
                 EmptyState(
                     ikon: "receipt", judul: "Belum ada transaksi", isi: "Transaksi Periode ini akan muncul di sini.")
             }
-            ForEach(riwayat) { KartuHari(hari: $0) }
+            ForEach(riwayat) { KartuHari(hari: $0) { dilihat = $0 } }
         } kanan: {
             TombolIkon(ikon: "edit", label: "Edit Pocket") { edit = true }
             TombolIkon(ikon: "trash", label: "Hapus Pocket") { dialog = true }
         }
         .lapisan(dialog) { konfirmasi }
+        .detailTransaksi($dilihat)
         .fullScreenCover(isPresented: $edit) { TambahPocket(ubah: pocket) {} }
         .fullScreenCover(isPresented: $sesuaikan) { SesuaikanSaldo(pocket) { pesan = $0 } }
         .fullScreenCover(isPresented: $transfer) { CatatManual(transferDari: pocket) { pesan = $0 } }

@@ -13,6 +13,7 @@ public struct Home: View {
     @Query(filter: #Predicate<Pemberitahuan> { !$0.dibaca }) private var belumDibaca: [Pemberitahuan]
     @State private var tampilan = Tampilan.daily
     @State private var kategori = false
+    @State private var dilihat: Transaksi?
 
     let hariIni: Date
     let buka: (PerluDicek) -> Void
@@ -45,6 +46,7 @@ public struct Home: View {
         }
         .background(Warna.page)
         .fullScreenCover(isPresented: $kategori) { DaftarKategori() }
+        .detailTransaksi($dilihat)
     }
 
     private func ringkasan(_ periode: Periode) -> some View {
@@ -74,7 +76,7 @@ public struct Home: View {
             EmptyState(
                 ikon: "receipt", judul: "Belum ada transaksi", isi: "Transaksi Periode ini akan muncul di sini.")
         }
-        ForEach(riwayat) { KartuHari(hari: $0, buka: buka) }
+        ForEach(riwayat) { KartuHari(hari: $0, buka: buka) { dilihat = $0 } }
     }
 }
 
