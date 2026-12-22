@@ -17,3 +17,5 @@ Config/Local.xcconfig
 *.store
 *.store-shm
 *.store-wal
+# Kecuali yang disertakan di app (mode "anyone", tanpa data pemakai).
+!Renzo/Shortcuts/*.shortcut
