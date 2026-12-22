@@ -13,6 +13,7 @@ private struct KartuAlur: ViewModifier {
     @Binding var kartu: PerluDicek?
     @Query private var antrean: [PerluDicek]
     @State private var ubah: Ubah?
+    @State private var mauHapus = false
     @State private var pesan: PesanToast?
 
     func body(content: Content) -> some View {
@@ -24,6 +25,17 @@ private struct KartuAlur: ViewModifier {
                         .sheet(item: $ubah) { bagian in
                             LembarUbah(isi: lembar(bagian, kartu))
                         }
+                }
+            }
+            // Di atas kartu; Batal kembali ke kartu dengan isian tetap.
+            .lapisan(mauHapus && kartu != nil) {
+                Dialog("Hapus transaksi?", isi: "Transaksi ini belum tercatat. Tidak bisa dibatalkan.", bahaya: true) {
+                    Button("Batal") { mauHapus = false }.buttonStyle(.kedua)
+                    Button("Hapus") {
+                        mauHapus = false
+                        if let kartu { lewati(kartu, pesan: PesanToast("Transaksi dihapus", nada: .info)) }
+                    }
+                    .buttonStyle(.utama)
                 }
             }
             .toast($pesan)
@@ -44,7 +56,7 @@ private struct KartuAlur: ViewModifier {
             pengeluaranAsal: p.refundDari.map { ($0.tanggal, $0.nominal) },
             mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) }, belumPasti: p.belumPasti,
             ubahJenis: { ubah = .jenis },
-            hapus: { lewati(p, pesan: PesanToast("Transaksi dihapus", nada: .info)) }
+            hapus: { mauHapus = true }
         ) { aksi, label in
             Button {
                 switch aksi {
