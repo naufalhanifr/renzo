@@ -49,12 +49,14 @@ struct KartuSnippet: SnippetIntent {
         let judul: String
         let pilihan: [(id: UUID, nama: String, ikon: String?)]
         let terpilih: UUID?
+        let adaLain: Bool
         switch isian {
         case .kategori:
             let jenis: JenisKategori = hasil.jenis == .pemasukan ? .pemasukan : .pengeluaran
             terpilih = hasil.kategori?.id
             let semua = try context.fetch(FetchDescriptor<Kategori>()).filter { $0.jenis == jenis }
-            pilihan = DaftarPilihan.kategori(semua, terpilih: terpilih).isi.map { ($0.id, $0.nama, $0.ikon) }
+            let dipilih = DaftarPilihan.kategori(semua, terpilih: terpilih)
+            (pilihan, adaLain) = (dipilih.isi.map { ($0.id, $0.nama, $0.ikon) }, dipilih.adaLain)
             judul = "Pilih Kategori"
         case .pocket, .pocketTujuan:
             let tujuan = isian == .pocketTujuan
@@ -62,10 +64,15 @@ struct KartuSnippet: SnippetIntent {
             terpilih = tujuan ? hasil.pocketTujuan?.id : hasil.pocket?.id
             let semua = try context.fetch(FetchDescriptor<Pocket>())
                 .filter { !$0.disembunyikan && $0.id != kecuali }
-            pilihan = DaftarPilihan.pocket(semua, terpilih: terpilih).isi.map { ($0.id, $0.nama, nil) }
+            let dipilih = DaftarPilihan.pocket(semua, terpilih: terpilih)
+            (pilihan, adaLain) = (dipilih.isi.map { ($0.id, $0.nama, nil) }, dipilih.adaLain)
             judul = "Pilih Pocket"
         }
-        return KartuPilihan(judul: judul, pilihan: pilihan, terpilih: terpilih) { dipilih, label in
+        let lain = isian == .kategori ? "Kategori" : "Pocket"
+        return KartuPilihan(
+            judul: judul, pilihan: pilihan, terpilih: terpilih,
+            catatan: adaLain ? "\(lain) lain ada di Renzo, lewat Nanti." : nil
+        ) { dipilih, label in
             Button(intent: PilihIntent(id: id, pilihan: dipilih)) { label }
         }
     }

@@ -404,6 +404,8 @@ extension PencatatTests {
         #expect(!pertama.pasti)
         let p = try #require(try Pencatat.simpanKePerluDicek(pertama, app: "GoPay", context))
         try Pencatat.ubahJenis(p, menjadi: .pemasukan, context)
+        // "Nanti": pilihan tersimpan di barisnya, tetapi belum dipelajari.
+        #expect(try semua(IngatanJenis.self).isEmpty)
         try Pencatat.konfirmasi(p, context)
 
         let lagi = try baca("Transfer Rp7.500 ke rekening kamu dari Andi Karangan berhasil", "GoPay")
