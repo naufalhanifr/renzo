@@ -21,6 +21,7 @@ public struct Home: View {
     @State private var diketuk: Date?
     @State private var dilihat: Transaksi?
 
+    @Environment(\.menungguKunci) private var menungguKunci
     let hariIni: Date
     let buka: (PerluDicek) -> Void
     let bukaBudget: () -> Void
@@ -49,7 +50,7 @@ public struct Home: View {
             }
             ScrollView {
                 LazyVStack(spacing: Spasi.s12) {
-                    ringkasan(periode)
+                    ringkasan(periode).masuk(0, sudah: Gerak.homeSudahMasuk)
                     pintasan
                     SegmentedControl(Tampilan.allCases, terpilih: $tampilan)
                     switch tampilan {
@@ -76,6 +77,12 @@ public struct Home: View {
             }
         }
         .background(Warna.page)
+        // Gerak masuk hanya sekali per proses: sesudah ini kartu baru langsung tampil.
+        .task(id: menungguKunci) {
+            guard !menungguKunci else { return }
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { Gerak.homeSudahMasuk = true }
+        }
         .onChange(of: hariIni) { lama, _ in
             // Periode berjalan yang dipilih lewat ketukan ikut pindah, sama seperti yang belum dipilih.
             if let d = dipilih, Periode(tanggalMulai: tanggalMulai, memuat: d).memuat(lama) { dipilih = nil }
@@ -126,7 +133,10 @@ public struct Home: View {
     @ViewBuilder private func daily(_ periode: Periode) -> some View {
         let riwayat = RiwayatHari.susun(transaksi, perluDicek, di: periode)
         if riwayat.isEmpty { kosong }
-        ForEach(riwayat) { KartuHari(hari: $0, buka: buka) { dilihat = $0 } }
+        ForEach(Array(riwayat.enumerated()), id: \.element.id) { i, hari in
+            KartuHari(hari: hari, buka: buka) { dilihat = $0 }
+                .masuk(min(i + 1, 3), sudah: Gerak.homeSudahMasuk)
+        }
     }
 }
 

@@ -46,6 +46,8 @@ private struct Akar: View {
     @Environment(\.scenePhase) private var fase
     @Environment(\.modelContext) private var context
     @Query private var pengaturan: [Pengaturan]
+    /// `false` sebelum keputusan mengunci diambil.
+    @State private var diperiksa = false
 
     private var terkunci: Bool {
         pengaturan.first.map { $0.pembukaanSelesai && $0.faceID } ?? false
@@ -58,11 +60,15 @@ private struct Akar: View {
                     .onChange(of: fase, initial: true) { if fase == .active { kabari() } }
                     .environment(\.billsBerubah, kabari)
                     .environment(\.autentikasi, Autentikasi.aktifkan)
+                    .environment(\.menungguKunci, !diperiksa || Kunci.bersama.sedangMengunci)
             } else {
                 Pembukaan { await Autentikasi.aktifkan() }
             }
         }
-        .onAppear { if terkunci { Kunci.bersama.kunci() } }
+        .onAppear {
+            if terkunci { Kunci.bersama.kunci() }
+            diperiksa = true
+        }
         .onChange(of: fase) {
             guard fase != .active else { return Kunci.bersama.lepasTutup() }
             guard terkunci else { return }

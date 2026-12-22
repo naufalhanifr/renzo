@@ -66,3 +66,41 @@ extension View {
     static func hapus() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
     static func galat() { UINotificationFeedbackGenerator().notificationOccurred(.error) }
 }
+
+extension EnvironmentValues {
+    /// Diisi app: `true` selama layar kunci belum dibuka, supaya gerak masuk tidak habis di baliknya.
+    @Entry public var menungguKunci = false
+}
+
+extension Gerak {
+    @MainActor static var homeSudahMasuk = false
+}
+
+private struct Masuk: ViewModifier {
+    let urutan: Int
+    @State private var tampil: Bool
+    @Environment(\.menungguKunci) private var menungguKunci
+    @Environment(\.accessibilityReduceMotion) private var diam
+
+    init(urutan: Int, sudah: Bool) {
+        self.urutan = urutan
+        _tampil = State(initialValue: sudah)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(tampil ? 1 : 0)
+            .offset(y: tampil || diam ? 0 : 12)
+            .onChange(of: menungguKunci, initial: true) {
+                guard !tampil, !menungguKunci else { return }
+                withAnimation(diam ? Gerak.pudar : Gerak.pindah.delay(Double(urutan) * 0.06)) { tampil = true }
+            }
+    }
+}
+
+extension View {
+    /// Masuk bertahap: kelompok `urutan` (0...3) pudar naik, berjeda 60 ms. Reduce Motion: pudar bersamaan.
+    @MainActor func masuk(_ urutan: Int, sudah: Bool = false) -> some View {
+        modifier(Masuk(urutan: urutan, sudah: sudah))
+    }
+}

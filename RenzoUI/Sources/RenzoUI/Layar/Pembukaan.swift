@@ -141,7 +141,7 @@ public struct Pembukaan: View {
                 AnimasiOnboarding()
                 judul("Sambungkan Shortcuts",
                       "Shortcuts meneruskan notifikasi bank dan e-wallet ke Renzo. Bisa dibuka lagi dari More.")
-                LangkahShortcuts()
+                LangkahShortcuts().masuk(3)
             } aksi: {
                 // Tetap di sini sesudah Shortcuts dipilih, supaya langkah "Enabled" masih terbaca saat kembali.
                 if shortcutTerkirim {
@@ -164,7 +164,7 @@ public struct Pembukaan: View {
             susunan(titik: 4) {
                 AnimasiOnboarding()
                 judul("Aktifkan Back Tap", "Ketuk bagian belakang iPhone, Renzo langsung membaca bukti transfer di layar.")
-                LangkahBackTap()
+                LangkahBackTap().masuk(3)
             } aksi: {
                 // Tidak pindah sendiri, supaya langkah 2–5 masih terbaca saat kembali.
                 if backTapTerkirim {
@@ -217,8 +217,8 @@ public struct Pembukaan: View {
     }
 
     @ViewBuilder private func judul(_ teks: String, _ isi: String) -> some View {
-        Text(teks).gaya(.title).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
-        Text(isi).gaya(.body, Warna.teksSecondary).multilineTextAlignment(.center)
+        Text(teks).gaya(.title).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader).masuk(1)
+        Text(isi).gaya(.body, Warna.teksSecondary).multilineTextAlignment(.center).masuk(2)
     }
 
     private func simpan(_ ubah: (Pengaturan) -> Void) {
@@ -244,7 +244,7 @@ private struct AnimasiOnboarding: View {
 
     var body: some View {
         // Saat keyboard tampil, ilustrasi mengalah supaya isian tidak tertutup tombol.
-        if !sempit { gambar }
+        if !sempit { gambar.masuk(0) }
     }
 
     private var gambar: some View {

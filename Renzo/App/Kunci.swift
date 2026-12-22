@@ -27,9 +27,10 @@ import SwiftUI
 }
 
 /// Kunci di jendela tersendiri, supaya menutupi juga lembar dan dialog tanpa menghapus isinya.
-@MainActor final class Kunci {
+@MainActor @Observable final class Kunci {
     static let bersama = Kunci()
     private var jendela: UIWindow?
+    var sedangMengunci: Bool { jendela != nil }
     private var penutup: UIWindow?
 
     func kunci() {
