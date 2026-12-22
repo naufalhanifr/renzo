@@ -48,6 +48,8 @@ public struct TabBar: View {
             Spacer(minLength: 0)
             tab(.more)
         }
+        // Di belakang seluruh batang, supaya pil yang sedang bergeser tidak menutupi ikon atau tombol tambah.
+        .background { penanda }
         .padding(.horizontal, 9)
         .padding(.vertical, Spasi.s6)
         .glassEffect(.regular.tint(.white.opacity(0.85)), in: .capsule)
@@ -73,9 +75,7 @@ public struct TabBar: View {
                 Text(tab.rawValue).gaya(.label, dipilih ? Warna.teksPrimary : Warna.teksSecondary)
             }
             .frame(width: 56, height: 56)
-            .background {
-                if (pil ?? aktif) == tab { penanda }
-            }
+            .matchedGeometryEffect(id: tab, in: ruang)
             .contentShape(.rect)
         }
         .buttonStyle(.baris)
@@ -87,12 +87,12 @@ public struct TabBar: View {
     }
 
     /// Reduce Motion: pil pudar di tempat lama lalu muncul di tempat baru, tanpa geser.
-    @ViewBuilder private var penanda: some View {
-        let bentuk = Capsule().fill(Warna.subtle).overlay { Capsule().strokeBorder(Warna.garisSubtle) }
-        if diam {
-            bentuk.transition(.opacity)
-        } else {
-            bentuk.matchedGeometryEffect(id: "pil", in: ruang)
-        }
+    private var penanda: some View {
+        Capsule().fill(Warna.subtle)
+            .overlay { Capsule().strokeBorder(Warna.garisSubtle) }
+            .matchedGeometryEffect(id: pil ?? aktif, in: ruang, isSource: false)
+            .id(diam ? pil ?? aktif : nil)
+            .transition(.opacity)
+            .accessibilityHidden(true)
     }
 }
