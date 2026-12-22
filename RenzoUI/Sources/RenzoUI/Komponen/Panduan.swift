@@ -51,7 +51,7 @@ private struct GambarIOS: View {
     let nama: String
 
     var body: some View {
-        Image(nama, bundle: .module).resizable().frame(width: 128, height: 96)
+        Image(decorative: nama, bundle: .module).resizable().frame(width: 128, height: 96)
     }
 }
 

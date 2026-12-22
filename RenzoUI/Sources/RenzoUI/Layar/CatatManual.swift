@@ -1,0 +1,140 @@
+import RenzoCore
+import SwiftData
+import SwiftUI
+
+/// Mencatat Pengeluaran, Pemasukan, atau Transfer dengan tangan.
+struct CatatManual: View {
+    private enum Jenis: String, CaseIterable {
+        case pengeluaran = "Pengeluaran", pemasukan = "Pemasukan", transfer = "Transfer"
+        var transaksi: JenisTransaksi {
+            self == .pengeluaran ? .pengeluaran : self == .pemasukan ? .pemasukan : .transfer
+        }
+    }
+
+    private enum Lembar: Identifiable {
+        case pocket, tujuan, kategori, tanggal
+        var id: Self { self }
+    }
+
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var tutup
+    @Query(filter: #Predicate<Pocket> { !$0.disembunyikan }, sort: \Pocket.urutan) private var semuaPocket: [Pocket]
+    @State private var jenis = Jenis.pengeluaran
+    @State private var nominal: Int?
+    @State private var pocket: Pocket?
+    @State private var tujuan: Pocket?
+    @State private var kategori: Kategori?
+    @State private var judul = ""
+    @State private var tanggal = Date.now
+    @State private var lembar: Lembar?
+    @State private var galat: String?
+    @State private var pesan: PesanToast?
+    let tersimpan: (PesanToast) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HeaderHalaman("Catat manual", kembali: { tutup() }) { EmptyView() }
+            ScrollView {
+                VStack(spacing: Spasi.s12) {
+                    SegmentedControl(Jenis.allCases, terpilih: $jenis)
+                    NominalBesar(nilai: nominal, galat: galat)
+                    KartuBaris { isian }
+                }
+                .padding(.horizontal, Spasi.s16)
+                .padding(.vertical, Spasi.s12)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            VStack(spacing: Spasi.s12) {
+                Keypad(nilai: $nominal)
+                    .padding(.horizontal, Spasi.s16)
+                Button("Simpan", action: simpan).buttonStyle(.utama)
+            }
+            .padding(.horizontal, Spasi.s16)
+            .padding(.bottom, Spasi.s12)
+        }
+        .background(Warna.page)
+        // Keyboard untuk Judul cukup menutupi keypad; keduanya tidak perlu bertumpuk.
+        .ignoresSafeArea(.keyboard)
+        .onAppear(perform: isiAwal)
+        .onChange(of: nominal) { galat = nil }
+        .onChange(of: jenis) { kategori = nil }
+        .sheet(item: $lembar) { LembarUbah(isi: isiLembar($0)) }
+        .toast($pesan)
+    }
+
+    @ViewBuilder private var isian: some View {
+        if jenis == .transfer {
+            baris("Dari", pocket?.nama ?? "Pilih Pocket", .pocket)
+            baris("Ke", tujuan?.nama ?? "Pilih Pocket", .tujuan)
+        } else {
+            baris("Pocket", pocket?.nama ?? "Pilih Pocket", .pocket)
+            baris("Kategori", kategori?.nama ?? "Pilih Kategori", .kategori)
+            BarisTeks("Judul", contoh: "Otomatis bila kosong", teks: $judul, pemisah: true)
+        }
+        baris("Tanggal", Tanggal.lengkap(tanggal), .tanggal, pemisah: false)
+    }
+
+    private func baris(_ label: String, _ nilai: String, _ buka: Lembar, pemisah: Bool = true) -> some View {
+        Button { lembar = buka } label: { BarisIsian(label, nilai: nilai, pemisah: pemisah) }
+            .buttonStyle(.plain)
+    }
+
+    @ViewBuilder private func isiLembar(_ lembarnya: Lembar) -> some View {
+        switch lembarnya {
+        case .pocket:
+            LembarPocket {
+                pocket = $0
+                if tujuan === $0 { tujuan = nil }
+                lembar = nil
+            }
+        case .tujuan:
+            LembarPocket(kecuali: pocket) { tujuan = $0; lembar = nil }
+        case .kategori:
+            LembarKategori(jenis: jenis == .pemasukan ? .pemasukan : .pengeluaran, terpilih: kategori) {
+                kategori = $0
+                lembar = nil
+            }
+        case .tanggal:
+            LembarTanggal(tanggal) { tanggal = $0; lembar = nil }
+        }
+    }
+
+    private func isiAwal() {
+        guard pocket == nil else { return }
+        let terakhir = (try? RenzoStore.pengaturan(context))?.pocketTerakhir
+        pocket = semuaPocket.first { $0.id == terakhir } ?? semuaPocket.first
+    }
+
+    private func simpan() {
+        guard let nominal, nominal > 0 else {
+            galat = "Isi nominal dulu."
+            return
+        }
+        // Isian yang belum dipilih langsung dibuka pemilihnya.
+        guard let pocket else { return lembar = .pocket }
+        if jenis == .transfer, tujuan == nil { return lembar = .tujuan }
+        if jenis != .transfer, kategori == nil { return lembar = .kategori }
+
+        let ketik = judul.trimmingCharacters(in: .whitespacesAndNewlines)
+        let judulAkhir =
+            switch jenis {
+            case .transfer: "\(pocket.nama) ke \(tujuan?.nama ?? "")"
+            case .pemasukan: ketik.isEmpty ? "Pemasukan" : ketik
+            case .pengeluaran: ketik.isEmpty ? "Bayar \(kategori?.nama.lowercased() ?? "")" : ketik
+            }
+        context.insert(
+            Transaksi(
+                jenis: jenis.transaksi, nominal: nominal, judul: judulAkhir, tanggal: tanggal, pocket: pocket,
+                pocketTujuan: jenis == .transfer ? tujuan : nil, kategori: jenis == .transfer ? nil : kategori))
+        (try? RenzoStore.pengaturan(context))?.pocketTerakhir = pocket.id
+        do {
+            try context.save()
+        } catch {
+            context.rollback()
+            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+            return
+        }
+        tersimpan(PesanToast(jenis == .transfer ? "Transfer tersimpan" : "Transaksi tersimpan"))
+        tutup()
+    }
+}

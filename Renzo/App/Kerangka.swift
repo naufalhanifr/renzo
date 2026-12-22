@@ -7,6 +7,7 @@ import SwiftUI
 struct Kerangka: View {
     @Environment(\.modelContext) private var context
     @State private var tab = TabRenzo.home
+    @State private var catat = false
     @State private var kartu: PerluDicek?
 
     var body: some View {
@@ -18,9 +19,9 @@ struct Kerangka: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            // Menu catat dibuat di M2.
-            TabBar(aktif: $tab) {}
+            TabBar(aktif: $tab) { catat = true }
         }
+        .menuCatat(tampil: $catat)
         .kartuKonfirmasi($kartu)
         // `initial`: saat app dibuka dari snippet, nilainya sudah terisi sebelum view ini muncul.
         .onChange(of: Tujuan.bersama.hasilBaca, initial: true) { bukaTujuan() }

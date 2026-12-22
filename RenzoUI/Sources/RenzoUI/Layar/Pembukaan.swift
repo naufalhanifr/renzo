@@ -253,7 +253,7 @@ private struct AnimasiOnboarding: View {
     private func objek(
         _ nama: String, lebar: CGFloat, tinggi: CGFloat, x: CGFloat, y: CGFloat, geser: CGFloat, putar: Double
     ) -> some View {
-        Image(nama, bundle: .module)
+        Image(decorative: nama, bundle: .module)
             .resizable()
             .frame(width: lebar, height: tinggi)
             // Gambarnya berlatar warna halaman; `darken` membuat yang bertumpuk tidak saling menutup.
