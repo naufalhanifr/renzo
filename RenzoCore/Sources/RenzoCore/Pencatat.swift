@@ -19,7 +19,8 @@ public enum Pencatat {
         _ hasil: HasilBaca, app: String, sumber: Sumber = .notifikasi, _ context: ModelContext
     ) throws -> PerluDicek? {
         let pocket = try pocket(app: app, context)
-        if pocket == nil, app.isEmpty || AplikasiDidukung.cocokkan(app) != nil { return nil }
+        // Screenshot dan struk diminta pemilik sendiri, jadi selalu disimpan walau app-nya tidak dikenali.
+        if pocket == nil, sumber == .notifikasi, app.isEmpty || AplikasiDidukung.cocokkan(app) != nil { return nil }
 
         var jenis = hasil.jenis
         var masuk = hasil.masuk

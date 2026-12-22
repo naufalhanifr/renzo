@@ -1,0 +1,117 @@
+import Foundation
+
+#if canImport(Vision)
+    import Vision
+#endif
+
+/// Screenshot bukti transfer atau bayar, dan foto struk. Gambar diolah di memori, tidak ditulis ke berkas.
+public enum PembacaGambar {
+    /// Teks di gambar, baris demi baris dari atas. Kosong bila tidak ada teks.
+    public static func baris(dari gambar: Data) async throws -> [String] {
+        var permintaan = RecognizeTextRequest()
+        permintaan.recognitionLanguages = [Locale.Language(identifier: "id-ID"), Locale.Language(identifier: "en-US")]
+        let hasil = try await permintaan.perform(on: gambar)
+        // Label dan nilainya sering sejajar (kiri dan kanan): disatukan jadi satu baris. y Vision dihitung dari bawah.
+        var baris: [(y: CGFloat, potongan: [(x: CGFloat, teks: String)])] = []
+        for amatan in hasil.sorted(by: { $0.boundingBox.origin.y > $1.boundingBox.origin.y }) {
+            guard let teks = amatan.topCandidates(1).first?.string else { continue }
+            let kotak = amatan.boundingBox
+            let tengah = kotak.origin.y + kotak.height / 2
+            if let terakhir = baris.indices.last, abs(baris[terakhir].y - tengah) < kotak.height / 2 {
+                baris[terakhir].potongan.append((kotak.origin.x, teks))
+            } else {
+                baris.append((tengah, [(kotak.origin.x, teks)]))
+            }
+        }
+        return baris.map { $0.potongan.sorted { $0.x < $1.x }.map(\.teks).joined(separator: " ") }
+    }
+}
+
+extension Pembaca {
+    /// `nil` bila tidak ada angka, atau bukti transaksinya gagal atau tertunda.
+    public static func baca(baris: [String], diterima: Date, kalender: Calendar = .renzo) -> HasilBaca? {
+        let baris = baris.prefix(200).map { rapikan(String($0.prefix(200))) }.filter { !$0.isEmpty }
+        let semua = baris.joined(separator: "\n")
+        guard !semua.memuat(#"\b(gagal|ditolak|failed|declined|tertunda|pending|dibatalkan|belum (ber)?hasil|tidak berhasil)\b"#)
+        else { return nil }
+
+        /// Angka di baris berlabel itu, atau di baris sesudahnya bila labelnya berdiri sendiri.
+        func angkaBerlabel(_ label: String) -> Int? {
+            for (i, b) in baris.enumerated().reversed() where b.memuat(#"^\W*("# + label + #")\b"#) {
+                if let n = angkaBaris(b) { return n }
+                if i + 1 < baris.count, let n = angkaBaris(baris[i + 1]) { return n }
+            }
+            return nil
+        }
+        let biaya = angkaBerlabel("biaya admin|biaya administrasi|biaya transfer|biaya layanan|admin fee|biaya")
+        // Di bukti transfer, "Total" sudah termasuk biaya; di struk tidak ada "Nominal".
+        var nominal =
+            angkaBerlabel("nominal( transfer)?|jumlah( transfer)?|amount")
+            ?? angkaBerlabel("grand total|total bayar|total pembayaran|total belanja|total")
+        if nominal == nil {
+            let berRupiah = Set(baris.filter { $0.memuat(#"\b(rp|idr)\b|\brp\.?\s?\d"#) }.compactMap(angkaBaris))
+            nominal = berRupiah.count == 1 ? berRupiah.first : nil
+        }
+        guard nominal != nil || baris.contains(where: { angkaBaris($0) != nil }) else { return nil }
+
+        let masuk = semua.memuat(#"\b(dana masuk|uang masuk|diterima dari|transfer masuk|received from)\b"#)
+        let isiSaldo = semua.memuat(#"\btop ?up\b|\bisi saldo\b"#)
+        let tunai = semua.memuat(#"\b(tarik|penarikan|setor) tunai\b"#)
+        let jenis: JenisTransaksi = isiSaldo || tunai ? .transfer : masuk ? .pemasukan : .pengeluaran
+
+        let labelNama = masuk ? "nama pengirim|pengirim|dari" : "nama penerima|penerima|merchant|nama toko|tujuan|ke"
+        var nama: String?
+        for (i, b) in baris.enumerated() where nama == nil && b.memuat(#"^("# + labelNama + #")\b"#) {
+            let sisa = b.ganti(#"^("# + labelNama + #")\b\s*:?\s*"#, "")
+            let isi = sisa.isEmpty && i + 1 < baris.count ? baris[i + 1] : sisa
+            if isi.memuat(#"\p{L}{2}"#) { nama = isi }
+        }
+        // Struk: baris teratas biasanya nama toko.
+        if nama == nil, semua.memuat(#"\b(subtotal|kembali(an)?|tunai|kasir)\b"#) {
+            nama = baris.first { $0.memuat(#"\p{L}{3}"#) && !$0.memuat(#"\b(struk|receipt|bukti)\b"#) }
+        }
+        if tunai { nama = "Tunai" }
+        if let n = nama, n == n.uppercased() { nama = n.capitalized }
+
+        let judul = nama.map { n in
+            switch jenis {
+            case .pemasukan: "Transfer dari " + n
+            case .transfer: "Top up " + n
+            default: "Bayar " + n
+            }
+        }
+        return HasilBaca(
+            nominal: nominal, jenis: jenis, masuk: masuk, namaTerbaca: nama, judul: judul,
+            tanggal: tanggal(semua, kalender) ?? diterima,
+            tebakanKategori: tebakKategori(nama, semua, jenis), biaya: jenis == .pengeluaran ? biaya : nil)
+    }
+
+    /// Angka rupiah terakhir di baris, dengan atau tanpa "Rp". Tanpa "Rp" harus berpemisah ribuan.
+    static func angkaBaris(_ baris: String) -> Int? {
+        let cocok = baris.semua(
+            #"(?:(?:Rp|IDR)\.?\s*(\d{1,3}(?:[.,]\d{3})+|\d+)|(?<![\d.,:/-])(\d{1,3}(?:[.,]\d{3})+))(?:[.,]\d{2})?(?![\d/:-])"#)
+        guard let terakhir = cocok.last, let mentah = terakhir.grup[0] ?? terakhir.grup[1],
+            let nilai = Int(mentah.filter(\.isNumber)), (1...Rupiah.maksimum).contains(nilai)
+        else { return nil }
+        return nilai
+    }
+
+    /// "19 Des 2026" atau "19/12/2026", dengan jam bila ada.
+    static func tanggal(_ teks: String, _ kalender: Calendar) -> Date? {
+        let bulan = ["jan", "feb", "mar", "apr", "mei", "jun", "jul", "agu", "sep", "okt", "nov", "des"]
+        let lain = ["may": 5, "aug": 8, "oct": 10, "dec": 12]
+        var k = DateComponents()
+        if let c = teks.semua(#"\b(\d{1,2})[ -](jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)[a-z]*[ -](20\d\d)\b"#).first {
+            let nama = c.grup[1]!.lowercased()
+            (k.day, k.month, k.year) = (Int(c.grup[0]!), bulan.firstIndex(of: nama).map { $0 + 1 } ?? lain[nama], Int(c.grup[2]!))
+        } else if let c = teks.semua(#"\b(\d{1,2})/(\d{1,2})/(20\d\d)\b"#).first {
+            (k.day, k.month, k.year) = (Int(c.grup[0]!), Int(c.grup[1]!), Int(c.grup[2]!))
+        } else {
+            return nil
+        }
+        if let jam = teks.semua(#"\b([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d.,])"#).first {
+            (k.hour, k.minute) = (Int(jam.grup[0]!), Int(jam.grup[1]!))
+        }
+        return k.isValidDate(in: kalender) ? kalender.date(from: k) : nil
+    }
+}

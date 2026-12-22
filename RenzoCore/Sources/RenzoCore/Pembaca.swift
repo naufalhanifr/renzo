@@ -287,7 +287,7 @@ public enum Pembaca {
         ("Belanja", #"\b(toko|store|shop|swalayan|minimarket|supermarket|\w*mart|market|mall|butik)\b"#),
     ]
 
-    private static func tebakKategori(_ nama: String?, _ teks: String, _ jenis: JenisTransaksi) -> String? {
+    static func tebakKategori(_ nama: String?, _ teks: String, _ jenis: JenisTransaksi) -> String? {
         if jenis == .pemasukan { return teks.memuat(#"\b(gaji|salary|payroll)\b"#) ? "Gaji" : nil }
         guard jenis == .pengeluaran else { return nil }
         for sumber in [nama, teks].compactMap({ $0 }) {
@@ -296,7 +296,7 @@ public enum Pembaca {
         return nil
     }
 
-    private static func rapikan(_ teks: String) -> String {
+    static func rapikan(_ teks: String) -> String {
         let rapi = teks.ganti(#"[\x{00A0}\x{202F}\x{2009}\t ]+"#, " ")
         // Karakter kontrol dan format tidak terlihat, tetapi bisa membalik tampilan nama.
         return String(String.UnicodeScalarView(rapi.unicodeScalars.filter {
@@ -307,7 +307,7 @@ public enum Pembaca {
 
 // MARK: Regex
 
-private struct Cocok {
+struct Cocok {
     let range: Range<String.Index>
     let grup: [String?]
 }
@@ -317,16 +317,16 @@ extension String {
         try! NSRegularExpression(pattern: pola, options: [.caseInsensitive, .anchorsMatchLines])
     }
 
-    fileprivate func memuat(_ pola: String) -> Bool {
+    func memuat(_ pola: String) -> Bool {
         Self.regex(pola).firstMatch(in: self, range: NSRange(startIndex..., in: self)) != nil
     }
 
-    fileprivate func ganti(_ pola: String, _ pengganti: String) -> String {
+    func ganti(_ pola: String, _ pengganti: String) -> String {
         Self.regex(pola).stringByReplacingMatches(
             in: self, range: NSRange(startIndex..., in: self), withTemplate: pengganti)
     }
 
-    fileprivate func semua(_ pola: String) -> [Cocok] {
+    func semua(_ pola: String) -> [Cocok] {
         Self.regex(pola).matches(in: self, range: NSRange(startIndex..., in: self)).map { m in
             Cocok(
                 range: Range(m.range, in: self)!,
