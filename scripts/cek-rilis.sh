@@ -23,3 +23,16 @@ for teks in "Minimarket Harapan" "Warung Sederhana" "Toko Sepatu Langkah" "Proye
 done
 [ "$ketemu" -eq 0 ] || { echo "GAGAL: data contoh ikut di build $konfigurasi." >&2; exit 1; }
 echo "$konfigurasi bersih dari data contoh."
+
+# File shortcut berhenti bisa diimpor saat sertifikat tanda tangannya habis.
+# Perbarui dengan scripts/buat-shortcut.py lalu salin ke Renzo/Shortcuts/.
+sisa=${SISA_HARI:-90}
+for file in "$app"/*.shortcut; do
+  [ -f "$file" ] || { echo "GAGAL: tidak ada file shortcut di app." >&2; exit 1; }
+  panjang=$(od -An -tu4 -j8 -N4 "$file" | tr -d ' ')
+  dd if="$file" bs=1 skip=12 count="$panjang" 2>/dev/null |
+    plutil -extract SigningCertificateChain.0 raw -o - - | base64 -d |
+    openssl x509 -inform der -noout -checkend $((sisa * 86400)) >/dev/null ||
+    { echo "GAGAL: tanda tangan ${file##*/} sisa kurang dari $sisa hari." >&2; exit 1; }
+done
+echo "Tanda tangan shortcut masih lebih dari $sisa hari."
