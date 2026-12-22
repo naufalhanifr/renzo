@@ -43,6 +43,7 @@ APPS = [
 TEAM = "0000000000"
 
 
+# Gambar app tidak bisa ditanam di ikon shortcut, hanya warna (255 = gelap) dan glyph.
 RENZO = "com.evorastudio.renzo"
 
 
@@ -99,7 +100,7 @@ def shortcut(aksi, pemicu=()):
         "WFWorkflowMinimumClientVersionString": "900",
         "WFWorkflowHasShortcutInputVariables": bool(pemicu),
         "WFWorkflowHasOutputFallback": False,
-        "WFWorkflowIcon": {"WFWorkflowIconGlyphNumber": 61440, "WFWorkflowIconStartColor": 431817727},
+        "WFWorkflowIcon": {"WFWorkflowIconGlyphNumber": 61440, "WFWorkflowIconStartColor": 255},
         "WFWorkflowImportQuestions": [],
         "WFWorkflowInputContentItemClasses": [],
         "WFWorkflowOutputContentItemClasses": [],
