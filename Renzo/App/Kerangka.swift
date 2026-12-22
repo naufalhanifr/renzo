@@ -12,12 +12,13 @@ struct Kerangka: View {
         TabView(selection: $tab) {
             ForEach(TabRenzo.allCases, id: \.self) { item in
                 Tab(value: item) {
-                    layar(item).toolbarVisibility(.hidden, for: .tabBar)
+                    // Sisipannya di tiap tab: dipasang di TabView, isinya tidak ikut bergeser dan baris
+                    // terbawah tertinggal di balik tab bar.
+                    layar(item)
+                        .safeAreaInset(edge: .bottom, spacing: 0) { TabBar(aktif: $tab) { catat = true } }
+                        .toolbarVisibility(.hidden, for: .tabBar)
                 }
             }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            TabBar(aktif: $tab) { catat = true }
         }
         .menuCatat(tampil: $catat)
         .kartuKonfirmasi($kartu)
