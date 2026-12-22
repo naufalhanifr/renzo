@@ -165,13 +165,19 @@ private struct PanduanShortcuts: View {
 
 private struct PanduanBackTap: View {
     @Environment(\.dismiss) private var tutup
+    @State private var pesan: PesanToast?
 
     var body: some View {
         HalamanIsian("Back Tap", kembali: { tutup() }) {
             LangkahBackTap()
         } aksi: {
-            Button("Selesai") { tutup() }.buttonStyle(.utama)
+            Button("Selesai") { tutup() }.buttonStyle(.kedua)
+            Button("Tambah Shortcut") {
+                if !PasangShortcut.buka("Baca Layar Renzo") { pesan = .shortcutGagal }
+            }
+            .buttonStyle(.utama)
         }
+        .toast($pesan)
     }
 }
 

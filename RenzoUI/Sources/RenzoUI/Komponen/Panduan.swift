@@ -125,16 +125,19 @@ struct LangkahAppLain: View {
 struct LangkahBackTap: View {
     var body: some View {
         VStack(spacing: 0) {
-            LangkahTimeline(1, Text("Buka \(tebal("Settings")), \(tebal("Accessibility")), lalu ketuk \(tebal("Touch")).")) {
+            LangkahTimeline(1, Text("Ketuk \(tebal("Tambah Shortcut")), pilih \(tebal("Shortcuts")), lalu ketuk \(tebal("Add Shortcut")).")) {
+                GambarTambahShortcut(nama: "Baca Layar Renzo")
+            }
+            LangkahTimeline(2, Text("Buka \(tebal("Settings")), \(tebal("Accessibility")), lalu ketuk \(tebal("Touch")).")) {
                 GambarIOS(nama: "panduanBackTap1")
             }
-            LangkahTimeline(2, Text("Geser ke bawah, ketuk \(tebal("Back Tap")).")) {
+            LangkahTimeline(3, Text("Geser ke bawah, ketuk \(tebal("Back Tap")).")) {
                 GambarIOS(nama: "panduanBackTap2")
             }
-            LangkahTimeline(3, Text("Pilih \(tebal("Double Tap")) atau \(tebal("Triple Tap")).")) {
+            LangkahTimeline(4, Text("Pilih \(tebal("Double Tap")) atau \(tebal("Triple Tap")).")) {
                 GambarIOS(nama: "panduanBackTap3")
             }
-            LangkahTimeline(4, Text("Ketuk \(tebal("Shortcuts")), lalu pilih \(tebal("Baca Layar Renzo"))."), terakhir: true) {
+            LangkahTimeline(5, Text("Ketuk \(tebal("Shortcuts")), lalu pilih \(tebal("Baca Layar Renzo"))."), terakhir: true) {
                 GambarIOS(nama: "panduanBackTap4")
             }
         }

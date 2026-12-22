@@ -25,6 +25,7 @@ public struct Pembukaan: View {
 
     @State private var pesanToast: PesanToast?
     @State private var shortcutTerkirim = false
+    @State private var backTapTerkirim = false
 
     let aktifkanFaceID: () async -> HasilFaceID
 
@@ -164,14 +165,24 @@ public struct Pembukaan: View {
                 judul("Aktifkan Back Tap", "Ketuk bagian belakang iPhone, Renzo langsung membaca bukti transfer di layar.")
                 LangkahBackTap()
             } aksi: {
-                Button("Lewati") { selesai() }.buttonStyle(.ketiga)
-                Button("Selesai") { selesai() }.buttonStyle(.utama)
+                // Tidak pindah sendiri, supaya langkah 2–5 masih terbaca saat kembali.
+                if backTapTerkirim {
+                    Button("Tambah Shortcut", action: tambahBackTap).buttonStyle(.kedua)
+                    Button("Selesai") { selesai() }.buttonStyle(.utama)
+                } else {
+                    Button("Lewati") { selesai() }.buttonStyle(.ketiga)
+                    Button("Tambah Shortcut", action: tambahBackTap).buttonStyle(.utama)
+                }
             }
         }
     }
 
     private func tambahShortcut() {
         if !PasangShortcut.buka("Catat Renzo", terkirim: { shortcutTerkirim = true }) { pesanToast = .shortcutGagal }
+    }
+
+    private func tambahBackTap() {
+        if !PasangShortcut.buka("Baca Layar Renzo", terkirim: { backTapTerkirim = true }) { pesanToast = .shortcutGagal }
     }
 
     /// Titik langkah, isi yang bisa digulir, dan tombol yang menempel di bawah.
