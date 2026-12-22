@@ -108,7 +108,7 @@ struct BudgetStats: View {
     private func angka(_ label: String, _ nilai: String, _ warna: Color = Warna.teksPrimary) -> some View {
         VStack(alignment: .leading, spacing: Spasi.s2) {
             Text(label).gaya(.label, Warna.teksSecondary)
-            Text(nilai).gaya(.body, warna).lineLimit(1).minimumScaleFactor(0.5)
+            Text(nilai).gaya(.body, warna).lineLimit(1).minimumScaleFactor(0.5).angkaBergerak(nilai)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

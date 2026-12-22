@@ -39,3 +39,21 @@ extension ButtonStyle where Self == GayaTekan {
     public static var kartu: GayaTekan { GayaTekan(mengecil: true) }
     public static var baris: GayaTekan { GayaTekan(mengecil: false) }
 }
+
+private struct AngkaBergerak: ViewModifier {
+    let teks: String
+    @Environment(\.accessibilityReduceMotion) private var diam
+
+    func body(content: Content) -> some View {
+        // Nilai dibaca dari teksnya, hanya untuk menentukan arah gulir angka.
+        let nilai = Double(teks.filter(\.isNumber)) ?? 0
+        content
+            .contentTransition(diam ? .identity : .numericText(value: teks.contains("−") ? -nilai : nilai))
+            .animation(diam ? nil : Gerak.pindah, value: teks)
+    }
+}
+
+extension View {
+    /// Angka bergulir saat nilainya berubah selagi tampil, tidak saat layar dibuka.
+    func angkaBergerak(_ teks: String) -> some View { modifier(AngkaBergerak(teks: teks)) }
+}

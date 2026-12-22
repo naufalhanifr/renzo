@@ -35,6 +35,7 @@ public struct KartuRingkasan: View {
                     .gaya(.display, Warna.teksOnPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
+                    .angkaBergerak(total)
                 Text(keterangan).gaya(.label, Warna.teksOnPrimary)
             }
             .accessibilityElement(children: .combine)
@@ -55,7 +56,7 @@ public struct KartuRingkasan: View {
     private func kotak(_ judul: String, _ nilai: String, _ warna: Color) -> some View {
         VStack(alignment: .leading, spacing: Spasi.s2) {
             Text(judul).gaya(.label, Warna.teksSecondary)
-            Text(nilai).gaya(.body, warna).lineLimit(1).minimumScaleFactor(0.5)
+            Text(nilai).gaya(.body, warna).lineLimit(1).minimumScaleFactor(0.5).angkaBergerak(nilai)
         }
         .padding(Spasi.s12)
         .frame(maxWidth: .infinity, alignment: .leading)
