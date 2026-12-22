@@ -45,7 +45,10 @@ public struct Input: View {
                 .accessibilityHint(galat ?? "")
             if let galat {
                 Text(galat).gaya(.label, Warna.bahaya).accessibilityHidden(true)
+                    .transition(.opacity.animation(Gerak.pudar))
             }
         }
+        .animation(Gerak.pudar, value: fokus)
+        .geserGalat(galat)
     }
 }

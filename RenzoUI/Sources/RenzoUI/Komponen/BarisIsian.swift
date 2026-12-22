@@ -126,6 +126,7 @@ public struct BarisTeks: View {
                 .focused($fokus)
                 .accessibilityLabel(label)
         }
+        .animation(Gerak.pudar, value: galat)
         .padding(Spasi.s12)
         .frame(minHeight: 44)
         .overlay(alignment: .bottom) {

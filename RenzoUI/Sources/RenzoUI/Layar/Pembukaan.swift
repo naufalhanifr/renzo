@@ -87,7 +87,9 @@ public struct Pembukaan: View {
                     BarisPilih("Jenis", pilihan: JenisPocket.allCases, nilai: $isian.jenis, pemisah: true) { $0.label }
                     BarisPocketBaru(isian: $isian) { pilihApp = true }
                 }
-                if let pesan = isian.pesanGalat { Text(pesan).gaya(.label, Warna.bahaya) }
+                if let pesan = isian.pesanGalat {
+                    Text(pesan).gaya(.label, Warna.bahaya).transition(.opacity.animation(Gerak.pudar))
+                }
             } aksi: {
                 Button("Lanjut") { if isian.simpan(context) { langkah = .periode } }
                     .buttonStyle(.utama)
@@ -95,6 +97,7 @@ public struct Pembukaan: View {
             }
             .onChange(of: isian.nama) { isian.galat = nil }
             .onChange(of: isian.galat) { if isian.galat != nil { Getar.galat() } }
+            .geserGalat(isian.galat)
             .fullScreenCover(isPresented: $pilihApp) {
                 PilihAplikasi(awal: isian.aplikasi) { isian.aplikasi = $0 }
             }
@@ -212,6 +215,8 @@ public struct Pembukaan: View {
             BarisTombol { aksi }
                 .padding(.horizontal, Spasi.s16)
                 .padding(.bottom, Spasi.s12)
+                // "Lewati" berganti "Lanjut" setelah Shortcuts dibuka.
+                .animation(Gerak.pudar, value: [shortcutTerkirim, backTapTerkirim])
         }
         .id(langkah)
     }

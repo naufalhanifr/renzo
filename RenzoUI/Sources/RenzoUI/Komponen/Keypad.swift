@@ -64,8 +64,10 @@ public struct NominalBesar: View {
                 .gaya(.display, galat == nil ? Warna.teksPrimary : Warna.bahaya)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
-            if let galat { Text(galat).gaya(.label, Warna.bahaya) }
+                .angkaBergerak(Rupiah.teks(nilai ?? 0))
+            if let galat { Text(galat).gaya(.label, Warna.bahaya).transition(.opacity.animation(Gerak.pudar)) }
         }
+        .geserGalat(galat)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }

@@ -130,6 +130,7 @@ struct TambahPocket: View {
             KartuBaris { BarisPocketBaru(isian: $isian, tanpaSaldo: milik != nil) { pilihApp = true } }
             if let pesan = isian.pesanGalat {
                 Text(pesan).gaya(.label, Warna.bahaya).frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(.opacity.animation(Gerak.pudar))
             }
         } aksi: {
             Button("Simpan") {
@@ -143,6 +144,7 @@ struct TambahPocket: View {
         }
         .onChange(of: isian.nama) { isian.galat = nil }
         .onChange(of: isian.galat) { if isian.galat != nil { Getar.galat() } }
+        .geserGalat(isian.galat)
         .fullScreenCover(isPresented: $pilihApp) {
             PilihAplikasi(awal: isian.aplikasi, milik: milik) { isian.aplikasi = $0 }
         }
