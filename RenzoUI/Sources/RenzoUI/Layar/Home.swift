@@ -13,6 +13,7 @@ public struct Home: View {
     @State private var tampilan = Tampilan.daily
     @State private var kategori = false
     @State private var cek = false
+    @State private var bills: JenisBills?
     @State private var cari = false
     @State private var pilihPeriode = false
     /// Awal Periode yang dipilih; `nil` berarti Periode berjalan.
@@ -69,6 +70,7 @@ public struct Home: View {
         .fullScreenCover(isPresented: $kategori) { DaftarKategori() }
         .fullScreenCover(isPresented: $cek) { DaftarPerluDicek() }
         .fullScreenCover(isPresented: $cari) { Cari() }
+        .fullScreenCover(item: $bills) { DaftarBills(jenis: $0, hariIni: hariIni) }
         .bottomSheet(tampil: $pilihPeriode) {
             LembarPeriode(daftar: semuaPeriode, terpilih: periode) {
                 dipilih = $0.mulai
@@ -87,9 +89,9 @@ public struct Home: View {
 
     private var pintasan: some View {
         HStack(alignment: .top, spacing: 0) {
-            TilePintasan(ikon: "bills", label: "Bills") {}
+            TilePintasan(ikon: "bills", label: "Bills") { bills = .bills }
             Spacer(minLength: 0)
-            TilePintasan(ikon: "subs", label: "Subs") {}
+            TilePintasan(ikon: "subs", label: "Subs") { bills = .subs }
             Spacer(minLength: 0)
             TilePintasan(ikon: "budget", label: "Budget") {}
             Spacer(minLength: 0)

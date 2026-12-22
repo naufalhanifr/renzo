@@ -19,6 +19,8 @@ private struct DaftarNotifikasi: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Pemberitahuan.tanggal, order: .reverse) private var semua: [Pemberitahuan]
     @Query private var perluDicek: [PerluDicek]
+    @Query private var bills: [Bills]
+    @State private var detail: Bills?
     @State private var kartu: PerluDicek?
     @State private var pesan: PesanToast?
 
@@ -57,13 +59,14 @@ private struct DaftarNotifikasi: View {
         }
         .toast($pesan)
         .kartuKonfirmasi($kartu)
+        .detailBills($detail, hariIni: hariIni)
     }
 
     /// Sasaran yang sudah tidak ada tidak membuka apa-apa.
     private func buka(_ p: Pemberitahuan) {
         tandai([p])
-        // shortcut: baris Bills belum membuka Detail Bills; sambungkan saat layarnya dibuat (M3).
         kartu = perluDicek.first { $0.id == p.sasaran }
+        detail = bills.first { $0.id == p.sasaran }
     }
 
     private func baris(_ p: Pemberitahuan, pemisah: Bool) -> some View {

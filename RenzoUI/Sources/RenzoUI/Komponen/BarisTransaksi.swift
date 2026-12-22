@@ -10,6 +10,8 @@ public struct BarisTransaksi: View {
     var pemisah = true
     /// Tetap utuh di ujung subjudul; yang dipotong "…" adalah nama di depannya.
     var jam: String?
+    /// Status Bills di bawah nominal.
+    var lencana: Lencana?
 
     @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
@@ -53,6 +55,7 @@ public struct BarisTransaksi: View {
                 VStack(alignment: bertumpuk ? .leading : .trailing, spacing: Spasi.s4) {
                     Text(nominal).gaya(.body, warna)
                     if perluDicek { Lencana(teks: "Perlu dicek", nada: .peringatan, ikon: "warning16") }
+                    lencana
                 }
                 .fixedSize(horizontal: !bertumpuk, vertical: false)
             }

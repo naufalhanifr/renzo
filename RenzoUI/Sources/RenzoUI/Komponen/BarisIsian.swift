@@ -154,6 +154,24 @@ public struct BarisNominal: View {
     }
 }
 
+/// Baris isian dengan sakelar.
+struct BarisSakelar: View {
+    let label: String
+    @Binding var nyala: Bool
+
+    init(_ label: String, nyala: Binding<Bool>) {
+        self.label = label
+        _nyala = nyala
+    }
+
+    var body: some View {
+        Toggle(isOn: $nyala) { Text(label).gaya(.body, Warna.teksSecondary) }
+            .tint(Warna.aksi)
+            .padding(.horizontal, Spasi.s12)
+            .frame(minHeight: 44)
+    }
+}
+
 /// Garis pemisah di dalam kartu, menjorok 12.
 struct Garis: View {
     var body: some View {

@@ -47,7 +47,7 @@ struct Lencana: View {
 
     var body: some View {
         HStack(spacing: Spasi.s4) {
-            if let ikon { Image(ikon: ikon) }
+            if let ikon { Image(ikon: ikon).resizable().frame(width: 16, height: 16) }
             Text(teks).gaya(.label, nada.warna)
         }
         .foregroundStyle(nada.warna)

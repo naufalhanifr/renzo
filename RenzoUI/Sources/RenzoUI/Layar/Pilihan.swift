@@ -57,14 +57,17 @@ struct LembarTanggal: View {
     @State private var tanggal: Date
     let simpan: (Date) -> Void
 
-    init(_ tanggal: Date, simpan: @escaping (Date) -> Void) {
+    var komponen: DatePickerComponents = [.date, .hourAndMinute]
+
+    init(_ tanggal: Date, hanyaTanggal: Bool = false, simpan: @escaping (Date) -> Void) {
+        if hanyaTanggal { komponen = .date }
         _tanggal = State(initialValue: tanggal)
         self.simpan = simpan
     }
 
     var body: some View {
         VStack(spacing: Spasi.s12) {
-            DatePicker("Tanggal", selection: $tanggal)
+            DatePicker("Tanggal", selection: $tanggal, displayedComponents: komponen)
                 .datePickerStyle(.graphical)
                 .tint(Warna.aksi)
                 .environment(\.calendar, .renzo)
