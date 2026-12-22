@@ -70,7 +70,7 @@ struct LembarTanggal: View {
             // Transaksi tidak boleh di masa depan; jatuh tempo Bills (tanggal saja) boleh.
             DatePicker(
                 "Tanggal", selection: $tanggal,
-                in: komponen == .date ? .distantPast ... .distantFuture : .transaksiTerawal ... Date.now,
+                in: komponen == .date ? .distantPast ... .distantFuture : Pencatat.tanggalAwal ... Date.now,
                 displayedComponents: komponen)
                 .datePickerStyle(.graphical)
                 .tint(Warna.aksi)

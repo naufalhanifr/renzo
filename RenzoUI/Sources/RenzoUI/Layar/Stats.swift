@@ -105,28 +105,35 @@ public struct Stats: View {
     private func pil(_ semua: [Periode], _ periode: Periode) -> some View {
         let awal = max(0, (semua.firstIndex(of: periode) ?? 0) - 2)
         let tampil = Array(semua.dropFirst(awal).prefix(3).reversed())
-        return ScrollView(.horizontal) {
-            HStack(spacing: Spasi.s8) {
-                TombolIkon(ikon: "calendar", label: "Pilih Periode") { pilihPeriode = true }
-                ForEach(tampil, id: \.self) { p in
-                    let aktif = p == periode
-                    Button { dipilih = p.mulai } label: {
-                        Text(p.pendek)
-                            .gaya(.label, aktif ? Warna.teksOnPrimary : Warna.teksPrimary)
-                            .padding(.horizontal, Spasi.s16)
-                            .frame(minHeight: 36)
-                            .background(aktif ? Warna.aksi : Warna.card, in: .capsule)
-                            .overlay { if !aktif { Capsule().strokeBorder(Warna.garisStrong) } }
-                            .frame(minHeight: 44)
-                            .contentShape(.rect)
+        // Tombol kalender di luar gulungan, supaya tidak ikut tergeser keluar layar.
+        return HStack(spacing: Spasi.s8) {
+            TombolIkon(ikon: "calendar", label: "Pilih Periode") { pilihPeriode = true }
+            ScrollViewReader { gulir in
+                ScrollView(.horizontal) {
+                    HStack(spacing: Spasi.s8) {
+                        ForEach(tampil, id: \.self) { p in
+                            let aktif = p == periode
+                            Button { dipilih = p.mulai } label: {
+                                Text(p.pendek)
+                                    .gaya(.label, aktif ? Warna.teksOnPrimary : Warna.teksPrimary)
+                                    .padding(.horizontal, Spasi.s16)
+                                    .frame(minHeight: 36)
+                                    .background(aktif ? Warna.aksi : Warna.card, in: .capsule)
+                                    .overlay { if !aktif { Capsule().strokeBorder(Warna.garisStrong) } }
+                                    .frame(minHeight: 44)
+                                    .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(p.label)
+                            .accessibilityAddTraits(aktif ? .isSelected : [])
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(p.label)
-                    .accessibilityAddTraits(aktif ? .isSelected : [])
                 }
+                .scrollIndicators(.hidden)
+                // Chip terpilih harus terlihat utuh, saat dibuka maupun saat Periode berganti.
+                .task(id: periode) { gulir.scrollTo(periode) }
             }
         }
-        .scrollIndicators(.hidden)
     }
 }
 
