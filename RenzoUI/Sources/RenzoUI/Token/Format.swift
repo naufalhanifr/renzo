@@ -6,6 +6,8 @@ enum Tanggal {
     static func hari(_ tanggal: Date) -> String { teks(tanggal, "EEEE, d MMM yyyy") }
     /// `19 Des 2026, 12.30`
     static func lengkap(_ tanggal: Date) -> String { teks(tanggal, "d MMM yyyy, HH.mm") }
+    /// `19 Des 2026`
+    static func tanpaHari(_ tanggal: Date) -> String { teks(tanggal, "d MMM yyyy") }
     /// `19 Des`
     static func pendek(_ tanggal: Date) -> String { teks(tanggal, "d MMM") }
     /// `12.30`

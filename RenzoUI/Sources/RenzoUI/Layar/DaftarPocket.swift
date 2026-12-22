@@ -25,6 +25,7 @@ public struct DaftarPocket: View {
                     (try? RenzoStore.pengaturan(context))?.saldoDisembunyikan = !sembunyi
                     try? context.save()
                 }
+                TombolNotifikasi()
             })
             ScrollView {
                 VStack(spacing: Spasi.s12) {

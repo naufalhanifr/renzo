@@ -1,0 +1,109 @@
+import RenzoCore
+import SwiftData
+import SwiftUI
+
+/// Lonceng di header; titik merah selama ada yang belum dibaca.
+struct TombolNotifikasi: View {
+    var hariIni = Date.now
+    @Query(filter: #Predicate<Pemberitahuan> { !$0.dibaca }) private var belumDibaca: [Pemberitahuan]
+    @State private var buka = false
+
+    var body: some View {
+        TombolIkon(ikon: "bell", label: "Notifikasi", titik: !belumDibaca.isEmpty) { buka = true }
+            .fullScreenCover(isPresented: $buka) { DaftarNotifikasi(hariIni: hariIni) }
+    }
+}
+
+private struct DaftarNotifikasi: View {
+    @Environment(\.dismiss) private var tutup
+    @Environment(\.modelContext) private var context
+    @Query(sort: \Pemberitahuan.tanggal, order: .reverse) private var semua: [Pemberitahuan]
+    @Query private var perluDicek: [PerluDicek]
+    @State private var kartu: PerluDicek?
+    @State private var pesan: PesanToast?
+
+    let hariIni: Date
+
+    var body: some View {
+        let kelompok = Dictionary(grouping: semua) { Calendar.renzo.startOfDay(for: $0.tanggal) }
+            .sorted { $0.key > $1.key }
+        HalamanIsian("Notifikasi", kembali: { tutup() }) {
+            if semua.isEmpty {
+                EmptyState(
+                    ikon: "bell", judul: "Belum ada kabar", isi: "Kalau ada yang perlu kamu cek, muncul di sini.")
+                .containerRelativeFrame(.vertical) { tinggi, _ in tinggi * 0.8 }
+            }
+            ForEach(kelompok, id: \.key) { hari, daftar in
+                HStack(spacing: Spasi.s8) {
+                    Text(judul(hari)).gaya(.body, Warna.teksSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
+                    if hari == kelompok.first?.key, semua.contains(where: { !$0.dibaca }) {
+                        Button { tandai(semua) } label: {
+                            Text("Tandai semua sudah dibaca").gaya(.body).frame(minHeight: 44).contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.vertical, -Spasi.s12)
+                    }
+                }
+                VStack(spacing: 0) {
+                    ForEach(daftar) { p in
+                        Button { buka(p) } label: { baris(p, pemisah: p !== daftar.last) }
+                            .buttonStyle(.plain)
+                    }
+                }
+                .permukaan(Warna.card, elevasi: .satu)
+            }
+        }
+        .toast($pesan)
+        .kartuKonfirmasi($kartu)
+    }
+
+    /// Sasaran yang sudah tidak ada tidak membuka apa-apa.
+    private func buka(_ p: Pemberitahuan) {
+        tandai([p])
+        // shortcut: baris Bills belum membuka Detail Bills; sambungkan saat layarnya dibuat (M3).
+        kartu = perluDicek.first { $0.id == p.sasaran }
+    }
+
+    private func baris(_ p: Pemberitahuan, pemisah: Bool) -> some View {
+        HStack(spacing: Spasi.s12) {
+            Ubin(ikon: p.jenis == .billsBesok || p.jenis == .billsTerlewat ? "bills" : "warning", ukuran: .baris)
+            VStack(alignment: .leading, spacing: Spasi.s2) {
+                Text(p.judul).gaya(.body)
+                Text(p.isi).gaya(.label, Warna.teksSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: Spasi.s8) {
+                Text(Tanggal.jam(p.tanggal)).gaya(.label, Warna.teksSecondary)
+                Circle().fill(Warna.bahaya).frame(width: 8, height: 8).opacity(p.dibaca ? 0 : 1)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(Spasi.s12)
+        .overlay(alignment: .bottom) {
+            if pemisah { Garis() }
+        }
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(p.dibaca ? "" : "Belum dibaca")
+    }
+
+    private func judul(_ hari: Date) -> String {
+        let kalender = Calendar.renzo
+        let selisih = kalender.dateComponents([.day], from: hari, to: kalender.startOfDay(for: hariIni)).day
+        return switch selisih {
+        case 0: "Hari ini"
+        case 1: "Kemarin"
+        default: Tanggal.tanpaHari(hari)
+        }
+    }
+
+    private func tandai(_ daftar: [Pemberitahuan]) {
+        for p in daftar where !p.dibaca { p.dibaca = true }
+        do { try context.save() } catch {
+            context.rollback()
+            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+        }
+    }
+}

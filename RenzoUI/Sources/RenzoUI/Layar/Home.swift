@@ -10,7 +10,6 @@ public struct Home: View {
     @Query private var transaksi: [Transaksi]
     @Query private var perluDicek: [PerluDicek]
     @Query private var pengaturan: [Pengaturan]
-    @Query(filter: #Predicate<Pemberitahuan> { !$0.dibaca }) private var belumDibaca: [Pemberitahuan]
     @State private var tampilan = Tampilan.daily
     @State private var kategori = false
     @State private var cek = false
@@ -31,7 +30,7 @@ public struct Home: View {
             // Tujuan tombol di header dan pintasan dibuat di M2.
             HeaderLayar(sub: "Periode", judul: periode.label, ketukJudul: {}) {
                 TombolIkon(ikon: "search20", label: "Cari") {}
-                TombolIkon(ikon: "bell", label: "Notifikasi", titik: !belumDibaca.isEmpty) {}
+                TombolNotifikasi(hariIni: hariIni)
             }
             ScrollView {
                 LazyVStack(spacing: Spasi.s12) {

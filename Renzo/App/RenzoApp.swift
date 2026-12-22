@@ -42,6 +42,7 @@ struct RenzoApp: App {
 /// Pembukaan sampai selesai, sesudahnya app; keduanya terkunci bila Face ID diaktifkan.
 private struct Akar: View {
     @Environment(\.scenePhase) private var fase
+    @Environment(\.modelContext) private var context
     @Query private var pengaturan: [Pengaturan]
 
     private var terkunci: Bool {
@@ -52,6 +53,7 @@ private struct Akar: View {
         Group {
             if pengaturan.first?.pembukaanSelesai == true {
                 Kerangka()
+                    .onChange(of: fase, initial: true) { if fase == .active { kabari() } }
             } else {
                 Pembukaan { await Autentikasi.aktifkan() }
             }
@@ -62,5 +64,11 @@ private struct Akar: View {
             guard terkunci else { return }
             if fase == .background { Kunci.bersama.kunci() } else { Kunci.bersama.tutup() }
         }
+    }
+
+    /// Mengisi halaman Notifikasi dan menjadwalkan Pengingat Bills.
+    private func kabari() {
+        try? Kabar.perbarui(context)
+        Task { try? await PengingatBills.jadwalkan(context) }
     }
 }
