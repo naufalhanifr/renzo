@@ -74,31 +74,9 @@ public enum GalatPocket: Error, Equatable {
     case namaSudahDipakai
     case saldoAwalNegatif
     case tunaiTanpaAplikasi
-    case aplikasiDipakai(namaApp: String, pocket: String)
-}
-
-// shortcut: `SetelanApp` dan `setelAplikasi` tinggal untuk layar FE yang lama; hapus setelah FE tidak memakainya.
-public enum SetelanApp {
-    case pocket(Pocket), pilihTiapKali, lepas
 }
 
 public enum KelolaPocket {
-    public static func setelAplikasi(_ namaApp: String, ke setelan: SetelanApp, _ context: ModelContext) throws {
-        if case .pilihTiapKali = setelan { return }
-        let nama = AplikasiDidukung.cocokkan(namaApp) ?? namaApp
-        var baris = try context.fetch(FetchDescriptor<AplikasiNotifikasi>()).filter { $0.app == nama }
-        if case .pocket(let p) = setelan {
-            if p.jenis == .tunai { throw GalatPocket.tunaiTanpaAplikasi }
-            if baris.isEmpty {
-                context.insert(AplikasiNotifikasi(namaApp: nama, pocket: p))
-            } else {
-                baris.removeFirst().pocket = p
-            }
-        }
-        baris.forEach(context.delete)
-        try context.simpanAtauBatal()
-    }
-
     /// Tidak menyimpan apa pun bila ada isian yang salah.
     @discardableResult
     public static func buat(

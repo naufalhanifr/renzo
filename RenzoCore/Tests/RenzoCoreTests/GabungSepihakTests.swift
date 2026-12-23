@@ -459,11 +459,11 @@ extension GabungSepihakTests {
         #expect(Set(baris.compactMap { $0.pocket?.id }) == [bank.id, tabungan.id] && baris.count == 2)
     }
 
-    /// Top up dari app "Pilih tiap kali" dan kabar Gojek, dua urutan, kartu mana pun dikonfirmasi dulu.
+    /// Top up dari app dengan dua Pocket dan kabar Gojek, dua urutan, kartu mana pun dikonfirmasi dulu.
     @Test(arguments: [true, false], [true, false])
     func topUpTiapKaliSatuTransfer(bankDulu: Bool, konfirmasiBank: Bool) throws {
         try tiapKali()
-        try KelolaPocket.setelAplikasi("Gojek", ke: .pocket(ojek), context)
+        try KelolaPocket.aturAplikasi(["Gojek", "GoPay"], untuk: ojek, context)
         let dariBank = "Top up GoPay Rp150.000 berhasil."
         let dariApp = "Isi saldo GoPay Rp150.000 berhasil."
         if bankDulu {

@@ -651,7 +651,7 @@ public enum Pencatat {
                 p.pengirim != nil
             else { return false }
             let masuk = p.pengirim == dipilihMasuk || p.pengirim == p.pocketTujuan?.id
-            // Kartu "Pilih tiap kali" belum tentu sudah punya Pocket sisinya: cukup bila sisi lawannya cocok.
+            // Kartu app dengan beberapa Pocket belum tentu sudah punya Pocket sisinya: cukup bila sisi lawannya cocok.
             let belumDipilih = self.pengirim(p) == nil
             let sisi = self.pengirim(p) ?? (masuk ? ke : dari).id
             guard sisi != asal, sisi == (masuk ? ke : dari).id else { return false }

@@ -62,9 +62,6 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
         return AplikasiNotifikasi(namaApp: kunci, pocket: pocket)
     }
 
-    // shortcut: tinggal untuk layar FE yang lama; hapus setelah FE tidak memakainya.
-    public var pilihTiapKali: Bool { false }
-
     public init(namaApp: String, pocket: Pocket) {
         self.namaApp = namaApp
         self.pocket = pocket
