@@ -26,10 +26,12 @@ struct Cari: View {
             if !hasil.isEmpty {
                 LazyVStack(spacing: 0) {
                     ForEach(hasil) { t in
-                        Button { dilihat = t } label: {
-                            BarisTransaksi(t, denganTanggal: true, pemisah: t !== hasil.last)
+                        if !t.terhapus {
+                            Button { dilihat = t } label: {
+                                BarisTransaksi(t, denganTanggal: true, pemisah: t !== hasil.last)
+                            }
+                            .buttonStyle(.baris)
                         }
-                        .buttonStyle(.baris)
                     }
                 }
                 .permukaan(Warna.card, elevasi: .satu)

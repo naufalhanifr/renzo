@@ -23,11 +23,13 @@ struct DaftarPerluDicek: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(spacing: 0) {
                     ForEach(daftar) { p in
-                        Button { kartu = p } label: {
-                            BarisTransaksi(p, denganTanggal: true, pemisah: p !== daftar.last)
+                        if !p.terhapus {
+                            Button { kartu = p } label: {
+                                BarisTransaksi(p, denganTanggal: true, pemisah: p !== daftar.last)
+                            }
+                            .buttonStyle(.baris)
+                            .transition(.opacity.animation(Gerak.pudar))
                         }
-                        .buttonStyle(.baris)
-                        .transition(.opacity.animation(Gerak.pudar))
                     }
                 }
                 .permukaan(Warna.card, elevasi: .satu)

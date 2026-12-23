@@ -34,8 +34,10 @@ public struct DaftarPocket: View {
                             VStack(spacing: Spasi.s8) {
                                 JudulBagian(jenis.label, keterangan: teks(Hitung.saldoTotal(kelompok)))
                                 ForEach(kelompok) { p in
-                                    Button { dibuka = p } label: { kartu(p, teks(Hitung.saldo(p))) }
-                                        .buttonStyle(.kartu)
+                                    if !p.terhapus {
+                                        Button { dibuka = p } label: { kartu(p, teks(Hitung.saldo(p))) }
+                                            .buttonStyle(.kartu)
+                                    }
                                 }
                             }
                         }

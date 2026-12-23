@@ -1,4 +1,5 @@
 import RenzoCore
+import SwiftData
 import SwiftUI
 
 extension BarisTransaksi {
@@ -35,4 +36,10 @@ extension BarisTransaksi {
             nominal: p.nominal.map(Rupiah.teks) ?? "Rp –", warna: Warna.teksSecondary,
             perluDicek: !denganTanggal, pemisah: pemisah)
     }
+}
+
+extension PersistentModel {
+    /// Baris milik objek yang baru dihapus masih sempat digambar ulang sebelum daftarnya diperbarui; membaca
+    /// isiannya saat itu menutup app. Periksa ini sebelum menyentuh apa pun selain `persistentModelID`.
+    var terhapus: Bool { isDeleted || modelContext == nil }
 }

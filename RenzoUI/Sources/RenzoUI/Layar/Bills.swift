@@ -126,8 +126,10 @@ struct DaftarBills: View {
                 ringkasan(daftar, periode)
                 LazyVStack(spacing: 0) {
                     ForEach(baris, id: \.item.id) { b in
-                        Button { dibuka = b.item } label: { kartu(b, pemisah: b.item.id != baris.last?.item.id) }
-                            .buttonStyle(.baris)
+                        if !b.item.bills.terhapus {
+                            Button { dibuka = b.item } label: { kartu(b, pemisah: b.item.id != baris.last?.item.id) }
+                                .buttonStyle(.baris)
+                        }
                     }
                 }
                 .permukaan(Warna.card, elevasi: .satu)
@@ -267,14 +269,16 @@ private struct DetailBills: View {
                             .frame(maxWidth: .infinity, minHeight: 62)
                     }
                     ForEach(riwayat) { t in
-                        Button { dilihat = t } label: {
-                            // Tanpa Kategori: sudah tertulis di atas.
-                            BarisTransaksi(
-                                ikon: t.kategori?.ikon ?? "katLainnya", judul: t.judul,
-                                subjudul: t.pocket?.nama ?? "", nominal: t.jenis.teks(t.nominal), warna: t.jenis.warna,
-                                pemisah: t !== riwayat.last, jam: Tanggal.tanpaHari(t.tanggal))
+                        if !t.terhapus {
+                            Button { dilihat = t } label: {
+                                // Tanpa Kategori: sudah tertulis di atas.
+                                BarisTransaksi(
+                                    ikon: t.kategori?.ikon ?? "katLainnya", judul: t.judul,
+                                    subjudul: t.pocket?.nama ?? "", nominal: t.jenis.teks(t.nominal), warna: t.jenis.warna,
+                                    pemisah: t !== riwayat.last, jam: Tanggal.tanpaHari(t.tanggal))
+                            }
+                            .buttonStyle(.baris)
                         }
-                        .buttonStyle(.baris)
                     }
                 }
                 .permukaan(Warna.card, elevasi: .satu)
@@ -564,10 +568,12 @@ struct BillsStats: View {
             }
             LazyVStack(spacing: 0) {
                 ForEach(baris, id: \.item.id) { b in
-                    Button { dibuka = b.item } label: { kartu(b) }.buttonStyle(.baris)
-                        .overlay(alignment: .bottom) {
-                            if b.item.id != baris.last?.item.id { Warna.pemisah.frame(height: 1) }
-                        }
+                    if !b.item.bills.terhapus {
+                        Button { dibuka = b.item } label: { kartu(b) }.buttonStyle(.baris)
+                            .overlay(alignment: .bottom) {
+                                if b.item.id != baris.last?.item.id { Warna.pemisah.frame(height: 1) }
+                            }
+                    }
                 }
             }
             Button("Tambah") { tambah = true }.buttonStyle(.kedua).accessibilityLabel("Tambah Bills")

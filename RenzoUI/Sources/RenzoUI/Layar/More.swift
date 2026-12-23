@@ -239,21 +239,23 @@ private struct PengaturanPengingat: View {
             } else {
                 KartuMenu {
                     ForEach(daftar, id: \.item.id) { b in
-                        let d = b.item
-                        Toggle(isOn: Binding(get: { d.bills.pengingat }, set: { atur(d.bills, $0) })) {
-                            HStack(spacing: Spasi.s12) {
-                                Ubin(ikon: d.bills.jenis == .bills ? "calendar" : "subs", ukuran: .baris)
-                                VStack(alignment: .leading, spacing: Spasi.s2) {
-                                    Text(d.bills.nama).gaya(.body)
-                                    Text("\(Tanggal.tanpaHari(d.tempo)) · \(Rupiah.teks(d.bills.nominal))")
-                                        .gaya(.label, Warna.teksSecondary)
+                        if !b.item.bills.terhapus {
+                            let d = b.item
+                            Toggle(isOn: Binding(get: { d.bills.pengingat }, set: { atur(d.bills, $0) })) {
+                                HStack(spacing: Spasi.s12) {
+                                    Ubin(ikon: d.bills.jenis == .bills ? "calendar" : "subs", ukuran: .baris)
+                                    VStack(alignment: .leading, spacing: Spasi.s2) {
+                                        Text(d.bills.nama).gaya(.body)
+                                        Text("\(Tanggal.tanpaHari(d.tempo)) · \(Rupiah.teks(d.bills.nominal))")
+                                            .gaya(.label, Warna.teksSecondary)
+                                    }
                                 }
                             }
-                        }
-                        .tint(Warna.aksi)
-                        .padding(.vertical, Spasi.s12)
-                        .overlay(alignment: .bottom) {
-                            if b.item.id != daftar.last?.item.id { Warna.pemisah.frame(height: 1) }
+                            .tint(Warna.aksi)
+                            .padding(.vertical, Spasi.s12)
+                            .overlay(alignment: .bottom) {
+                                if b.item.id != daftar.last?.item.id { Warna.pemisah.frame(height: 1) }
+                            }
                         }
                     }
                 }

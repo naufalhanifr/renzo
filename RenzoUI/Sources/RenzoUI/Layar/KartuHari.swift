@@ -15,11 +15,13 @@ struct KartuHari: View {
             ForEach(hari.baris) { item in
                 let terakhir = item.id == hari.baris.last?.id
                 switch item {
-                case .transaksi(let t):
+                case .transaksi(let t) where !t.terhapus:
                     Button { lihat(t) } label: { BarisTransaksi(t, pemisah: !terakhir).contentShape(.rect) }
                         .buttonStyle(.baris)
-                case .perluDicek(let p):
+                case .perluDicek(let p) where !p.terhapus:
                     Button { buka(p) } label: { BarisTransaksi(p, pemisah: !terakhir) }.buttonStyle(.baris)
+                case .transaksi, .perluDicek:
+                    EmptyView()
                 }
             }
         }

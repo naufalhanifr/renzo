@@ -21,17 +21,19 @@ struct DaftarKategori: View {
             SegmentedControl(Jenis.allCases, terpilih: $jenis)
             VStack(spacing: 0) {
                 ForEach(daftar) { k in
-                    Button { dibuka = k } label: {
-                        HStack(spacing: Spasi.s12) {
-                            Ubin(ikon: k.ikon, ukuran: .baris)
-                            Text(k.nama).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
-                            Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
+                    if !k.terhapus {
+                        Button { dibuka = k } label: {
+                            HStack(spacing: Spasi.s12) {
+                                Ubin(ikon: k.ikon, ukuran: .baris)
+                                Text(k.nama).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
+                                Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
+                            }
+                            .padding(.vertical, Spasi.s12)
+                            .overlay(alignment: .bottom) { if k !== daftar.last { Warna.pemisah.frame(height: 1) } }
+                            .contentShape(.rect)
                         }
-                        .padding(.vertical, Spasi.s12)
-                        .overlay(alignment: .bottom) { if k !== daftar.last { Warna.pemisah.frame(height: 1) } }
-                        .contentShape(.rect)
+                        .buttonStyle(.baris)
                     }
-                    .buttonStyle(.baris)
                 }
             }
             .padding(.horizontal, Spasi.s12)

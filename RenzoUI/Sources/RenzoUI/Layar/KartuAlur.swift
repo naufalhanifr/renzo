@@ -19,7 +19,7 @@ private struct KartuAlur: ViewModifier {
     func body(content: Content) -> some View {
         content
             .lapisan(kartu != nil, letak: .bottom) {
-                if let kartu, !kartu.isDeleted {
+                if let kartu, !kartu.terhapus {
                     tampilan(kartu)
                         .lembar(item: $ubah) { lembar($0, kartu) }
                 }
