@@ -155,7 +155,7 @@ public enum KelolaBills {
     /// Hari, untuk calon pembayaran dan notifikasi yang menyusul "Tandai lunas".
     static let selangCalon = 7
 
-    static let polaAutodebet = #"\b(auto[- ]?deb(et|it|ed)(ed)?|(debet|debit|pendebetan) otomatis)\b"#
+    static let polaAutodebet = #"\b(auto[- ]?deb(et|it|ed)(ed)?|(debet|debit|pendebetan|bayar|pembayaran) otomatis)\b"#
     /// Kata kerja yang menyatakan uangnya sudah berpindah.
     private static let polaDipotong = #"(?<!belum |tidak )\b(dibayar(kan)?|terbayar|didebet|didebit|dipotong|terpotong)\b"#
 
@@ -166,13 +166,17 @@ public enum KelolaBills {
     /// Pertahanan utama terhadap pesan pendaftaran dan sejenisnya, apa pun katanya: "berhasil" saja bukan bukti bayar.
     static func buktiBayar(_ teks: String) -> Bool {
         !memuat(teks, #"\b(dijadwalkan|penjadwalan)\b"#)
-            && memuat(teks, polaDipotong + #"|\bpembayaran\b(?:[^.!?\n]|\.(?=\d))*\b(berhasil|sukses)\b"#)
+            && memuat(
+                teks,
+                polaDipotong + #"|\bpembayaran\b(?:[^.!?\n]|\.(?=\d))*\b(berhasil|sukses)\b"#
+                    // "berhasil dibuat", "dihentikan", dan sejenisnya bukan pembayaran.
+                    + #"(?!(?:[^.!?\n]|\.(?=\d))*\bdi-?(?!bayar|debet|debit|potong|lakukan|proses|gital)[a-z]{3,})"#)
     }
 
     /// Lapis kedua: pendaftaran atau aktivasi, yang juga tidak menghubungkan kartu yang dikonfirmasi.
     /// "terdaftar" kalah oleh kata kerja bayar, dan "rekening (yang sudah) terdaftar" bukan tandanya.
     static func pendaftaran(_ teks: String) -> Bool {
-        guard memuat(teks, polaAutodebet + #"|\b(tagihan|pembayaran otomatis)\b"#) else { return false }
+        guard memuat(teks, polaAutodebet + #"|\btagihan\b"#) else { return false }
         let daftar =
             #"\b(registrasi|pendaftaran|daftar(kan)?|mendaftar(kan)?|didaftarkan|aktivasi|mengaktifkan|diaktifkan"#
             + #"|pengaturan|disetel|diatur|pemasangan|dipasang|(berhasil|sudah|telah) aktif)\b"#

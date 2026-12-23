@@ -198,6 +198,10 @@ import Testing
         "Autodebet Rp150.000 akan didebet besok.",
         "Autodebet Rp150.000 dijadwalkan, didebet tanggal 25.",
         "Autodebet Rp150.000 belum dibayar.",
+        "Pembayaran autodebet Rp150.000 berhasil dibuat.",
+        "Pembayaran otomatis tagihan Rp150.000 berhasil dibuat.",
+        "Pembayaran autodebet Rp150.000 sukses dihentikan.",
+        "Bayar otomatis tagihan Rp150.000 berhasil.",
     ])
     func tanpaBuktiBayarTidakOtomatis(isi: String) throws {
         try bills()
@@ -231,6 +235,8 @@ import Testing
         "Autodebet Rp150.000 telah didebet.",
         "Auto debit Rp150.000 sudah dipotong.",
         "Pembayaran autodebet Rp150.000 berhasil.",
+        "Pembayaran autodebet Rp150.000 berhasil dilakukan.",
+        "Pembayaran otomatis Rp150.000 berhasil diproses.",
         "Tagihan Rp150.000 berhasil dibayar.",
         "Autodebet Rp150.000 dari rekening terdaftar berhasil didebet.",
         "Autodebet Rp150.000 dari rekening yang sudah terdaftar telah didebet.",
