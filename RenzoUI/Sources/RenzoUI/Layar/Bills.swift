@@ -652,9 +652,17 @@ struct FormBills: View {
 
     private var formulir: some View {
         HalamanIsian(ubah == nil ? "Tambah Bills" : "Edit Bills", kembali: { tutup() }) {
+            JudulBagian("Tagihan")
             KartuBaris {
                 BarisTeks("Nama", contoh: "Nama", teks: $nama, pemisah: true, galat: galat == .namaKosong)
                 BarisNominal("Nominal", nilai: $nominal, pemisah: true)
+                tombol("Kategori", kategori?.jalur ?? "Pilih Kategori", .kategori)
+                BarisPilih(
+                    "Cara Bayar", pilihan: [true, false], nilai: $otomatis, pemisah: true, nama: namaCaraBayar)
+                tombol("Pocket Pembayar", pocket?.nama ?? "Pilih Pocket", .pocket, pemisah: false)
+            }
+            JudulBagian("Jadwal")
+            KartuBaris {
                 tombol(custom ? "Mulai Tanggal" : "Jatuh Tempo", Tanggal.tanpaHari(tempo), .tanggal)
                 // `nil` adalah "Custom".
                 BarisPilih(
@@ -668,8 +676,6 @@ struct FormBills: View {
                     pemisah: true
                 ) { $0?.nama(1) ?? "Custom" }
                 if custom { barisSetiap }
-                BarisPilih(
-                    "Cara Bayar", pilihan: [true, false], nilai: $otomatis, pemisah: true, nama: namaCaraBayar)
                 BarisPilih("Berakhir", pilihan: [false, true], nilai: $berakhir, pemisah: true) {
                     $0 ? "Setelah Sekian Kali" : "Ga Ada"
                 }
@@ -677,8 +683,6 @@ struct FormBills: View {
                     barisKali("Jumlah Bayar", $jumlahBayar)
                     barisKali("Sudah Dibayar", $sudahDibayar)
                 }
-                tombol("Pocket Pembayar", pocket?.nama ?? "Pilih Pocket", .pocket)
-                tombol("Kategori", kategori?.jalur ?? "Pilih Kategori", .kategori)
                 BarisSakelar(
                     "Pengingat H-1",
                     nyala: Binding(get: { pengingat }, set: { (pengingat, pengingatDipilih) = ($0, true) }))
@@ -744,8 +748,8 @@ struct FormBills: View {
         return Int(setiap).flatMap { (1...IsianBills.setiapMaksimum).contains($0) ? $0 : nil }
     }
 
-    private func tombol(_ label: String, _ nilai: String, _ buka: Lembar) -> some View {
-        Button { lembar = buka } label: { BarisIsian(label, nilai: nilai, pemisah: true) }
+    private func tombol(_ label: String, _ nilai: String, _ buka: Lembar, pemisah: Bool = true) -> some View {
+        Button { lembar = buka } label: { BarisIsian(label, nilai: nilai, pemisah: pemisah) }
             .buttonStyle(.baris)
     }
 
@@ -763,10 +767,10 @@ struct FormBills: View {
     private var kurang: String? {
         if nama.trimmingCharacters(in: .whitespaces).isEmpty { return "Isi Nama dulu." }
         if (nominal ?? 0) == 0 { return "Isi Nominal dulu." }
-        if jarak == nil { return "Setiap harus 1 sampai 365." }
-        if berakhir, (Int(jumlahBayar) ?? 0) == 0 { return "Isi Jumlah Bayar dulu." }
+        if kategori == nil { return "Pilih Kategori dulu." }
         if pocket == nil { return "Pilih Pocket dulu." }
-        return kategori == nil ? "Pilih Kategori dulu." : nil
+        if jarak == nil { return "Setiap harus 1 sampai 365." }
+        return berakhir && (Int(jumlahBayar) ?? 0) == 0 ? "Isi Jumlah Bayar dulu." : nil
     }
 
     private func simpan() {
