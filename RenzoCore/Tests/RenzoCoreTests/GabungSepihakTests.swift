@@ -598,7 +598,8 @@ extension GabungSepihakTests {
         ("OVO", "Top Up OVO Cash Rp55.000 berhasil."), ("Gojek", "Isi saldo GoPay Rp48.000 berhasil."),
     ])
     func topUpDiEwalletDuaPocketTetapUangMasuk(app: String, isi: String) throws {
-        let kedua = Pocket(nama: "Dompet Uji", jenis: .ewallet, saldoAwal: 0, urutan: 3)
+        // Jenis Pocket kedua tidak menentukan: app-nya yang e-wallet.
+        let kedua = Pocket(nama: "Dompet Uji", jenis: .bank, saldoAwal: 0, urutan: 3)
         context.insert(kedua)
         for p in [ojek, kedua] {
             try KelolaPocket.aturAplikasi(Set(p.aplikasi.map(\.app)).union([app]), untuk: p, context)

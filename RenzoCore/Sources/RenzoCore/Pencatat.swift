@@ -37,8 +37,11 @@ public enum Pencatat {
         // Dua Pocket atau lebih: pemilik yang memilih di kartu.
         let tersambung = try sambungan(app, context)
         let tiapKali = tersambung.count > 1
-        // Beberapa Pocket yang semuanya e-wallet: app-nya e-wallet, walau Pocket-nya belum dipilih.
-        let appEwallet = tiapKali && tersambung.allSatisfy { $0.pocket?.jenis == .ewallet }
+        // Pocket belum dipilih, jadi jenisnya dari nama app; app di luar daftar, dari semua Pocket-nya.
+        let appEwallet =
+            tiapKali
+            && (AplikasiDidukung.daftar(.ewallet).contains(tersambung[0].app)
+                || tersambung.allSatisfy { $0.pocket?.jenis == .ewallet })
         let pocket = try pocket(app: app, context) ?? (tiapKali ? nil : pocketCadangan)
         // Screenshot dan struk diminta pemilik sendiri, jadi selalu disimpan walau app-nya tidak dikenali.
         if pocket == nil, sumber == .notifikasi, app.isEmpty { return (nil, nil) }
