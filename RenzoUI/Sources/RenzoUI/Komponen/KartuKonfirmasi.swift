@@ -46,6 +46,8 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     let nominalLama: Int?
     /// Kembarannya masih menunggu, belum tercatat.
     let miripMenunggu: Bool
+    /// Hanya kartu di app: catatan pasangannya punya Refund atau Bills, jadi Transfer tidak bisa disimpan.
+    let transferTerikat: Bool
     let tombol: (AksiKartu, AnyView) -> Tombol
 
     public init(
@@ -54,7 +56,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         menggantikan: String? = nil, ringkas: Bool = false, tombolSistem: Bool = false, belumPasti: Bool = false, ubahJenis: (() -> Void)? = nil,
         hapus: (() -> Void)? = nil, menempel: Bool = false,
         subKategori: String? = nil, adaSub: Bool = false, dariApp: String? = nil, biaya: Int? = nil, nominalLama: Int? = nil,
-        miripMenunggu: Bool = false,
+        miripMenunggu: Bool = false, transferTerikat: Bool = false,
         @ViewBuilder tombol: @escaping (AksiKartu, AnyView) -> Tombol
     ) {
         self.nominal = nominal
@@ -79,6 +81,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         self.biaya = biaya
         self.nominalLama = nominalLama
         self.miripMenunggu = miripMenunggu
+        self.transferTerikat = transferTerikat
         self.tombol = tombol
     }
 
@@ -164,7 +167,12 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         if let biaya, !biayaSebaris {
             Text("Biaya admin \(Rupiah.teks(biaya))").gaya(.bodyMedium)
         }
-        if let nominalLama, let nominal {
+        if transferTerikat {
+            Banner(
+                "Transfer tidak bisa disimpan",
+                pesan: "Catatan pasangannya sudah punya Refund atau terhubung ke Bills. Ubah Jenis jadi Pemasukan atau Pengeluaran.",
+                nada: .peringatan, radius: Radius.isi)
+        } else if let nominalLama, let nominal {
             Banner("", pesan: "Mirip: \(Rupiah.teks(nominalLama)) jadi \(Rupiah.teks(nominal))", nada: .peringatan, radius: Radius.isi, jarak: Spasi.s8)
         } else if let mirip, tombolSistem {
             let jam = Tanggal.jam(mirip.tanggal)
@@ -177,6 +185,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                     : "\(mirip.judul) \(Rupiah.teks(mirip.nominal)) sudah tercatat jam \(Tanggal.jam(mirip.tanggal)).",
                 nada: .peringatan, radius: Radius.isi, jarak: ringkas ? Spasi.s8 : 13)
         }
+        if transferTerikat { barisMenggantikan }
         if let ubahJenis {
             Button(action: ubahJenis) {
                 BarisIsian(
@@ -184,10 +193,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
             }
             .buttonStyle(.plain)
         }
-        if let menggantikan {
-            BarisIsian("Menggantikan", nilai: menggantikan, pemisah: true, panah: false, ringkas: barisRingkas)
-                .lineLimit(1)
-        }
+        if !transferTerikat { barisMenggantikan }
         switch jenis {
         case _ where belumPasti:
             baris(.pocket, "Pocket", pocket ?? "Pilih Pocket")
@@ -218,6 +224,13 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         }
     }
 
+    @ViewBuilder private var barisMenggantikan: some View {
+        if let menggantikan {
+            BarisIsian("Menggantikan", nilai: menggantikan, pemisah: true, panah: false, ringkas: barisRingkas)
+                .lineLimit(1)
+        }
+    }
+
     private var tepi: CGFloat { tombolSistem ? Spasi.s12 : ringkas ? Spasi.s8 : 13 }
     private var barisRingkas: Bool { ringkas && !tombolSistem }
 
@@ -244,7 +257,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         case .refund: asal
         case .pengeluaran, .pemasukan, .penyesuaian: adaSub ? subKategori : kategori
         }
-        return !belumPasti && nominal != nil && pocket != nil && golongan != nil
+        return !transferTerikat && !belumPasti && nominal != nil && pocket != nil && golongan != nil
     }
 
     private var asal: String? {

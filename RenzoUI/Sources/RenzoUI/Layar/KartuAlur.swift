@@ -47,8 +47,9 @@ private struct KartuAlur: ViewModifier {
     }
 
     private func tampilan(_ p: PerluDicek) -> some View {
-        let mirip = (try? Pencatat.mirip(p, context)) ?? nil
-        let diganti = (try? Pencatat.akanDiganti(p, context)) ?? nil
+        let terikat = pasanganTerikat(p)
+        let mirip = terikat == nil ? (try? Pencatat.mirip(p, context)) ?? nil : nil
+        let diganti = terikat ?? (try? Pencatat.akanDiganti(p, context)) ?? nil
         // Sudah dicatat lewat "Sudah"/"Tandai lunas" dengan nominal lain: notifikasinya menawarkan penggantian.
         let lama = (try? Pencatat.nominalDiganti(p, context)) ?? nil
         return KartuKonfirmasi(
@@ -59,7 +60,7 @@ private struct KartuAlur: ViewModifier {
             ubahJenis: { ubah = .jenis },
             hapus: { mauHapus = true }, menempel: true,
             subKategori: p.kategori?.induk == nil ? nil : p.kategori?.nama,
-            adaSub: p.kategori.map { !$0.utama.subAktif.isEmpty } ?? false, nominalLama: lama?.nominal
+            adaSub: p.kategori.map { !$0.utama.subAktif.isEmpty } ?? false, nominalLama: lama?.nominal, transferTerikat: terikat != nil
         ) { aksi, label in
             Button {
                 switch aksi {
@@ -82,6 +83,15 @@ private struct KartuAlur: ViewModifier {
         }
         // Isian yang diganti lewat lembar berganti halus; hanya di app, kartu iOS tidak ikut.
         .animation(Gerak.pudar, value: "\(p.nominal ?? 0)|\(p.jenis)|\(p.judul)|\(p.kategori?.jalur ?? "")|\(p.pocket?.nama ?? "")|\(p.pocketTujuan?.nama ?? "")|\(p.tanggal)")
+    }
+
+    /// Catatan pasangan Transfer yang membuat Konfirmasi pasti ditolak (`GalatCatat.pasanganTerikat`).
+    private func pasanganTerikat(_ p: PerluDicek) -> Transaksi? {
+        guard p.jenis == .transfer, p.nominal != nil, p.pocket != nil, p.pocketTujuan != nil, let id = p.gantikan else {
+            return nil
+        }
+        let cari = FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == id })
+        return (try? context.fetch(cari))?.first { !$0.refund.isEmpty || $0.bills != nil }
     }
 
     private func gantiJenis(_ p: PerluDicek, _ jenis: JenisTransaksi) {
