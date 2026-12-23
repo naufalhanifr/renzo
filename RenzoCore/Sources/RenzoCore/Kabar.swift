@@ -37,12 +37,9 @@ public enum Kabar {
         let periodeBesok = Periode(tanggalMulai: tanggalMulai, memuat: besok, kalender: kalender)
         for bills in try context.fetch(FetchDescriptor<Bills>()) {
             let isi = "\(bills.nama) · \(Rupiah.teks(bills.nominal))"
-            func belumLunas(_ tempo: Date) -> Bool {
-                Hitung.statusBills(bills, jatuhTempo: tempo, hariIni: hariIni, kalender: kalender) != .lunas
-            }
             // Terlewat: sama jangkauannya dengan daftar Bills. Harian dan mingguan hanya satu baris, yang terbaru.
-            let terlewat = Hitung.jatuhTempoDitagih(bills, di: periode, hariIni: hariIni, kalender: kalender)
-                .filter { $0 < awalHari && belumLunas($0) }
+            let ditagih = Hitung.jatuhTempoDitagih(bills, di: periode, hariIni: hariIni, kalender: kalender)
+            let terlewat = Hitung.belumLunas(bills, ditagih.filter { $0 < awalHari }, kalender)
             for tempo in bills.ulang.perTanggal ? Array(terlewat.suffix(1)) : terlewat {
                 let tanggal = jamSembilan(tempo, geser: 1)
                 if bills.ulang.perTanggal {
@@ -54,7 +51,9 @@ public enum Kabar {
                     tambah(.billsTerlewat, "Bills terlewat", isi, sasaran: bills.id, tanggal: tanggal)
                 }
             }
-            if Hitung.jatuhTempo(bills, di: periodeBesok, kalender: kalender).contains(besok), belumLunas(besok) {
+            if Hitung.jatuhTempo(bills, di: periodeBesok, kalender: kalender).contains(besok),
+                !Hitung.belumLunas(bills, [besok], kalender).isEmpty
+            {
                 let tanggal = jamSembilan(besok, geser: -1)
                 if bills.ulang != .harian {
                     tambah(.billsBesok, "Bills jatuh tempo besok", isi, sasaran: bills.id, tanggal: tanggal)
@@ -100,17 +99,15 @@ public enum Kabar {
     public static func pengingat(_ bills: [Bills], sekarang: Date = .now, kalender: Calendar = .renzo) -> [Pengingat] {
         var perWaktu: [Date: [String]] = [:]
         for b in bills.filter(\.pengingat).sorted(by: { $0.nama < $1.nama }) {
-            var sejak = sekarang
             var sisa = 3
-            while sisa > 0 {
-                let tempo = Hitung.jatuhTempoBerikutnya(b, sejak: sejak, kalender: kalender)
+            for tempo in Hitung.belumDibayar(b, sejak: sekarang, kalender) {
                 let kemarin = kalender.date(byAdding: .day, value: -1, to: tempo)!
                 let waktu = kalender.date(bySettingHour: 9, minute: 0, second: 0, of: kemarin)!
                 if waktu > sekarang {
                     perWaktu[waktu, default: []].append(b.nama)
                     sisa -= 1
+                    if sisa == 0 { break }
                 }
-                sejak = kalender.date(byAdding: .day, value: 1, to: tempo)!
             }
         }
         return perWaktu.sorted { $0.key < $1.key }.prefix(pengingatMaksimum).map { waktu, nama in

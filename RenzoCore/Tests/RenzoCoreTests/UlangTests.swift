@@ -182,21 +182,39 @@ import Testing
         #expect(penuh.map(\.waktu) == penuh.map(\.waktu).sorted())
     }
 
-    @Test(.timeLimit(.minutes(1))) func harianBertahunTahunTetapCepat() throws {
-        let b = try bills(tgl(1, 1, 2000), .harian)
+    /// Lima Bills harian, masing-masing 1.800 pembayaran, dibaca dari context baru. Batasnya longgar karena uji
+    /// berjalan paralel; yang dijaga: perhitungan tidak membaca seluruh riwayat pembayaran.
+    @Test func harianBertahunTahunTetapCepat() throws {
         let kalender = Calendar.renzo
-        // Dua tahun pembayaran.
-        for n in 0..<730 {
-            let t = Transaksi(
-                jenis: .pengeluaran, nominal: 10_000, judul: "Bayar", tanggal: tgl(12, 1), pocket: pocket, bills: b,
-                jatuhTempoDibayar: kalender.date(byAdding: .day, value: -n, to: tgl(12, 1)))
-            context.insert(t)
+        let akhir = kalender.siang(tgl(12, 1))
+        func geser(_ n: Int) -> Date { kalender.date(byAdding: .day, value: n, to: akhir)! }
+        for i in 0..<5 {
+            let b = Bills(
+                jenis: .bills, nama: "Uji \(i)", nominal: 1_000, jatuhTempoPertama: geser(-1_800), ulang: .harian,
+                pocket: nil, kategori: nil)
+            context.insert(b)
+            b.pembayaran = (0..<1_800).map {
+                let t = Transaksi(
+                    jenis: .pengeluaran, nominal: 1_000, judul: "Bayar", tanggal: akhir, pocket: nil,
+                    jatuhTempoDibayar: geser(-$0))
+                context.insert(t)
+                return t
+            }
         }
         try context.save()
+        let baru = ModelContext(wadah)
+        let semua = try baru.fetch(FetchDescriptor<Bills>())
+        let hariIni = geser(9)
         let mulai = ContinuousClock.now
-        for _ in 0..<10 { _ = Hitung.billsBelumLunas([b], di: periode(tgl(12, 10)), hariIni: tgl(12, 10)) }
-        #expect(ContinuousClock.now - mulai < .seconds(5))
-        #expect(Hitung.jatuhTempoBerikutnya(b, sejak: tgl(12, 1)) == tgl(12, 2))
+        for b in semua { _ = Hitung.ringkasBills(b, di: periode(hariIni), hariIni: hariIni) }
+        let belum = Hitung.billsBelumLunas(semua, di: periode(hariIni), hariIni: hariIni)
+        _ = Hitung.amanDibelanjakan(total: 0, billsBelumLunas: belum, periode: periode(hariIni), hariIni: hariIni)
+        _ = Kabar.pengingat(semua, sekarang: hariIni)
+        let lama = ContinuousClock.now - mulai
+        print("UKUR total", lama)
+        #expect(lama < .seconds(1))
+        // 2-10 Des belum dibayar, sisa Periode juga; November sudah lunas.
+        #expect(belum == 5 * 30 * 1_000)
     }
 
     @Test func cadanganMembawaSetiapDanMenerimaVersiLama() throws {

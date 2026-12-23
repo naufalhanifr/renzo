@@ -136,9 +136,9 @@ public enum KelolaBills {
             $0.nominal == transaksi.nominal && NamaTeks.sama($0.nama, nama)
         }
         guard calon.count == 1, let bills = calon.first,
-            let jatuhTempo = Hitung.jatuhTempoDitagih(bills, di: periode, hariIni: transaksi.tanggal).first(where: {
-                Hitung.statusBills(bills, jatuhTempo: $0, hariIni: transaksi.tanggal) != .lunas
-            })
+            let jatuhTempo = Hitung.belumLunas(
+                bills, Hitung.jatuhTempoDitagih(bills, di: periode, hariIni: transaksi.tanggal), .renzo
+            ).first
         else { return }
         transaksi.bills = bills
         transaksi.jatuhTempoDibayar = Calendar.renzo.siang(jatuhTempo)

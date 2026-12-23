@@ -1,8 +1,8 @@
 import Foundation
+import SwiftData
 
 public enum StatusBills: Sendable { case akanDatang, lunas, terlewat }
 
-/// Semua angka ringkasan dihitung dari Transaksi dan tidak pernah disimpan.
 /// Gabungan jatuh tempo satu Bills yang statusnya sama.
 public struct RingkasBills: Equatable, Sendable {
     public let status: StatusBills
@@ -11,6 +11,7 @@ public struct RingkasBills: Equatable, Sendable {
     public let total: Int
 }
 
+/// Semua angka ringkasan dihitung dari Transaksi dan tidak pernah disimpan.
 public enum Hitung {
     public struct Total: Equatable, Sendable {
         public var pemasukan = 0
@@ -84,16 +85,13 @@ public enum Hitung {
         let sendiri = jatuhTempo(bills, di: periode, kalender: kalender)
         guard periode.memuat(hariIni) else { return sendiri }
         let lalu = Periode(tanggalMulai: periode.tanggalMulai, memuat: periode.mulai - 1, kalender: kalender)
-        let sudah = terbayar(bills, kalender)
-        return jatuhTempo(bills, di: lalu, kalender: kalender)
-            .filter { !sudah.contains(kunci(bills, $0, kalender)) } + sendiri
+        return belumLunas(bills, jatuhTempo(bills, di: lalu, kalender: kalender), kalender) + sendiri
     }
 
     /// Jatuh tempo pertama yang belum dibayar mulai `sejak`. Dipakai saat Periode ini tidak punya jatuh tempo.
     public static func jatuhTempoBerikutnya(_ bills: Bills, sejak: Date, kalender: Calendar = .renzo) -> Date {
-        let sudah = terbayar(bills, kalender)
         // Jadwalnya tidak berujung, jadi selalu ada.
-        return jadwal(bills, sejak: sejak, kalender).first { !sudah.contains(kunci(bills, $0, kalender)) }!
+        belumDibayar(bills, sejak: sejak, kalender).first { _ in true }!
     }
 
     public static func statusBills(
@@ -108,9 +106,8 @@ public enum Hitung {
         _ bills: [Bills], di periode: Periode, hariIni: Date = .now, kalender: Calendar = .renzo
     ) -> Int {
         bills.reduce(0) { jumlah, b in
-            let sudah = terbayar(b, kalender)
-            let belum = jatuhTempoDitagih(b, di: periode, hariIni: hariIni, kalender: kalender)
-                .filter { !sudah.contains(kunci(b, $0, kalender)) }
+            let belum = belumLunas(
+                b, jatuhTempoDitagih(b, di: periode, hariIni: hariIni, kalender: kalender), kalender)
             return jumlah + b.nominal * belum.count
         }
     }
@@ -126,10 +123,10 @@ public enum Hitung {
         if berikutnya && jatuhTempo(bills, di: periode, kalender: kalender).isEmpty {
             tempo.append(jatuhTempoBerikutnya(bills, sejak: hariIni, kalender: kalender))
         }
-        let sudah = terbayar(bills, kalender)
+        let belum = Set(belumLunas(bills, tempo, kalender))
         let hari = kalender.startOfDay(for: hariIni)
         let kelompok = Dictionary(grouping: tempo) {
-            sudah.contains(kunci(bills, $0, kalender)) ? StatusBills.lunas : $0 < hari ? .terlewat : .akanDatang
+            !belum.contains($0) ? StatusBills.lunas : $0 < hari ? .terlewat : .akanDatang
         }
         return [StatusBills.terlewat, .akanDatang, .lunas].compactMap { status in
             kelompok[status].map {
@@ -182,12 +179,43 @@ public enum Hitung {
         kalender.dateInterval(of: bills.ulang.perTanggal ? .day : .month, for: jatuhTempo)!.start
     }
 
-    private static func terbayar(_ bills: Bills, _ kalender: Calendar) -> Set<Date> {
-        Set(bills.pembayaran.compactMap { $0.jatuhTempoDibayar.map { kunci(bills, $0, kalender) } })
+    /// Kunci tempo yang sudah dibayar dengan `jatuhTempoDibayar` dari `dari` sampai sebelum `sampai`. Diambil lewat
+    /// query berbatas tanggal: membaca seluruh `pembayaran` lambat untuk Bills harian bertahun-tahun.
+    private static func terbayar(
+        _ bills: Bills, dari: Date, sampai: Date = .distantFuture, _ kalender: Calendar
+    ) -> Set<Date> {
+        let awal = kalender.dateInterval(of: bills.ulang.perTanggal ? .day : .month, for: dari)!.start
+        let id = bills.id
+        let kosong = Date.distantPast
+        let query = FetchDescriptor<Transaksi>(
+            predicate: #Predicate {
+                $0.bills?.id == id && ($0.jatuhTempoDibayar ?? kosong) >= awal
+                    && ($0.jatuhTempoDibayar ?? kosong) < sampai
+            })
+        // Bills yang belum disimpan, atau query gagal: baca relasinya.
+        let calon = (try? bills.modelContext?.fetch(query)) ?? bills.pembayaran
+        return Set(
+            calon.compactMap { t in
+                t.jatuhTempoDibayar.flatMap { $0 >= awal && $0 < sampai ? kunci(bills, $0, kalender) : nil }
+            })
+    }
+
+    /// Yang belum Lunas dari `tempo`, yang urut terlama dulu.
+    static func belumLunas(_ bills: Bills, _ tempo: [Date], _ kalender: Calendar) -> [Date] {
+        guard let pertama = tempo.first else { return [] }
+        let sudah = terbayar(bills, dari: pertama, kalender)
+        return tempo.filter { !sudah.contains(kunci(bills, $0, kalender)) }
+    }
+
+    /// Semua jatuh tempo belum Lunas mulai `sejak`, tanpa ujung.
+    static func belumDibayar(_ bills: Bills, sejak: Date, _ kalender: Calendar) -> some Sequence<Date> {
+        let sudah = terbayar(bills, dari: sejak, kalender)
+        return jadwal(bills, sejak: sejak, kalender).lazy.filter { !sudah.contains(kunci(bills, $0, kalender)) }
     }
 
     private static func dibayar(_ bills: Bills, _ jatuhTempo: Date, _ kalender: Calendar) -> Bool {
-        terbayar(bills, kalender).contains(kunci(bills, jatuhTempo, kalender))
+        let rentang = kalender.dateInterval(of: bills.ulang.perTanggal ? .day : .month, for: jatuhTempo)!
+        return !terbayar(bills, dari: rentang.start, sampai: rentang.end, kalender).isEmpty
     }
 
     // MARK: Aman dibelanjakan
