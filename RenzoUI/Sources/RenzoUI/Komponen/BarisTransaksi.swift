@@ -8,7 +8,7 @@ public struct BarisTransaksi: View {
     let warna: Color
     var perluDicek = false
     var pemisah = true
-    /// Tetap utuh di ujung subjudul; yang dipotong "…" adalah nama di depannya.
+    /// Ujung subjudul; subjudul panjang turun baris, tidak dipotong.
     var jam: String?
     /// Status Bills di bawah nominal.
     var lencana: Lencana?
@@ -38,20 +38,9 @@ public struct BarisTransaksi: View {
             Ubin(ikon: ikon, ukuran: .baris)
             susunan {
                 VStack(alignment: .leading, spacing: Spasi.s2) {
-                    Text(judul).gaya(.body)
-                    // Huruf sangat besar: subjudul turun baris di batas kata, tidak dipotong "…".
-                    if let jam, !bertumpuk {
-                        HStack(spacing: 0) {
-                            Text(subjudul).lineLimit(1)
-                            Text(subjudul.isEmpty ? jam : " · \(jam)").fixedSize()
-                        }
+                    Text(judul).gaya(.bodyMedium)
+                    Text([subjudul, jam ?? ""].filter { !$0.isEmpty }.joined(separator: "\u{00a0}· "))
                         .gaya(.label, Warna.teksSecondary)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(subjudul.isEmpty ? jam : "\(subjudul), \(jam)")
-                    } else {
-                        Text([subjudul, jam ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .gaya(.label, Warna.teksSecondary)
-                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: bertumpuk ? .leading : .trailing, spacing: Spasi.s4) {
@@ -85,14 +74,17 @@ public struct HeaderHari: View {
 
     public var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: Spasi.s8) {
+            HStack(spacing: 0) {
                 teksHari
-                Spacer(minLength: 0)
-                nominal
+                Spacer(minLength: Spasi.s8)
+                HStack(spacing: Spasi.s8) { nominal }
             }
             VStack(alignment: .leading, spacing: Spasi.s4) {
                 teksHari
-                nominal
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Spasi.s8) { nominal }
+                    VStack(alignment: .leading, spacing: Spasi.s4) { nominal }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -102,10 +94,10 @@ public struct HeaderHari: View {
         .accessibilityAddTraits(.isHeader)
     }
 
-    private var teksHari: some View { Text(hari).gaya(.bodyMedium) }
+    private var teksHari: some View { Text(hari).gaya(.labelMedium) }
 
     @ViewBuilder private var nominal: some View {
-        if let masuk { Text(masuk).gaya(.body, Warna.pemasukan) }
-        if let keluar { Text(keluar).gaya(.body, Warna.pengeluaran) }
+        if let masuk { Text(masuk).gaya(.bodyMedium, Warna.pemasukan).nominalUtuh() }
+        if let keluar { Text(keluar).gaya(.bodyMedium, Warna.pengeluaran).nominalUtuh() }
     }
 }
