@@ -13,6 +13,8 @@ public struct BarisIsian: View {
     var ringkas = false
     /// Nilai yang tidak bisa diubah di form.
     var redup = false
+    /// Baris dropdown: panah ke bawah, berbalik selagi terbuka. `nil` berarti panah kanan.
+    var terbuka: Bool?
     @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
     public init(
@@ -43,7 +45,13 @@ public struct BarisIsian: View {
                     .multilineTextAlignment(bertumpuk ? .leading : .trailing)
                     .frame(maxWidth: .infinity, alignment: bertumpuk ? .leading : .trailing)
             }
-            if panah { Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary) }
+            if let terbuka {
+                Image(ikon: "chevronDown").foregroundStyle(terbuka ? Warna.ikonPrimary : Warna.ikonSecondary)
+                    .rotationEffect(.degrees(terbuka ? 180 : 0))
+                    .animation(Gerak.pudar, value: terbuka)
+            } else if panah {
+                Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
+            }
         }
         .padding(.horizontal, menonjol ? 13 : Spasi.s12)
         .padding(.vertical, ringkas ? Spasi.s6 : menonjol ? 13 : Spasi.s12)
@@ -61,13 +69,15 @@ public struct BarisIsian: View {
     }
 }
 
-/// Baris isian yang membuka pemilih bawaan iOS.
+/// Baris isian dengan dropdown di bawahnya.
 public struct BarisPilih<Nilai: Hashable>: View {
     let label: String
     let pilihan: [Nilai]
     @Binding var nilai: Nilai
     let nama: (Nilai) -> String
     var pemisah = false
+    @State private var buka = false
+    @State private var baris = CGRect.zero
 
     public init(
         _ label: String, pilihan: [Nilai], nilai: Binding<Nilai>, pemisah: Bool = false,
@@ -81,14 +91,114 @@ public struct BarisPilih<Nilai: Hashable>: View {
     }
 
     public var body: some View {
-        Menu {
-            Picker(label, selection: $nilai) {
-                ForEach(pilihan, id: \.self) { Text(nama($0)).tag($0) }
-            }
-        } label: {
-            BarisIsian(label, nilai: nama(nilai), pemisah: pemisah)
+        Button { pasang(true) } label: {
+            var isi = BarisIsian(label, nilai: nama(nilai), pemisah: pemisah)
+            isi.terbuka = buka
+            return isi
         }
         .buttonStyle(.baris)
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { baris = $0 }
+        .fullScreenCover(isPresented: $buka) {
+            MenuPilih(baris: baris, pilihan: pilihan, terpilih: nilai, nama: nama, pilih: { nilai = $0 }) {
+                pasang(false)
+            }
+            .presentationBackground(.clear)
+        }
+    }
+
+    /// Cover-nya muncul dan hilang tanpa animasi; yang bergerak menunya.
+    private func pasang(_ ya: Bool) {
+        var tanpa = Transaction()
+        tanpa.disablesAnimations = true
+        withTransaction(tanpa) { buka = ya }
+    }
+}
+
+/// Menu dropdown: tepi kanannya di tepi dalam kartu, membuka ke atas bila di bawah baris tidak cukup.
+private struct MenuPilih<Nilai: Hashable>: View {
+    let baris: CGRect
+    let pilihan: [Nilai]
+    let terpilih: Nilai
+    let nama: (Nilai) -> String
+    let pilih: (Nilai) -> Void
+    let tutup: () -> Void
+    @State private var tampak = false
+    @State private var tinggi: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var diam
+
+    var body: some View {
+        GeometryReader { layar in
+            let muat = min(tinggi, 290)
+            // 96: area tombol bawah, yang tidak boleh tertutup menu.
+            let keAtas = baris.maxY + Spasi.s4 + muat > layar.size.height - 96
+            let sudut: Alignment = keAtas ? .bottomTrailing : .topTrailing
+            ZStack(alignment: sudut) {
+                Color.clear.contentShape(.rect)
+                    .onTapGesture(perform: hilang)
+                    .accessibilityHidden(true)
+                if tampak {
+                    daftar
+                        .frame(height: tinggi == 0 ? 290 : muat)
+                        .clipShape(.rect(cornerRadius: Radius.kartu))
+                        .permukaan(Warna.card, radius: Radius.kartu, garis: Warna.garisStrong)
+                        // Bayangan menu saja, bukan bayangan tiap barisnya.
+                        .compositingGroup()
+                        .shadow(color: .black.opacity(0.2), radius: 12, y: 8)
+                        .padding(.trailing, layar.size.width - baris.maxX + Spasi.s12)
+                        .padding(
+                            keAtas ? .bottom : .top,
+                            keAtas ? layar.size.height - baris.minY + Spasi.s4 : baris.maxY + Spasi.s4)
+                        .transition(
+                            diam ? .opacity : .scale(scale: 0.97, anchor: UnitPoint(x: 1, y: keAtas ? 1 : 0))
+                                .combined(with: .opacity))
+                }
+            }
+            .frame(width: layar.size.width, height: layar.size.height, alignment: sudut)
+        }
+        .ignoresSafeArea()
+        .onAppear { withAnimation(Gerak.pudar) { tampak = true } }
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, hilang)
+    }
+
+    private var daftar: some View {
+        ScrollViewReader { gulir in
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(pilihan, id: \.self) { item in
+                        let dipilih = item == terpilih
+                        Button {
+                            Getar.pilih()
+                            pilih(item)
+                            hilang()
+                        } label: {
+                            Text(nama(item))
+                                .gaya(dipilih ? .bodyMedium : .body)
+                                .lineLimit(1)
+                                .padding(.leading, Spasi.s12)
+                                .padding(.trailing, Spasi.s24)
+                                .frame(maxWidth: .infinity, minHeight: 40, alignment: .trailing)
+                                .background(dipilih ? Warna.subtle : .clear, in: .rect(cornerRadius: Radius.isi))
+                                .padding(.vertical, Spasi.s2)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.baris)
+                        .accessibilityAddTraits(dipilih ? .isSelected : [])
+                        .id(item)
+                    }
+                }
+                .padding(Spasi.s4)
+                .frame(minWidth: 64)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { tinggi = $0 }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .fixedSize(horizontal: true, vertical: false)
+            .task { gulir.scrollTo(terpilih, anchor: .center) }
+        }
+    }
+
+    private func hilang() {
+        withAnimation(Gerak.pudar) { tampak = false } completion: { tutup() }
     }
 }
 
