@@ -52,6 +52,8 @@ private struct GambarIOS: View {
 
     var body: some View {
         Image(decorative: nama, bundle: .module).resizable().frame(width: 128, height: 96)
+            // Sudut PNG-nya berisi warna halaman Figma, lebih gelap dari halaman app.
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .circular))
     }
 }
 
