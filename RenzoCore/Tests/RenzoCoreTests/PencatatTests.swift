@@ -348,11 +348,12 @@ extension PencatatTests {
         #expect(try semua(PerluDicek.self).isEmpty)
     }
 
-    @Test func namaBedaTidakDigabung() throws {
+    @Test func namaBedaDitanyakan() throws {
         _ = try jago()
         _ = try terima(keluar, app: "Livin' by Mandiri")
         let p = try #require(try terima("Kamu menerima Rp200.000 dari Andi Karangan.", app: "Jago", menit: 1))
-        #expect(p.jenis == .pemasukan)
+        // Kartu Transfer; tidak digabung tanpa pemilik (lihat TransferOtomatisTests).
+        #expect(p.jenis == .transfer)
     }
 }
 

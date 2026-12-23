@@ -221,19 +221,27 @@ public enum KelolaBills {
     /// Hanya bila tepat satu Bills belum lunas punya nominal dan Pocket ini dengan jatuh tempo paling jauh 3 hari.
     static func hubungkanAutodebet(_ transaksi: Transaksi, _ context: ModelContext) throws {
         guard transaksi.jenis == .pengeluaran, transaksi.bills == nil, let pocket = transaksi.pocket else { return }
+        guard let (bills, tempo) = try calonAutodebet(transaksi.nominal, pocket, transaksi.tanggal, context)
+        else { return }
+        transaksi.bills = bills
+        transaksi.jatuhTempoDibayar = Calendar.renzo.siang(tempo)
+    }
+
+    /// Satu-satunya Bills belum lunas dengan nominal dan Pocket ini yang jatuh temponya paling jauh 3 hari.
+    static func calonAutodebet(_ nominal: Int, _ pocket: Pocket, _ tanggal: Date, _ context: ModelContext) throws
+        -> (Bills, Date)?
+    {
         let kalender = Calendar.renzo
-        let hari = kalender.startOfDay(for: transaksi.tanggal)
+        let hari = kalender.startOfDay(for: tanggal)
         let sejak = kalender.date(byAdding: .day, value: -3, to: hari)!
         let sampai = kalender.date(byAdding: .day, value: 4, to: hari)!
         let calon: [(Bills, Date)] = try context.fetch(FetchDescriptor<Bills>()).compactMap { b in
-            guard b.nominal == transaksi.nominal, b.pocket === pocket,
+            guard b.nominal == nominal, b.pocket === pocket,
                 let tempo = Hitung.belumDibayar(b, sejak: sejak, kalender).first(where: { _ in true }), tempo < sampai
             else { return nil }
             return (b, tempo)
         }
-        guard calon.count == 1 else { return }
-        transaksi.bills = calon[0].0
-        transaksi.jatuhTempoDibayar = kalender.siang(calon[0].1)
+        return calon.count == 1 ? calon[0] : nil
     }
 
     /// "Tandai lunas". `nil` bila jatuh tempo itu sudah lunas.
