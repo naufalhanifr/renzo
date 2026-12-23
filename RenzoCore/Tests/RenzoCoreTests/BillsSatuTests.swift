@@ -205,7 +205,7 @@ import Testing
         default: b.namaDiingat = "REK 1234567"
         }
         try context.save()
-        let data = try Cadangan.ekspor(context)
+        let data = try Cadangan.ekspor(context, otomatis: false)
         #expect(throws: GalatCadangan.rusak) { try Cadangan.impor(data, try wadahUji().mainContext) }
     }
 }

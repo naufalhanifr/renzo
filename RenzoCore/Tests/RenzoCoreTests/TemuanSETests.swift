@@ -56,7 +56,7 @@ import Testing
     @Test func dataLamaYangTerlanjurPanjangBisaDipulihkan() throws {
         context.insert(Pocket(nama: panjang, jenis: .bank, saldoAwal: 1_000_000_000_000))
         try context.save()
-        try Cadangan.impor(try Cadangan.ekspor(context), context)
+        try Cadangan.impor(try Cadangan.ekspor(context, otomatis: false), context)
         #expect(try context.fetch(FetchDescriptor<Pocket>()).first?.nama == panjang)
     }
 
@@ -66,13 +66,13 @@ import Testing
         try context.save()
         let p = try #require(try context.fetch(FetchDescriptor<Pocket>()).first)
         p.dibuat = Date(timeIntervalSinceReferenceDate: detik)
-        let file = try Cadangan.ekspor(context)
+        let file = try Cadangan.ekspor(context, otomatis: false)
         #expect(throws: GalatCadangan.rusak) { try Cadangan.impor(file, context) }
     }
 
     private func ditolak() throws {
         try context.save()
-        let file = try Cadangan.ekspor(context)
+        let file = try Cadangan.ekspor(context, otomatis: false)
         #expect(throws: GalatCadangan.rusak) { try Cadangan.impor(file, context) }
     }
 
@@ -90,7 +90,7 @@ import Testing
             context.insert(Pocket(nama: "P\(i)", jenis: .bank, saldoAwal: Rupiah.maksimum * 100))
         }
         try context.save()
-        try Cadangan.impor(try Cadangan.ekspor(context), context)
+        try Cadangan.impor(try Cadangan.ekspor(context, otomatis: false), context)
         let semua = try context.fetch(FetchDescriptor<Pocket>())
         #expect(Hitung.saldoTotal(semua) == Rupiah.maksimum * 100 * 1_000)
         context.insert(Pocket(nama: "Lebih", jenis: .bank))
@@ -111,7 +111,7 @@ import Testing
     @Test func urutanYangDiubahDitolak() throws {
         context.insert(Pocket(nama: "Uji", jenis: .bank, urutan: Int.max))
         try context.save()
-        let file = try Cadangan.ekspor(context)
+        let file = try Cadangan.ekspor(context, otomatis: false)
         #expect(throws: GalatCadangan.rusak) { try Cadangan.impor(file, context) }
     }
 }

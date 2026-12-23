@@ -55,6 +55,29 @@ import Testing
         #expect(try pengeluaran() == 70_000)
     }
 
+    /// Pengeluaran asal diubah selagi Refund-nya menunggu: cadangan tetap bisa dipulihkan, Refund tidak tercatat.
+    @Test(arguments: [true, false])
+    func asalRefundMenungguBukanPengeluaranLagi(lewatPeriksa: Bool) throws {
+        _ = try Pencatat.hapusTransaksi(refund, context)
+        let p = kartu(.refund, 30_000)
+        p.refundDari = belanja
+        try context.save()
+        // `false`: data yang sudah terlanjur begini dari versi terpasang.
+        if lewatPeriksa { try Pencatat.periksaUbah(belanja, jenis: .pemasukan, nominal: 100_000) }
+        belanja.jenis = .pemasukan
+        try context.save()
+        #expect(Cadangan.bisaDipulihkan(try Cadangan.ekspor(context)))
+        #expect(throws: GalatCatat.pengeluaranAsalKosong) { try Pencatat.konfirmasi(p, context) }
+    }
+
+    @Test func eksporYangTidakBisaDipulihkanGagal() throws {
+        belanja.judul = String(repeating: "a", count: Cadangan.ukuranMaksimum)
+        #expect(throws: GalatCadangan.terlaluBesar) { try Cadangan.ekspor(context) }
+        belanja.judul = "Bayar Uji"
+        belanja.nominal = -1
+        #expect(throws: GalatCadangan.rusak) { try Cadangan.ekspor(context) }
+    }
+
     @Test func hapusPengeluaranIkutMenghapusRefund() throws {
         #expect(Pencatat.totalRefund(belanja) == 30_000)
         let harapan = Set([belanja.id, refund.id])

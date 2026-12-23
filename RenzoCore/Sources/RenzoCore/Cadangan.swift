@@ -88,7 +88,16 @@ public enum Cadangan {
 
     // MARK: Ekspor
 
-    public static func ekspor(_ context: ModelContext) throws -> Data { try ekspor(context, otomatis: false) }
+    /// Diperiksa dulu seperti saat impor: lebih baik ekspor gagal daripada filenya ditolak di HP baru.
+    public static func ekspor(_ context: ModelContext) throws -> Data {
+        let data = try ekspor(context, otomatis: false)
+        _ = try baca(data)
+        return data
+    }
+
+    /// Asal yang sudah bukan Pengeluaran (diubah selagi Refund-nya menunggu) tidak ditulis: impor menolaknya, jadi
+    /// cadangan buatan Renzo sendiri tidak bisa dipulihkan.
+    private static func asalSah(_ asal: Transaksi?) -> UUID? { asal?.jenis == .pengeluaran ? asal?.id : nil }
 
     /// `otomatis`: cadangan sebelum migrasi, yang harus selalu bisa dibuat, jadi tanpa batas Perlu dicek.
     static func ekspor(_ context: ModelContext, otomatis: Bool) throws -> Data {
@@ -117,7 +126,7 @@ public enum Cadangan {
                         id: t.id, jenis: t.jenis, nominal: t.nominal, judul: t.judul, namaTerbaca: t.namaTerbaca,
                         tanggal: t.tanggal, pocket: pocket.id, pocketTujuan: t.pocketTujuan?.id,
                         kategori: t.kategori?.id, bills: t.bills?.id, jatuhTempoDibayar: t.jatuhTempoDibayar,
-                        refundDari: t.refundDari?.id, sumber: t.sumber, notifikasiDibuang: t.notifikasiDibuang,
+                        refundDari: asalSah(t.refundDari), sumber: t.sumber, notifikasiDibuang: t.notifikasiDibuang,
                         pengirim: t.pengirim, dibuat: t.dibuat, sidikGambar: t.sidikGambar,
                         nominalBillsSebelum: t.nominalBillsSebelum, kompensasi: t.kompensasi)
                 }
@@ -126,7 +135,7 @@ public enum Cadangan {
                 .init(
                     id: $0.id, sumber: $0.sumber, nominal: $0.nominal, jenis: $0.jenis, namaTerbaca: $0.namaTerbaca,
                     judul: $0.judul, tanggal: $0.tanggal, pocket: $0.pocket?.id, pocketTujuan: $0.pocketTujuan?.id,
-                    kategori: $0.kategori?.id, refundDari: $0.refundDari?.id, dibuat: $0.dibuat,
+                    kategori: $0.kategori?.id, refundDari: asalSah($0.refundDari), dibuat: $0.dibuat,
                     pengirim: $0.pengirim, namaApp: $0.namaApp, gantikan: $0.gantikan, belumPasti: $0.belumPasti,
                     sidik: $0.sidik, jenisDipilih: $0.jenisDipilih, sidikGambar: $0.sidikGambar,
                     indukBiaya: $0.indukBiaya)

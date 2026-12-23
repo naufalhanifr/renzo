@@ -135,6 +135,28 @@ import Testing
         try samaDenganAsal(context)
     }
 
+    /// Data yang sudah terlanjur: asal Refund (menunggu dan tercatat) bukan Pengeluaran lagi. Migrasi tetap jalan;
+    /// gagalnya tidak akan kelihatan di HP.
+    @Test func asalRefundSalahTetapBermigrasi() throws {
+        let lama = try mentah()
+        let asal = try #require(try semua(Transaksi.self, lama).first { $0.jenis == .pengeluaran })
+        let pocket = try #require(asal.pocket)
+        let menunggu = PerluDicek(
+            sumber: .notifikasi, nominal: 1_000, jenis: .refund, judul: "Uji", tanggal: asal.tanggal, pocket: pocket,
+            kategori: nil)
+        lama.insert(menunggu)
+        let tercatat = Transaksi(jenis: .refund, nominal: 1_000, judul: "Uji", tanggal: asal.tanggal, pocket: pocket)
+        lama.insert(tercatat)
+        (menunggu.refundDari, tercatat.refundDari, asal.jenis) = (asal, asal, .pemasukan)
+        try lama.save()
+
+        let context = ModelContext(try wadahUji(url: store))
+        #expect(try !Migrasi.perlu(context))
+        let lain = ModelContext(try wadahUji())
+        try Cadangan.impor(try Data(contentsOf: cadangan), lain)
+        #expect(try lain.fetchCount(FetchDescriptor<Transaksi>()) == 87)
+    }
+
     @Test func cadanganDihapusSesudahTigaPuluhHari() throws {
         let context = ModelContext(try wadahUji(url: store))
         try Migrasi.jalankan(context, folder: folder, sekarang: .now + 29 * 86_400)

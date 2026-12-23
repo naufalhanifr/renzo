@@ -795,7 +795,7 @@ public enum Pencatat {
         let jenis = perluDicek.jenis
         let tujuan = jenis == .transfer ? perluDicek.pocketTujuan : nil
         if jenis == .transfer, tujuan == nil || tujuan === pocket { throw GalatCatat.pocketTujuanKosong }
-        let asal = jenis == .refund ? perluDicek.refundDari : nil
+        let asal = jenis == .refund && perluDicek.refundDari?.jenis == .pengeluaran ? perluDicek.refundDari : nil
         if jenis == .refund, asal == nil { throw GalatCatat.pengeluaranAsalKosong }
         if let asal, nominal > asal.nominal - totalRefund(asal) {
             throw GalatCatat.refundMelebihi(sisa: max(asal.nominal - totalRefund(asal), 0))
@@ -939,6 +939,8 @@ public enum Pencatat {
         }
         let minimal = totalRefund(t)
         if minimal > 0, jenis != .pengeluaran || nominal < minimal { throw GalatCatat.dibawahRefund(minimal: minimal) }
+        // Bukan Pengeluaran lagi: Refund yang masih menunggu dilepas, ikut tersimpan bersama editnya.
+        if jenis != .pengeluaran { for menunggu in t.perluDicekRefund { menunggu.refundDari = nil } }
     }
 
     /// Menghapus Transaksi beserta Refund-nya dalam satu simpan. Hasilnya id yang terhapus, untuk menarik

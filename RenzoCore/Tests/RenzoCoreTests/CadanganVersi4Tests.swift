@@ -25,7 +25,7 @@ import Testing
         // Store yang belum dimigrasi: belum ada sub.
         let lama = try wadahUji()
         lama.mainContext.insert(Kategori(nama: "Makan", jenis: .pengeluaran, ikon: "katMakan"))
-        #expect(try versi(Cadangan.ekspor(lama.mainContext)) == 2)
+        #expect(try versi(Cadangan.ekspor(lama.mainContext, otomatis: false)) == 2)
     }
 
     @Test func isianBaruPulangPergi() throws {
@@ -79,7 +79,7 @@ import Testing
         if rusak == "bedaJenis" { keluar[2].induk = masuk }
         if rusak == "tanda" { keluar[2].tanda = "lain" }
         try context.save()
-        var data = try Cadangan.ekspor(context)
+        var data = try Cadangan.ekspor(context, otomatis: false)
         if rusak == "hilang" {
             let teks = String(decoding: data, as: UTF8.self)
             data = Data(teks.replacingOccurrences(of: "\"induk\":\"\(keluar[0].id.uuidString)\"", with: "\"induk\":\"\(UUID().uuidString)\"").utf8)
