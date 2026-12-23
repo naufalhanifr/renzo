@@ -621,6 +621,10 @@ public enum Pencatat {
     /// Awalan jejak Transaksi yang dikonfirmasi pemilik: tidak pernah dihapus tanpa kartu.
     private static let tandaKartu = "kartu\n"
 
+    /// Cadangan tidak membawa jejak, jadi catatan hasil baca yang dipulihkan bisa saja pernah diedit:
+    /// hanya boleh digantikan lewat kartu.
+    static func tandaiDipulihkan(_ t: Transaksi) { t.jejakOtomatis = tandaKartu + jejak(t) }
+
     private static func jejak(_ t: Transaksi) -> String {
         [
             t.jenis.rawValue, String(t.nominal), t.judul, t.pocket?.id.uuidString ?? "",

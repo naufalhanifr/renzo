@@ -143,7 +143,12 @@ public enum Cadangan {
             }
             return tanggal
         }
-        guard let isi = try? pembaca.decode(Isi.self, from: data), sah(isi) else { throw GalatCadangan.rusak }
+        // Jumlah baris app dibatasi dulu: file yang diubah orang tidak boleh membuat impor macet.
+        guard var isi = try? pembaca.decode(Isi.self, from: data), isi.aplikasi.count <= 1_000 else {
+            throw GalatCadangan.rusak
+        }
+        isi.aplikasi = samakanEjaan(isi.aplikasi)
+        guard sah(isi) else { throw GalatCadangan.rusak }
 
         let faceID = try RenzoStore.pengaturan(context).faceID
         do {
@@ -166,6 +171,18 @@ public enum Cadangan {
         } catch {
             context.rollback()
             throw error
+        }
+    }
+
+    /// Satu app satu ejaan, supaya sambungannya terbaca sebagai app yang sama.
+    private static func samakanEjaan(_ aplikasi: [Isi.A]) -> [Isi.A] {
+        var ejaan: [String: String] = [:]
+        return aplikasi.map { a in
+            let kata = NamaTeks.kata(a.namaApp).joined(separator: " ")
+            let kunci = kata.isEmpty ? a.namaApp : kata
+            let nama = AplikasiDidukung.cocokkan(a.namaApp) ?? ejaan[kunci] ?? a.namaApp
+            ejaan[kunci] = nama
+            return Isi.A(namaApp: nama, pocket: a.pocket)
         }
     }
 
@@ -273,6 +290,8 @@ public enum Cadangan {
         for (id, daftar) in anak(\.kategori) { kategori[id]!.transaksi = daftar }
         for (id, daftar) in anak(\.bills) { bills[id]!.pembayaran = daftar }
         for t in isi.transaksi { transaksi[t.id]!.refundDari = t.refundDari.flatMap { transaksi[$0] } }
+        // Sesudah relasinya terisi, karena jejak memuat Pocket dan Kategori.
+        for t in isi.transaksi where t.sumber != .manual { Pencatat.tandaiDipulihkan(transaksi[t.id]!) }
         for d in isi.perluDicek {
             let baru = PerluDicek(
                 sumber: d.sumber, nominal: d.nominal, jenis: d.jenis, judul: d.judul, tanggal: d.tanggal, pocket: nil,

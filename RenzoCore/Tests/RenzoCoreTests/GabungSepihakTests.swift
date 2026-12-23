@@ -621,4 +621,55 @@ extension GabungSepihakTests {
     }
 }
 
+extension GabungSepihakTests {
+    /// Otomatis, diedit, atau lewat kartu: sesudah dipulihkan tidak pernah diganti otomatis.
+    @Test(arguments: ["otomatis", "diedit", "kartu"])
+    func sesudahDipulihkanSelaluLewatKartu(asal: String) throws {
+        context.delete(tabungan)
+        if asal == "kartu" {
+            let p = try kartuDari(try kirim("Pembayaran Rp150.000 berhasil.", app: "Dompet Karangan"))
+            p.pocket = bank
+            try Pencatat.konfirmasi(p, context)
+        } else {
+            try kirim(debit)
+            if asal == "diedit" { try transaksi()[0].judul = "Sewa Uji" }
+        }
+        try context.save()
+        try Cadangan.impor(try Cadangan.ekspor(context), context)
+        let hasil = try kirim("Top up Rp150.000 dari Mandiri Harian berhasil.", app: "GoPay", menit: 1)
+        _ = try kartuDari(hasil)
+        #expect(try transaksi().map(\.jenis) == [.pengeluaran])
+    }
+
+    private func imporDengan(_ aplikasi: [[String: Any]]) throws {
+        var isi = try #require(
+            try JSONSerialization.jsonObject(with: try Cadangan.ekspor(context)) as? [String: Any])
+        isi["aplikasi"] = aplikasi
+        try Cadangan.impor(try JSONSerialization.data(withJSONObject: isi), context)
+    }
+    private func app(_ nama: String, _ p: Pocket) -> [String: Any] { ["namaApp": nama, "pocket": p.id.uuidString] }
+    private func sambunganSekarang() throws -> [String] {
+        try context.fetch(FetchDescriptor<AplikasiNotifikasi>()).map(\.app).sorted()
+    }
+
+    @Test func duaEjaanDisamakan() throws {
+        #expect(throws: GalatCadangan.rusak) {
+            try imporDengan([app("Livin' by Mandiri", bank), app("LIVIN' BY MANDIRI", bank)])
+        }
+        #expect(try sambunganSekarang() == ["GoPay", "Livin' by Mandiri"])
+        // Ke Pocket berbeda: satu app dengan dua Pocket.
+        try imporDengan([
+            app("Dompet Karangan", bank), app("DOMPET KARANGAN", tabungan), app("🦊", bank), app("🐼", bank),
+        ])
+        #expect(try sambunganSekarang() == ["Dompet Karangan", "Dompet Karangan", "🐼", "🦊"])
+    }
+
+    @Test func barisAppSangatBanyakDitolak() throws {
+        #expect(throws: GalatCadangan.rusak) {
+            try imporDengan((0...1_000).map { app("App Uji \($0)", bank) })
+        }
+        #expect(try sambunganSekarang() == ["GoPay", "Livin' by Mandiri"])
+    }
+}
+
 private let isiSaldoGoPay = "Isi saldo GoPay Rp150.000 berhasil."
