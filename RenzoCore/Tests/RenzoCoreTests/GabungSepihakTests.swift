@@ -216,13 +216,53 @@ extension GabungSepihakTests {
         try Pencatat.konfirmasi(p, context)
         #expect(try transaksi().count == 2)
     }
+}
 
-    @Test func gojekTidakMenggantikanYangBernama() throws {
-        try gojek()
-        try kirim("Transfer Rp150.000 ke TOKO UJI berhasil")
-        try kirim("Transfer masuk Rp150.000 dari TOKO UJI berhasil", app: "Gojek", menit: 1)
-        for p in try context.fetch(FetchDescriptor<PerluDicek>()) { try? Pencatat.konfirmasi(p, context) }
-        #expect(try transaksi().contains { $0.jenis == .pengeluaran && $0.namaTerbaca != nil })
+/// Transfer antar rekening sendiri: kedua app menyebut nama pemilik yang sama.
+extension GabungSepihakTests {
+    private func sisi(_ app: String, masuk: Bool, menit: Double) throws -> [Pencatat.HasilCatat] {
+        try kirim(
+            masuk ? "Transfer masuk Rp150.000 dari PENGUJI UJI berhasil" : "Transfer Rp150.000 ke PENGUJI UJI berhasil",
+            app: app, menit: menit)
+    }
+    /// Sisi kedua: Gojek, atau bank kedua.
+    private func siapkan(_ app: String) throws -> Pocket {
+        guard app == "Gojek" else {
+            context.insert(AplikasiNotifikasi(namaApp: app, pocket: tabungan))
+            return tabungan
+        }
+        context.insert(AplikasiNotifikasi(namaApp: app, pocket: ojek))
+        return ojek
+    }
+
+    @Test(arguments: [("Gojek", true), ("Gojek", false), ("BCA mobile", true), ("BCA mobile", false)])
+    func antarRekening(app: String, bankDulu: Bool) throws {
+        let tujuan = try siapkan(app)
+        if bankDulu { _ = try sisi("Livin' by Mandiri", masuk: false, menit: 0) }
+        _ = try sisi(app, masuk: true, menit: 1)
+        if !bankDulu { _ = try sisi("Livin' by Mandiri", masuk: false, menit: 2) }
+        // Hanya Gojek yang menyusul bank harus menunggu konfirmasi.
+        if app == "Gojek" && bankDulu {
+            #expect(try transaksi().map(\.jenis) == [.pengeluaran])
+            let p = try kartu()
+            #expect(p.pocket === bank && p.pocketTujuan === tujuan)
+            try Pencatat.konfirmasi(p, context)
+        }
+        #expect(try transaksi().map(\.jenis) == [.transfer])
+        #expect(try context.fetchCount(FetchDescriptor<PerluDicek>()) == 0)
+    }
+
+    @Test(arguments: [("Gojek", true), ("Gojek", false), ("BCA mobile", true), ("BCA mobile", false)])
+    func antarRekeningSesudahDiedit(app: String, bankDulu: Bool) throws {
+        _ = try siapkan(app)
+        _ = try bankDulu ? sisi("Livin' by Mandiri", masuk: false, menit: 0) : sisi(app, masuk: true, menit: 0)
+        try #require(try transaksi().first).judul = "Sewa Uji"
+        let hasil = try bankDulu ? sisi(app, masuk: true, menit: 1) : sisi("Livin' by Mandiri", masuk: false, menit: 1)
+        guard case .butuhKartu(let p) = hasil.first else { return #expect(Bool(false)) }
+        #expect(try Pencatat.mirip(p, context)?.judul == "Sewa Uji")
+        #expect(try transaksi().count == 1)
+        try Pencatat.konfirmasi(p, context)
+        #expect(try transaksi().contains { $0.judul == "Sewa Uji" })
     }
 }
 

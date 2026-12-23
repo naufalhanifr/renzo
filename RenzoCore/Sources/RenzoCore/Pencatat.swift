@@ -72,8 +72,7 @@ public enum Pencatat {
         var gantikan: UUID?
         if lawan == nil, let pocket, let nama, let nominal = hasil.nominal, jenis == .pengeluaran || jenis == .pemasukan,
             let pasangan = try pasanganAntarRekening(
-                nominal, nama, pocket, arah: jenis == .pemasukan ? .pengeluaran : .pemasukan, tanggal,
-                tercatat: !punyaChat(app), context)
+                nominal, nama, pocket, arah: jenis == .pemasukan ? .pengeluaran : .pemasukan, tanggal, context)
         {
             masuk = jenis == .pemasukan
             jenis = .transfer
@@ -623,7 +622,7 @@ public enum Pencatat {
 
     /// Catatan berlawanan arah di Pocket lain dengan nominal dan nama terbaca sama dalam 5 menit.
     private static func pasanganAntarRekening(
-        _ nominal: Int, _ nama: String, _ pocket: Pocket, arah: JenisTransaksi, _ tanggal: Date, tercatat: Bool,
+        _ nominal: Int, _ nama: String, _ pocket: Pocket, arah: JenisTransaksi, _ tanggal: Date,
         _ context: ModelContext
     ) throws -> (id: UUID, pocket: Pocket)? {
         for p in try context.fetch(FetchDescriptor<PerluDicek>(sortBy: [SortDescriptor(\.tanggal)]))
@@ -632,8 +631,8 @@ public enum Pencatat {
         {
             if let lain = p.pocket, lain !== pocket { return (p.id, lain) }
         }
-        for t in try tercatat ? transaksi(nominal, dekat: tanggal, context) : []
-        where t.jenis == arah && !diedit(t) && t.sumber != .manual && t.bills == nil && t.refund.isEmpty
+        for t in try transaksi(nominal, dekat: tanggal, context)
+        where t.jenis == arah && t.sumber != .manual && t.bills == nil && t.refund.isEmpty
             && t.namaTerbaca.map({ NamaTeks.sama($0, nama) }) == true
         {
             if let lain = t.pocket, lain !== pocket { return (t.id, lain) }
