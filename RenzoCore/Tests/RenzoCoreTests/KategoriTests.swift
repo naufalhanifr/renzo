@@ -51,6 +51,29 @@ import Testing
         _ = try KelolaKategori.buatSub(nama: "Buku", di: kategori("Makan"), ikon: "katLainnya", context)
     }
 
+    @Test func ubahSekaligusPindah() throws {
+        let asal = try kategori("Makan")
+        let tujuan = try KelolaKategori.buat(nama: "Uji Tujuan", jenis: .pengeluaran, ikon: "katLainnya", context)
+        let sub = try KelolaKategori.buatSub(nama: "Uji A", di: asal, ikon: "katLainnya", context)
+        _ = try KelolaKategori.buatSub(nama: "Uji B", di: asal, ikon: "katLainnya", context)
+        _ = try KelolaKategori.buatSub(nama: "Uji C", di: tujuan, ikon: "katLainnya", context)
+        // Ditolak karena nama di tujuan: nama, ikon, dan Kategori tetap.
+        #expect(throws: GalatKategori.namaSudahDipakai) {
+            try KelolaKategori.ubah(sub, nama: "Uji C", ikon: "katKopi", ke: tujuan, context)
+        }
+        #expect(sub.nama == "Uji A" && sub.ikon == "katLainnya" && sub.induk === asal)
+        // Bentrok hanya di asal: boleh, karena ikut pindah.
+        try KelolaKategori.ubah(sub, nama: "Uji B", ikon: "katKopi", ke: tujuan, context)
+        #expect(sub.nama == "Uji B" && sub.ikon == "katKopi" && sub.induk === tujuan)
+        // Sub terakhir: ditolak utuh.
+        let akhir = try KelolaKategori.buat(nama: "Uji Satu", jenis: .pengeluaran, ikon: "katLainnya", context)
+        let satu = try #require(akhir.subAktif.first)
+        #expect(throws: GalatKategori.subTerakhir) {
+            try KelolaKategori.ubah(satu, nama: "Uji Lain", ikon: "katKopi", ke: tujuan, context)
+        }
+        #expect(satu.nama == "Lainnya" && satu.induk === akhir)
+    }
+
     @Test func pindahSub() throws {
         let hobi = try KelolaKategori.buat(
             nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", subPertama: "Buku", context)

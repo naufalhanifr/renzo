@@ -50,24 +50,41 @@ public enum KelolaKategori {
         return sub
     }
 
-    public static func ubah(_ kategori: Kategori, nama: String, ikon: String, _ context: ModelContext) throws {
+    /// Nama, ikon, dan (`ke`, hanya untuk sub) Kategori tujuan dalam sekali simpan. Semua diperiksa dulu, nama di
+    /// Kategori tujuan; ditolak berarti tidak ada yang berubah.
+    public static func ubah(
+        _ kategori: Kategori, nama: String, ikon: String, ke tujuan: Kategori? = nil, _ context: ModelContext
+    ) throws {
+        let pindahKe = tujuan === kategori.induk ? nil : tujuan
+        if let pindahKe { try bolehPindah(kategori, ke: pindahKe) }
+        var namaBaru = kategori.nama
         if kategori.bawaan {
             guard nama == kategori.nama else { throw GalatKategori.bawaan }
         } else {
-            kategori.nama = try periksa(nama, kategori.jenis, induk: kategori.induk, kecuali: kategori, context)
+            namaBaru = try periksa(nama, kategori.jenis, induk: pindahKe ?? kategori.induk, kecuali: kategori, context)
         }
+        kategori.nama = namaBaru
         kategori.ikon = ikon
+        if let pindahKe { taruh(kategori, di: pindahKe) }
         try context.simpanAtauBatal()
     }
 
     public static func pindah(_ sub: Kategori, ke tujuan: Kategori, _ context: ModelContext) throws {
+        try bolehPindah(sub, ke: tujuan)
+        _ = try periksa(sub.nama, sub.jenis, induk: tujuan, kecuali: sub, context)
+        taruh(sub, di: tujuan)
+        try context.simpanAtauBatal()
+    }
+
+    private static func bolehPindah(_ sub: Kategori, ke tujuan: Kategori) throws {
         guard let asal = sub.induk, tujuan.induk == nil, !tujuan.dihapus, tujuan.jenis == sub.jenis, tujuan !== asal
         else { throw GalatKategori.tujuanTidakSah }
         guard asal.subAktif.count > 1 else { throw GalatKategori.subTerakhir }
-        _ = try periksa(sub.nama, sub.jenis, induk: tujuan, kecuali: sub, context)
+    }
+
+    private static func taruh(_ sub: Kategori, di tujuan: Kategori) {
         sub.urutan = (tujuan.sub.map(\.urutan).max() ?? -1) + 1
         sub.induk = tujuan
-        try context.simpanAtauBatal()
     }
 
     /// Transaksi tetap di Kategori yang dihapus. Budget-nya terhapus, Bills pindah ke penampung, dan Kategori
