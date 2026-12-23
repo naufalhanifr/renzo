@@ -184,7 +184,7 @@ struct CatatManual: View, @MainActor Equatable {
         if jenis == .transfer, tujuan == nil { return lembar = .tujuan }
         if jenis != .transfer, kategori == nil { return lembar = .kategori }
 
-        let ketik = judul.trimmingCharacters(in: .whitespacesAndNewlines)
+        let ketik = JudulOtomatis.ketikan(judul.trimmingCharacters(in: .whitespacesAndNewlines), lama: milik?.judul)
         let judulAkhir =
             switch jenis {
             case .transfer: "\(pocket.nama) ke \(tujuan?.nama ?? "")"

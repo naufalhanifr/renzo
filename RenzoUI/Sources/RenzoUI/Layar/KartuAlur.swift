@@ -95,7 +95,7 @@ private struct KartuAlur: ViewModifier {
         case .jenis:
             LembarJenis(terpilih: p.belumPasti ? nil : p.jenis) { gantiJenis(p, $0) }
         case .judul:
-            UbahJudul(judul: p.judul) { p.judul = $0; tersimpan() }
+            UbahJudul(judul: p.judul) { p.judul = JudulOtomatis.ketikan($0, lama: p.judul); tersimpan() }
         case .kategori:
             LembarKategori(jenis: p.jenis == .pemasukan ? .pemasukan : .pengeluaran, terpilih: p.kategori, saran: p.kategori) {
                 p.kategori = $0
