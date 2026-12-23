@@ -10,6 +10,7 @@ public struct Home: View {
     @Query private var transaksi: [Transaksi]
     @Query private var perluDicek: [PerluDicek]
     @Query private var pengaturan: [Pengaturan]
+    @Query private var pocket: [Pocket]
     @State private var tampilan = Tampilan.daily
     @State private var kategori = false
     @State private var budget = false
@@ -115,7 +116,7 @@ public struct Home: View {
     private func ringkasan(_ periode: Periode) -> some View {
         let total = Hitung.total(transaksi, di: periode)
         return KartuRingkasan(
-            total: Rupiah.teks(total.total), pemasukan: Rupiah.teks(total.pemasukan),
+            total: Rupiah.teks(Hitung.saldoTotal(pocket)), pemasukan: Rupiah.teks(total.pemasukan),
             pengeluaran: Rupiah.teks(total.pengeluaran))
     }
 

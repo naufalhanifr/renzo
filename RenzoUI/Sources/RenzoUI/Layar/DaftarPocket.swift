@@ -27,7 +27,7 @@ public struct DaftarPocket: View {
             })
             ScrollView {
                 VStack(spacing: Spasi.s12) {
-                    KartuRingkasan(label: "Total saldo", nilai: teks(Hitung.saldoTotal(pocket)), keterangan: "Semua Pocket")
+                    KartuRingkasan(label: "Total Saldo", nilai: teks(Hitung.saldoTotal(pocket)), keterangan: "Semua Pocket")
                     ForEach([JenisPocket.tunai, .bank, .ewallet], id: \.self) { jenis in
                         let kelompok = pocket.filter { $0.jenis == jenis }
                         if !kelompok.isEmpty {

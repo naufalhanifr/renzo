@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Kartu hitam di atas Home: Total, Pemasukan, dan Pengeluaran satu Periode.
+/// Kartu hitam di atas Home: Total Saldo, serta Pemasukan dan Pengeluaran satu Periode.
 public struct KartuRingkasan: View {
-    var label = "Total"
+    var label = "Total Saldo"
     let total: String
-    var keterangan = "Sisa Periode ini"
+    var keterangan = "Semua Pocket"
     /// Tanpa keduanya, kartu hanya berisi satu angka.
     var pemasukan: String?
     var pengeluaran: String?
