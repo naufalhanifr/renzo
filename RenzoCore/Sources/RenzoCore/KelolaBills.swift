@@ -155,9 +155,17 @@ public enum KelolaBills {
     /// Hari, untuk calon pembayaran dan notifikasi yang menyusul "Tandai lunas".
     static let selangCalon = 7
 
+    /// Pendaftaran atau aktivasi autodebet bukan pembayaran. "rekening terdaftar" bukan tandanya.
+    static func pendaftaran(_ teks: String) -> Bool {
+        teks.range(
+            of: #"\b(pendaftaran|mendaftar(kan)?|didaftarkan|aktivasi|mengaktifkan|diaktifkan|(berhasil|sudah|telah) (terdaftar|aktif))\b"#,
+            options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     /// Autodebet sering memakai nama lain: hanya teks yang menyebut tagihan atau debet. Dinilai saat teksnya masih
     /// ada, karena kartu baru terhubung saat dikonfirmasi.
     static func autodebet(_ teks: String, namaTerbaca: String?) -> Bool {
+        guard !pendaftaran(teks) else { return false }
         func menyebut(_ pola: String) -> Bool {
             teks.range(of: #"\b("# + pola + #")\b"#, options: [.regularExpression, .caseInsensitive]) != nil
         }

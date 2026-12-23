@@ -193,9 +193,10 @@ public enum Pencatat {
                 FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.sidikGambar == sidik || $0.sidikGambar == bertanda }))
         guard sudahAda == 0 else { return [] }
         let teks = judul + "\n" + isi
+        // Gojek dan Shopee punya chat: kata "tagihan" atau "autodebet" dari sana tidak menandai Bills lunas.
+        let autodebet = !punyaChat(app) && KelolaBills.autodebet(teks, namaTerbaca: hasil.namaTerbaca)
         let baca = try simpanBaca(
-            hasil, app: app, sumber: .notifikasi,
-            sidikSumber: KelolaBills.autodebet(teks, namaTerbaca: hasil.namaTerbaca) ? bertanda : sidik, context)
+            hasil, app: app, sumber: .notifikasi, sidikSumber: autodebet ? bertanda : sidik, context)
         let otomatis = bolehOtomatis(teks, app: app)
         return try [baca.utama, baca.biaya].compactMap { $0 }.map { p in
             guard hasil.pasti, p.nominal != nil else { return .perluDicek(p) }
@@ -259,7 +260,7 @@ public enum Pencatat {
             // Tawaran: belum terjadi.
             + #"|\b(siap|bisa|dapat|segera) (di|untuk |langsung )?(cair(kan)?|masuk|diterima|terima|disetujui)\b"#
             + #"|https?://|www\.|\b[a-z0-9-]+\.(com|id|co|ly|me|link|net|io|app|xyz|shop)\b|\b[a-z0-9-]+\.[a-z]{2,}/|\b(klik|click|tautan|klaim)\b|\btap (di sini|here|link)\b"#
-        guard !utuh.memuat(tahan) else { return false }
+        guard !utuh.memuat(tahan), !KelolaBills.pendaftaran(utuh) else { return false }
         // Kata selesai di dalam janji, permintaan, atau tawaran tidak dihitung.
         let teks = utuh.ganti(
             #"\b(nanti|silakan|silahkan|agar|supaya|biar|akan|jika|bila|setelah|kalau|apabila|bisa|dapatkan|hingga|tinggal|harus|nunggu|menunggu)\b(?:[^.!?\n]|\.(?=\d))*"#,

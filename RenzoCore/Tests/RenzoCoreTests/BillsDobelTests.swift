@@ -169,4 +169,52 @@ import Testing
         try kirim(isi)
         #expect(try context.fetchCount(FetchDescriptor<PerluDicek>()) == 0)
     }
+
+    private func konfirmasiKartu(_ b: Bills) throws {
+        for kartu in try context.fetch(FetchDescriptor<PerluDicek>()) {
+            kartu.pocket = bank
+            kartu.kategori = b.kategori
+            try Pencatat.konfirmasi(kartu, context)
+        }
+    }
+
+    /// Pendaftaran autodebet bukan pembayaran: lewat kartu, dan dikonfirmasi pun Bills tetap belum lunas.
+    @Test(arguments: [
+        "Autodebet Rp150.000 berhasil didaftarkan.",
+        "Autodebet Rp150.000 telah diaktifkan.",
+        "Pendaftaran autodebet tagihan Rp150.000 berhasil.",
+        "Autodebet Rp150.000 sudah terdaftar.",
+    ])
+    func pendaftaranAutodebetTidakMelunasi(isi: String) throws {
+        let b = try bills()
+        try kirim(isi)
+        #expect(try transaksi().isEmpty)
+        try konfirmasiKartu(b)
+        #expect(try transaksi().allSatisfy { $0.bills == nil })
+    }
+
+    @Test(arguments: [
+        "Autodebet Rp150.000 berhasil.",
+        "Tagihan Rp150.000 berhasil dibayar.",
+        "Autodebet Rp150.000 dari rekening terdaftar berhasil.",
+    ])
+    func pembayaranSungguhanTetapOtomatis(isi: String) throws {
+        let b = try bills()
+        try kirim(isi)
+        #expect(try transaksi().contains { $0.bills?.id == b.id })
+    }
+
+    /// Pesan di chat Gojek atau Shopee tidak melunasi Bills dari katanya saja, juga lewat kartu.
+    @Test(arguments: ["Gojek", "Shopee"])
+    func appBerchatTidakMelunasiDariKata(app: String) throws {
+        let b = try bills()
+        context.insert(AplikasiNotifikasi(namaApp: app, pocket: bank))
+        try context.save()
+        let isi = "Tagihan Rp150.000 berhasil dibayar."
+        let hasil = try #require(Pembaca.baca(judul: "Info", isi: isi, app: app, diterima: jam))
+        try Pencatat.catatOtomatis(hasil, judul: "Info", isi: isi, app: app, context)
+        try konfirmasiKartu(b)
+        #expect(try transaksi().count == 1)
+        #expect(try transaksi().allSatisfy { $0.bills == nil })
+    }
 }
