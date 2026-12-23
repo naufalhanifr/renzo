@@ -346,15 +346,19 @@ public enum Pembaca {
         }
         // Kode sekali pakai berbahasa Inggris. Peringatan "never share your passcode" di bukti bayar tidak ikut.
         let tanpaLarangan = kalimat.ganti(#"\b(never|don't|do not|jangan)\b[^.!?\n]*"#, "")
-        if tanpaLarangan.memuat(#"\b(your code|passcode|one[- ]time (password|pin|code))\b"#),
-            tanpaLarangan.memuat(#"(?<![\d.,])\d{4,8}(?![\d.,]*\d)"#)
+        if tanpaLarangan.memuat(#"\b(your code|passcode|one[- ]time (password|pin|code|passcode))\b"#),
+            tanpaLarangan.memuat(#"(?<![\d.,])(\d{4,8}|\d{3} \d{3})(?![\d.,]*\d)"#)
         {
             return .buang
         }
-        // Permintaan persetujuan. "Konfirmasi pembayaran" bisa juga judul bukti yang sudah selesai.
-        if teks.memuat(
-            #"(^|[\n.!?] *)(approve|authorize|confirm|konfirmasi|setujui)\b[^.!?\n]{0,20}\b(payment|transaction|pembayaran|transaksi|transfer)\b"#),
-            !tegas, !kalimat.memuat(#"\b(berhasil|sukses|successful)\b"#)
+        // Kode lain dan permintaan persetujuan. "Kode transaksi" atau "Konfirmasi pembayaran" bisa juga ada di bukti
+        // selesai, jadi hanya dibuang bila kalimatnya tidak menyatakan selesai.
+        if !tegas, !kalimat.memuat(#"\b(berhasil|sukses|successful)\b"#),
+            tanpaLarangan.memuat(
+                #"\b(use code|your (pin|code)|tac|kode (otorisasi|anda)|kode transaksi(?=[^.!?\n]{0,20}\buntuk\b))\b[^\d\n]{0,15}(?<![\d.,])\d{4,8}(?![\d.,]*\d)"#)
+                || teks.memuat(
+                    #"(^|[\n.!?] *|\b(please|tap to|silakan|mohon) )(approve|authorize|verify|confirm|konfirmasi|setujui)\b[^.!?\n]{0,20}\b(payment|transaction|pembayaran|transaksi|transfer)\b"#)
+                || teks.memuat(#"\bperlu (di)?konfirmasi(kan)?\b|\bapakah (anda|kamu) (melakukan|mengenali)\b"#)
         {
             return .buang
         }

@@ -182,18 +182,26 @@ public enum Pencatat {
         }
     }
 
-    /// App di luar daftar selalu lewat kartu. Gojek dan Shopee punya chat: otomatis hanya bila kalimatnya
-    /// menyatakan transaksi selesai dan tidak bergaya obrolan atau permintaan. Bank dan e-wallet lain otomatis.
-    private static func bolehOtomatis(_ teks: String, app: String) -> Bool {
+    /// App di luar daftar selalu lewat kartu. App di daftar otomatis hanya bila kalimatnya menyatakan uang sudah
+    /// berpindah. Gojek dan Shopee punya chat: kata selesainya lebih sedikit dan gaya obrolan juga lewat kartu.
+    static func bolehOtomatis(_ teks: String, app: String) -> Bool {
         guard let nama = AplikasiDidukung.cocokkan(app) else { return false }
-        guard ["Gojek", "Shopee"].contains(nama) else { return true }
-        let teks = Pembaca.rapikan(teks)
+        // Kata selesai di dalam janji atau permintaan tidak dihitung.
+        let teks = Pembaca.rapikan(teks).ganti(
+            #"\b(nanti|silakan|silahkan|agar|supaya|akan|jika|bila|setelah|kalau|apabila)\b(?:[^.!?\n]|\.(?=\d))*"#, "")
         let selesai =
             Pembaca.sudahJalan
             + #"|\b(berhasil|sukses|successful|diterima|terkirim)\b|\b(udah|sudah|telah) (di)?(bayar|kirim|terima|masuk|transfer|potong|debet|kembali)"#
+        guard ["Gojek", "Shopee"].contains(nama) else {
+            return teks.memuat(
+                selesai
+                    + #"|\b(telah|sudah|udah|didebet|didebit|dikredit|dipotong|terpotong|received|sent|paid|debited|credited|succeeded)\b|\b(masuk|keluar)\b"#
+                    + #"|\b(berkurang|bertambah|nambah|terisi|terpakai|dipakai|cair|mendarat|lunas|disetujui|kembali|pengeluaran|pemasukan|debit|kredit|menerima|mengirim|dikirimi|nransfer|kembalikan)\b"#
+                    + #"|\bterima\b(?! kasih)|\bkamu (dapat|dapet|belanja|bayar|jadi beli)\b|\banda melakukan (pembelian|pembayaran)\b|(^|\s)[+-] ?rp ?\d"#)
+        }
         // "pak" dan "bu" hanya di awal kalimat: nama warung sering memuatnya.
         let chat =
-            #"(^|[.!?] )(halo|hallo|hai|hi|dear|min|pak|bu)\b|\b(kak+|kakak|gan|sis|bang|mas|mbak|bro|om|tolong|aja|saya|sy|sdh|aku|chat)\b|\b(ya+|dong|kok)\b *([^\p{L}\p{N} ]|$)|\?|🙏"#
+            #"(^|[.!?] )(halo|hallo|hai|hi|dear|min|pak|bu)\b|\b(kak+|kakak|gan|sis|bang|mas|mbak|bro|om|tolong|aja|saya|sy|sdh|aku|chat|boss?|gue|gw|makasih|mohon|minta|blm)\b|\b(ya+|dong|kok)\b *([^\p{L}\p{N} ]|$)|\?|🙏"#
         return teks.memuat(selesai) && !teks.memuat(chat)
     }
 

@@ -37,19 +37,16 @@ public enum AplikasiDidukung {
 
     public static func nama(idApp: String?) -> String? { idApp.flatMap { idKeNama[$0] } }
 
-    /// Nama baku untuk nama app dari Shortcuts. Nama pendek ("Livin'") cocok bila awal katanya sama dan
-    /// calonnya hanya satu. `tambahan`: app di luar daftar yang sudah dicentang pemilik.
+    /// Nama lain yang dipakai app resmi.
+    private static let alias = [
+        "Livin'": "Livin' by Mandiri", "wondr": "wondr by BNI", "BCA": "BCA mobile", "PermataMobile X": "Permata ME",
+    ]
+
+    /// Nama baku untuk nama app dari Shortcuts. Harus sama persis dengan nama atau alias: app lain sering memakai
+    /// awalan yang sama. `tambahan`: app di luar daftar yang sudah dicentang pemilik.
     public static func cocokkan(_ nama: String, tambahan: [String] = []) -> String? {
-        // Nama lama Permata di PRD.
-        let dicari = NamaTeks.kata(NamaTeks.sama(nama, "PermataMobile X") ? "Permata ME" : nama)
-        guard !dicari.isEmpty else { return nil }
-        let calon = Set(semua + tambahan)
-        if let sama = calon.first(where: { NamaTeks.kata($0) == dicari }) { return sama }
-        let mirip = calon.filter {
-            let k = NamaTeks.kata($0)
-            return k.starts(with: dicari) || dicari.starts(with: k)
-        }
-        return mirip.count == 1 ? mirip.first : nil
+        let dicari = alias.first { NamaTeks.sama($0.key, nama) }?.value ?? nama
+        return (semua + tambahan).first { NamaTeks.sama($0, dicari) }
     }
 }
 

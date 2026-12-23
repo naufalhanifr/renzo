@@ -97,6 +97,14 @@ import Testing
         "000000 is your one-time password for payment of Rp50.000 to Toko Uji",
         "Passcode 000000 for payment of Rp50.000 to Toko Uji", "Approve payment of Rp50.000 to Toko Uji",
         "Konfirmasi pembayaran Rp50.000 ke Toko Uji di aplikasi",
+        "Use code 000000 to complete your payment of Rp77.000 at Toko Uji",
+        "Your PIN 000000 for payment of Rp77.000", "TAC 000000 untuk pembayaran Rp77.000",
+        "Kode otorisasi 000000 pembayaran Rp77.000", "Kode transaksi 000000 untuk pembayaran Rp77.000",
+        "Kode Anda 000000. Pembayaran Rp77.000 ke Toko Uji",
+        "Your one time passcode: 000 000. Payment of Rp77.000", "Please approve payment of Rp77.000",
+        "Tap to approve your payment of Rp77.000", "Verify your payment of Rp77.000",
+        "Pembayaran Rp77.000 ke Toko Uji perlu dikonfirmasi",
+        "Apakah Anda melakukan pembayaran Rp77.000 ke Toko Uji?",
     ])
     func kodeDanPermintaanPersetujuanDiabaikan(isi: String) {
         #expect(Pembaca.baca(judul: "Info", isi: isi, app: "Jenius", diterima: jam) == nil)
@@ -109,6 +117,26 @@ import Testing
     ])
     func buktiYangMenyebutKodeTetapDibaca(isi: String) {
         #expect(Pembaca.baca(judul: "Info", isi: isi, app: "Jenius", diterima: jam) != nil)
+    }
+
+    @Test(arguments: [
+        "nanti Rp30.000 dibayar pas sampai", "Silakan transfer Rp99.000 ke Budi Uji agar pesanan diterima",
+    ])
+    func janjiDanPermintaanDiGojekLewatKartu(isi: String) throws {
+        #expect(!nama(try kirim(isi, app: "Gojek")).contains("tercatat"))
+    }
+
+    @Test func namaLebihPanjangDariDaftarBukanAppItu() throws {
+        #expect(nama(try kirim("Pembayaran Rp45.000 ke Toko Uji berhasil.", app: "Jago Masak")) == ["kartu"])
+    }
+
+    @Test(arguments: [
+        ("Dana masuk Rp45.000 dari Toko Uji.", true), ("Rp45.000 debited for Toko Uji.", true),
+        ("Saldo kamu berkurang Rp45.000 di Toko Uji. Terima kasih", true), ("Rp45.000 di Toko Uji. Terima kasih", false),
+        ("Pembayaran Rp45.000 ke Toko Uji.", false), ("Silakan bayar Rp45.000 agar pesanan diterima", false),
+    ])
+    func bankOtomatisHanyaBilaUangSudahBerpindah(isi: String, boleh: Bool) {
+        #expect(Pencatat.bolehOtomatis(isi, app: "Jenius") == boleh)
     }
 
     @Test func appDiLuarDaftarTetapKartuSesudahDiingat() throws {
