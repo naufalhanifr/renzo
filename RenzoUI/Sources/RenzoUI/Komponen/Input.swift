@@ -40,7 +40,10 @@ public struct Input: View {
                     tebalGaris: galat != nil || fokus ? 2 : 1
                 )
                 .contentShape(.rect)
-                .onTapGesture { fokus = true }
+                .onTapGesture {
+                    PenutupKeyboard.bersama.tahan()
+                    fokus = true
+                }
                 .accessibilityLabel(label)
                 .accessibilityHint(galat ?? "")
             if let galat {

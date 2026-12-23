@@ -262,7 +262,10 @@ public struct BarisTeks: View {
             if pemisah { Garis() }
         }
         .contentShape(.rect)
-        .onTapGesture { fokus = true }
+        .onTapGesture {
+            PenutupKeyboard.bersama.tahan()
+            fokus = true
+        }
         .onChange(of: teks) {
             guard !angka else { return }
             // Isian bersumbu tegak menulis baris baru saat tombol selesai ditekan.

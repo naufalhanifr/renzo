@@ -146,7 +146,7 @@ private struct PanelLembar<Isi: View>: View {
             let batas = berarea ? layar.size.height - Spasi.s16 : layar.size.height * 0.85
             ZStack(alignment: .bottom) {
                 Warna.tirai.opacity(naik ? 1 : 0).ignoresSafeArea()
-                    .onTapGesture(perform: tutup)
+                    .onTapGesture { if !PenutupKeyboard.bersama.tadiTerbuka { tutup() } }
                     .accessibilityHidden(true)
                 if naik {
                     ScrollView {

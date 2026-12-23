@@ -19,7 +19,7 @@ struct RenzoApp: App {
                 Katalog(bagian)
             } else if let nama = UserDefaults.standard.string(forKey: "bukaan"), let layar = Pembukaan(bagian: nama),
                       let wadah {
-                layar.modelContainer(wadah)
+                layar.modelContainer(wadah).ketukTutupKeyboard()
             } else {
                 isi
             }
@@ -31,7 +31,7 @@ struct RenzoApp: App {
 
     @ViewBuilder private var isi: some View {
         if let wadah {
-            Akar().modelContainer(wadah)
+            Akar().modelContainer(wadah).ketukTutupKeyboard()
         } else {
             VStack(spacing: Spasi.s12) {
                 EmptyState(ikon: "warning32", judul: "Gagal Memuat", isi: "Data tidak bisa dibaca. Coba lagi.")
