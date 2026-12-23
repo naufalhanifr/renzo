@@ -169,7 +169,8 @@ import Testing
     @Test func catatanBankDigantiSatuTransfer() throws {
         _ = try keluar(0)
         let lama = try #require(try transaksi().first?.id)
-        let hasil = try dompet(1)
+        // Lewat GoPay: dari Gojek, menghapus catatan yang sudah ada harus lewat kartu.
+        let hasil = try kirim("Top up Rp20.000 dari Mandiri berhasil.", app: "GoPay", menit: 1)
         guard case .tercatat(let t, let diganti) = hasil.first else { return #expect(Bool(false), "\(nama(hasil))") }
         #expect(diganti == lama && t.jenis == .transfer)
         #expect(Pencatat.ringkasan(t) == "Rp 20.000 · Mandiri ke GoPay")

@@ -563,7 +563,7 @@ public enum Pembaca {
             || !usaha && nama.memuat(
                 #"^(paket|pulsa|tagihan|cicilan|pesanan|order|you|your|kamu|anda|mu|nya|(teman|total)( (kamu|anda|mu|tagihan|pembayaran|belanja|transaksi))?$|ini|itu|sini|dana|uang|transfer|berhasil|sukses|telah|sudah|udah|sebesar|senilai|sejumlah|seharga|sebanyak|senominal|qris|tunai|aplikasi|app|transaksi|pembayaran|diterima|dibayar|diproses|nominal|tujuan|penerima|pengirim|dompet|kartu|e[- ]?wallet)\b"#)
             // Alamat web bukan nama toko.
-            || nama.memuat(#"^(https?://|www\.)|\.(com|co\.id|net|org)(/|$)"#)
+            || nama.memuat(#"^https?\b|^www\.|\.(com|co\.id|net|org)(/|$)"#)
         {
             // "DANA" juga nama e-wallet, jadi hanya boleh saat Top up.
             if !(simpanBank && nama.lowercased() == "dana") { return nil }

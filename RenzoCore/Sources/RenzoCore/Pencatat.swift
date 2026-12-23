@@ -72,7 +72,8 @@ public enum Pencatat {
         var gantikan: UUID?
         if lawan == nil, let pocket, let nama, let nominal = hasil.nominal, jenis == .pengeluaran || jenis == .pemasukan,
             let pasangan = try pasanganAntarRekening(
-                nominal, nama, pocket, arah: jenis == .pemasukan ? .pengeluaran : .pemasukan, tanggal, context)
+                nominal, nama, pocket, arah: jenis == .pemasukan ? .pengeluaran : .pemasukan, tanggal,
+                tercatat: !punyaChat(app), context)
         {
             masuk = jenis == .pemasukan
             jenis = .transfer
@@ -173,7 +174,9 @@ public enum Pencatat {
         let otomatis = bolehOtomatis(teks, app: app)
         return try [baca.utama, baca.biaya].compactMap { $0 }.map { p in
             guard hasil.pasti, p.nominal != nil else { return .perluDicek(p) }
-            guard otomatis, try mirip(p, context) == nil else { return .butuhKartu(p) }
+            // Gojek dan Shopee punya chat: menghapus Transaksi yang sudah tercatat harus lewat kartu.
+            guard otomatis, try mirip(p, context) == nil, try !(punyaChat(app) && akanDiganti(p, context) != nil)
+            else { return .butuhKartu(p) }
             do {
                 let (transaksi, diganti) = try konfirmasiGabung(p, context)
                 transaksi.jejakOtomatis = jejak(transaksi)
@@ -185,6 +188,21 @@ public enum Pencatat {
                 return .perluDicek(p)
             }
         }
+    }
+
+    private static func punyaChat(_ app: String) -> Bool {
+        ["Gojek", "Shopee"].contains(AplikasiDidukung.cocokkan(app))
+    }
+
+    /// Transaksi yang akan dihapus bila hasil baca Transfer ini dikonfirmasi.
+    private static func akanDiganti(_ p: PerluDicek, _ context: ModelContext) throws -> Transaksi? {
+        guard p.jenis == .transfer, p.sumber == .notifikasi, let nominal = p.nominal else { return nil }
+        if let id = p.gantikan {
+            let t = try context.fetch(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == id })).first
+            return t.flatMap { diedit($0) ? nil : $0 }
+        }
+        guard let dari = p.pocket, let ke = p.pocketTujuan else { return nil }
+        return try sepihak(nominal, p.tanggal, dari, ke, pengirim: p.pengirim, context)
     }
 
     /// App di luar daftar selalu lewat kartu. App di daftar otomatis hanya bila kalimatnya menyatakan uang sudah
@@ -206,7 +224,7 @@ public enum Pencatat {
         // Gojek dan Shopee: "dibayar", "diterima", atau "terkirim" saja belum berarti selesai.
         let selesai =
             #"\b(berhasil|sukses|successful)\b|\b(udah|sudah|telah) (kami |kamu )?(di|ter|me)?(bayar|kirim|terima|masuk|transfer|potong|debet|kembali)"#
-        guard ["Gojek", "Shopee"].contains(nama) else {
+        guard punyaChat(app) else {
             // Kata yang juga dipakai iklan hanya sah sekalimat dengan kata transaksi.
             let transaksi = #"\b(pembayaran|transfer|transaksi|dana|refund)\b"#
             let lemah = #"\b(disetujui|dipakai|kembali|terima(?! kasih)|cair)\b"#
@@ -403,7 +421,7 @@ public enum Pencatat {
             digabung = try sepihak(nominal, perluDicek.tanggal, dari, ke, pengirim: perluDicek.pengirim, context)?.id
         }
         return try transaksi(nominal, dekat: perluDicek.tanggal, context).first { t in
-            t.id != sendiri && t.id != diganti && t.id != digabung && t.jenis != .penyesuaian && [t.pocket, t.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true }
+            t.id != sendiri && (t.id != diganti || diedit(t)) && t.id != digabung && t.jenis != .penyesuaian && [t.pocket, t.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true }
         }
     }
 
@@ -507,6 +525,9 @@ public enum Pencatat {
         return nil
     }
 
+    /// Tercatat otomatis lalu diubah pemiliknya: tidak boleh dihapus oleh notifikasi lain.
+    private static func diedit(_ t: Transaksi) -> Bool { t.jejakOtomatis.map { $0 != jejak(t) } == true }
+
     private static func jejak(_ t: Transaksi) -> String {
         [
             t.jenis.rawValue, String(t.nominal), t.judul, t.pocket?.id.uuidString ?? "",
@@ -595,14 +616,14 @@ public enum Pencatat {
             return cocok(p.jenis, p.nominal, p.pocket)
         }
         let t = try context.fetch(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == id })).first
-        return t.map { cocok($0.jenis, $0.nominal, $0.pocket) } ?? false
+        return t.map { !diedit($0) && cocok($0.jenis, $0.nominal, $0.pocket) } ?? false
     }
 
     // MARK: Transfer antar rekening sendiri
 
     /// Catatan berlawanan arah di Pocket lain dengan nominal dan nama terbaca sama dalam 5 menit.
     private static func pasanganAntarRekening(
-        _ nominal: Int, _ nama: String, _ pocket: Pocket, arah: JenisTransaksi, _ tanggal: Date,
+        _ nominal: Int, _ nama: String, _ pocket: Pocket, arah: JenisTransaksi, _ tanggal: Date, tercatat: Bool,
         _ context: ModelContext
     ) throws -> (id: UUID, pocket: Pocket)? {
         for p in try context.fetch(FetchDescriptor<PerluDicek>(sortBy: [SortDescriptor(\.tanggal)]))
@@ -611,8 +632,8 @@ public enum Pencatat {
         {
             if let lain = p.pocket, lain !== pocket { return (p.id, lain) }
         }
-        for t in try transaksi(nominal, dekat: tanggal, context)
-        where t.jenis == arah && t.sumber != .manual && t.bills == nil && t.refund.isEmpty
+        for t in try tercatat ? transaksi(nominal, dekat: tanggal, context) : []
+        where t.jenis == arah && !diedit(t) && t.sumber != .manual && t.bills == nil && t.refund.isEmpty
             && t.namaTerbaca.map({ NamaTeks.sama($0, nama) }) == true
         {
             if let lain = t.pocket, lain !== pocket { return (t.id, lain) }

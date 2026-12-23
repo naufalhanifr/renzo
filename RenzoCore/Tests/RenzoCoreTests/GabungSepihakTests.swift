@@ -157,10 +157,72 @@ extension GabungSepihakTests {
         #expect(try context.fetchCount(FetchDescriptor<PerluDicek>()) == 0)
     }
 
-    @Test(arguments: ["Pembayaran Rp45.000 di www.tokouji.com berhasil.", "Pembayaran Rp45.000 di tokouji.co.id berhasil."])
+    @Test(arguments: ["Pembayaran Rp45.000 di www.tokouji.com berhasil.", "Pembayaran Rp45.000 di tokouji.co.id berhasil.",
+        "Pembayaran Rp45.000 berhasil di https://tokouji.com/s1", "Pembayaran Rp45.000 berhasil di http://www.tokouji.co.id"])
     func alamatWebBukanNamaToko(isi: String) throws {
         let h = try #require(Pembaca.baca(judul: "Info", isi: isi, app: "Livin' by Mandiri", diterima: jam))
         #expect(h.namaTerbaca == nil)
+    }
+}
+
+extension GabungSepihakTests {
+    @Test(arguments: ["Pembayaran Rp150.000 berhasil.", "Transfer Rp150.000 ke TOKO UJI berhasil"])
+    func yangSudahDieditTidakDihapusNotifikasiLain(asli: String) throws {
+        context.delete(tabungan)
+        try kirim(asli)
+        let t = try #require(try transaksi().first)
+        t.judul = "Sewa Uji"
+        let lawan = asli.contains("TOKO UJI")
+            ? "Transfer masuk Rp150.000 dari TOKO UJI berhasil" : "Top up Rp150.000 dari Mandiri berhasil."
+        try kirim(lawan, app: "GoPay", menit: 1)
+        #expect(try transaksi().contains { $0.judul == "Sewa Uji" })
+    }
+}
+
+extension GabungSepihakTests {
+    private func gojek() throws {
+        context.delete(tabungan)
+        context.insert(AplikasiNotifikasi(namaApp: "Gojek", pocket: ojek))
+        try context.save()
+    }
+
+    @Test func gojekYangMenggantikanCatatanLewatKartu() throws {
+        try gojek()
+        try kirim("Pembayaran Rp150.000 berhasil.")
+        let hasil = try kirim("Top up Rp150.000 dari Mandiri berhasil.", app: "Gojek", menit: 1)
+        guard case .butuhKartu(let p) = hasil.first else { return #expect(Bool(false)) }
+        #expect(p.jenis == .transfer && p.pocket === bank && p.pocketTujuan === ojek)
+        #expect(try transaksi().map(\.jenis) == [.pengeluaran])
+        #expect(try Pencatat.mirip(p, context) == nil)
+        try Pencatat.konfirmasi(p, context)
+        try satuTransfer()
+    }
+
+    @Test func gojekSesudahTransferBankDigabungTanpaKartu() throws {
+        try gojek()
+        try kirim("Transfer Rp150.000 ke GoPay berhasil.")
+        #expect(try kirim("Top up Rp150.000 dari Mandiri berhasil.", app: "Gojek", menit: 1).isEmpty)
+        try satuTransfer()
+    }
+
+    @Test(arguments: ["GoPay", "Gojek"])
+    func yangDieditTampilSebagaiMiripDanTetapAda(app: String) throws {
+        try gojek()
+        try kirim("Pembayaran Rp150.000 berhasil.")
+        try #require(try transaksi().first).judul = "Sewa Uji"
+        let hasil = try kirim("Top up Rp150.000 dari Mandiri berhasil.", app: app, menit: 1)
+        guard case .butuhKartu(let p) = hasil.first else { return #expect(Bool(false)) }
+        #expect(try Pencatat.mirip(p, context)?.judul == "Sewa Uji")
+        try Pencatat.konfirmasi(p, context)
+        #expect(try transaksi().count == 2)
+    }
+
+    @Test func gojekTidakMenggantikanYangBernama() throws {
+        try gojek()
+        try kirim("Transfer Rp150.000 ke TOKO UJI berhasil")
+        try kirim("Transfer masuk Rp150.000 dari TOKO UJI berhasil", app: "Gojek", menit: 1)
+        for p in try context.fetch(FetchDescriptor<PerluDicek>()) { try? Pencatat.konfirmasi(p, context) }
+        #expect(try transaksi().contains { $0.jenis == .pengeluaran && $0.namaTerbaca != nil })
     }
 }
 
