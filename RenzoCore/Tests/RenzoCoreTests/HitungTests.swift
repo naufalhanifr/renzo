@@ -10,7 +10,7 @@ import Testing
     let makan = Kategori(nama: "Makan", jenis: .pengeluaran, ikon: "katMakan")
 
     init() throws {
-        context = ModelContext(try RenzoStore.container(inMemory: true))
+        context = ModelContext(try wadahUji())
         context.insert(a)
         context.insert(b)
         context.insert(makan)

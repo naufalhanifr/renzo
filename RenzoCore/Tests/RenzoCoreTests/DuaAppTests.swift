@@ -5,7 +5,7 @@ import Testing
 @testable import RenzoCore
 
 @MainActor struct DuaAppTests {
-    let wadah = try! RenzoStore.container(inMemory: true)
+    let wadah = try! wadahUji()
     var context: ModelContext { wadah.mainContext }
     let bank = Pocket(nama: "Mandiri Harian", jenis: .bank, saldoAwal: 1_000_000)
     let ojek = Pocket(nama: "Dompet Ojek", jenis: .ewallet, saldoAwal: 0, urutan: 1)

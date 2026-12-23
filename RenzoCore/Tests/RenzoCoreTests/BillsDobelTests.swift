@@ -5,7 +5,7 @@ import Testing
 
 /// Autodebet dan Bills tidak boleh tercatat dua kali.
 @MainActor struct BillsDobelTests {
-    let wadah = try! RenzoStore.container(inMemory: true)
+    let wadah = try! wadahUji()
     var context: ModelContext { wadah.mainContext }
     let bank = Pocket(nama: "Bank Uji", jenis: .bank, saldoAwal: 1_000_000)
     let jam = Calendar.renzo.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 12))!

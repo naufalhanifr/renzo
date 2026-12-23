@@ -13,7 +13,7 @@ func tgl(_ tahun: Int, _ bulan: Int, _ hari: Int, _ jam: Int = 0, _ menit: Int =
     let des = Periode(tanggalMulai: 1, memuat: ContohData.hariIni)
 
     init() throws {
-        context = ModelContext(try RenzoStore.container(inMemory: true))
+        context = ModelContext(try wadahUji())
         try ContohData.isi(context)
         transaksi = try context.fetch(FetchDescriptor<Transaksi>())
     }

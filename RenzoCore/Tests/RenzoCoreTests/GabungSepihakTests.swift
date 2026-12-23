@@ -5,7 +5,7 @@ import Testing
 @testable import RenzoCore
 
 @MainActor struct GabungSepihakTests {
-    let wadah = try! RenzoStore.container(inMemory: true)
+    let wadah = try! wadahUji()
     var context: ModelContext { wadah.mainContext }
     let bank = Pocket(nama: "Mandiri Harian", jenis: .bank, saldoAwal: 1_000_000)
     let tabungan = Pocket(nama: "Mandiri Tabungan", jenis: .bank, saldoAwal: 1_000_000, urutan: 1)

@@ -5,7 +5,7 @@ import Testing
 
 @MainActor struct DaftarPilihanTests {
     @Test func dibatasiDuaBelasDanYangTerpilihIkut() throws {
-        let wadah = try RenzoStore.container(inMemory: true)
+        let wadah = try wadahUji()
         let pocket = (1...15).map { Pocket(nama: "Kantong \($0)", jenis: .bank, urutan: $0) }
         pocket.forEach(wadah.mainContext.insert)
         wadah.mainContext.insert(
@@ -21,7 +21,7 @@ import Testing
     }
 
     @Test func lainnyaSelaluPalingBawah() throws {
-        let wadah = try RenzoStore.container(inMemory: true)
+        let wadah = try wadahUji()
         let lainnya = Kategori(nama: "Lainnya", jenis: .pengeluaran, ikon: "tag", bawaan: true, urutan: 0)
         let makan = Kategori(nama: "Makan", jenis: .pengeluaran, ikon: "tag", bawaan: false, urutan: 1)
         let ongkos = Kategori(nama: "Ongkos", jenis: .pengeluaran, ikon: "tag", bawaan: false, urutan: 2)

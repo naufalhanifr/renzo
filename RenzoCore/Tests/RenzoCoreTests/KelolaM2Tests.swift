@@ -7,7 +7,7 @@ import Testing
     let context: ModelContext
 
     init() throws {
-        context = ModelContext(try RenzoStore.container(inMemory: true))
+        context = ModelContext(try wadahUji())
         try RenzoStore.isiAwal(context)
     }
 

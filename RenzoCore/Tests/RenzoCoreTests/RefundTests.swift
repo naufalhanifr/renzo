@@ -5,7 +5,7 @@ import Testing
 @testable import RenzoCore
 
 @MainActor struct RefundTests {
-    let wadah = try! RenzoStore.container(inMemory: true)
+    let wadah = try! wadahUji()
     var context: ModelContext { wadah.mainContext }
     let bank = Pocket(nama: "Mandiri", jenis: .bank, saldoAwal: 1_000_000)
     let jam = Calendar.renzo.date(from: DateComponents(year: 2026, month: 12, day: 19, hour: 12))!

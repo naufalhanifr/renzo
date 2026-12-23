@@ -5,7 +5,7 @@ import Testing
 @testable import RenzoCore
 
 @MainActor struct UlangTests {
-    let wadah = try! RenzoStore.container(inMemory: true)
+    let wadah = try! wadahUji()
     var context: ModelContext { wadah.mainContext }
     let pocket = Pocket(nama: "Uji", jenis: .bank)
 
@@ -270,7 +270,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         let salinan = folder.appending(path: "renzo.store")
         try FileManager.default.copyItem(at: asal, to: salinan)
-        let lama = try RenzoStore.container(url: salinan)
+        let lama = try wadahUji(url: salinan)
         let daftar = try lama.mainContext.fetch(FetchDescriptor<Bills>()).sorted { $0.nama < $1.nama }
         #expect(daftar.map(\.nama) == ["Domain Uji", "Iuran Uji"])
         #expect(daftar.map(\.ulang) == [.tahunan, .bulanan])

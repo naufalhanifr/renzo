@@ -10,7 +10,7 @@ import Testing
     let jam = tgl(2026, 12, 19, 12, 30)
 
     init() throws {
-        context = ModelContext(try RenzoStore.container(inMemory: true))
+        context = ModelContext(try wadahUji())
         try RenzoStore.isiAwal(context)
         gopay = Pocket(nama: "GoPay", jenis: .ewallet, saldoAwal: 500_000)
         mandiri = Pocket(nama: "Mandiri", jenis: .bank, saldoAwal: 1_000_000, urutan: 1)
@@ -62,7 +62,7 @@ import Testing
 
     /// `isiAwal` saja, seperti Intent yang jalan sebelum pembukaan selesai.
     @Test func belumAdaPocketMenungguTanpaPocket() throws {
-        let kosong = ModelContext(try RenzoStore.container(inMemory: true))
+        let kosong = ModelContext(try wadahUji())
         try RenzoStore.isiAwal(kosong)
         let hasil = try #require(
             Pembaca.baca(judul: "Transfer berhasil", isi: "Rp1.000 udah dikirim ke BNI RATNA KARANGAN.", app: "GoPay", diterima: jam))

@@ -6,7 +6,7 @@ import Testing
 
 /// Uang keluar dari satu Pocket dan masuk ke Pocket lain dengan nominal sama: satu Transfer.
 @MainActor struct TransferOtomatisTests {
-    let wadah = try! RenzoStore.container(inMemory: true)
+    let wadah = try! wadahUji()
     var context: ModelContext { wadah.mainContext }
     let asal = Pocket(nama: "Harian Uji", jenis: .bank, saldoAwal: 1_000_000)
     let tujuan = Pocket(nama: "Simpanan", jenis: .bank, saldoAwal: 1_000_000, urutan: 1)

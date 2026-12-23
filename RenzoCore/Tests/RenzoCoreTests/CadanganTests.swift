@@ -5,7 +5,7 @@ import Testing
 @testable import RenzoCore
 
 @MainActor struct CadanganTests {
-    let wadah = try! RenzoStore.container(inMemory: true)
+    let wadah = try! wadahUji()
     var context: ModelContext { wadah.mainContext }
 
     init() throws {

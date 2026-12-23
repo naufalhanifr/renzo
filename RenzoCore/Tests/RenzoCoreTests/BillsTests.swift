@@ -9,7 +9,7 @@ import Testing
     let listrik: Kategori
 
     init() throws {
-        context = ModelContext(try RenzoStore.container(inMemory: true))
+        context = ModelContext(try wadahUji())
         try RenzoStore.isiAwal(context)
         pocket = try KelolaPocket.buat(nama: "GoPay", jenis: .ewallet, saldoAwal: 900_000, aplikasi: ["GoPay"], context)
         listrik = try #require(try context.fetch(FetchDescriptor<Kategori>()).first { $0.nama == "Listrik" })

@@ -5,7 +5,7 @@ import Testing
 @testable import RenzoCore
 
 @MainActor struct TemuanSETests {
-    let wadah = try! RenzoStore.container(inMemory: true)
+    let wadah = try! wadahUji()
     var context: ModelContext { wadah.mainContext }
     let panjang = String(repeating: "a", count: 1_500)
 
@@ -117,7 +117,7 @@ import Testing
 }
 
 @MainActor struct TemuanFETests {
-    let wadah = try! RenzoStore.container(inMemory: true)
+    let wadah = try! wadahUji()
     var context: ModelContext { wadah.mainContext }
     let struk = ["Toko Sumber Rejeki", "Total Bayar", "Rp 47.500", "19 Des 2026 10:15", "GoPay"]
 
