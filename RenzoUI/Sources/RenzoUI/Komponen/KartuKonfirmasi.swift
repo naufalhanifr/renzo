@@ -2,7 +2,7 @@ import RenzoCore
 import SwiftUI
 
 public enum AksiKartu {
-    case nominal, judul, kategori, pocket, pocketTujuan, pengeluaranAsal, tanggal
+    case nominal, judul, kategori, subKategori, pocket, pocketTujuan, pengeluaranAsal, tanggal
     case nanti, konfirmasi
     case samaLewati, bedaSimpan
 }
@@ -36,6 +36,12 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     let hapus: (() -> Void)?
     /// Kartu di app: menempel ke tepi layar, hanya sudut atas yang membulat.
     let menempel: Bool
+    let subKategori: String?
+    /// Ada baris "Sub Kategori", juga selagi `subKategori` kosong.
+    let adaSub: Bool
+    /// Nama app pengirim notifikasi; kepalanya menjadi "Dari {dariApp}".
+    let dariApp: String?
+    let biaya: Int?
     let tombol: (AksiKartu, AnyView) -> Tombol
 
     public init(
@@ -43,6 +49,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         pocketTujuan: String? = nil, pengeluaranAsal: PengeluaranAsal? = nil, mirip: Mirip? = nil,
         menggantikan: String? = nil, ringkas: Bool = false, tombolSistem: Bool = false, belumPasti: Bool = false, ubahJenis: (() -> Void)? = nil,
         hapus: (() -> Void)? = nil, menempel: Bool = false,
+        subKategori: String? = nil, adaSub: Bool = false, dariApp: String? = nil, biaya: Int? = nil,
         @ViewBuilder tombol: @escaping (AksiKartu, AnyView) -> Tombol
     ) {
         self.nominal = nominal
@@ -61,6 +68,10 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         self.ubahJenis = ubahJenis
         self.hapus = hapus
         self.menempel = menempel
+        self.subKategori = subKategori
+        self.adaSub = adaSub
+        self.dariApp = dariApp
+        self.biaya = biaya
         self.tombol = tombol
     }
 
@@ -87,15 +98,21 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                 tombol(.samaLewati, AnyView(Text("Sama, lewati"))).buttonStyle(.kedua)
             }
         }
-        .padding([.horizontal, .top], tepi)
-        .padding(.bottom, menempel && !tombolSistem ? 0 : tepi)
+        .padding(.horizontal, tepi)
+        .padding(.top, tegak)
+        .padding(.bottom, menempel && !tombolSistem ? 0 : tegak)
         .modifier(AlasKartu(menempel: menempel, bayangan: tombolSistem ? nil : .tiga))
+        // shortcut: kartu iOS dibatasi tingginya oleh sistem, jadi hurufnya dibatasi; ukur ulang di SE bila isinya bertambah.
+        .dynamicTypeSize(...(tombolSistem ? DynamicTypeSize.xxLarge : .accessibility5))
     }
 
-    private var jarak: CGFloat { ringkas ? Spasi.s4 : Spasi.s8 }
+    private var jarak: CGFloat { (tombolSistem ? mirip != nil : ringkas) ? Spasi.s4 : Spasi.s8 }
+    private var tegak: CGFloat { !tombolSistem ? tepi : mirip != nil ? Spasi.s4 : Spasi.s12 }
 
     @ViewBuilder private var rincian: some View {
-        Text(kepala).gaya(.label, Warna.teksSecondary).accessibilityAddTraits(.isHeader)
+        Text(dariApp.map { "Dari \($0)" } ?? kepala)
+            .gaya(tombolSistem ? .bodyMedium : .label, tombolSistem ? Warna.teksPrimary : Warna.teksSecondary)
+            .accessibilityAddTraits(.isHeader)
             .multilineTextAlignment(.center)
             .minimumScaleFactor(0.5)
             // Selebar ikon hapus di kedua sisi, supaya judul tidak menimpanya.
@@ -126,7 +143,12 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                 Text("Isi nominal").gaya(.body, tombolSistem ? Warna.teksSecondary : Warna.info).underline(!tombolSistem)
             }
         }
-        if let mirip {
+        if let biaya {
+            Text("Biaya admin \(Rupiah.teks(biaya))").gaya(.bodyMedium)
+        }
+        if let mirip, tombolSistem {
+            Banner("", pesan: "Mirip: sudah tercatat jam \(Tanggal.jam(mirip.tanggal))", nada: .peringatan, radius: Radius.isi, jarak: Spasi.s8)
+        } else if let mirip {
             Banner(
                 "Mirip Transaksi Lain",
                 pesan: ringkas
@@ -138,12 +160,12 @@ public struct KartuKonfirmasi<Tombol: View>: View {
             Button(action: ubahJenis) {
                 BarisIsian(
                     "Jenis", nilai: belumPasti ? "Pilih Jenis" : jenis.nama, menonjol: belumPasti,
-                    pemisah: !belumPasti, ringkas: ringkas)
+                    pemisah: !belumPasti, ringkas: barisRingkas)
             }
             .buttonStyle(.plain)
         }
         if let menggantikan {
-            BarisIsian("Menggantikan", nilai: menggantikan, pemisah: true, panah: false, ringkas: ringkas)
+            BarisIsian("Menggantikan", nilai: menggantikan, pemisah: true, panah: false, ringkas: barisRingkas)
                 .lineLimit(1)
         }
         // Hanya satu baris yang menonjol, supaya tinggi kartu iOS tidak bertambah: isian wajib pertama yang
@@ -163,19 +185,25 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                 menonjol: !tombolSistem && !pocketKosong, panah: !tombolSistem)
             baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", menonjol: pocketKosong)
         case .pengeluaran, .pemasukan, .penyesuaian:
-            baris(.kategori, "Kategori", kategori ?? "–", menonjol: pocket != nil)
+            baris(.kategori, "Kategori", kategori ?? "Pilih Kategori", menonjol: pocket != nil)
+            if adaSub {
+                if kategori == nil {
+                    // Belum bisa diketuk sebelum Kategori dipilih.
+                    BarisIsian("Sub Kategori", nilai: "Pilih Sub Kategori", pemisah: true, panah: false, ringkas: barisRingkas)
+                } else {
+                    baris(.subKategori, "Sub Kategori", subKategori ?? "Pilih Sub Kategori", menonjol: false)
+                }
+            }
             baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", menonjol: pocket == nil)
         }
-        // Kartu iOS dengan banner Mirip dan baris Menggantikan melewati tinggi yang muat. Tanggal dilepas di sana:
-        // tidak bisa diubah dari kartu iOS, dan jamnya sudah disebut banner.
-        if !(tombolSistem && mirip != nil && menggantikan != nil) {
-            isian(.tanggal) {
-                BarisIsian("Tanggal", nilai: Tanggal.lengkap(tanggal), panah: !tombolSistem, ringkas: ringkas)
-            }
+        // Kartu iOS tanpa Tanggal: tidak bisa diubah dari sana.
+        if !tombolSistem {
+            isian(.tanggal) { BarisIsian("Tanggal", nilai: Tanggal.lengkap(tanggal), ringkas: ringkas) }
         }
     }
 
-    private var tepi: CGFloat { ringkas ? Spasi.s8 : 13 }
+    private var tepi: CGFloat { tombolSistem ? Spasi.s12 : ringkas ? Spasi.s8 : 13 }
+    private var barisRingkas: Bool { ringkas && !tombolSistem }
 
     @ViewBuilder private var pasanganTombol: some View {
         tombol(mirip == nil ? .nanti : .samaLewati, AnyView(Text(mirip == nil ? "Nanti" : "Sama, lewati")))
@@ -189,7 +217,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         let golongan = switch jenis {
         case .transfer: pocketTujuan
         case .refund: asal
-        case .pengeluaran, .pemasukan, .penyesuaian: kategori
+        case .pengeluaran, .pemasukan, .penyesuaian: adaSub ? subKategori : kategori
         }
         return !belumPasti && nominal != nil && pocket != nil && golongan != nil
     }
@@ -203,8 +231,10 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     private func baris(
         _ aksi: AksiKartu, _ label: String, _ nilai: String, menonjol: Bool, panah: Bool = true
     ) -> some View {
-        isian(aksi) {
-            BarisIsian(label, nilai: nilai, menonjol: menonjol, pemisah: !menonjol, panah: panah, ringkas: ringkas)
+        // Kartu iOS tidak punya baris yang menonjol.
+        let menonjol = menonjol && !tombolSistem
+        return isian(aksi) {
+            BarisIsian(label, nilai: nilai, menonjol: menonjol, pemisah: !menonjol, panah: panah, ringkas: barisRingkas)
         }
     }
 

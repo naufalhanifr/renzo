@@ -51,7 +51,7 @@ public struct Banner: View {
         HStack(alignment: .top, spacing: Spasi.s12) {
             Image(ikon: nada.ikon).foregroundStyle(nada.warna)
             VStack(alignment: .leading, spacing: Spasi.s2) {
-                Text(judul).gaya(.label, nada.warna)
+                if !judul.isEmpty { Text(judul).gaya(.label, nada.warna) }
                 Text(pesan).gaya(.label).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

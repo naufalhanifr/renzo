@@ -37,10 +37,10 @@ public struct Katalog: View {
                 Diukur {
                     KartuPilihan(
                         judul: "Pilih Kategori",
-                        pilihan: [
-                            "Makan", "Belanja", "Transport", "Listrik", "Ngopi", "Kesehatan", "Hiburan", "Admin",
-                            "Lainnya",
-                        ].map { (UUID(), $0, "katLainnya") }, terpilih: nil
+                        pilihan: ["Makan", "Transport", "Belanja Harian", "Tagihan", "Belanja"].map {
+                            (UUID(), $0, "katLainnya")
+                        }, terpilih: nil, ringkasan: "Bayar Warung Sederhana · −Rp 45.000",
+                        lain: ("Kategori Lain", { label in AnyView(Button {} label: { label }) })
                     ) { _, label in Button {} label: { label } }
                 }
                 Diukur {

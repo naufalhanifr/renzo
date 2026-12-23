@@ -61,7 +61,7 @@ private struct KartuAlur: ViewModifier {
                 switch aksi {
                 case .nominal: ubah = .nominal
                 case .judul: ubah = .judul
-                case .kategori: ubah = .kategori
+                case .kategori, .subKategori: ubah = .kategori
                 case .pocket: ubah = .pocket
                 case .pocketTujuan: ubah = .pocketTujuan
                 case .pengeluaranAsal: ubah = .pengeluaranAsal
