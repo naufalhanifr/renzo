@@ -734,8 +734,13 @@ public enum Pencatat {
         if !persis.isEmpty || kata.isEmpty { return (persis, persis.count > 1) }
         let dicari = " " + kata.joined(separator: " ") + " "
         func memuat(_ app: String) -> Bool { (" " + NamaTeks.kata(app).joined(separator: " ") + " ").contains(dicari) }
-        let tersambung = Set(
-            try context.fetch(FetchDescriptor<AplikasiNotifikasi>()).filter { memuat($0.namaApp) }.compactMap { $0.pocket?.id })
+        let apps = try context.fetch(FetchDescriptor<AplikasiNotifikasi>())
+        var tersambung = Set(apps.filter { memuat($0.namaApp) }.compactMap { $0.pocket?.id })
+        // Dompet GoPay sering hanya tersambung ke app Gojek, ShopeePay ke app Shopee.
+        if tersambung.isEmpty, let induk = ["gopay": "Gojek", "shopeepay": "Shopee"][kata.joined()] {
+            tersambung = Set(
+                apps.filter { NamaTeks.sama($0.namaApp, induk) && $0.pocket?.jenis == .ewallet }.compactMap { $0.pocket?.id })
+        }
         let awalan = lain.filter { NamaTeks.kata($0.nama).starts(with: kata) }
         let merek = AplikasiDidukung.semua.contains(where: memuat)
         var calon = merek ? awalan.filter { tersambung.contains($0.id) } : awalan

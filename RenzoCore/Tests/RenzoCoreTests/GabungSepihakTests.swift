@@ -385,4 +385,50 @@ extension GabungSepihakTests {
     }
 }
 
+extension GabungSepihakTests {
+    private func hanyaTersambung(_ app: String) throws {
+        ojek.nama = "Uang Ojek"
+        for a in try context.fetch(FetchDescriptor<AplikasiNotifikasi>()) where a.pocket === ojek { context.delete(a) }
+        context.insert(AplikasiNotifikasi(namaApp: app, pocket: ojek))
+        try context.save()
+    }
+
+    @Test(arguments: [("Gojek", "GoPay"), ("Shopee", "ShopeePay")], [true, false])
+    func merekDompetLewatAppInduk(pasangan: (app: String, merek: String), bankDulu: Bool) throws {
+        context.delete(tabungan)
+        try hanyaTersambung(pasangan.app)
+        let dariBank = "Top up \(pasangan.merek) Rp150.000 berhasil."
+        let dariApp = "Isi saldo \(pasangan.merek) Rp150.000 berhasil."
+        if bankDulu {
+            try kirim(dariBank)
+            try kirim(dariApp, app: pasangan.app, menit: 1)
+        } else {
+            try kirim(dariApp, app: pasangan.app)
+            try kirim(dariBank, menit: 1)
+        }
+        // Urutan sebaliknya boleh berakhir sebagai kartu; setelah dikonfirmasi tetap satu Transfer.
+        for p in try context.fetch(FetchDescriptor<PerluDicek>()) where p.jenis == .transfer {
+            _ = try Pencatat.konfirmasiGabung(p, context)
+        }
+        try satuTransfer()
+    }
+
+    @Test func appMerekMenangAtasAppInduk() throws {
+        try hanyaTersambung("Gojek")
+        context.insert(AplikasiNotifikasi(namaApp: "GoPay", pocket: tabungan))
+        tabungan.jenis = .ewallet
+        try kirim("Top up GoPay Rp150.000 berhasil.")
+        #expect(try transaksi().first?.pocketTujuan === tabungan)
+    }
+
+    @Test(arguments: [("Gojek", "Pembayaran ke Gojek Rp150.000 berhasil."), ("Shopee", "Bayar Shopee Rp150.000 berhasil.")])
+    func belanjaDiAppIndukBukanTransfer(app: String, isi: String) throws {
+        try hanyaTersambung(app)
+        let hasil = try kirim(isi)
+        #expect(try transaksi().allSatisfy { $0.jenis == .pengeluaran })
+        #expect(try context.fetch(FetchDescriptor<PerluDicek>()).allSatisfy { $0.jenis == .pengeluaran })
+        #expect(!hasil.isEmpty)
+    }
+}
+
 private let isiSaldoGoPay = "Isi saldo GoPay Rp150.000 berhasil."
