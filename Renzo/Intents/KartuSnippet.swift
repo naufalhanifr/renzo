@@ -29,7 +29,8 @@ struct KartuSnippet: SnippetIntent {
                 nominal: hasil.nominal, jenis: hasil.jenis, judul: hasil.judul, kategori: hasil.kategori?.nama,
                 pocket: hasil.pocket?.nama, tanggal: hasil.tanggal, pocketTujuan: hasil.pocketTujuan?.nama,
                 pengeluaranAsal: hasil.refundDari.map { ($0.tanggal, $0.nominal) },
-                mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) }, ringkas: true, tombolSistem: true
+                mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) },
+                menggantikan: try Pencatat.akanDiganti(hasil, context)?.judul, ringkas: true, tombolSistem: true
             ) { aksi, label in
                 switch aksi {
                 case .kategori: Button(intent: BukaPilihanIntent(id: id, isian: .kategori)) { label }
