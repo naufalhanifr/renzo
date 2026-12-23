@@ -75,11 +75,12 @@ public enum Pencatat {
             let admin = try kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Biaya admin", context)
             simpan(
                 PerluDicek(
-                    sumber: sumber, nominal: biaya, jenis: .pengeluaran, judul: "Biaya admin",
+                    sumber: sumber, nominal: biaya, jenis: .pengeluaran, judul: Pembaca.judulBiaya,
                     tanggal: tanggal, pocket: pocket, kategori: admin), app: app, pocket, context)
         }
         // Notifikasi app lain untuk Transfer yang sama sering tidak menyebut nama apa pun.
-        let tanpaNama = sumber == .notifikasi && nama == nil && (jenis == .pengeluaran || jenis == .pemasukan)
+        // Biaya admin juga tanpa nama, tetapi bukan kabar lain dari Transfer itu.
+        let tanpaNama = sumber == .notifikasi && nama == nil && hasil.judul != Pembaca.judulBiaya && (jenis == .pengeluaran || jenis == .pemasukan)
         if let nominal = hasil.nominal, let pocket,
             try buangPasanganTransfer(
                 nominal, pocket, masuk: masuk, lawan: lawan,
@@ -411,14 +412,14 @@ public enum Pencatat {
         let menunggu = try context.fetch(FetchDescriptor<PerluDicek>(sortBy: [SortDescriptor(\.tanggal)]))
         let terpakai = Set(menunggu.compactMap(\.gantikan))
         if let p = menunggu.first(where: { p in
-            p.jenis == arah && p.sumber == .notifikasi && p.namaTerbaca == nil && p.nominal == nominal
+            p.jenis == arah && p.sumber == .notifikasi && p.namaTerbaca == nil && p.judul != Pembaca.judulBiaya && p.nominal == nominal
                 && abs(p.tanggal.timeIntervalSince(tanggal)) <= selangMirip && p.pocket === pocket
                 && !terpakai.contains(p.id)
         }) {
             return p.id
         }
         return try transaksi(nominal, dekat: tanggal, context).first { t in
-            t.jenis == arah && t.sumber == .notifikasi && t.namaTerbaca == nil && t.bills == nil && t.refund.isEmpty
+            t.jenis == arah && t.sumber == .notifikasi && t.namaTerbaca == nil && t.judul != Pembaca.judulBiaya && t.bills == nil && t.refund.isEmpty
                 && t.pocket === pocket && !terpakai.contains(t.id)
         }?.id
     }

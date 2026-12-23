@@ -128,13 +128,13 @@ public enum Pembaca {
         }
 
         // Refund yang arahnya tidak jelas tidak boleh tampil sebagai Refund.
-        let jenis: JenisTransaksi =
+        var jenis: JenisTransaksi =
             dipilih
             ?? (refund && terbaca != nil ? .refund : isiSaldo || tunai ? .transfer : masuk ? .pemasukan : .pengeluaran)
         let berupaTransfer =
             teks.memuat(#"\b(transfer|trf|dikirim|terkirim|kirim uang|sent)\b"#)
             && !teks.memuat(#"\b(pembayaran|bayar|dibayar|membayar|belanja|pembelian|qris|merchant|paid|payment|purchase)\b"#)
-        let judulBaru = nama.map { nama in
+        var judulBaru = nama.map { nama in
             switch jenis {
             case .refund: "Refund " + nama
             case .pemasukan: "Transfer dari " + nama
@@ -142,12 +142,29 @@ public enum Pembaca {
             default: (berupaTransfer ? "Transfer ke " : "Bayar ") + nama
             }
         }
+        var pasti = dipilih != nil || terbaca != nil
+        var tebakan = tebakKategori(nama, biaya == nil ? teks : teks.ganti(#"\bbiaya[^.\n]*"#, ""), jenis)
+        if dipilih == nil, !refund, biayaSaja(teks, keluar: terbacaSendiri == false), terbacaSendiri != true {
+            (jenis, masuk, nama, judulBaru, tebakan) = (.pengeluaran, false, nil, judulBiaya, "Biaya admin")
+            pasti = !ragu
+        }
         return HasilBaca(
             nominal: nominal, jenis: jenis, masuk: masuk, namaTerbaca: nama, judul: judulBaru,
-            tanggal: waktu(teks, diterima),
-            tebakanKategori: tebakKategori(
-                nama, biaya == nil ? teks : teks.ganti(#"\bbiaya[^.\n]*"#, ""), jenis),
-            biaya: masuk ? nil : biaya, pasti: dipilih != nil || terbaca != nil, sidik: sidik)
+            tanggal: waktu(teks, diterima), tebakanKategori: tebakan, biaya: masuk ? nil : biaya, pasti: pasti,
+            sidik: sidik)
+    }
+
+    static let judulBiaya = "Bayar Admin"
+
+    /// Notifikasi yang isinya hanya biaya: satu nominal, dan kata biaya, admin, atau fee menerangkannya langsung.
+    /// Kecilnya nominal tidak dipakai menebak. "fee" sendirian bisa berarti honor, jadi hanya bila jelas keluar.
+    private static func biayaSaja(_ teks: String, keluar: Bool) -> Bool {
+        let calon = daftarAngka(teks).filter { !bukanUang($0.sebelum) }
+        guard calon.count == 1, !teks.memuat(#"\b(kembali|pengembalian|dikembalikan|batal|pembatalan|koreksi|void|reversal)\b"#) else { return false }
+        let label =
+            #"\b(biaya( (admin(istrasi)?|layanan|transaksi|transfer|top ?up( (gopay|ovo|dana|shopeepay|linkaja|astrapay))?|tarik tunai|bulanan|penanganan|bi[- ]?fast|antar ?bank))*|admin( fee)?"#
+            + (keluar ? "|fee" : "") + #")( (sebesar|senilai|sejumlah))?\s*:?\s*$"#
+        return calon[0].sebelum.memuat(label)
     }
 
     /// Jam yang tertulis di notifikasi didahulukan; selain itu waktu notifikasi tiba.
@@ -514,7 +531,7 @@ public enum Pembaca {
         nama = nama.trimmingCharacters(in: .whitespaces.union(.punctuationCharacters))
         if nama.count < 2
             || !usaha && nama.memuat(
-                #"^(paket|pulsa|tagihan|cicilan|pesanan|order|you|your|kamu|anda|mu|nya|(teman|total)( (kamu|anda|mu|tagihan|pembayaran|belanja|transaksi))?$|ini|itu|sini|dana|uang|transfer|berhasil|sukses|telah|sudah|udah|qris|tunai|aplikasi|app|transaksi|pembayaran|diterima|dibayar|diproses|nominal|tujuan|penerima|pengirim|dompet|kartu)\b"#)
+                #"^(paket|pulsa|tagihan|cicilan|pesanan|order|you|your|kamu|anda|mu|nya|(teman|total)( (kamu|anda|mu|tagihan|pembayaran|belanja|transaksi))?$|ini|itu|sini|dana|uang|transfer|berhasil|sukses|telah|sudah|udah|sebesar|senilai|sejumlah|seharga|sebanyak|senominal|qris|tunai|aplikasi|app|transaksi|pembayaran|diterima|dibayar|diproses|nominal|tujuan|penerima|pengirim|dompet|kartu)\b"#)
         {
             // "DANA" juga nama e-wallet, jadi hanya boleh saat Top up.
             if !(simpanBank && nama.lowercased() == "dana") { return nil }

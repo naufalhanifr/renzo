@@ -23,7 +23,7 @@ public enum AplikasiDidukung {
 
     public static var semua: [String] { Kelompok.allCases.flatMap(daftar) }
 
-    /// Sama dengan daftar bundle ID di `scripts/buat-shortcut.py`.
+    /// Bundle ID app yang didukung, untuk nama app dari Shortcuts.
     private static let idKeNama: [String: String] = [
         "com.bca.mybca.omni": "myBCA", "com.bca.bcamobile": "BCA mobile", "id.bmri.livin": "Livin' by Mandiri",
         "id.co.bri.newbrimobile": "BRImo", "id.bni.wondr": "wondr by BNI", "co.id.bankbsi.superapp": "BYOND by BSI",
@@ -38,7 +38,7 @@ public enum AplikasiDidukung {
     public static func nama(idApp: String?) -> String? { idApp.flatMap { idKeNama[$0] } }
 
     /// Nama baku untuk nama app dari Shortcuts. Nama pendek ("Livin'") cocok bila awal katanya sama dan
-    /// calonnya hanya satu. `tambahan`: app di luar daftar yang dicentang lewat shortcut kedua.
+    /// calonnya hanya satu. `tambahan`: app di luar daftar yang sudah dicentang pemilik.
     public static func cocokkan(_ nama: String, tambahan: [String] = []) -> String? {
         // Nama lama Permata di PRD.
         let dicari = NamaTeks.kata(NamaTeks.sama(nama, "PermataMobile X") ? "Permata ME" : nama)
