@@ -203,6 +203,8 @@ public enum Cadangan {
         }
         PengenalPocket.bersihkan()
         Kabar.lupakanBelum()
+        Urungan.generasi += 1
+        Urungan.terakhir = nil
     }
 
     /// Satu app satu ejaan, supaya sambungannya terbaca sebagai app yang sama.

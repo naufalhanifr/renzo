@@ -109,9 +109,11 @@ public enum KelolaPocket {
 
     /// Hilang dari daftar, pilihan, dan Saldo total; app notifikasinya dilepas. Transaksinya tetap ada.
     public static func sembunyikan(_ pocket: Pocket, _ context: ModelContext) throws {
+        let urungan = Urungan.pocket(pocket, disembunyikan: true)
         pocket.disembunyikan = true
         pasang([], ke: pocket, context)
         try context.simpanAtauBatal()
+        Urungan.terakhir = urungan
     }
 
     public static func tampilkan(_ pocket: Pocket, _ context: ModelContext) throws {
@@ -127,9 +129,11 @@ public enum KelolaPocket {
     public static func hapus(_ pocket: Pocket, _ context: ModelContext) throws -> Bool {
         guard bisaDihapus(pocket) else { return false }
         let id = pocket.id
+        let urungan = Urungan.pocket(pocket, disembunyikan: false)
         context.delete(pocket)
         try context.simpanAtauBatal()
         PengenalPocket.lupakan(id)
+        Urungan.terakhir = urungan
         return true
     }
 

@@ -93,6 +93,7 @@ public enum KelolaKategori {
         guard !kategori.bawaan else { throw GalatKategori.bawaan }
         if let induk = kategori.induk, induk.subAktif.count <= 1 { throw GalatKategori.subTerakhir }
         let dibuang = [kategori] + kategori.subAktif
+        let urungan = Urungan.kategori(dibuang, tujuan: try penampung(kategori.jenis, context))
         for k in dibuang {
             k.dihapus = true
             if let budget = k.budget {
@@ -106,6 +107,7 @@ public enum KelolaKategori {
             for p in Array(k.perluDicek) { p.kategori = nil }
         }
         try context.simpanAtauBatal()
+        Urungan.terakhir = urungan
     }
 
     /// Sub "Lainnya" di Kategori "Lainnya", atau sub pertamanya bila itu sudah dihapus.

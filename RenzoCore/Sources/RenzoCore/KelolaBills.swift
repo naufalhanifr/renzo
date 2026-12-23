@@ -127,8 +127,10 @@ public enum KelolaBills {
 
     /// Pembayaran yang sudah tercatat tetap ada sebagai Pengeluaran biasa.
     public static func hapus(_ bills: Bills, _ context: ModelContext) throws {
+        let urungan = Urungan.bills(bills)
         context.delete(bills)
         try context.simpanAtauBatal()
+        Urungan.terakhir = urungan
     }
 
     /// Pengeluaran yang mungkin sudah membayar jatuh tempo itu: belum terhubung ke Bills, paling jauh 7 hari, dan
@@ -407,13 +409,18 @@ public enum KelolaBudget {
     /// Nominal 0 menghapus Budget. Hanya Kategori Pengeluaran yang punya Budget.
     public static func atur(_ kategori: Kategori, nominal: Int, _ context: ModelContext) throws {
         guard kategori.jenis == .pengeluaran, (0...Rupiah.maksimum).contains(nominal) else { return }
+        var urungan: Urungan?
         if nominal == 0 {
-            if let budget = kategori.budget { context.delete(budget) }
+            if let budget = kategori.budget {
+                urungan = .budget(kategori, nominal: budget.nominal)
+                context.delete(budget)
+            }
         } else if let budget = kategori.budget {
             budget.nominal = nominal
         } else {
             context.insert(Budget(kategori: kategori, nominal: nominal))
         }
         try context.simpanAtauBatal()
+        if let urungan { Urungan.terakhir = urungan }
     }
 }

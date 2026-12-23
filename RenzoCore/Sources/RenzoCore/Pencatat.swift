@@ -944,8 +944,10 @@ public enum Pencatat {
         if KelolaBills.pembayaran(penyeimbang: t, context) != nil { throw GalatCatat.penyeimbang }
         let semua = t.refund + [t] + [KelolaBills.penyeimbang(t)].compactMap { $0 }
         let id = semua.map(\.id)
+        let urungan = Urungan.transaksi(semua)
         semua.forEach(context.delete)
         try context.simpanAtauBatal()
+        Urungan.terakhir = urungan
         return id
     }
 
@@ -953,13 +955,16 @@ public enum Pencatat {
     public static func lewati(_ perluDicek: PerluDicek, _ context: ModelContext) throws {
         // "Sama, lewati" pada catatan "Tandai lunas": sudah dicocokkan, notifikasi berikutnya tidak ditahan lagi.
         let mirip = try mirip(perluDicek, context)
-        if let mirip, lunasBelumDicocokkan(mirip) { mirip.jejakOtomatis = dicocokkan }
         // Dihapus pemilik: biayanya ikut. Pada "Sama, lewati" biayanya dibiarkan, karena belum tentu sudah tercatat.
-        if mirip == nil, let anak = try biaya(perluDicek, context) { context.delete(anak) }
+        let anak = mirip == nil ? try biaya(perluDicek, context) : nil
         let id = perluDicek.id
+        let tunggu = PengenalPocket.selesai(id)
+        let urungan = Urungan.hasilBaca([perluDicek] + [anak].compactMap { $0 }, mirip: mirip, tunggu: tunggu)
+        if let mirip, lunasBelumDicocokkan(mirip) { mirip.jejakOtomatis = dicocokkan }
+        if let anak { context.delete(anak) }
         context.delete(perluDicek)
         try context.simpanAtauBatal()
-        PengenalPocket.selesai(id)
+        Urungan.terakhir = urungan
     }
 
     // MARK: Pasangan Transfer

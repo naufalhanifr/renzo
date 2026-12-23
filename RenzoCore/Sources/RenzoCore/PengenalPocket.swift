@@ -41,6 +41,7 @@ public enum PengenalPocket {
         var semua = ingatan
         semua[app]?[pengenal]?.removeAll { $0 == pocket.id.uuidString }
         ingatan = rapikan(semua)
+        Urungan.terakhir = .pengenal(pengenal, app: app, pocket.id)
     }
 
     static func lupakan(_ pocket: UUID) {
