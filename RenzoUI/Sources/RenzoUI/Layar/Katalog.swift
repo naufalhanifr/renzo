@@ -67,6 +67,7 @@ public struct Katalog: View {
                 VStack(spacing: Spasi.s4) {
                     Diukur { kartu(mirip: ("Bayar Warung Sederhana", 45_000, waktu), ringkas: true) }
                     Diukur { kartu(nominal: 500_000, jenis: .transfer, ringkas: true) }
+                    Diukur { kartu(nominal: 500_000, jenis: .transfer, ringkas: true, menggantikan: "Transfer ke Toko Uji") }
                     Diukur { kartu(nominal: 27_000, jenis: .refund, ringkas: true) }
                     KartuKonfirmasi(
                         nominal: 500_000, jenis: .transfer, judul: "Transfer", kategori: nil, pocket: "Mandiri",
@@ -95,12 +96,12 @@ public struct Katalog: View {
 
     private func kartu(
         nominal: Int? = 45_000, jenis: JenisTransaksi = .pengeluaran, mirip: KartuKonfirmasi<Button<AnyView>>.Mirip? = nil,
-        ringkas: Bool = false
+        ringkas: Bool = false, menggantikan: String? = nil
     ) -> some View {
         KartuKonfirmasi(
             nominal: nominal, jenis: jenis, judul: jenis == .refund ? "Refund Minimarket Harapan" : "Bayar Warung Sederhana",
             kategori: "Makan", pocket: jenis == .transfer ? "Mandiri" : "GoPay", tanggal: waktu, pocketTujuan: "Jago",
-            pengeluaranAsal: (waktu, 127_000), mirip: mirip, ringkas: ringkas
+            pengeluaranAsal: (waktu, 127_000), mirip: mirip, menggantikan: menggantikan, ringkas: ringkas
         ) { _, label in Button {} label: { label } }
     }
 

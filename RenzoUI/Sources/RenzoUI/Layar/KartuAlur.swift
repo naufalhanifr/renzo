@@ -48,12 +48,13 @@ private struct KartuAlur: ViewModifier {
 
     private func tampilan(_ p: PerluDicek) -> some View {
         let mirip = (try? Pencatat.mirip(p, context)) ?? nil
+        let diganti = (try? Pencatat.akanDiganti(p, context)) ?? nil
         return KartuKonfirmasi(
             nominal: p.nominal, jenis: p.jenis, judul: p.judul, kategori: p.kategori?.nama, pocket: p.pocket?.nama,
             tanggal: p.tanggal, pocketTujuan: p.pocketTujuan?.nama,
             pengeluaranAsal: p.refundDari.map { ($0.tanggal, $0.nominal) },
             mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) }, belumPasti: p.belumPasti,
-            ubahJenis: { ubah = .jenis },
+            menggantikan: diganti?.judul, ubahJenis: { ubah = .jenis },
             hapus: { mauHapus = true }, menempel: true
         ) { aksi, label in
             Button {

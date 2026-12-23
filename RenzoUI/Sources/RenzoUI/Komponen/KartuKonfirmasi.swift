@@ -24,6 +24,8 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     let pocketTujuan: String?
     let pengeluaranAsal: PengeluaranAsal?
     let mirip: Mirip?
+    /// Judul Transaksi tercatat yang akan terhapus bila kartu ini dikonfirmasi.
+    let menggantikan: String?
     let ringkas: Bool
     let tombolSistem: Bool
     /// Hanya kartu di app: ada baris "Jenis" di paling atas.
@@ -39,7 +41,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     public init(
         nominal: Int?, jenis: JenisTransaksi, judul: String, kategori: String?, pocket: String?, tanggal: Date,
         pocketTujuan: String? = nil, pengeluaranAsal: PengeluaranAsal? = nil, mirip: Mirip? = nil,
-        ringkas: Bool = false, tombolSistem: Bool = false, belumPasti: Bool = false, ubahJenis: (() -> Void)? = nil,
+        menggantikan: String? = nil, ringkas: Bool = false, tombolSistem: Bool = false, belumPasti: Bool = false, ubahJenis: (() -> Void)? = nil,
         hapus: (() -> Void)? = nil, menempel: Bool = false,
         @ViewBuilder tombol: @escaping (AksiKartu, AnyView) -> Tombol
     ) {
@@ -52,6 +54,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         self.pocketTujuan = pocketTujuan
         self.pengeluaranAsal = pengeluaranAsal
         self.mirip = mirip
+        self.menggantikan = menggantikan
         self.ringkas = ringkas
         self.tombolSistem = tombolSistem
         self.belumPasti = belumPasti
@@ -138,6 +141,10 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                     pemisah: !belumPasti, ringkas: ringkas)
             }
             .buttonStyle(.plain)
+        }
+        if let menggantikan {
+            BarisIsian("Menggantikan", nilai: menggantikan, pemisah: true, panah: false, ringkas: ringkas)
+                .lineLimit(1)
         }
         // Hanya satu baris yang menonjol, supaya tinggi kartu iOS tidak bertambah: isian wajib pertama yang
         // masih kosong, atau baris utamanya bila semua sudah terisi.
