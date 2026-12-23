@@ -136,7 +136,8 @@ private struct PanelLembar<Isi: View>: View {
 
     var body: some View {
         GeometryReader { layar in
-            let batas = layar.size.height * 0.85
+            // Lembar bertombol boleh hampir penuh, supaya tombolnya tidak tergulir keluar layar.
+            let batas = berarea ? layar.size.height - Spasi.s16 : layar.size.height * 0.85
             ZStack(alignment: .bottom) {
                 Warna.tirai.opacity(naik ? 1 : 0).ignoresSafeArea()
                     .onTapGesture(perform: tutup)
