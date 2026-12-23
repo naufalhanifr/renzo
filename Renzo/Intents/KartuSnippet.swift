@@ -35,7 +35,8 @@ struct KartuSnippet: SnippetIntent {
         // Jadi Mirip selagi popup tampil (Pocket baru dipilih): tanpa banner; ditekan, popup muncul lagi dengan tombol
         // yang benar dan bannernya, sebelum apa pun tercatat.
         let tombol = tombolTampil[id]
-        let cocok = try Pencatat.mirip(hasil, context).map { ($0.judul, $0.nominal, $0.tanggal) }
+        let tercatat = try Pencatat.mirip(hasil, context).map { ($0.judul, $0.nominal, $0.tanggal) }
+        let cocok = try tercatat
             ?? Pencatat.miripMenunggu(hasil, context).flatMap { p in p.nominal.map { (p.judul, $0, p.tanggal) } }
         let mirip = tombol?.mirip == false ? nil : cocok
         // Catatan "Sudah"/"Tandai lunas" yang nominalnya berubah: tombol sistem "Sama, ganti".
@@ -56,7 +57,8 @@ struct KartuSnippet: SnippetIntent {
                 menggantikan: try Pencatat.akanDiganti(hasil, context)?.judul, ringkas: true, tombolSistem: true,
                 subKategori: kategori.flatMap { $0.induk == nil ? nil : $0.nama }, adaSub: adaSub,
                 dariApp: hasil.sumber == .notifikasi ? hasil.namaApp : nil,
-                biaya: try Pencatat.biaya(hasil, context)?.nominal, nominalLama: ganti?.nominal
+                biaya: try Pencatat.biaya(hasil, context)?.nominal, nominalLama: ganti?.nominal,
+                miripMenunggu: tercatat == nil
             ) { aksi, label in
                 switch aksi {
                 case .kategori: Button(intent: BukaPilihanIntent(id: id, isian: .kategori)) { label }

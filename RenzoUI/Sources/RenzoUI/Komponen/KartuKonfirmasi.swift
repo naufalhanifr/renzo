@@ -44,6 +44,8 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     let biaya: Int?
     /// Nominal Bills yang sudah tercatat sebelum berubah. Diisi: "Sama, ganti" dari sistem, "Beda, simpan" di kartu.
     let nominalLama: Int?
+    /// Kembarannya masih menunggu, belum tercatat.
+    let miripMenunggu: Bool
     let tombol: (AksiKartu, AnyView) -> Tombol
 
     public init(
@@ -52,6 +54,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         menggantikan: String? = nil, ringkas: Bool = false, tombolSistem: Bool = false, belumPasti: Bool = false, ubahJenis: (() -> Void)? = nil,
         hapus: (() -> Void)? = nil, menempel: Bool = false,
         subKategori: String? = nil, adaSub: Bool = false, dariApp: String? = nil, biaya: Int? = nil, nominalLama: Int? = nil,
+        miripMenunggu: Bool = false,
         @ViewBuilder tombol: @escaping (AksiKartu, AnyView) -> Tombol
     ) {
         self.nominal = nominal
@@ -75,6 +78,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         self.dariApp = dariApp
         self.biaya = biaya
         self.nominalLama = nominalLama
+        self.miripMenunggu = miripMenunggu
         self.tombol = tombol
     }
 
@@ -163,7 +167,8 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         if let nominalLama, let nominal {
             Banner("", pesan: "Mirip: \(Rupiah.teks(nominalLama)) jadi \(Rupiah.teks(nominal))", nada: .peringatan, radius: Radius.isi, jarak: Spasi.s8)
         } else if let mirip, tombolSistem {
-            Banner("", pesan: "Mirip: sudah tercatat jam \(Tanggal.jam(mirip.tanggal))", nada: .peringatan, radius: Radius.isi, jarak: Spasi.s8)
+            let jam = Tanggal.jam(mirip.tanggal)
+            Banner("", pesan: miripMenunggu ? "Mirip: jam \(jam), belum dikonfirmasi" : "Mirip: sudah tercatat jam \(jam)", nada: .peringatan, radius: Radius.isi, jarak: Spasi.s8)
         } else if let mirip {
             Banner(
                 "Mirip Transaksi Lain",
