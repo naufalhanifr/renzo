@@ -185,12 +185,17 @@ public enum Pencatat {
     ) throws -> [HasilCatat] {
         // Notifikasi yang sama persis, termasuk waktu tibanya, hanya diproses sekali.
         let sidik = sidikNotifikasi(judul, isi, app, hasil.tanggal)
+        let bertanda = tandaAutodebet + sidik
         let sudahAda =
-            try context.fetchCount(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.sidikGambar == sidik }))
-            + context.fetchCount(FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.sidikGambar == sidik }))
+            try context.fetchCount(
+                FetchDescriptor<Transaksi>(predicate: #Predicate { $0.sidikGambar == sidik || $0.sidikGambar == bertanda }))
+            + context.fetchCount(
+                FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.sidikGambar == sidik || $0.sidikGambar == bertanda }))
         guard sudahAda == 0 else { return [] }
-        let baca = try simpanBaca(hasil, app: app, sumber: .notifikasi, sidikSumber: sidik, context)
         let teks = judul + "\n" + isi
+        let baca = try simpanBaca(
+            hasil, app: app, sumber: .notifikasi,
+            sidikSumber: KelolaBills.autodebet(teks, namaTerbaca: hasil.namaTerbaca) ? bertanda : sidik, context)
         let otomatis = bolehOtomatis(teks, app: app)
         return try [baca.utama, baca.biaya].compactMap { $0 }.map { p in
             guard hasil.pasti, p.nominal != nil else { return .perluDicek(p) }
@@ -204,7 +209,6 @@ public enum Pencatat {
             do {
                 let (transaksi, diganti) = try konfirmasiGabung(p, context)
                 transaksi.jejakOtomatis = jejak(transaksi)
-                try KelolaBills.hubungkanAutodebet(transaksi, teks: teks, context)
                 try context.simpanAtauBatal()
                 return .tercatat(transaksi, menggantikan: diganti)
             } catch GalatCatat.pocketKosong, GalatCatat.pocketTujuanKosong {
@@ -565,6 +569,9 @@ public enum Pencatat {
             context.insert(IngatanJenis(sidik: sidik, jenis: jenis))
         }
         try KelolaBills.hubungkan(transaksi, context)
+        if perluDicek.sidikGambar?.hasPrefix(tandaAutodebet) == true {
+            try KelolaBills.hubungkanAutodebet(transaksi, context)
+        }
         var digantikan: UUID?
         if jenis == .transfer, let diganti = perluDicek.gantikan, let tujuan,
             try masihPasangan(diganti, nominal, pocket, tujuan, context)
@@ -647,6 +654,8 @@ public enum Pencatat {
 
     /// Awalan jejak Transaksi yang dikonfirmasi pemilik: tidak pernah dihapus tanpa kartu.
     private static let tandaKartu = "kartu\n"
+    /// Di depan `sidikGambar`: teks notifikasinya menyebut autodebet atau tagihan.
+    private static let tandaAutodebet = "autodebet\n"
 
     /// Cadangan tidak membawa jejak, jadi catatan hasil baca yang dipulihkan bisa saja pernah diedit:
     /// hanya boleh digantikan lewat kartu.

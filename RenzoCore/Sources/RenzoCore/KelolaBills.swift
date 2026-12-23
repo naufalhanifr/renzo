@@ -155,14 +155,21 @@ public enum KelolaBills {
     /// Hari, untuk calon pembayaran dan notifikasi yang menyusul "Tandai lunas".
     static let selangCalon = 7
 
-    /// Autodebet sering memakai nama lain. Hanya bila teksnya menyebut tagihan atau debet, dan tepat satu Bills
-    /// belum lunas punya nominal dan Pocket ini dengan jatuh tempo paling jauh 3 hari.
-    static func hubungkanAutodebet(_ transaksi: Transaksi, teks: String, _ context: ModelContext) throws {
-        guard transaksi.jenis == .pengeluaran, transaksi.bills == nil, let pocket = transaksi.pocket,
-            teks.range(
-                of: #"\b(auto[- ]?debe[td]|autodebit|auto[- ]?debit|tagihan|didebet|didebit)\b"#,
-                options: [.regularExpression, .caseInsensitive]) != nil
-        else { return }
+    /// Autodebet sering memakai nama lain: hanya teks yang menyebut tagihan atau debet. Dinilai saat teksnya masih
+    /// ada, karena kartu baru terhubung saat dikonfirmasi.
+    static func autodebet(_ teks: String, namaTerbaca: String?) -> Bool {
+        func menyebut(_ pola: String) -> Bool {
+            teks.range(of: #"\b("# + pola + #")\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+        }
+        // "didebet" saja terlalu umum: hanya tanpa nama terbaca, dan bukan top up, transfer, QRIS, atau tarik tunai.
+        return menyebut("auto[- ]?debe[td]|auto[- ]?debit|tagihan")
+            || namaTerbaca == nil && menyebut("didebet|didebit")
+                && !menyebut("top[- ]?up|transfer|trf|qris|tarik tunai|penarikan tunai")
+    }
+
+    /// Hanya bila tepat satu Bills belum lunas punya nominal dan Pocket ini dengan jatuh tempo paling jauh 3 hari.
+    static func hubungkanAutodebet(_ transaksi: Transaksi, _ context: ModelContext) throws {
+        guard transaksi.jenis == .pengeluaran, transaksi.bills == nil, let pocket = transaksi.pocket else { return }
         let kalender = Calendar.renzo
         let hari = kalender.startOfDay(for: transaksi.tanggal)
         let sejak = kalender.date(byAdding: .day, value: -3, to: hari)!

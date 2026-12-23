@@ -121,6 +121,22 @@ import Testing
         #expect(try KelolaBills.calonPembayaran(b, jatuhTempo: jam, context).count == 1)
     }
 
+    @Test(arguments: [
+        ("Rekening kamu telah didebet Rp150.000.", true),
+        ("Rekening kamu telah didebet Rp150.000 ke PT Karangan.", false),
+        ("Rekening kamu didebet Rp150.000 untuk top up.", false),
+        ("Rekening kamu didebet Rp150.000 untuk transfer.", false),
+        ("Rekening kamu didebet Rp150.000 via QRIS.", false),
+        ("Rekening kamu didebet Rp150.000 untuk tarik tunai.", false),
+        ("Tagihan Rp150.000 ke PT Karangan berhasil dibayar.", true),
+    ])
+    func didebetSajaTidakCukup(isi: String, terhubung: Bool) throws {
+        let b = try bills()
+        try kirim(isi)
+        if !isi.contains("top up") { #expect(try transaksi().count == 1) }
+        #expect(try transaksi().contains { $0.bills?.id == b.id } == terhubung)
+    }
+
     @Test func jatuhTempoJauhTidakDihubungkan() throws {
         _ = try bills(tempo: jam + 5 * hari)
         try kirim("Autodebet Rp150.000 ke PT Karangan berhasil.")
@@ -132,5 +148,25 @@ import Testing
         let b = try bills()
         try kirim("Autodebet Rp150.000 ke PT Karangan berhasil.", selang: hari)
         #expect(try transaksi().map { $0.bills?.id } == [b.id])
+    }
+
+    /// App dengan 2+ Pocket selalu lewat kartu; hubungannya sama dengan jalur otomatis.
+    @Test func autodebetLewatKartuTerhubung() throws {
+        let b = try bills()
+        let lain = Pocket(nama: "Dompet Uji", jenis: .bank, saldoAwal: 0)
+        context.insert(lain)
+        context.insert(AplikasiNotifikasi(namaApp: "Livin' by Mandiri\u{1F}2", pocket: lain))
+        try context.save()
+        let isi = "Autodebet Rp150.000 ke PT Karangan berhasil."
+        try kirim(isi)
+        try kirim(isi)  // notifikasi yang sama tetap sekali
+        let kartu = try context.fetch(FetchDescriptor<PerluDicek>())
+        #expect(kartu.count == 1)
+        kartu[0].pocket = bank
+        kartu[0].kategori = b.kategori
+        #expect(try Pencatat.konfirmasi(kartu[0], context).bills?.id == b.id)
+        #expect(try KelolaBills.calonPembayaran(b, jatuhTempo: jam, context).isEmpty)
+        try kirim(isi)
+        #expect(try context.fetchCount(FetchDescriptor<PerluDicek>()) == 0)
     }
 }
