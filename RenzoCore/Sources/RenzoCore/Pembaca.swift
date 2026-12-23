@@ -145,7 +145,7 @@ public enum Pembaca {
         var pasti = dipilih != nil || terbaca != nil
         var tebakan = tebakKategori(nama, biaya == nil ? teks : teks.ganti(#"\bbiaya[^.\n]*"#, ""), jenis)
         if dipilih == nil, !refund, biayaSaja(teks, keluar: terbacaSendiri == false), terbacaSendiri != true {
-            (jenis, masuk, nama, judulBaru, tebakan) = (.pengeluaran, false, nil, judulBiaya, "Biaya Admin")
+            (jenis, masuk, nama, judulBaru, tebakan) = (.pengeluaran, false, nil, judulBiaya, "Admin")
             pasti = !ragu
         }
         return HasilBaca(
@@ -563,7 +563,7 @@ public enum Pembaca {
     // MARK: Kategori
 
     private static let petunjuk: [(kategori: String, pola: String)] = [
-        ("Biaya Admin", #"\bbiaya (admin|layanan)\b"#),
+        ("Admin", #"\bbiaya (admin|layanan)\b"#),
         ("Listrik", #"\b(pln|listrik)\b"#),
         ("Ngopi", #"\b(kopi|coffee|kafe|cafe|kedai|espresso)\b"#),
         ("Makan", #"\b(warung|resto|restoran|rumah makan|bakso|soto|nasi|ayam|sate|mie?|geprek|padang|seafood|dapur|gofood|grabfood|shopeefood|bakery|roti|martabak|catering)\b"#),

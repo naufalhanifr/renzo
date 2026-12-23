@@ -67,7 +67,7 @@ import Testing
             nama(try kirim("Transfer Rp500.000 ke DODI KARANGAN berhasil. Biaya admin Rp6.500"))
                 == ["tercatat", "tercatat"])
         #expect(try Set(transaksi().map(\.judul)) == ["Transfer ke Dodi Karangan", "Bayar Admin"])
-        #expect(try transaksi().first { $0.judul == "Bayar Admin" }?.kategori?.nama == "Biaya Admin")
+        #expect(try transaksi().first { $0.judul == "Bayar Admin" }?.kategori?.nama == "Admin")
     }
 
     @Test func appBelumTersambungLewatKartu() throws {
@@ -201,19 +201,65 @@ import Testing
         #expect(JudulOtomatis.rapikan("toko ovo BCA") == "Toko OVO BCA")
     }
 
-    @Test(arguments: [("Biaya admin", "Biaya Admin"), ("Ongkos Bank", "Ongkos Bank")])
-    func kategoriLamaIkutTitleCase(lama: String, baru: String) throws {
-        let kategori = try #require(try context.fetch(FetchDescriptor<Kategori>()).first { $0.nama == "Biaya Admin" })
-        kategori.nama = lama
-        try RenzoStore.isiAwal(context)
-        #expect(kategori.nama == baru)
+    private func admin() throws -> Kategori {
+        try #require(try context.fetch(FetchDescriptor<Kategori>()).first { $0.nama == "Admin" })
     }
 
-    @Test func namaLamaTetapDitemukanSebagaiTebakan() throws {
-        let kategori = try #require(try context.fetch(FetchDescriptor<Kategori>()).first { $0.nama == "Biaya Admin" })
-        kategori.nama = "Biaya admin"
-        try context.save()
+    @Test(arguments: [("Biaya admin", "Admin"), ("Biaya Admin", "Admin"), ("Ongkos Bank", "Ongkos Bank")])
+    func kategoriLamaJadiAdminSekali(lama: String, baru: String) throws {
+        let penanda = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let kategori = try admin()
+        kategori.nama = lama
+        try RenzoStore.isiAwal(context, penanda: penanda)
+        #expect(kategori.nama == baru)
+        kategori.nama = "Biaya Admin"
+        try RenzoStore.isiAwal(context, penanda: penanda)
+        #expect(kategori.nama == "Biaya Admin")
+    }
+
+    @Test func adminYangSudahAdaTidakDigandakan() throws {
+        let lama = try admin()
+        lama.nama = "Biaya Admin"
+        context.insert(Kategori(nama: "admin", jenis: .pengeluaran, ikon: "katMakan", urutan: 20))
+        try RenzoStore.namaiAdmin(context)
+        #expect(lama.nama == "Biaya Admin")
+    }
+
+    @Test func cadanganLamaJadiAdmin() throws {
         _ = try kirim("Biaya admin Rp1.000 telah didebet dari rekening Anda")
-        #expect(try transaksi().first?.kategori === kategori)
+        try admin().nama = "Biaya Admin"
+        try context.save()
+        let berkas = try Cadangan.ekspor(context)
+        try Cadangan.impor(berkas, context)
+        #expect(try admin().transaksi.count == 1)
+    }
+
+    @Test(arguments: [
+        ("Jenius", "Total pengeluaran bulan ini Rp2.000.000"), ("Jenius", "Total pemasukan minggu lalu Rp2.000.000"),
+        ("Jago", "Ringkasan: Rp500.000 keluar, Rp900.000 masuk"), ("DANA", "Rekap transaksi kamu Rp750.000 sudah siap"),
+        ("BCA mobile", "Pengajuan kredit Rp50.000.000 disetujui"), ("myBCA", "Kartu debit baru, gratis tarik Rp100.000"),
+        ("DANA", "Pinjaman Rp5.000.000 sudah cair"), ("OVO", "Limit paylater kamu naik jadi Rp3.000.000"),
+        ("GoPay", "Kamu bisa menerima hingga Rp1.000.000"), ("GoPay", "Kamu dapat voucher Rp50.000"),
+        ("Jago", "Dipakai belanja, dapat cashback Rp20.000"), ("OVO", "Uang Rp25.000 bisa kembali ke kamu"),
+        ("SeaBank", "Cair Rp2.000.000 dalam 5 menit"), ("DANA", "Hadiah Rp5.000.000 sudah terkirim, klik tautan ini"),
+        ("Shopee", "Hadiah Rp5.000.000 berhasil dikirim, klik tautan ini"),
+        ("Jenius", "Saldo Rp100.000 sudah masuk, cek di bit.ly/uji"),
+        ("GoPay", "Flash sale! Diskon Rp30.000 buat kamu"),
+        ("Gojek", "tinggal dibayar Rp25.000 di tempat"), ("Gojek", "harus dibayar Rp25.000 dulu"),
+        ("Gojek", "biar dibayar Rp25.000 sama satpam"), ("Gojek", "lagi nunggu Rp25.000 terkirim"),
+        ("Jenius", "Pembayaran Rp77.000 sudah siap, geser untuk membayar"),
+        ("Jenius", "Percobaan pembayaran Rp77.000 sudah kami blokir"),
+        ("Jenius", "A payment of Rp77.000 was sent for your approval"), ("BRImo", "Promo: terima Rp10.000 tiap ajak teman"),
+    ])
+    func ringkasanLimitPinjamanDanPromoTidakOtomatis(app: String, isi: String) {
+        #expect(!Pencatat.bolehOtomatis(isi, app: app))
+    }
+
+    @Test(arguments: [
+        "Transaksi debit Rp45.000 di Toko Uji", "Kredit Rp45.000 di rekening kamu", "Dana Rp45.000 kembali ke kamu",
+        "Kamu baru aja transfer Rp45.000 ke Budi Uji", "Incoming transfer IDR 45,000 from Budi Uji",
+    ])
+    func kalimatTransaksiOtomatis(isi: String) {
+        #expect(Pencatat.bolehOtomatis(isi, app: "Jenius"))
     }
 }

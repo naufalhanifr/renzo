@@ -133,7 +133,7 @@ func arahTegas(isi: String, masuk: Bool, nominal: Int) {
     let hasil = Pembaca.baca(
         judul: "", isi: "Transfer Rp500.000 ke DODI KARANGAN berhasil. Biaya admin Rp6.500", app: "BCA mobile",
         diterima: .now)
-    #expect(hasil?.biaya == 6_500 && hasil?.tebakanKategori != "Biaya Admin")
+    #expect(hasil?.biaya == 6_500 && hasil?.tebakanKategori != "Admin")
 }
 
 @Test func duaAngkaTanpaPetunjukDikosongkan() {

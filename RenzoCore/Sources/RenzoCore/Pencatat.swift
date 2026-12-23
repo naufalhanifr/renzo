@@ -81,7 +81,7 @@ public enum Pencatat {
         }
 
         if let biaya = hasil.biaya, jenis == .pengeluaran || jenis == .transfer {
-            let admin = try kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Biaya Admin", context)
+            let admin = try kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Admin", context)
             let baris = PerluDicek(
                 sumber: sumber, nominal: biaya, jenis: .pengeluaran, judul: Pembaca.judulBiaya,
                 tanggal: tanggal, pocket: pocket, kategori: admin)
@@ -186,18 +186,32 @@ public enum Pencatat {
     /// berpindah. Gojek dan Shopee punya chat: kata selesainya lebih sedikit dan gaya obrolan juga lewat kartu.
     static func bolehOtomatis(_ teks: String, app: String) -> Bool {
         guard let nama = AplikasiDidukung.cocokkan(app) else { return false }
-        // Kata selesai di dalam janji atau permintaan tidak dihitung.
-        let teks = Pembaca.rapikan(teks).ganti(
-            #"\b(nanti|silakan|silahkan|agar|supaya|akan|jika|bila|setelah|kalau|apabila)\b(?:[^.!?\n]|\.(?=\d))*"#, "")
+        let utuh = Pembaca.rapikan(teks)
+        // Ringkasan, pinjaman, dan ajakan membuka tautan tidak pernah otomatis.
+        let tahan =
+            #"\b(ringkasan|rekap|laporan|pinjaman|limit|plafon|pengajuan|persetujuan|approval|blokir|diblokir|percobaan)\b|\buntuk membayar\b|\btotal (pengeluaran|pemasukan)\b|\b(minggu|bulan|tahun) (ini|lalu)\b"#
+            + #"|https?://|www\.|\b[a-z0-9-]+\.(com|id|co|ly|me|link|net|io|app|xyz)\b|\b(klik|click|tautan|klaim)\b|\btap (di sini|here|link)\b"#
+        guard !utuh.memuat(tahan) else { return false }
+        // Kata selesai di dalam janji, permintaan, atau tawaran tidak dihitung.
+        let teks = utuh.ganti(
+            #"\b(nanti|silakan|silahkan|agar|supaya|biar|akan|jika|bila|setelah|kalau|apabila|bisa|dapatkan|hingga|tinggal|harus|nunggu|menunggu)\b(?:[^.!?\n]|\.(?=\d))*"#,
+            "")
         let selesai =
             Pembaca.sudahJalan
             + #"|\b(berhasil|sukses|successful|diterima|terkirim)\b|\b(udah|sudah|telah) (di)?(bayar|kirim|terima|masuk|transfer|potong|debet|kembali)"#
         guard ["Gojek", "Shopee"].contains(nama) else {
+            // Kata yang juga dipakai iklan hanya sah sekalimat dengan kata transaksi.
+            let transaksi = #"\b(pembayaran|transfer|transaksi|dana|refund)\b"#
+            let lemah = #"\b(disetujui|dipakai|kembali|terima(?! kasih)|cair)\b"#
+            let sekalimat = #"(?:[^.!?\n]|\.(?=\d))*"#
             return teks.memuat(
                 selesai
-                    + #"|\b(telah|sudah|udah|didebet|didebit|dikredit|dipotong|terpotong|received|sent|paid|debited|credited|succeeded)\b|\b(masuk|keluar)\b"#
-                    + #"|\b(berkurang|bertambah|nambah|terisi|terpakai|dipakai|cair|mendarat|lunas|disetujui|kembali|pengeluaran|pemasukan|debit|kredit|menerima|mengirim|dikirimi|nransfer|kembalikan)\b"#
-                    + #"|\bterima\b(?! kasih)|\bkamu (dapat|dapet|belanja|bayar|jadi beli)\b|\banda melakukan (pembelian|pembayaran)\b|(^|\s)[+-] ?rp ?\d"#)
+                    + #"|\b(telah|sudah|udah|didebet|didebit|dikredit|dipotong|terpotong|received|sent|paid|debited|credited|succeeded)\b"#
+                    + #"|\b(masuk|keluar|berkurang|bertambah|nambah|terisi|terpakai|mendarat|lunas|menerima|mengirim|dikirimi|nransfer|kembalikan)\b"#
+                    + #"|\bincoming transfer\b|\bbaru (saja|aja) (bayar|membayar|transfer|mentransfer|kirim|mengirim|terima|menerima|beli|membeli|belanja|tarik|setor|isi)\b"#
+                    + #"|\bkamu (belanja(?= rp)|bayar|jadi beli|(dapat|dapet) (bunga|rp ?[\d.,]+ dari))\b|\banda melakukan (pembelian|pembayaran)\b"#
+                    + #"|\b(transaksi|pembayaran|transfer) (debit|kredit)\b|(^|[.!?\n] *)(debit|kredit) (sebesar )?(rp|idr) ?\d|(^|\s)[+-] ?rp ?\d"#
+                    + "|" + transaksi + sekalimat + lemah + "|" + lemah + sekalimat + transaksi)
         }
         // "pak" dan "bu" hanya di awal kalimat: nama warung sering memuatnya.
         let chat =

@@ -230,6 +230,7 @@ public enum Cadangan {
             context.insert(baru)
             kategori[k.id] = baru
         }
+        try RenzoStore.namaiAdmin(context)
         for a in isi.aplikasi {
             context.insert(AplikasiNotifikasi(namaApp: a.namaApp, pocket: pocket[a.pocket]!))
         }

@@ -27,13 +27,13 @@ public enum RenzoStore {
     }
 
     /// Mengisi Kategori bawaan dan Pengaturan saat pertama dibuka. Aman dipanggil berulang.
-    public static func isiAwal(_ context: ModelContext) throws {
+    public static func isiAwal(_ context: ModelContext, penanda: UserDefaults = .standard) throws {
         _ = try pengaturan(context)
         if try context.fetchCount(FetchDescriptor<Kategori>()) == 0 {
             let pengeluaran = [
                 ("Makan", "katMakan"), ("Belanja", "katBelanja"), ("Transport", "katTransport"),
                 ("Listrik", "katTagihan"), ("Ngopi", "katKopi"), ("Kesehatan", "katKesehatan"),
-                ("Hiburan", "katHiburan"), ("Biaya Admin", "katBiaya"), ("Lainnya", "katLainnya"),
+                ("Hiburan", "katHiburan"), ("Admin", "katBiaya"), ("Lainnya", "katLainnya"),
             ]
             let pemasukan = [
                 ("Gaji", "katGaji"), ("Freelance", "katGaji"), ("Penjualan", "katGaji"), ("Lainnya", "katLainnya"),
@@ -45,12 +45,17 @@ public enum RenzoStore {
                 }
             }
         }
-        // Store lama: nama bawaan ikut Title Case, kecuali pemilik sudah mengubahnya.
-        let kategori = try context.fetch(FetchDescriptor<Kategori>()).filter { $0.jenis == .pengeluaran }
-        if !kategori.contains(where: { $0.nama == "Biaya Admin" }) {
-            kategori.first { $0.nama == "Biaya admin" }?.nama = "Biaya Admin"
-        }
+        // Sekali saja, supaya pemilik bisa menamainya "Biaya Admin" lagi.
+        if !penanda.bool(forKey: "kategoriAdmin") { try namaiAdmin(context) }
         try context.save()
+        penanda.set(true, forKey: "kategoriAdmin")
+    }
+
+    /// Kategori bawaan "Biaya admin" menjadi "Admin", kecuali "Admin" sudah ada. Isinya tidak berubah.
+    static func namaiAdmin(_ context: ModelContext) throws {
+        let kategori = try context.fetch(FetchDescriptor<Kategori>()).filter { $0.jenis == .pengeluaran }
+        guard !kategori.contains(where: { NamaTeks.sama($0.nama, "Admin") }) else { return }
+        kategori.first { $0.ikon == "katBiaya" && NamaTeks.sama($0.nama, "Biaya Admin") }?.nama = "Admin"
     }
 
     /// Baris Pengaturan yang tunggal. Ubah isinya langsung, lalu `context.save()`.

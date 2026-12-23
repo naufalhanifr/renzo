@@ -283,8 +283,8 @@ extension PencatatTests {
         let p = try #require(
             try terima("Transfer Rp500.000 ke DODI KARANGAN berhasil. Biaya admin Rp6.500", app: "Livin' by Mandiri"))
         let admin = try #require(try semua(PerluDicek.self).first { $0.id != p.id })
-        #expect(p.nominal == 500_000 && p.kategori?.nama != "Biaya Admin")
-        #expect(admin.nominal == 6_500 && admin.jenis == .pengeluaran && admin.kategori?.nama == "Biaya Admin")
+        #expect(p.nominal == 500_000 && p.kategori?.nama != "Admin")
+        #expect(admin.nominal == 6_500 && admin.jenis == .pengeluaran && admin.kategori?.nama == "Admin")
     }
 
     @Test func appDiLuarDaftarDisimpanTanpaPocketLaluDiingat() throws {
