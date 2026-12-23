@@ -65,6 +65,21 @@ public struct Katalog: View {
         case .ringkas:
             ScrollView {
                 VStack(spacing: Spasi.s4) {
+                    // "Pilih tiap kali": Pocket belum dipilih.
+                    Diukur {
+                        KartuKonfirmasi(
+                            nominal: 45_000, jenis: .pengeluaran, judul: "Bayar Warung Sederhana", kategori: "Makan",
+                            pocket: nil, tanggal: waktu, ringkas: true
+                        ) { _, label in Button {} label: { label } }
+                    }
+                    // Kartu iOS tertinggi: Mirip dan Menggantikan bersamaan.
+                    Diukur {
+                        KartuKonfirmasi(
+                            nominal: 500_000, jenis: .transfer, judul: "Transfer", kategori: nil, pocket: "BCA",
+                            tanggal: waktu, pocketTujuan: "GoPay", mirip: ("Bayar Lainnya", 500_000, waktu),
+                            menggantikan: "Bayar Lainnya", ringkas: true, tombolSistem: true
+                        ) { _, label in Button {} label: { label } }
+                    }
                     Diukur { kartu(mirip: ("Bayar Warung Sederhana", 45_000, waktu), ringkas: true) }
                     Diukur { kartu(nominal: 500_000, jenis: .transfer, ringkas: true) }
                     Diukur { kartu(nominal: 500_000, jenis: .transfer, ringkas: true, menggantikan: "Transfer ke Toko Uji") }

@@ -39,8 +39,15 @@ public struct BarisTransaksi: View {
             susunan {
                 VStack(alignment: .leading, spacing: Spasi.s2) {
                     Text(judul).gaya(.bodyMedium)
-                    Text([subjudul, jam ?? ""].filter { !$0.isEmpty }.joined(separator: "\u{00a0}· "))
-                        .gaya(.label, Warna.teksSecondary)
+                    let bagian = [subjudul, jam ?? ""].filter { !$0.isEmpty }
+                    // Tidak muat sebaris: jam turun utuh, tanpa titik pemisah menggantung di ujung baris.
+                    ViewThatFits(in: .horizontal) {
+                        Text(bagian.joined(separator: " · ")).lineLimit(1)
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(bagian, id: \.self) { Text($0) }
+                        }
+                    }
+                    .gaya(.label, Warna.teksSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: bertumpuk ? .leading : .trailing, spacing: Spasi.s4) {

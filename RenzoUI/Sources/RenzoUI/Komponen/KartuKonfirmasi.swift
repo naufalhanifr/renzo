@@ -166,7 +166,13 @@ public struct KartuKonfirmasi<Tombol: View>: View {
             baris(.kategori, "Kategori", kategori ?? "–", menonjol: pocket != nil)
             baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", menonjol: pocket == nil)
         }
-        isian(.tanggal) { BarisIsian("Tanggal", nilai: Tanggal.lengkap(tanggal), panah: !tombolSistem, ringkas: ringkas) }
+        // Kartu iOS dengan banner Mirip dan baris Menggantikan melewati tinggi yang muat. Tanggal dilepas di sana:
+        // tidak bisa diubah dari kartu iOS, dan jamnya sudah disebut banner.
+        if !(tombolSistem && mirip != nil && menggantikan != nil) {
+            isian(.tanggal) {
+                BarisIsian("Tanggal", nilai: Tanggal.lengkap(tanggal), panah: !tombolSistem, ringkas: ringkas)
+            }
+        }
     }
 
     private var tepi: CGFloat { ringkas ? Spasi.s8 : 13 }
