@@ -283,4 +283,63 @@ extension GabungSepihakTests {
     }
 }
 
+extension GabungSepihakTests {
+    private func kartuDari(_ hasil: [Pencatat.HasilCatat]) throws -> PerluDicek {
+        guard case .butuhKartu(let p) = hasil.first else { throw GalatCatat.pocketKosong }
+        return p
+    }
+    /// Yang dikatakan `akanDiganti` harus sama dengan yang benar-benar hilang.
+    private func konfirmasiSesuaiJanji(_ p: PerluDicek, menghapus: Int) throws {
+        let janji = try Pencatat.akanDiganti(p, context)?.id
+        let sebelum = Set(try transaksi().map(\.id))
+        let hasil = try Pencatat.konfirmasiGabung(p, context)
+        let hilang = sebelum.subtracting(try transaksi().map(\.id))
+        #expect(hilang == Set([janji].compactMap { $0 }) && hilang.count == menghapus)
+        #expect(hasil.menggantikan.map { hilang.contains($0) } != false || menghapus == 0)
+    }
+
+    @Test(arguments: ["GoPay", "Gojek"])
+    func akanDigantiSamaDenganYangDihapus(app: String) throws {
+        context.delete(tabungan)
+        context.insert(AplikasiNotifikasi(namaApp: "Gojek", pocket: ojek))
+        try kirim(debit)
+        let hasil = try kirim("kak, top up Rp150.000 dari Mandiri berhasil.", app: app, menit: 1)
+        if app == "Gojek" { try konfirmasiSesuaiJanji(try kartuDari(hasil), menghapus: 1) }
+        try satuTransfer()
+    }
+
+    @Test func akanDigantiCatatanSepihakDanKartuMenunggu() throws {
+        try kirim(debit)
+        try kirim(isiSaldo, app: "GoPay", menit: 1)
+        let p = try kartu()
+        #expect(try Pencatat.akanDiganti(p, context) == nil, "Pocket asal belum dipilih")
+        p.pocket = bank
+        try konfirmasiSesuaiJanji(p, menghapus: 1)
+
+        // Kartu pasangan yang menunggu bukan catatan.
+        try kirim("Top up e-wallet Rp90.000 berhasil.", menit: 30)
+        try kirim("Isi saldo GoPay Rp90.000 berhasil.", app: "GoPay", menit: 31)
+        let q = try #require(
+            try context.fetch(FetchDescriptor<PerluDicek>()).first { $0.pengirim == ojek.id })
+        q.pocket = bank
+        try konfirmasiSesuaiJanji(q, menghapus: 0)
+    }
+
+    /// Disimpan lewat kartu lalu diedit: tidak digabung otomatis.
+    @Test(arguments: [true, false])
+    func yangDisimpanLewatKartuLaluDiedit(diedit: Bool) throws {
+        context.delete(tabungan)
+        let p = try kartuDari(try kirim("Pembayaran Rp150.000 berhasil.", app: "Dompet Karangan"))
+        p.pocket = bank
+        let t = try Pencatat.konfirmasi(p, context)
+        if diedit { t.judul = "Sewa Uji" }
+        let hasil = try kirim("Top up Rp150.000 dari Mandiri berhasil.", app: "GoPay", menit: 1)
+        guard diedit else { return try satuTransfer() }
+        let k = try kartuDari(hasil)
+        #expect(try Pencatat.mirip(k, context)?.judul == "Sewa Uji")
+        try konfirmasiSesuaiJanji(k, menghapus: 0)
+        #expect(try transaksi().count == 2)
+    }
+}
+
 private let isiSaldoGoPay = "Isi saldo GoPay Rp150.000 berhasil."
