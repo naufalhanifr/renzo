@@ -26,7 +26,6 @@ struct LayarBudget: View {
         let baris = budget.compactMap { b in
             b.kategori.map { (kategori: $0, batas: b.nominal, terpakai: Hitung.pemakaianBudget(b, transaksi, di: periode)) }
         }
-        .sorted { ($0.terpakai, $1.kategori.urutan) > ($1.terpakai, $0.kategori.urutan) }
         let (batas, terpakai) = Hitung.totalBudget(budget, transaksi, di: periode)
         HalamanIsian("Budget", kembali: { tutup() }) {
             PilPeriode(semua: semua, periode: periode, dipilih: $dipilih, lembar: $pilihPeriode)
@@ -51,7 +50,8 @@ struct LayarBudget: View {
             NominalBudget(kategori: k, awal: k.budget?.nominal) { nominal in
                 do {
                     try KelolaBudget.atur(k, nominal: nominal, context)
-                    pesan = nominal == 0 ? PesanToast("Budget dihapus", nada: .info) : PesanToast("Budget tersimpan")
+                    pesan = nominal == 0
+                        ? toastHapus("Budget dihapus", context, tampil: { pesan = $0 }) : PesanToast("Budget tersimpan")
                 } catch {
                     pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
                 }
@@ -76,17 +76,20 @@ struct LayarBudget: View {
     }
 
     private func daftar(_ baris: [(kategori: Kategori, batas: Int, terpakai: Int)]) -> some View {
-        VStack(spacing: 0) {
+        let susunan = susunBudget(baris, kategori: \.kategori) {
+            ($0.terpakai, $1.kategori.urutan) > ($1.terpakai, $0.kategori.urutan)
+        }
+        return VStack(spacing: 0) {
             judul("Per Kategori", "\(baris.count) Budget")
             LazyVStack(spacing: 0) {
-                ForEach(baris, id: \.kategori.id) { b in
+                ForEach(susunan, id: \.isi.kategori.id) { b, menjorok in
                     let lewat = b.terpakai > b.batas
                     Button { diubah = b.kategori } label: {
                         VStack(spacing: Spasi.s8) {
                             HStack(spacing: Spasi.s12) {
                                 Ubin(ikon: b.kategori.ikon, ukuran: .baris, warna: lewat ? Warna.bahaya : Warna.ikonPrimary)
                                 VStack(alignment: .leading, spacing: Spasi.s2) {
-                                    Text(b.kategori.nama).gaya(.body)
+                                    Text(menjorok ? b.kategori.nama : b.kategori.jalur).gaya(.body)
                                     Text(
                                         "Rp \(Rupiah.ringkas(b.terpakai, desimal: 2)) / \(Rupiah.ringkas(b.batas, desimal: 2)) · \(lewat ? "lebih" : "sisa") \(Rupiah.teks(abs(b.batas - b.terpakai)))"
                                             .rpUtuh
@@ -99,12 +102,13 @@ struct LayarBudget: View {
                             garisPakai(b.terpakai, b.batas)
                         }
                         .padding(.vertical, Spasi.s12)
+                        .padding(.leading, menjorok ? Spasi.s24 * 2 : 0)
                         .contentShape(.rect)
                         .accessibilityElement(children: .combine)
                     }
                     .buttonStyle(.baris)
                     .overlay(alignment: .bottom) {
-                        if b.kategori.id != baris.last?.kategori.id { Warna.pemisah.frame(height: 1) }
+                        if b.kategori.id != susunan.last?.isi.kategori.id { Warna.pemisah.frame(height: 1) }
                     }
                 }
             }
@@ -159,8 +163,10 @@ private struct AturBudget: View {
     let tersimpan: (PesanToast) -> Void
 
     var body: some View {
-        let pengeluaran = semua.filter { $0.jenis == .pengeluaran }
-        let berbatas = pengeluaran.filter { nilai($0) > 0 }.sorted { (nilai($0), $1.urutan) > (nilai($1), $0.urutan) }
+        let pengeluaran = semua.filter { $0.jenis == .pengeluaran && !$0.dihapus }
+        let berbatas = susunBudget(pengeluaran.filter { nilai($0) > 0 }, kategori: { $0 }) {
+            (nilai($0), $1.urutan) > (nilai($1), $0.urutan)
+        }.map(\.isi)
         HalamanIsian("Atur Budget", kembali: { tutup() }) {
             Text(
                 "Batas Pengeluaran per Kategori dalam satu Periode. Saat Periode berganti, Budget berlaku lagi dengan nilai sama."
@@ -171,7 +177,7 @@ private struct AturBudget: View {
                 KartuBaris {
                     ForEach(berbatas) { k in
                         Button { diubah = k } label: {
-                            BarisIsian(k.nama, nilai: Rupiah.teks(nilai(k)), pemisah: k !== berbatas.last)
+                            BarisIsian(k.jalur, nilai: Rupiah.teks(nilai(k)), pemisah: k !== berbatas.last)
                         }
                         .buttonStyle(.baris)
                     }
@@ -179,13 +185,14 @@ private struct AturBudget: View {
             }
         } aksi: {
             if berbatas.count < pengeluaran.count {
-                Button("Tambah Kategori") { pilih = true }.buttonStyle(.kedua)
+                Button("Tambah Budget") { pilih = true }.buttonStyle(.kedua)
             }
             Button("Simpan", action: simpan).buttonStyle(.utama)
         }
         .lembar(tampil: $pilih, selesai: { (diubah, dipilih) = (dipilih, nil) }) {
             LembarKategori(
-                judul: "Tambah Kategori ke Budget", jenis: .pengeluaran, terpilih: nil, sertakan: { nilai($0) == 0 }
+                judul: "Tambah Kategori ke Budget", jenis: .pengeluaran, terpilih: nil,
+                sertakan: { k in nilai(k) == 0 || k.subAktif.contains { nilai($0) == 0 } }, utuh: { nilai($0) == 0 }
             ) {
                 dipilih = $0
                 pilih = false
@@ -229,7 +236,7 @@ private struct NominalBudget: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HeaderHalaman("Budget \(kategori.nama)", kembali: { tutup() }) {
+            HeaderHalaman("Budget \(kategori.namaBudget)", kembali: { tutup() }) {
                 if awal != nil { TombolIkon(ikon: "trash", label: "Hapus Budget") { dialog = true } }
             }
             ScrollView {
@@ -255,7 +262,7 @@ private struct NominalBudget: View {
         .onChange(of: galat) { if galat != nil { Getar.galat() } }
         .lapisan(dialog) {
             Dialog(
-                "Hapus Budget \(kategori.nama)?", isi: "\(kategori.nama) tidak punya batas lagi. Transaksinya tetap ada.",
+                "Hapus Budget \(kategori.namaBudget)?", isi: "\(kategori.namaBudget) tidak punya batas lagi. Transaksinya tetap ada.",
                 bahaya: true
             ) {
                 Button("Batal") { dialog = false }.buttonStyle(.kedua)
@@ -267,5 +274,19 @@ private struct NominalBudget: View {
                 .buttonStyle(.utama)
             }
         }
+    }
+}
+
+extension Kategori {
+    /// Sub "Lainnya" memakai jalurnya, supaya tidak terbaca sebagai Budget Kategorinya.
+    fileprivate var namaBudget: String { induk != nil && nama == "Lainnya" ? jalur : nama }
+}
+
+/// Budget sub tepat di bawah Budget Kategorinya; sub yang Kategorinya tanpa Budget berdiri sendiri.
+private func susunBudget<T>(_ daftar: [T], kategori: (T) -> Kategori, urut: (T, T) -> Bool) -> [(isi: T, menjorok: Bool)] {
+    let ada = Set(daftar.map { kategori($0).id })
+    let urutan = daftar.sorted(by: urut)
+    return urutan.filter { !(kategori($0).induk.map { ada.contains($0.id) } ?? false) }.flatMap { atas in
+        [(atas, false)] + urutan.filter { kategori($0).induk?.id == kategori(atas).id }.map { ($0, true) }
     }
 }

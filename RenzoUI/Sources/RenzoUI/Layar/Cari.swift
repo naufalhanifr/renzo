@@ -11,15 +11,22 @@ struct Cari: View {
     /// Dari Stats: hanya Periode ini.
     var periode: Periode?
 
+    /// Selama isian belum diubah, hasilnya persis Kategori atau sub ini, sama dengan angka di Stats.
+    private var kategori: Kategori?
+
     init() {}
 
     init(kategori: Kategori, periode: Periode) {
-        _kata = State(initialValue: kategori.nama)
+        _kata = State(initialValue: kategori.jalur)
+        self.kategori = kategori
         self.periode = periode
     }
 
     var body: some View {
-        let hasil = Hitung.cari(kata, di: transaksi.filter { periode?.memuat($0.tanggal) ?? true })
+        let dalam = transaksi.filter { periode?.memuat($0.tanggal) ?? true }
+        let hasil = kategori.flatMap { k in
+            kata == k.jalur ? Hitung.milik(k, di: dalam) : nil
+        } ?? Hitung.cari(kata, di: dalam)
         HalamanIsian("Cari", kembali: { tutup() }) {
             Input(periode.map { "\($0.pendek) \(Calendar.renzo.component(.year, from: $0.selesai))" } ?? "Semua Periode", contoh: "Judul, Kategori, Pocket, nominal", nilai: $kata)
                 .autocorrectionDisabled()

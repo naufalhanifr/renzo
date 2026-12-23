@@ -71,6 +71,15 @@ func tgl(_ tahun: Int, _ bulan: Int, _ hari: Int, _ jam: Int = 0, _ menit: Int =
         }
     }
 
+    @Test func jumlahSubSamaDenganKategorinya() {
+        for k in Hitung.perKategori(transaksi, jenis: .pengeluaran, di: des) {
+            let sub = Hitung.perSub(transaksi, di: k.kategori, periode: des)
+            #expect(sub.reduce(0) { $0 + $1.total } == k.total, "\(k.kategori.nama)")
+            let daftar = Hitung.milik(k.kategori, di: transaksi.filter { des.memuat($0.tanggal) })
+            #expect(Hitung.total(daftar, di: des).pengeluaran == k.total, "\(k.kategori.nama)")
+        }
+    }
+
     @Test func saldo() throws {
         let pocket = try context.fetch(FetchDescriptor<Pocket>())
         #expect(Hitung.saldoTotal(pocket) == 39_920_000)

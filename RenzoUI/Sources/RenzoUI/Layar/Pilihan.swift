@@ -79,14 +79,19 @@ struct LembarKategori: View {
     var saran: Kategori?
     var sertakan: (Kategori) -> Bool = { _ in true }
     var tanpaSub = false
+    /// Mode Budget: Kategori bersub selalu membuka daftarnya, dengan "Semua <Kategori>" bila ini `true`.
+    var utuh: ((Kategori) -> Bool)?
     /// Kategori yang daftar sub-nya sedang terbuka.
     @State var induk: Kategori?
     let pilih: (Kategori) -> Void
 
     var body: some View {
-        let daftar = (induk?.subAktif ?? semua.filter { $0.jenis == jenis && $0.induk == nil && !$0.dihapus && sertakan($0) })
+        let daftar = (induk?.subAktif.filter(sertakan) ?? semua.filter { $0.jenis == jenis && $0.induk == nil && !$0.dihapus && sertakan($0) })
             .urutPilihan
         LembarDaftar(judul: induk?.nama ?? judul, sasaran: (induk == nil ? terpilih?.utama : terpilih)?.id) {
+            if let induk, utuh?(induk) == true {
+                BarisLembar(terakhir: daftar.isEmpty) { pilih(induk) } isi: { Text("Semua \(induk.nama)").gaya(.body) }
+            }
             ForEach(daftar) { k in
                 let dipilih = k === terpilih || induk == nil && k === terpilih?.utama
                 BarisLembar(terpilih: dipilih, terakhir: k === daftar.last) { buka(k) } isi: {
@@ -111,7 +116,7 @@ struct LembarKategori: View {
     private func buka(_ k: Kategori) {
         let sub = k.subAktif
         if tanpaSub || induk != nil || sub.isEmpty { return pilih(k) }
-        if sub.count == 1 { return pilih(sub[0]) }
+        if sub.count == 1, utuh == nil { return pilih(sub[0]) }
         induk = k
     }
 }

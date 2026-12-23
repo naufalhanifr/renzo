@@ -32,6 +32,15 @@ extension Hitung {
             .sorted { ($0.total, $1.kategori.urutan) > ($1.total, $0.kategori.urutan) }
     }
 
+    /// Transaksi satu Kategori (dengan sub-nya) atau satu sub, termasuk refund-nya. Terbaru dulu.
+    public static func milik(_ kategori: Kategori, di transaksi: [Transaksi]) -> [Transaksi] {
+        transaksi.filter { t in
+            let asal = t.jenis == .refund ? t.refundDari?.kategori : t.kategori
+            return asal?.id == kategori.id || asal?.induk?.id == kategori.id
+        }
+        .sorted { $0.tanggal > $1.tanggal }
+    }
+
     /// Cari dari Judul, Kategori, Pocket, atau nominal, di semua Periode. Terbaru dulu.
     public static func cari(_ kata: String, di transaksi: [Transaksi]) -> [Transaksi] {
         let kata = kata.trimmingCharacters(in: .whitespacesAndNewlines)
