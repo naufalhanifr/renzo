@@ -155,11 +155,30 @@ public enum KelolaBills {
     /// Hari, untuk calon pembayaran dan notifikasi yang menyusul "Tandai lunas".
     static let selangCalon = 7
 
-    /// Pendaftaran atau aktivasi autodebet bukan pembayaran. "rekening terdaftar" bukan tandanya.
+    static let polaAutodebet = #"\b(auto[- ]?deb(et|it|ed)(ed)?|(debet|debit|pendebetan) otomatis)\b"#
+    /// Kata kerja yang menyatakan uangnya sudah berpindah.
+    private static let polaDipotong = #"(?<!belum |tidak )\b(dibayar(kan)?|terbayar|didebet|didebit|dipotong|terpotong)\b"#
+
+    private static func memuat(_ teks: String, _ pola: String) -> Bool {
+        teks.range(of: pola, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// Pertahanan utama terhadap pesan pendaftaran dan sejenisnya, apa pun katanya: "berhasil" saja bukan bukti bayar.
+    static func buktiBayar(_ teks: String) -> Bool {
+        !memuat(teks, #"\b(dijadwalkan|penjadwalan)\b"#)
+            && memuat(teks, polaDipotong + #"|\bpembayaran\b(?:[^.!?\n]|\.(?=\d))*\b(berhasil|sukses)\b"#)
+    }
+
+    /// Lapis kedua: pendaftaran atau aktivasi, yang juga tidak menghubungkan kartu yang dikonfirmasi.
+    /// "terdaftar" kalah oleh kata kerja bayar, dan "rekening (yang sudah) terdaftar" bukan tandanya.
     static func pendaftaran(_ teks: String) -> Bool {
-        teks.range(
-            of: #"\b(pendaftaran|mendaftar(kan)?|didaftarkan|aktivasi|mengaktifkan|diaktifkan|(berhasil|sudah|telah) (terdaftar|aktif))\b"#,
-            options: [.regularExpression, .caseInsensitive]) != nil
+        guard memuat(teks, polaAutodebet + #"|\b(tagihan|pembayaran otomatis)\b"#) else { return false }
+        let daftar =
+            #"\b(registrasi|pendaftaran|daftar(kan)?|mendaftar(kan)?|didaftarkan|aktivasi|mengaktifkan|diaktifkan"#
+            + #"|pengaturan|disetel|diatur|pemasangan|dipasang|(berhasil|sudah|telah) aktif)\b"#
+        return memuat(teks, daftar)
+            || !memuat(teks, polaDipotong)
+                && memuat(teks, #"(?<!(rekening|nomor|yang|yang sudah|yang telah) )\bterdaftar\b"#)
     }
 
     /// Autodebet sering memakai nama lain: hanya teks yang menyebut tagihan atau debet. Dinilai saat teksnya masih
@@ -170,7 +189,7 @@ public enum KelolaBills {
             teks.range(of: #"\b("# + pola + #")\b"#, options: [.regularExpression, .caseInsensitive]) != nil
         }
         // "didebet" saja terlalu umum: hanya tanpa nama terbaca, dan bukan top up, transfer, QRIS, atau tarik tunai.
-        return menyebut("auto[- ]?debe[td]|auto[- ]?debit|tagihan")
+        return memuat(teks, polaAutodebet) || menyebut("tagihan")
             || namaTerbaca == nil && menyebut("didebet|didebit")
                 && !menyebut("top[- ]?up|transfer|trf|qris|tarik tunai|penarikan tunai")
     }

@@ -111,7 +111,7 @@ import Testing
         guard case .tercatat = lagi.first else { return #expect(Bool(false), "harus otomatis") }
     }
 
-    @Test(arguments: ["Pembayaran Rp150.000 ke PT Karangan berhasil.", "Autodebet Rp150.000 ke PT Karangan berhasil."])
+    @Test(arguments: ["Pembayaran Rp150.000 ke PT Karangan berhasil.", "Autodebet Rp150.000 ke PT Karangan berhasil didebet."])
     func tidakDitebak(isi: String) throws {
         let b = try bills()
         // Tanpa kata tagihan atau debet; atau dua Bills yang sama-sama cocok.
@@ -139,14 +139,14 @@ import Testing
 
     @Test func jatuhTempoJauhTidakDihubungkan() throws {
         _ = try bills(tempo: jam + 5 * hari)
-        try kirim("Autodebet Rp150.000 ke PT Karangan berhasil.")
+        try kirim("Autodebet Rp150.000 ke PT Karangan berhasil didebet.")
         #expect(try transaksi().map { $0.bills?.id } == [nil])
     }
 
     /// 3. Autodebet dengan nama lain tidak melunasi Bills-nya.
     @Test func autodebetNamaLainTerhubung() throws {
         let b = try bills()
-        try kirim("Autodebet Rp150.000 ke PT Karangan berhasil.", selang: hari)
+        try kirim("Autodebet Rp150.000 ke PT Karangan berhasil didebet.", selang: hari)
         #expect(try transaksi().map { $0.bills?.id } == [b.id])
     }
 
@@ -173,30 +173,67 @@ import Testing
     private func konfirmasiKartu(_ b: Bills) throws {
         for kartu in try context.fetch(FetchDescriptor<PerluDicek>()) {
             kartu.pocket = bank
+            (kartu.jenis, kartu.belumPasti) = (.pengeluaran, false)
             kartu.kategori = b.kategori
             try Pencatat.konfirmasi(kartu, context)
         }
     }
 
-    /// Pendaftaran autodebet bukan pembayaran: lewat kartu, dan dikonfirmasi pun Bills tetap belum lunas.
+    /// Autodebet butuh bukti uang berpindah; "berhasil" atau "aktif" saja jadi kartu, apa pun kata lainnya.
     @Test(arguments: [
+        "Autodebet Rp150.000 berhasil.",
+        "Autodebet Rp150.000 berhasil dipasang.",
+        "Auto debit Rp150.000 sukses.",
+        "Debet otomatis Rp150.000 berhasil.",
+        "Autodebet Rp150.000 sudah aktif.",
         "Autodebet Rp150.000 berhasil didaftarkan.",
         "Autodebet Rp150.000 telah diaktifkan.",
         "Pendaftaran autodebet tagihan Rp150.000 berhasil.",
         "Autodebet Rp150.000 sudah terdaftar.",
+        "Registrasi autodebet tagihan Rp150.000 berhasil.",
+        "Daftar autodebet tagihan Rp150.000 berhasil.",
+        "Autodebet tagihan Rp150.000 berhasil disetel.",
+        "Autodebet Rp150.000 dari rekening yang sudah terdaftar berhasil.",
+        "Pendaftaran pembayaran otomatis Rp150.000 berhasil.",
+        "Autodebet Rp150.000 akan didebet besok.",
+        "Autodebet Rp150.000 dijadwalkan, didebet tanggal 25.",
+        "Autodebet Rp150.000 belum dibayar.",
     ])
-    func pendaftaranAutodebetTidakMelunasi(isi: String) throws {
+    func tanpaBuktiBayarTidakOtomatis(isi: String) throws {
+        try bills()
+        if Pembaca.baca(judul: "Info", isi: isi, app: "Livin' by Mandiri", diterima: jam) != nil { try kirim(isi) }
+        #expect(try transaksi().isEmpty)
+    }
+
+    /// Kartunya dikonfirmasi: pendaftaran tetap tidak melunasi, selebihnya terhubung.
+    @Test(arguments: [
+        ("Autodebet Rp150.000 berhasil didaftarkan.", false),
+        ("Autodebet Rp150.000 telah diaktifkan.", false),
+        ("Pendaftaran autodebet tagihan Rp150.000 berhasil.", false),
+        ("Autodebet Rp150.000 sudah terdaftar.", false),
+        ("Registrasi autodebet tagihan Rp150.000 berhasil.", false),
+        ("Daftar autodebet tagihan Rp150.000 berhasil.", false),
+        ("Autodebet tagihan Rp150.000 berhasil disetel.", false),
+        ("Autodebet Rp150.000 berhasil.", true),
+        ("Debet otomatis Rp150.000 berhasil.", true),
+        ("Autodebet Rp150.000 dari rekening yang sudah terdaftar berhasil.", true),
+    ])
+    func kartuAutodebet(isi: String, terhubung: Bool) throws {
         let b = try bills()
         try kirim(isi)
-        #expect(try transaksi().isEmpty)
+        #expect(try context.fetchCount(FetchDescriptor<PerluDicek>()) == 1)
         try konfirmasiKartu(b)
-        #expect(try transaksi().allSatisfy { $0.bills == nil })
+        #expect(try transaksi().contains { $0.bills != nil } == terhubung)
     }
 
     @Test(arguments: [
-        "Autodebet Rp150.000 berhasil.",
+        "Autodebet Rp150.000 berhasil dibayar.",
+        "Autodebet Rp150.000 telah didebet.",
+        "Auto debit Rp150.000 sudah dipotong.",
+        "Pembayaran autodebet Rp150.000 berhasil.",
         "Tagihan Rp150.000 berhasil dibayar.",
-        "Autodebet Rp150.000 dari rekening terdaftar berhasil.",
+        "Autodebet Rp150.000 dari rekening terdaftar berhasil didebet.",
+        "Autodebet Rp150.000 dari rekening yang sudah terdaftar telah didebet.",
     ])
     func pembayaranSungguhanTetapOtomatis(isi: String) throws {
         let b = try bills()
@@ -216,5 +253,10 @@ import Testing
         try konfirmasiKartu(b)
         #expect(try transaksi().count == 1)
         #expect(try transaksi().allSatisfy { $0.bills == nil })
+    }
+
+    @Test func biayaPendaftaranTetapOtomatis() throws {
+        try kirim("Pembayaran biaya pendaftaran kursus Rp150.000 berhasil.")
+        #expect(try transaksi().count == 1)
     }
 }

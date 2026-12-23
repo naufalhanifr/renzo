@@ -265,6 +265,7 @@ public enum Pencatat {
         let teks = utuh.ganti(
             #"\b(nanti|silakan|silahkan|agar|supaya|biar|akan|jika|bila|setelah|kalau|apabila|bisa|dapatkan|hingga|tinggal|harus|nunggu|menunggu)\b(?:[^.!?\n]|\.(?=\d))*"#,
             "")
+        if utuh.memuat(KelolaBills.polaAutodebet), !KelolaBills.buktiBayar(teks) { return false }
         // Gojek dan Shopee: "dibayar", "diterima", atau "terkirim" saja belum berarti selesai.
         let selesai =
             #"\b(berhasil|sukses|successful)\b|\b(udah|sudah|telah) (kami |kamu )?(di|ter|me)?(bayar|kirim|terima|masuk|transfer|potong|debet|kembali)"#
