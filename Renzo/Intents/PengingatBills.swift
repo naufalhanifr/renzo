@@ -13,7 +13,7 @@ enum PengingatBills {
         // Renzo tidak punya notifikasi lokal lain.
         pusat.removeAllPendingNotificationRequests()
         guard !daftar.isEmpty, try await pusat.requestAuthorization(options: [.alert, .sound]) else { return }
-        for pengingat in daftar.prefix(64) {
+        for pengingat in daftar {
             let isi = UNMutableNotificationContent()
             isi.title = "Bills jatuh tempo besok"
             isi.body = pengingat.isi
