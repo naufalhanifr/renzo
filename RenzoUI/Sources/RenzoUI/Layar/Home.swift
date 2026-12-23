@@ -22,6 +22,10 @@ public struct Home: View {
     @State private var dipilih: Date?
     @State private var diketuk: Date?
     @State private var dilihat: Transaksi?
+    @State private var buatPocket = false
+    @State private var sambungkan = false
+    @State private var pesan: PesanToast?
+    @AppStorage(MulaiDiSini.kunci) private var mulaiSelesai = false
 
     @State private var arah: CGFloat = 0
     @Environment(\.menungguKunci) private var menungguKunci
@@ -54,6 +58,15 @@ public struct Home: View {
                 LazyVStack(spacing: Spasi.s12) {
                     ringkasan(periode).masuk(0, sudah: Gerak.homeSudahMasuk)
                     pintasan
+                    if !mulaiSelesai {
+                        MulaiDiSini(
+                            adaPocket: !pocket.isEmpty, adaNotifikasi: transaksi.contains { $0.sumber == .notifikasi },
+                            buatPocket: { buatPocket = true }, sambungkan: { sambungkan = true },
+                            hilangkan: {
+                                mulaiSelesai = true
+                                pesan = PesanToast("Mulai di Sini dihilangkan", nada: .info)
+                            })
+                    }
                     SegmentedControl(Tampilan.allCases, terpilih: $tampilan.berarah($arah))
                     switch tampilan {
                     case .daily: daily(periode)
@@ -110,7 +123,10 @@ public struct Home: View {
                 pilihPeriode = false
             }
         }
+        .navigationDestination(isPresented: $buatPocket) { TambahPocket() }
+        .navigationDestination(isPresented: $sambungkan) { PanduanShortcuts() }
         .detailTransaksi($dilihat)
+        .toast($pesan)
     }
 
     private func ringkasan(_ periode: Periode) -> some View {
