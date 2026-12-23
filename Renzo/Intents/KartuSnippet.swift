@@ -55,37 +55,38 @@ struct KartuSnippet: SnippetIntent {
     @MainActor private func daftarPilihan(_ isian: IsianPilihan, _ hasil: PerluDicek, _ context: ModelContext) throws
         -> some View
     {
-        let judul: String
-        let pilihan: [(id: UUID, nama: String, ikon: String?)]
-        let terpilih: UUID?
-        let adaLain: Bool
-        switch isian {
-        case .kategori:
-            let jenis: JenisKategori = hasil.jenis == .pemasukan ? .pemasukan : .pengeluaran
-            terpilih = hasil.kategori?.id
-            let semua = try context.fetch(FetchDescriptor<Kategori>()).filter { $0.jenis == jenis }
-            let dipilih = DaftarPilihan.kategori(semua, terpilih: terpilih)
-            (pilihan, adaLain) = (dipilih.isi.map { ($0.id, $0.nama, $0.ikon) }, dipilih.adaLain)
-            judul = "Pilih Kategori"
-        case .pocket, .pocketTujuan:
-            let tujuan = isian == .pocketTujuan
-            let kecuali = tujuan ? hasil.pocket?.id : hasil.jenis == .transfer ? hasil.pocketTujuan?.id : nil
-            terpilih = tujuan ? hasil.pocketTujuan?.id : hasil.pocket?.id
-            let semua = try (Pencatat.pocketBoleh(untuk: hasil, tujuan: tujuan, context)
-                ?? context.fetch(FetchDescriptor<Pocket>()))
-                .filter { !$0.disembunyikan && $0.id != kecuali }
-            let dipilih = DaftarPilihan.pocket(semua, terpilih: terpilih)
-            (pilihan, adaLain) = (dipilih.isi.map { ($0.id, $0.nama, nil) }, dipilih.adaLain)
-            judul = "Pilih Pocket"
-        }
-        let lain = isian == .kategori ? "Kategori" : "Pocket"
+        if isian != .kategori { return AnyView(try daftarPocket(tujuan: isian == .pocketTujuan, hasil, context)) }
+        let jenis: JenisKategori = hasil.jenis == .pemasukan ? .pemasukan : .pengeluaran
+        let terpilih = hasil.kategori?.id
+        let semua = try context.fetch(FetchDescriptor<Kategori>()).filter { $0.jenis == jenis }
+        let dipilih = DaftarPilihan.kategori(semua, terpilih: terpilih)
         // Nominal dan judul tetap terlihat di atas daftar.
         let ringkasan = [hasil.nominal.map(Rupiah.teks), hasil.judul].compactMap { $0 }.filter { !$0.isEmpty }
             .joined(separator: " · ")
-        let catatan = [ringkasan, adaLain ? "\(lain) lain ada di Renzo, lewat Nanti." : ""].filter { !$0.isEmpty }
-        return KartuPilihan(
-            judul: judul, pilihan: pilihan, terpilih: terpilih,
-            catatan: catatan.isEmpty ? nil : catatan.joined(separator: "\n")
+        let catatan = [ringkasan, dipilih.adaLain ? "Kategori lain ada di Renzo, lewat Nanti." : ""].filter { !$0.isEmpty }
+        return AnyView(
+            KartuPilihan(
+                judul: "Pilih Kategori", pilihan: dipilih.isi.map { ($0.id, $0.nama, $0.ikon) }, terpilih: terpilih,
+                catatan: catatan.isEmpty ? nil : catatan.joined(separator: "\n")
+            ) { dipilih, label in
+                Button(intent: PilihIntent(id: id, pilihan: dipilih)) { label }
+            })
+    }
+
+    @MainActor private func daftarPocket(tujuan: Bool, _ hasil: PerluDicek, _ context: ModelContext) throws -> some View {
+        let kecuali = tujuan ? hasil.pocket?.id : hasil.jenis == .transfer ? hasil.pocketTujuan?.id : nil
+        let terpilih = tujuan ? hasil.pocketTujuan?.id : hasil.pocket?.id
+        let boleh = try Pencatat.pocketBoleh(untuk: hasil, tujuan: tujuan, context)
+        let semua = try (boleh ?? context.fetch(FetchDescriptor<Pocket>()))
+            .filter { !$0.disembunyikan && $0.id != kecuali }
+        let dipilih = DaftarPilihan.pocket(semua, terpilih: terpilih)
+        return KartuPilihPocket(
+            nominal: hasil.nominal, jenis: hasil.jenis, judul: hasil.judul,
+            pilihan: dipilih.isi.map { ($0.id, $0.nama) },
+            terpilih: terpilih,
+            catatan: dipilih.adaLain ? "Pocket lain ada di Renzo, lewat Nanti." : nil,
+            // Sama dengan syarat pembuka otomatis di `perform`: selama sisi ini kosong, "Kembali" membukanya lagi.
+            kembali: boleh == nil || (tujuan ? hasil.pocketTujuan : hasil.pocket) != nil, tujuan: tujuan
         ) { dipilih, label in
             Button(intent: PilihIntent(id: id, pilihan: dipilih)) { label }
         }

@@ -198,15 +198,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         pengeluaranAsal.map { "\(Tanggal.pendek($0.tanggal)) · \(Rupiah.teks($0.nominal))" }
     }
 
-    private var kepala: String {
-        // Selama belum pasti, `jenis` hanya pengisi (Pengeluaran).
-        switch jenis {
-        case .pengeluaran, .penyesuaian: "Konfirmasi Transaksi"
-        case .pemasukan: "Konfirmasi Pemasukan"
-        case .transfer: "Konfirmasi Transfer"
-        case .refund: "Konfirmasi Refund"
-        }
-    }
+    private var kepala: String { jenis.kepalaKonfirmasi }
 
     private func baris(
         _ aksi: AksiKartu, _ label: String, _ nilai: String, menonjol: Bool, panah: Bool = true
@@ -248,6 +240,18 @@ private struct AlasKartu: ViewModifier {
                 .sampaiDasar()
         } else {
             content.permukaan(Warna.card, garis: Warna.garisSubtle, elevasi: bayangan)
+        }
+    }
+}
+
+extension JenisTransaksi {
+    /// Judul kepala kartu. Selama Jenis belum pasti, nilainya hanya pengisi (Pengeluaran).
+    var kepalaKonfirmasi: String {
+        switch self {
+        case .pengeluaran, .penyesuaian: "Konfirmasi Transaksi"
+        case .pemasukan: "Konfirmasi Pemasukan"
+        case .transfer: "Konfirmasi Transfer"
+        case .refund: "Konfirmasi Refund"
         }
     }
 }
