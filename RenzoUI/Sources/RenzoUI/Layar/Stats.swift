@@ -55,6 +55,8 @@ public struct Stats: View {
     /// Tanggal di kalender diketuk: dibuka di Home.
     let bukaKalender: (Date) -> Void
 
+    @State private var arah: CGFloat = 0
+
     public init(hariIni: Date = .now, bagian: Binding<BagianStats>, bukaKalender: @escaping (Date) -> Void) {
         self.hariIni = hariIni
         _bagian = bagian
@@ -73,21 +75,22 @@ public struct Stats: View {
             ScrollView {
                 VStack(spacing: Spasi.s12) {
                     PilPeriode(semua: semua, periode: periode, dipilih: $dipilih, lembar: $pilihPeriode)
-                    SegmentedControl(BagianStats.allCases, terpilih: $bagian)
+                    SegmentedControl(BagianStats.allCases, terpilih: $bagian.berarah($arah))
                     switch bagian {
                     case .ringkasan:
                         RingkasanStats(
                             periode: periode, tanggalMulai: tanggalMulai, hariIni: hariIni, dilihat: $detailPocket,
                             bukaKalender: bukaKalender)
-                        .transition(.ganti)
+                        .transition(.geser(arah))
                     case .bills:
-                        BillsStats(dibuka: $detailBills, pesan: $pesan, periode: periode, hariIni: hariIni).transition(.ganti)
+                        BillsStats(dibuka: $detailBills, pesan: $pesan, periode: periode, hariIni: hariIni).transition(.geser(arah))
                     }
                 }
                 .padding(.horizontal, Spasi.s16)
                 .padding(.top, Spasi.s12)
                 .padding(.bottom, Spasi.s24)
             }
+            .geserTab()
         }
         .background(Warna.page)
         .onChange(of: hariIni) { lama, _ in

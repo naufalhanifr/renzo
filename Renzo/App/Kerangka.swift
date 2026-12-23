@@ -5,6 +5,8 @@ import SwiftUI
 /// Navigasi utama: empat tab, tombol + di tengah, dan lapisan di atas semuanya.
 struct Kerangka: View {
     @State private var tab = TabRenzo.home
+    @State private var lama = TabRenzo.home
+    @State private var dikunjungi: Set<TabRenzo> = []
     @State private var catat = false
     @State private var kartu: PerluDicek?
     @State private var bagianStats = BagianStats.ringkasan
@@ -25,17 +27,20 @@ struct Kerangka: View {
         }
     }
 
+    /// Bukan `TabView`: halaman lama dan baru harus tampil bersamaan selama berganti. Halaman dibuat saat
+    /// pertama dikunjungi lalu dibiarkan hidup, jadi posisi gulirnya tetap.
     private var tabUtama: some View {
-        TabView(selection: $tab) {
+        ZStack {
             ForEach(TabRenzo.allCases, id: \.self) { item in
-                Tab(value: item) {
-                    // Sisipannya di tiap tab: dipasang di TabView, isinya tidak ikut bergeser dan baris
-                    // terbawah tertinggal di balik tab bar.
-                    layar(item)
-                        .safeAreaInset(edge: .bottom, spacing: 0) { TabBar(aktif: $tab) { catat = true } }
-                        .toolbarVisibility(.hidden, for: .tabBar)
+                if item == tab || dikunjungi.contains(item) {
+                    HalamanTab(aktif: item == tab, arah: arah(item), langsung: dikunjungi.isEmpty) {
+                        IsiTab(hariIni: hariIni) { layar(item) }.equatable()
+                    }
                 }
             }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            TabBar(aktif: Binding(get: { tab }, set: pindah)) { catat = true }
         }
         .menuCatat(tampil: $catat, kartu: $kartu)
         .kartuKonfirmasi($kartu)
@@ -47,9 +52,65 @@ struct Kerangka: View {
             Home(hariIni: hariIni, tanggalKalender: $tanggalKalender) { kartu = $0 }
         case .pocket: DaftarPocket()
         case .stats:
-            Stats(hariIni: hariIni, bagian: $bagianStats) { (tab, tanggalKalender) = (.home, $0) }
+            Stats(hariIni: hariIni, bagian: $bagianStats) {
+                tanggalKalender = $0
+                pindah(.home)
+            }
         case .more: More(hariIni: hariIni)
         }
     }
 
+    private func pindah(_ baru: TabRenzo) {
+        guard baru != tab else { return }
+        dikunjungi.formUnion([tab, baru])
+        (lama, tab) = (tab, baru)
+    }
+
+    /// Sisi tempat halaman `item` berada: yang aktif datang dari arah tab sebelumnya, yang lain menyingkir.
+    private func arah(_ item: TabRenzo) -> CGFloat {
+        let urutan = TabRenzo.allCases
+        let (dari, ke) = item == tab ? (lama, item) : (tab, item)
+        return urutan.firstIndex(of: ke)! < urutan.firstIndex(of: dari)! ? -1 : 1
+    }
+
+}
+
+/// Satu halaman tab: pudar silang, dan isinya bergeser pendek searah urutan tab.
+private struct HalamanTab<Isi: View>: View {
+    let aktif: Bool
+    let arah: CGFloat
+    let isi: Isi
+    /// Halaman yang baru dibuat mulai dari keadaan tidak aktif, supaya masuknya ikut bergerak.
+    @State private var hadir: Bool
+    @Environment(\.accessibilityReduceMotion) private var diam
+
+    init(aktif: Bool, arah: CGFloat, langsung: Bool, @ViewBuilder isi: () -> Isi) {
+        self.aktif = aktif
+        self.arah = arah
+        self.isi = isi()
+        _hadir = State(initialValue: langsung)
+    }
+
+    var body: some View {
+        let tampil = aktif && hadir
+        isi
+            .environment(\.geserTab, tampil || diam ? 0 : arah * Gerak.geserHalaman)
+            .opacity(tampil ? 1 : 0)
+            .animation(diam ? Gerak.pudar : Gerak.pindah, value: tampil)
+            .allowsHitTesting(aktif)
+            .accessibilityElement(children: .contain)
+            .accessibilityHidden(!aktif)
+            .onAppear { hadir = true }
+    }
+}
+
+/// Isi tab tidak disusun ulang hanya karena tab berganti (Home dengan 1.000 Transaksi mahal). Data dan
+/// binding yang dibaca layarnya sendiri tetap memperbaruinya.
+private struct IsiTab<Isi: View>: View, @MainActor Equatable {
+    let hariIni: Date
+    @ViewBuilder let isi: () -> Isi
+
+    static func == (a: Self, b: Self) -> Bool { a.hariIni == b.hariIni }
+
+    var body: some View { isi() }
 }

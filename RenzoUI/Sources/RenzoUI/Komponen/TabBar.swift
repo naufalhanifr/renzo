@@ -18,9 +18,6 @@ public struct TabBar: View {
     @Binding var aktif: TabRenzo
     let tambah: () -> Void
 
-    /// Tiap tab punya TabBar sendiri, jadi letak pil terakhir diingat di luar tampilan.
-    @MainActor private static var terakhir: TabRenzo?
-    @State private var pil: TabRenzo?
     @Namespace private var ruang
     @Environment(\.accessibilityReduceMotion) private var diam
     @Environment(\.accessibilityReduceTransparency) private var tembusDikurangi
@@ -50,19 +47,13 @@ public struct TabBar: View {
             tab(.more)
         }
         // Di belakang seluruh batang, supaya pil yang sedang bergeser tidak menutupi ikon atau tombol tambah.
-        .background { penanda.animation(diam ? Gerak.pudar : Gerak.pindah, value: pil) }
+        .background { penanda.animation(diam ? Gerak.pudar : Gerak.pindah, value: aktif) }
         .padding(.horizontal, 9)
         .padding(.vertical, Spasi.s6)
         .glassEffect(.regular.tint(.white.opacity(tembusDikurangi ? 0.85 : 0.2)), in: .capsule)
         .padding(.horizontal, Spasi.s16)
         // Batang tetap satu ukuran seperti tab bar bawaan; huruf besar dilihat lewat tekan lama.
         .dynamicTypeSize(...DynamicTypeSize.large)
-        // Pil muncul di tab yang ditinggalkan lalu pindah ke tab ini.
-        .onAppear {
-            pil = Self.terakhir ?? aktif
-            Self.terakhir = aktif
-            Task { pil = aktif }
-        }
     }
 
     private func tab(_ tab: TabRenzo) -> some View {
@@ -91,8 +82,8 @@ public struct TabBar: View {
     private var penanda: some View {
         Capsule().fill(tembusDikurangi ? Warna.subtle : Color.black.opacity(0.07))
             .overlay { Capsule().strokeBorder(Warna.garisSubtle) }
-            .matchedGeometryEffect(id: pil ?? aktif, in: ruang, isSource: false)
-            .id(diam ? pil ?? aktif : nil)
+            .matchedGeometryEffect(id: aktif, in: ruang, isSource: false)
+            .id(diam ? aktif : nil)
             .transition(.opacity)
             .accessibilityHidden(true)
     }

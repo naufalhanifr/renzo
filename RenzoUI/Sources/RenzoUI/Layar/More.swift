@@ -56,6 +56,7 @@ public struct More: View {
                 .padding(.vertical, Spasi.s12)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .geserTab()
         }
         .background(Warna.page)
         .navigationDestination(item: $tujuan) { layar($0) }

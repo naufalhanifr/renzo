@@ -6,6 +6,8 @@ public enum Gerak {
     public static let pindah = Animation.smooth(duration: 0.35)
     /// Juga pengganti gerak saat Reduce Motion.
     public static let pudar = Animation.easeOut(duration: 0.2)
+    /// Jarak geser isi saat pindah menu atau segmen.
+    public static let geserHalaman: CGFloat = 28
 }
 
 /// Meredup (dan mengecil) selama ditekan: masuk langsung, lepas pakai `Gerak.tekan`. Tidak memakai gesture,
@@ -151,6 +153,14 @@ extension AnyTransition {
         UIAccessibility.isReduceMotionEnabled ? .opacity : .scale(scale: skala).combined(with: .opacity)
     }
 
+    /// Isi segmen: masuk pendek dari sisi pilihannya (`arah` -1 atau 1) sambil pudar. Reduce Motion: pudar saja.
+    @MainActor static func geser(_ arah: CGFloat) -> AnyTransition {
+        let masuk: AnyTransition = UIAccessibility.isReduceMotionEnabled
+            ? .opacity.animation(Gerak.pudar)
+            : .offset(x: arah * Gerak.geserHalaman).combined(with: .opacity).animation(Gerak.pindah)
+        return .asymmetric(insertion: masuk, removal: .identity)
+    }
+
     /// Isi yang berganti: yang baru pudar masuk, yang lama langsung hilang supaya susunan tidak bergeser dua kali.
     static var ganti: AnyTransition { .asymmetric(insertion: .opacity.animation(Gerak.pudar), removal: .identity) }
 }
@@ -178,4 +188,35 @@ extension View {
 
     /// Keadaan kosong atau gagal. Jangan dipakai pada baris yang digulir.
     func pudarMasuk() -> some View { modifier(PudarMasuk()) }
+}
+
+extension EnvironmentValues {
+    /// Geser mendatar isi halaman tab selama pindah menu; header tidak ikut.
+    @Entry public var geserTab: CGFloat = 0
+}
+
+private struct GeserTab: ViewModifier {
+    @Environment(\.geserTab) private var geser
+
+    func body(content: Content) -> some View { content.offset(x: geser) }
+}
+
+extension View {
+    /// Dipasang di isi yang digulir pada keempat halaman tab.
+    func geserTab() -> some View { modifier(GeserTab()) }
+}
+
+extension Binding where Value: CaseIterable & Equatable {
+    /// Mencatat arah pindah segmen ke `arah` sebelum nilainya berganti.
+    func berarah(_ arah: Binding<CGFloat>) -> Binding {
+        Binding {
+            wrappedValue
+        } set: { baru in
+            let semua = Array(Value.allCases)
+            if let lama = semua.firstIndex(of: wrappedValue), let tujuan = semua.firstIndex(of: baru), lama != tujuan {
+                arah.wrappedValue = tujuan > lama ? 1 : -1
+            }
+            wrappedValue = baru
+        }
+    }
 }

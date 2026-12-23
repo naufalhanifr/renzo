@@ -22,6 +22,7 @@ public struct Home: View {
     @State private var diketuk: Date?
     @State private var dilihat: Transaksi?
 
+    @State private var arah: CGFloat = 0
     @Environment(\.menungguKunci) private var menungguKunci
     @Environment(\.accessibilityReduceMotion) private var diam
     let hariIni: Date
@@ -52,7 +53,7 @@ public struct Home: View {
                 LazyVStack(spacing: Spasi.s12) {
                     ringkasan(periode).masuk(0, sudah: Gerak.homeSudahMasuk)
                     pintasan
-                    SegmentedControl(Tampilan.allCases, terpilih: $tampilan)
+                    SegmentedControl(Tampilan.allCases, terpilih: $tampilan.berarah($arah))
                     switch tampilan {
                     case .daily: daily(periode)
                     case .monthly:
@@ -63,14 +64,14 @@ public struct Home: View {
                                 dipilih = $0.mulai
                                 tampilan = .daily
                             }
-                            .transition(.ganti)
+                            .transition(.geser(arah))
                         }
                     case .calendar:
                         RiwayatKalender(
                             periode: periode, riwayat: RiwayatHari.susun(transaksi, perluDicek, di: periode),
                             hariIni: hariIni, buka: buka
                         , lihat: { dilihat = $0 }, diketuk: $diketuk)
-                        .transition(.ganti)
+                        .transition(.geser(arah))
                     }
                 }
                 .padding(.horizontal, Spasi.s16)
@@ -79,6 +80,7 @@ public struct Home: View {
                 // Hanya saat ada yang ditambah, dikonfirmasi, atau dihapus, bukan saat ganti Periode.
                 .animation(diam ? nil : Gerak.pindah, value: [transaksi.count, perluDicek.count])
             }
+            .geserTab()
         }
         .background(Warna.page)
         // Gerak masuk hanya sekali per proses: sesudah ini kartu baru langsung tampil.
@@ -141,7 +143,7 @@ public struct Home: View {
         ForEach(Array(riwayat.enumerated()), id: \.element.id) { i, hari in
             KartuHari(hari: hari, buka: buka) { dilihat = $0 }
                 .masuk(min(i + 1, 3), sudah: Gerak.homeSudahMasuk)
-                .transition(.asymmetric(insertion: .opacity.animation(Gerak.pudar), removal: .opacity))
+                .transition(.asymmetric(insertion: .geser(arah), removal: .opacity))
         }
     }
 }
