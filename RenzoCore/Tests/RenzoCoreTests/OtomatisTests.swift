@@ -24,7 +24,7 @@ import Testing
         -> [Pencatat.HasilCatat]
     {
         let hasil = try #require(Pembaca.baca(judul: "Info", isi: isi, app: app, diterima: jam + menit * 60))
-        return try Pencatat.catatOtomatis(hasil, judul: "Info", isi: isi, app: app, context)
+        return try catatLaluSetujui(hasil, judul: "Info", isi: isi, app: app, context)
     }
     private func nama(_ hasil: [Pencatat.HasilCatat]) -> [String] {
         hasil.map {
@@ -179,6 +179,7 @@ import Testing
 
     @Test func kabarBankSesudahTransferDibuang() throws {
         _ = try dompet(0)
+        try setujuiTransfer(context)
         #expect(try keluar(1).isEmpty)
         #expect(try transaksi().map(\.jenis) == [.transfer] && menunggu() == 0)
     }
@@ -187,6 +188,7 @@ import Testing
     func pasanganDigabungSampaiLimaMenit(menit: Double, jumlah: Int) throws {
         _ = try keluar(0)
         _ = try dompet(menit)
+        try setujuiTransfer(context)
         #expect(try transaksi().count == jumlah)
     }
 

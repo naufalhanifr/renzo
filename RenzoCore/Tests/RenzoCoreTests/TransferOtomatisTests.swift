@@ -28,7 +28,7 @@ import Testing
 
     @discardableResult private func kirim(_ isi: String, app: String, menit: Double) throws -> [Pencatat.HasilCatat] {
         let hasil = try #require(Pembaca.baca(judul: "Info", isi: isi, app: app, diterima: jam + menit * 60))
-        return try Pencatat.catatOtomatis(hasil, judul: "Info", isi: isi, app: app, context)
+        return try catatLaluSetujui(hasil, judul: "Info", isi: isi, app: app, context)
     }
     /// Dua notifikasi, urutan datang bebas.
     @discardableResult private func pasang(
@@ -67,7 +67,7 @@ import Testing
         #expect(try transaksi().count == 1 && pertama.jenis != .transfer)
         #expect(try Pencatat.akanDiganti(p, context)?.id == pertama.id)
         #expect(try Pencatat.mirip(p, context) == nil)
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         #expect(try transaksi().map(\.jenis) == [.transfer])
         #expect(try transaksi().first?.judul == "Harian Uji ke Simpanan")
         #expect(try kartu().isEmpty)
@@ -91,7 +91,7 @@ import Testing
         let p = try #require(try kartu().first)
         try Pencatat.ubahJenis(p, menjadi: keluarDulu ? .pemasukan : .pengeluaran, context)
         #expect(p.pocket === (keluarDulu ? tujuan : asal) && p.pocketTujuan == nil)
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         #expect(try transaksi().count == 2)
         #expect(Hitung.saldo(asal) == 850_000 && Hitung.saldo(tujuan) == 1_150_000)
     }
@@ -129,7 +129,7 @@ import Testing
     @Test func duaCalonTidakDitebak() throws {
         try kirim(Self.keluar, app: "Livin' by Mandiri", menit: 0)
         try kirim(Self.keluarPolos, app: "Livin' by Mandiri", menit: 1)
-        for k in try kartu() { try Pencatat.konfirmasi(k, context) }
+        for k in try kartu() { try pilihLaluKonfirmasi(k, context) }
         try kirim(Self.masuk, app: "BCA mobile", menit: 2)
         #expect(try transaksi().allSatisfy { $0.jenis != .transfer })
         #expect(try kartu().allSatisfy { $0.jenis != .transfer })
@@ -175,7 +175,7 @@ extension TransferOtomatisTests {
     func yangDikonfirmasiLewatKartuTidakDigantikanOtomatis(keluarDulu: Bool) throws {
         let (isi, app) = keluarDulu ? (Self.keluar, "Livin' by Mandiri") : (Self.masuk, "BCA mobile")
         let hasil = try #require(Pembaca.baca(judul: "Info", isi: isi, app: app, diterima: jam))
-        try Pencatat.konfirmasi(try #require(try Pencatat.simpanKePerluDicek(hasil, app: app, context)), context)
+        try pilihLaluKonfirmasi(try #require(try Pencatat.simpanKePerluDicek(hasil, app: app, context)), context)
         try harusKartu(try kedua(keluarDulu))
     }
 
@@ -188,7 +188,7 @@ extension TransferOtomatisTests {
         let sisi = [(Self.masuk, appChat), (Self.keluar, "Livin' by Mandiri")]
         let (a, b) = chatDulu ? (sisi[0], sisi[1]) : (sisi[1], sisi[0])
         try kirim(a.0, app: a.1, menit: 0)
-        for k in try kartu() { try Pencatat.konfirmasi(k, context) }
+        for k in try kartu() { try pilihLaluKonfirmasi(k, context) }
         let pertama = try transaksi().map(\.id)
         try harusKartu(try kirim(b.0, app: b.1, menit: 1))
         #expect(try transaksi().map(\.id) == pertama && transaksi().first?.jenis != .transfer)
@@ -197,7 +197,7 @@ extension TransferOtomatisTests {
     @Test(arguments: [true, false])
     func satuTransferSatuNotifikasi(keluarDulu: Bool) throws {
         try pasang(Self.keluar, Self.masuk, keluarDulu: keluarDulu)
-        try Pencatat.konfirmasi(try #require(try kartu().first), context)
+        try pilihLaluKonfirmasi(try #require(try kartu().first), context)
         try kirim(Self.keluarPolos, app: "Livin' by Mandiri", menit: 3)
         #expect(try transaksi().filter { $0.jenis == .transfer }.count == 1)
     }
@@ -255,7 +255,7 @@ extension TransferOtomatisTests {
     @Test(arguments: [true, false])
     func dieditLaluDikonfirmasi(keluarDulu: Bool) throws {
         let (p, _) = try kartuSesudahDiedit(keluarDulu)
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         #expect(try transaksi().map(\.jenis) == [.transfer])
         saldo(850_000, 1_150_000)
     }
@@ -266,7 +266,7 @@ extension TransferOtomatisTests {
         let (p, pertama) = try kartuSesudahDiedit(keluarDulu)
         try Pencatat.ubahJenis(p, menjadi: keluarDulu ? .pemasukan : .pengeluaran, context)
         #expect(try Pencatat.mirip(p, context) == nil)
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         #expect(try transaksi().count == 2 && transaksi().contains { $0.id == pertama })
         saldo(850_000, 1_150_000)
     }
@@ -277,7 +277,7 @@ extension TransferOtomatisTests {
         try Pencatat.ubahJenis(p, menjadi: keluarDulu ? .pemasukan : .pengeluaran, context)
         try Pencatat.ubahJenis(p, menjadi: .transfer, context)
         (p.pocket, p.pocketTujuan) = (asal, tujuan)
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         #expect(try transaksi().map(\.jenis) == [.transfer])
         saldo(850_000, 1_150_000)
     }

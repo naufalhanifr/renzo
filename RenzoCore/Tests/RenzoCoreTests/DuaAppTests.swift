@@ -41,7 +41,7 @@ import Testing
         try context.fetch(FetchDescriptor<PerluDicek>(sortBy: [SortDescriptor(\.tanggal)]))
     }
     private func konfirmasiTransfer() throws {
-        for p in try menunggu().filter({ $0.jenis == .transfer }) { try Pencatat.konfirmasi(p, context) }
+        for p in try menunggu().filter({ $0.jenis == .transfer }) { try pilihLaluKonfirmasi(p, context) }
     }
     private func jenisTercatat() throws -> [JenisTransaksi] {
         try context.fetch(FetchDescriptor<Transaksi>()).map(\.jenis)
@@ -90,9 +90,9 @@ import Testing
     @Test(arguments: [true, false])
     func bankSudahDikonfirmasi(sebelumKabarDompet: Bool) throws {
         let b = try #require(try keluar())
-        if sebelumKabarDompet { try Pencatat.konfirmasi(b, context) }
+        if sebelumKabarDompet { try pilihLaluKonfirmasi(b, context) }
         let a = try #require(try dompet(1))
-        if !sebelumKabarDompet { try Pencatat.konfirmasi(b, context) }
+        if !sebelumKabarDompet { try pilihLaluKonfirmasi(b, context) }
         #expect(try Pencatat.mirip(a, context) == nil)
         try konfirmasiTransfer()
         try hanyaTransfer(1)

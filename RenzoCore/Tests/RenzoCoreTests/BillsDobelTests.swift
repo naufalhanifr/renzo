@@ -28,7 +28,7 @@ import Testing
     @discardableResult private func kirim(_ isi: String, selang: TimeInterval = 0) throws -> [Pencatat.HasilCatat] {
         let hasil = try #require(
             Pembaca.baca(judul: "Info", isi: isi, app: "Livin' by Mandiri", diterima: jam + selang))
-        return try Pencatat.catatOtomatis(hasil, judul: "Info", isi: isi, app: "Livin' by Mandiri", context)
+        return try catatLaluSetujui(hasil, judul: "Info", isi: isi, app: "Livin' by Mandiri", context)
     }
     private func transaksi() throws -> [Transaksi] {
         try context.fetch(FetchDescriptor<Transaksi>(sortBy: [SortDescriptor(\.tanggal)]))

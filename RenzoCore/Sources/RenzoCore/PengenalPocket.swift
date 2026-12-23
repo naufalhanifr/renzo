@@ -59,6 +59,17 @@ public enum PengenalPocket {
         return try context.fetch(FetchDescriptor<Pocket>()).filter { id.contains($0.id.uuidString) && !$0.disembunyikan }
     }
 
+    /// Pocket tujuan dari pengenal di sisi penerima: hanya yang app-nya disebut teks, atau app yang sama.
+    static func cocokLawan(_ pengenal: String, app: String, disebut: [String], _ context: ModelContext) throws -> [Pocket] {
+        func sah(_ a: String) -> Bool {
+            let kata = Set(NamaTeks.kata(a))
+            return a == app || disebut.contains { !kata.isDisjoint(with: NamaTeks.kata($0)) }
+        }
+        let id = Set(ingatan.filter { sah($0.key) }.flatMap { $0.value[pengenal] ?? [] })
+        guard !id.isEmpty else { return [] }
+        return try context.fetch(FetchDescriptor<Pocket>()).filter { id.contains($0.id.uuidString) && !$0.disembunyikan }
+    }
+
     static func tunggu(_ hasil: UUID, app: String, pengenal: String, masuk: Bool, _ context: ModelContext) throws {
         // Baris yang sudah dilebur atau dibuang tidak perlu diingat lagi.
         let ada = Set(try context.fetch(FetchDescriptor<PerluDicek>()).map(\.id.uuidString))

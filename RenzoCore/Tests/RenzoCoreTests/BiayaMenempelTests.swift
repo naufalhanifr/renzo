@@ -66,6 +66,36 @@ import Testing
         #expect(try semua(PerluDicek.self).isEmpty)
     }
 
+    /// PO No 146: hanya catatan biaya yang menahan, dan yang ditahan disebut.
+    @Test(arguments: [("Bayar Parkir", false), ("Bayar Admin", true)])
+    func hanyaCatatanBiayaYangMenahan(judul: String, ditahan: Bool) throws {
+        context.insert(
+            Transaksi(jenis: .pengeluaran, nominal: 2_500, judul: judul, tanggal: tgl(2026, 12, 19), pocket: pocket))
+        try context.save()
+        let p = try pasang()
+        p.utama.pocket = pocket
+        let t = try Pencatat.konfirmasi(p.utama, context)
+        #expect(try semua(Transaksi.self).count == (ditahan ? 2 : 3))
+        let isi = try Pencatat.ringkasanHasil(t, context)
+        #expect(isi.hasSuffix(ditahan ? "Biaya admin perlu dicek" : "Biaya admin Rp 2.500"))
+    }
+
+    @Test func subBertandaAdminMenahanWalauJudulnyaLain() throws {
+        let admin = try KelolaKategori.buat(
+            nama: "Potongan", jenis: .pengeluaran, ikon: "katLainnya", subPertama: "Bank", context)
+        let sub = try #require(admin.subAktif.first)
+        sub.tanda = "admin"
+        context.insert(
+            Transaksi(
+                jenis: .pengeluaran, nominal: 2_500, judul: "Potongan Bulanan", tanggal: tgl(2026, 12, 19),
+                pocket: pocket, kategori: sub))
+        try context.save()
+        let p = try pasang()
+        p.utama.pocket = pocket
+        try Pencatat.konfirmasi(p.utama, context)
+        #expect(try semua(PerluDicek.self).map(\.id) == [p.biaya.id])
+    }
+
     @Test func biayaYangMiripTetapMenunggu() throws {
         context.insert(
             Transaksi(jenis: .pengeluaran, nominal: 2_500, judul: "Bayar Admin", tanggal: tgl(2026, 12, 19), pocket: pocket))

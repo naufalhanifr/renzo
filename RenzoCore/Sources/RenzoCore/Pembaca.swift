@@ -21,6 +21,9 @@ public struct HasilBaca: Equatable, Sendable {
     public var sidik: String? = nil
     /// "Kantong Jajan" atau "•••• 1234" milik pemilik, untuk menebak Pocket.
     public var pengenal: String? = nil
+    /// Sisi penerima dan app atau bank yang disebut teksnya: hanya untuk mencocokkan, tidak disimpan.
+    public var pengenalLawan: String? = nil
+    public var appDisebut: [String] = []
 }
 
 /// Pembaca umum teks notifikasi, bukan template per bank. Teks masuk tidak disimpan dan tidak ditulis ke log.
@@ -53,6 +56,13 @@ public enum Pembaca {
         func lengkapi(_ h: HasilBaca?) -> HasilBaca? {
             guard var h else { return nil }
             h.pengenal = pengenal(inti, masuk: h.masuk)
+            h.pengenalLawan = pengenal(inti, masuk: !h.masuk).flatMap { $0 == h.pengenal ? nil : $0 }
+            if h.pengenalLawan != nil {
+                let kata = " " + NamaTeks.kata(inti).joined(separator: " ") + " "
+                h.appDisebut = (AplikasiDidukung.semua + bankDisebut).filter {
+                    kata.contains(" " + NamaTeks.kata($0).joined(separator: " ") + " ")
+                }
+            }
             return h
         }
         // Jenis, arah, dan nama diambil dari judul dan kalimat yang memuat nominal. Kalimat lain baru dipakai
@@ -162,6 +172,8 @@ public enum Pembaca {
     }
 
     static let judulBiaya = "Bayar Admin"
+
+    private static let bankDisebut = ["Mandiri", "BCA", "BRI", "BNI", "BSI", "CIMB", "Permata", "Danamon"]
 
     /// Nama kantong atau 4 angka terakhir di sisi pemilik. Sisi lawan tidak diambil; lebih dari satu calon berarti
     /// tidak ditebak.

@@ -34,10 +34,10 @@ import Testing
         let p = try #require(try terima("Rp1.000 udah dikirim ke BNI RATNA KARANGAN.", judul: "Transfer berhasil"))
         #expect(try semua(Transaksi.self).isEmpty)
         #expect(Hitung.saldo(gopay) == 500_000)
-        #expect(p.kategori?.nama == "Lainnya")
+        #expect(p.kategori == nil)
         let id = p.id
 
-        let t = try Pencatat.konfirmasi(p, context)
+        let t = try pilihLaluKonfirmasi(p, context)
         #expect(t.id == id)
         #expect(t.judul == "Transfer ke Ratna Karangan")
         #expect(t.jenis == .pengeluaran && t.nominal == 1_000 && t.pocket === gopay && t.tanggal == jam)
@@ -51,7 +51,7 @@ import Testing
         let p = try #require(try terima("Rp45.000 ke Warung Sederhana.", app: "OVO"))
         #expect(p.pocket == nil)
         p.pocket = mandiri
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         #expect(try terima("Rp50.000 ke Warung Sederhana.", app: "OVO", menit: 60)?.pocket === mandiri)
     }
 
@@ -78,7 +78,7 @@ import Testing
         let p = try #require(try terima("Rp45.000 ke Warung Sederhana."))
         #expect(p.kategori?.nama == "Makan")
         p.kategori = try semua(Kategori.self).first { $0.nama == "Belanja" }
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         #expect(try terima("Rp60.000 ke WARUNG SEDERHANA.", menit: 60)?.kategori?.nama == "Belanja")
     }
 
@@ -88,7 +88,7 @@ import Testing
 
     @Test(arguments: [(5.0, true), (5.1, false), (-5.0, true)])
     func miripDalamLimaMenit(menit: Double, mirip: Bool) throws {
-        let a = try Pencatat.konfirmasi(#require(try terima("Rp45.000 ke Warung Sederhana.")), context)
+        let a = try pilihLaluKonfirmasi(#require(try terima("Rp45.000 ke Warung Sederhana.")), context)
         let b = try #require(try terima("Rp45.000 ke Toko Karangan.", app: "Gojek", menit: menit))
         #expect(try Pencatat.mirip(b, context)?.id == (mirip ? a.id : nil))
         // Tidak pernah dibuang otomatis.
@@ -98,26 +98,26 @@ import Testing
     @Test func dobelBelumDikonfirmasiJadiMiripSetelahSatuDicatat() throws {
         let a = try #require(try terima("Bayar Rp45.000 ke Warung Karangan berhasil"))
         let b = try #require(try terima("Bayar Rp45.000 ke Warung Karangan berhasil", app: "Gojek"))
-        try Pencatat.konfirmasi(a, context)
+        try pilihLaluKonfirmasi(a, context)
         #expect(try Pencatat.mirip(b, context)?.id == a.id)
     }
 
     @Test func refundTidakBolehMelebihiAsal() throws {
-        let asal = try Pencatat.konfirmasi(#require(try terima("Rp45.000 ke Warung Karangan.")), context)
+        let asal = try pilihLaluKonfirmasi(#require(try terima("Rp45.000 ke Warung Karangan.")), context)
         let refund = try #require(try terima("Refund Rp900.000 dari Warung Karangan udah masuk.", menit: 30))
         refund.refundDari = asal
         #expect(throws: GalatCatat.self) { try Pencatat.konfirmasi(refund, context) }
     }
 
     @Test func tidakMiripBilaNominalAtauPocketBeda() throws {
-        try Pencatat.konfirmasi(#require(try terima("Rp45.000 ke Warung Sederhana.")), context)
+        try pilihLaluKonfirmasi(#require(try terima("Rp45.000 ke Warung Sederhana.")), context)
         #expect(try Pencatat.mirip(#require(try terima("Rp45.001 ke Warung Sederhana.")), context) == nil)
         let bank = try #require(try terima("Rp45.000 ke Warung Sederhana.", app: "Livin' by Mandiri"))
         #expect(try Pencatat.mirip(bank, context) == nil)
     }
 
     @Test func samaLewatiMenghapusPerluDicek() throws {
-        try Pencatat.konfirmasi(#require(try terima("Rp45.000 ke Warung Sederhana.")), context)
+        try pilihLaluKonfirmasi(#require(try terima("Rp45.000 ke Warung Sederhana.")), context)
         try Pencatat.lewati(#require(try terima("Rp45.000 ke Warung Sederhana.")), context)
         #expect(try semua(Transaksi.self).count == 1)
         #expect(try semua(PerluDicek.self).isEmpty)
@@ -127,7 +127,7 @@ import Testing
         let p = try #require(try terima("Top up GoPay sebesar Rp100.000 berhasil.", app: "Livin' by Mandiri"))
         #expect(p.jenis == .transfer && p.pocket === mandiri && p.pocketTujuan === gopay && p.kategori == nil)
         #expect(p.judul == "Mandiri ke GoPay")
-        let t = try Pencatat.konfirmasi(p, context)
+        let t = try pilihLaluKonfirmasi(p, context)
         #expect(Hitung.saldo(mandiri) == 900_000)
         #expect(Hitung.saldo(gopay) == 600_000)
 
@@ -155,7 +155,7 @@ import Testing
         let keluar = try #require(try terima("Top up GoPay sebesar Rp100.000 berhasil.", app: "Livin' by Mandiri"))
         _ = try #require(try terima("Top up Rp100.000 dari Mandiri udah masuk."))
         let lain = try #require(try terima("Rp45.000 ke Warung Sederhana."))
-        let t = try Pencatat.konfirmasi(keluar, context)
+        let t = try pilihLaluKonfirmasi(keluar, context)
         #expect(t.notifikasiDibuang)
         #expect(try semua(PerluDicek.self).map(\.id) == [lain.id])
     }
@@ -189,12 +189,12 @@ import Testing
         #expect(throws: GalatCatat.pengeluaranAsalKosong) { try Pencatat.konfirmasi(kosong, context) }
         try Pencatat.lewati(kosong, context)
 
-        let asal = try Pencatat.konfirmasi(
+        let asal = try pilihLaluKonfirmasi(
             #require(try terima("Bayar Rp127.000 ke Minimarket Harapan.", menit: -120)), context)
         #expect(try terima("Refund Rp27.000 dari Minimarket Harapan udah masuk.")?.refundDari == nil)
         let cocok = try #require(try terima(refund))
         #expect(cocok.refundDari === asal)
-        try Pencatat.konfirmasi(cocok, context)
+        try pilihLaluKonfirmasi(cocok, context)
         let des = Periode(tanggalMulai: 1, memuat: jam)
         #expect(Hitung.total(try semua(Transaksi.self), di: des).pengeluaran == 0)
         #expect(Hitung.saldo(gopay) == 500_000)
@@ -205,7 +205,7 @@ import Testing
 
     @Test func refundDenganDuaCalonDibiarkanKosong() throws {
         for menit in [-240.0, -120] {
-            try Pencatat.konfirmasi(#require(try terima("Bayar Rp127.000 ke Minimarket Harapan.", menit: menit)), context)
+            try pilihLaluKonfirmasi(#require(try terima("Bayar Rp127.000 ke Minimarket Harapan.", menit: menit)), context)
         }
         #expect(try terima("Refund Rp127.000 dari Minimarket Harapan udah masuk.")?.refundDari == nil)
     }
@@ -230,7 +230,7 @@ import Testing
 extension PencatatTests {
     private func topUp(_ isi: String = "Top up GoPay Rp100.000 berhasil.") throws -> Transaksi {
         let p = try #require(try terima(isi, app: "Livin' by Mandiri"))
-        return try Pencatat.konfirmasi(p, context)
+        return try pilihLaluKonfirmasi(p, context)
     }
 
     @Test(arguments: [
@@ -291,16 +291,16 @@ extension PencatatTests {
         let p = try #require(try terima("Bayar Rp20.000 ke Warung Karangan berhasil", app: "Dompet Karangan"))
         #expect(p.pocket == nil)
         p.pocket = gopay
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         let lagi = try #require(try terima("Bayar Rp30.000 ke Warung Karangan berhasil", app: "Dompet Karangan"))
         #expect(lagi.pocket === gopay)
     }
 
     @Test func konfirmasiDuaKaliTidakDobelDanTidakMiripDiriSendiri() throws {
         let p = try #require(try terima("Bayar Rp45.000 ke Warung Sederhana berhasil"))
-        let t = try Pencatat.konfirmasi(p, context)
+        let t = try pilihLaluKonfirmasi(p, context)
         #expect(try Pencatat.mirip(p, context) == nil)
-        #expect(try Pencatat.konfirmasi(p, context).id == t.id)
+        #expect(try pilihLaluKonfirmasi(p, context).id == t.id)
         #expect(try semua(Transaksi.self).count == 1)
     }
 
@@ -339,11 +339,11 @@ extension PencatatTests {
         let urutan = [("Livin' by Mandiri", keluar), ("Jago", masuk)]
         let (a, b) = keluarDulu ? (urutan[0], urutan[1]) : (urutan[1], urutan[0])
         let pertama = try #require(try terima(a.1, app: a.0))
-        if pertamaDikonfirmasi { try Pencatat.konfirmasi(pertama, context) }
+        if pertamaDikonfirmasi { try pilihLaluKonfirmasi(pertama, context) }
         let kedua = try #require(try terima(b.1, app: b.0, menit: 2))
         #expect(kedua.jenis == .transfer && kedua.pocket === mandiri && kedua.pocketTujuan === jago)
         #expect(try Pencatat.mirip(kedua, context) == nil)
-        try Pencatat.konfirmasi(kedua, context)
+        try pilihLaluKonfirmasi(kedua, context)
         #expect(try semua(Transaksi.self).map(\.jenis) == [.transfer])
         #expect(try semua(PerluDicek.self).isEmpty)
     }
@@ -374,8 +374,8 @@ extension PencatatTests {
         #expect(p.belumPasti && p.judul == "")
         #expect(throws: GalatCatat.jenisBelumPasti) { try Pencatat.konfirmasi(p, context) }
         try Pencatat.ubahJenis(p, menjadi: .pemasukan, context)
-        #expect(!p.belumPasti && p.kategori?.jenis == .pemasukan && p.judul == "Pemasukan")
-        #expect(try Pencatat.konfirmasi(p, context).jenis == .pemasukan)
+        #expect(!p.belumPasti && p.kategori == nil && p.judul == "Pemasukan")
+        #expect(try pilihLaluKonfirmasi(p, context).jenis == .pemasukan)
     }
 }
 
@@ -409,7 +409,7 @@ extension PencatatTests {
         try Pencatat.ubahJenis(p, menjadi: .pemasukan, context)
         // "Nanti": pilihan tersimpan di barisnya, tetapi belum dipelajari.
         #expect(try semua(IngatanJenis.self).isEmpty)
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
 
         let lagi = try baca("Transfer Rp7.500 ke rekening kamu dari Andi Karangan berhasil", "GoPay")
         #expect(lagi.pasti && lagi.jenis == .pemasukan && lagi.masuk)
@@ -430,7 +430,7 @@ extension PencatatTests {
         #expect(!ragu.pasti)
         let p = try #require(try Pencatat.simpanKePerluDicek(ragu, app: "GoPay", context))
         try Pencatat.ubahJenis(p, menjadi: .pemasukan, context)
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         #expect(try baca("Transaksi Rp15.000 dengan Kantin Uji berhasil").jenis == .pemasukan)
         let jelas = try baca("Transaksi Rp25.000 dengan Kantin Uji berhasil dipotong")
         #expect(jelas.jenis == .pengeluaran && !jelas.masuk)

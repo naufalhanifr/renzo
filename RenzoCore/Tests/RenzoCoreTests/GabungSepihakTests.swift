@@ -27,7 +27,7 @@ import Testing
         -> [Pencatat.HasilCatat]
     {
         let hasil = try #require(Pembaca.baca(judul: "Info", isi: isi, app: app, diterima: jam + menit * 60))
-        return try Pencatat.catatOtomatis(hasil, judul: "Info", isi: isi, app: app, context)
+        return try catatLaluSetujui(hasil, judul: "Info", isi: isi, app: app, context)
     }
     private func transaksi() throws -> [Transaksi] {
         try context.fetch(FetchDescriptor<Transaksi>(sortBy: [SortDescriptor(\.tanggal)]))
@@ -39,7 +39,7 @@ import Testing
         let p = try kartu()
         p.pocket = bank
         #expect(try Pencatat.mirip(p, context) == nil)
-        return try Pencatat.konfirmasiGabung(p, context).menggantikan
+        return try pilihLaluKonfirmasiGabung(p, context).menggantikan
     }
     private func satuTransfer() throws {
         #expect(try transaksi().map(\.jenis) == [.transfer])
@@ -74,7 +74,7 @@ import Testing
         let p = try kartu()
         p.pocket = bank
         #expect(try Pencatat.mirip(p, context) != nil)
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         #expect(try transaksi().count == 2)
     }
 
@@ -84,7 +84,7 @@ import Testing
         try kirim(isiSaldo, app: "GoPay", menit: 1)
         let p = try kartu()
         p.pocket = bank
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         #expect(try transaksi().count == 2)
     }
 
@@ -99,7 +99,7 @@ import Testing
         try kirim(isiSaldo, app: "GoPay", menit: 1)
         let k = try kartu()
         k.pocket = bank
-        try Pencatat.konfirmasi(k, context)
+        try pilihLaluKonfirmasi(k, context)
         #expect(try transaksi().count == 3)
     }
 
@@ -142,7 +142,7 @@ extension GabungSepihakTests {
             } ?? context.fetch(FetchDescriptor<PerluDicek>()).first)
         p.pocket = bank
         p.pocketTujuan = ojek
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         try satuTransfer()
         #expect(try context.fetchCount(FetchDescriptor<PerluDicek>()) == 0)
     }
@@ -152,6 +152,7 @@ extension GabungSepihakTests {
         context.delete(tabungan)
         if bankDulu { try kirim("Top up e-wallet Rp150.000 berhasil.") }
         try kirim("Top up Rp150.000 dari Mandiri berhasil masuk ke GoPay kamu.", app: "GoPay", menit: 1)
+        try setujuiTransfer(context)
         if !bankDulu { try kirim("Top up e-wallet Rp150.000 berhasil.", menit: 2) }
         #expect(try transaksi().map(\.jenis) == [.transfer])
         #expect(try context.fetchCount(FetchDescriptor<PerluDicek>()) == 0)
@@ -194,7 +195,7 @@ extension GabungSepihakTests {
         #expect(p.jenis == .transfer && p.pocket === bank && p.pocketTujuan === ojek)
         #expect(try transaksi().map(\.jenis) == [.pengeluaran])
         #expect(try Pencatat.mirip(p, context) == nil)
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         try satuTransfer()
     }
 
@@ -216,7 +217,7 @@ extension GabungSepihakTests {
         #expect(try Pencatat.akanDiganti(p, context)?.judul == "Sewa Uji")
         #expect(try Pencatat.mirip(p, context) == nil)
         #expect(try transaksi().count == 1)
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         #expect(try transaksi().map(\.jenis) == [.transfer])
     }
 }
@@ -248,7 +249,7 @@ extension GabungSepihakTests {
         #expect(try transaksi().count == 1 && transaksi().first?.jenis != .transfer)
         let p = try kartu()
         #expect(p.pocket === bank && p.pocketTujuan === tujuan)
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         #expect(try transaksi().map(\.jenis) == [.transfer])
         #expect(try context.fetchCount(FetchDescriptor<PerluDicek>()) == 0)
     }
@@ -263,7 +264,7 @@ extension GabungSepihakTests {
         #expect(try Pencatat.akanDiganti(p, context)?.judul == "Sewa Uji")
         #expect(try Pencatat.mirip(p, context) == nil)
         #expect(try transaksi().map(\.judul) == ["Sewa Uji"])
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         #expect(try transaksi().map(\.jenis) == [.transfer])
     }
 }
@@ -279,7 +280,7 @@ extension GabungSepihakTests {
         guard case .butuhKartu(let p) = hasil.first else { return #expect(Bool(false)) }
         #expect(p.jenis == .transfer && p.pocket === bank && p.pocketTujuan === ojek)
         #expect(try transaksi().isEmpty)
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         #expect(try transaksi().map(\.jenis) == [.transfer])
         #expect(try context.fetchCount(FetchDescriptor<PerluDicek>()) == 0)
     }
@@ -294,7 +295,7 @@ extension GabungSepihakTests {
     private func konfirmasiSesuaiJanji(_ p: PerluDicek, menghapus: Int) throws {
         let janji = try Pencatat.akanDiganti(p, context)?.id
         let sebelum = Set(try transaksi().map(\.id))
-        let hasil = try Pencatat.konfirmasiGabung(p, context)
+        let hasil = try pilihLaluKonfirmasiGabung(p, context)
         let hilang = sebelum.subtracting(try transaksi().map(\.id))
         #expect(hilang == Set([janji].compactMap { $0 }) && hilang.count == menghapus)
         #expect(hasil.menggantikan.map { hilang.contains($0) } != false || menghapus == 0)
@@ -333,7 +334,7 @@ extension GabungSepihakTests {
         context.delete(tabungan)
         let p = try kartuDari(try kirim("Pembayaran Rp150.000 berhasil.", app: "Dompet Karangan"))
         p.pocket = bank
-        let t = try Pencatat.konfirmasi(p, context)
+        let t = try pilihLaluKonfirmasi(p, context)
         if diedit { t.judul = "Sewa Uji" }
         let hasil = try kirim("Top up Rp150.000 dari Mandiri berhasil.", app: "GoPay", menit: 1)
         // Tidak pernah otomatis: yang akan diganti pernah dikonfirmasi pemilik. Diedit atau tidak, kartunya
@@ -360,7 +361,7 @@ extension GabungSepihakTests {
         let p = try kartuTransfer()
         if gantiDari { p.pocket = tabungan } else { p.pocketTujuan = tabungan }
         let harus = gantiDari ? "\(tabungan.nama) ke \(ojek.nama)" : "\(bank.nama) ke \(tabungan.nama)"
-        #expect(try Pencatat.konfirmasi(p, context).judul == harus)
+        #expect(try pilihLaluKonfirmasi(p, context).judul == harus)
     }
 
     @Test(arguments: [JenisTransaksi.pengeluaran, .pemasukan])
@@ -368,14 +369,14 @@ extension GabungSepihakTests {
         let p = try kartuTransfer()
         p.pocket = tabungan
         try Pencatat.ubahJenis(p, menjadi: jenis, context)
-        #expect(p.judul == (jenis == .pemasukan ? "Pemasukan" : "Bayar \(p.kategori?.nama ?? "")"))
+        #expect(p.judul == (jenis == .pemasukan ? "Pemasukan" : "Bayar \(p.kategori?.nama ?? "Lainnya")"))
         // Kategori diganti sesudah judul dibuat.
         p.kategori = try context.fetch(FetchDescriptor<Kategori>()).first {
             $0.jenis == p.kategori?.jenis && $0 !== p.kategori
         }
         try Pencatat.ubahJenis(p, menjadi: .transfer, context)
         p.pocketTujuan = bank
-        #expect(try Pencatat.konfirmasi(p, context).judul == "\(tabungan.nama) ke \(bank.nama)")
+        #expect(try pilihLaluKonfirmasi(p, context).judul == "\(tabungan.nama) ke \(bank.nama)")
     }
 
     @Test func judulKetikanPemilikTidakDiubah() throws {
@@ -384,7 +385,7 @@ extension GabungSepihakTests {
         try Pencatat.ubahJenis(p, menjadi: .pengeluaran, context)
         try Pencatat.ubahJenis(p, menjadi: .transfer, context)
         p.pocketTujuan = tabungan
-        #expect(try Pencatat.konfirmasi(p, context).judul == "Jatah Uji")
+        #expect(try pilihLaluKonfirmasi(p, context).judul == "Jatah Uji")
     }
 }
 
@@ -411,7 +412,7 @@ extension GabungSepihakTests {
         }
         // Urutan sebaliknya boleh berakhir sebagai kartu; setelah dikonfirmasi tetap satu Transfer.
         for p in try context.fetch(FetchDescriptor<PerluDicek>()) where p.jenis == .transfer {
-            _ = try Pencatat.konfirmasiGabung(p, context)
+            _ = try pilihLaluKonfirmasiGabung(p, context)
         }
         try satuTransfer()
     }
@@ -452,7 +453,7 @@ extension GabungSepihakTests {
             #expect(try Pencatat.pocketBoleh(untuk: p, tujuan: true, context) == nil)
             #expect(throws: GalatCatat.pocketKosong) { try Pencatat.konfirmasi(p, context) }
             p.pocket = tabungan
-            try Pencatat.konfirmasi(p, context)
+            try pilihLaluKonfirmasi(p, context)
         }
         let baris = try context.fetch(FetchDescriptor<AplikasiNotifikasi>()).filter { $0.app == "Livin' by Mandiri" }
         #expect(Set(baris.compactMap { $0.pocket?.id }) == [bank.id, tabungan.id] && baris.count == 2)
@@ -495,7 +496,7 @@ extension GabungSepihakTests {
         let p = try kartuDari(try kirim("Transfer ke Celengan Rp150.000 berhasil."))
         #expect(p.jenis == .transfer && p.pocketTujuan === tabungan && p.pocket == nil)
         p.pocket = bank
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         let q = try kartuDari(try kirim("Dana masuk Rp150.000.", menit: 1))
         q.pocket = tabungan
         #expect(try Pencatat.mirip(q, context) != nil)
@@ -560,7 +561,7 @@ extension GabungSepihakTests {
         try tiapKali()
         let keluar = try kartuDari(try kirim("Pembayaran Rp150.000 berhasil."))
         keluar.pocket = tabungan
-        try Pencatat.konfirmasi(keluar, context)
+        try pilihLaluKonfirmasi(keluar, context)
         let t = try kartuDari(try kirim("Dana masuk Rp150.000 dari Celengan.", menit: 1))
         #expect(t.jenis == .transfer && t.pocket === tabungan && t.pocketTujuan == nil)
         t.pocketTujuan = bank
@@ -580,7 +581,7 @@ extension GabungSepihakTests {
         let kedua = try kartuDari(try kirim(masukDulu ? pindah : masuk, menit: 1))
         let (p, t) = masukDulu ? (pertama, kedua) : (kedua, pertama)
         p.pocket = tabungan
-        let pemasukan = try Pencatat.konfirmasi(p, context)
+        let pemasukan = try pilihLaluKonfirmasi(p, context)
         if diedit { pemasukan.judul = "Hadiah Uji" }
         t.pocket = bank
         #expect((try Pencatat.mirip(t, context) != nil) == diedit)
@@ -628,7 +629,7 @@ extension GabungSepihakTests {
         if asal == "kartu" {
             let p = try kartuDari(try kirim("Pembayaran Rp150.000 berhasil.", app: "Dompet Karangan"))
             p.pocket = bank
-            try Pencatat.konfirmasi(p, context)
+            try pilihLaluKonfirmasi(p, context)
         } else {
             try kirim(debit)
             if asal == "diedit" { try transaksi()[0].judul = "Sewa Uji" }
