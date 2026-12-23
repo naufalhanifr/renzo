@@ -361,7 +361,7 @@ struct FormBills: View {
         case .tanggal:
             LembarTanggal(tempo, hanyaTanggal: true) { tempo = $0; lembar = nil }
         case .pocket:
-            LembarPocket { pocket = $0; lembar = nil }
+            LembarPocket(terpilih: pocket) { pocket = $0; lembar = nil }
         case .kategori:
             LembarKategori(jenis: .pengeluaran, terpilih: kategori) { kategori = $0; lembar = nil }
         }

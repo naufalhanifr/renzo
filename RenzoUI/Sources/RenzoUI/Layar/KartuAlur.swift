@@ -96,14 +96,14 @@ private struct KartuAlur: ViewModifier {
         case .judul:
             UbahJudul(judul: p.judul) { p.judul = $0; tersimpan() }
         case .kategori:
-            LembarKategori(jenis: p.jenis == .pemasukan ? .pemasukan : .pengeluaran, terpilih: p.kategori) {
+            LembarKategori(jenis: p.jenis == .pemasukan ? .pemasukan : .pengeluaran, terpilih: p.kategori, saran: p.kategori) {
                 p.kategori = $0
                 tersimpan()
             }
         case .pocket:
-            LembarPocket(kecuali: p.jenis == .transfer ? p.pocketTujuan : nil) { p.pocket = $0; tersimpan() }
+            LembarPocket(terpilih: p.pocket, kecuali: p.jenis == .transfer ? p.pocketTujuan : nil) { p.pocket = $0; tersimpan() }
         case .pocketTujuan:
-            LembarPocket(kecuali: p.pocket) { p.pocketTujuan = $0; tersimpan() }
+            LembarPocket(terpilih: p.pocketTujuan, kecuali: p.pocket) { p.pocketTujuan = $0; tersimpan() }
         case .pengeluaranAsal:
             LembarPengeluaranAsal { p.refundDari = $0; tersimpan() }
         case .tanggal:
@@ -166,13 +166,15 @@ private struct UbahNominal: View {
 }
 
 private struct DaftarJenis: View {
-    let terpilih: JenisTransaksi?
+    var terpilih: JenisTransaksi?
     let pilih: (JenisTransaksi) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
             ForEach(JenisTransaksi.pilihan, id: \.self) { item in
-                BarisRadio(item.nama, terpilih: item == terpilih) { Getar.pilih(); pilih(item) }
+                BarisLembar(terpilih: item == terpilih, terakhir: item == JenisTransaksi.pilihan.last) { pilih(item) } isi: {
+                    Text(item.nama).gaya(item == terpilih ? .bodyMedium : .body)
+                }
             }
         }
     }
@@ -184,14 +186,7 @@ private struct LembarJenis: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spasi.s12) {
             Text("Pilih Jenis").gaya(.subtitle).accessibilityAddTraits(.isHeader)
-            VStack(spacing: Spasi.s12) {
-                ForEach(JenisTransaksi.pilihan, id: \.self) { item in
-                    Button { Getar.pilih(); pilih(item) } label: {
-                        BarisIsian(item.nama, nilai: "", pemisah: item != JenisTransaksi.pilihan.last, panah: false)
-                    }
-                    .buttonStyle(.baris)
-                }
-            }
+            DaftarJenis(pilih: pilih)
         }
     }
 }

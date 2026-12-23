@@ -130,6 +130,7 @@ private struct PanelLembar<Isi: View>: View {
     @ViewBuilder let isi: Isi
     @State private var tinggi: CGFloat = 0
     @State private var tarik: CGFloat = 0
+    @State private var tergulir = false
     @Environment(\.accessibilityReduceMotion) private var diam
 
     var body: some View {
@@ -160,7 +161,8 @@ private struct PanelLembar<Isi: View>: View {
                             .fill(Warna.card).ignoresSafeArea()
                     }
                     // Isi yang muat bisa ditarik dari mana saja; isi yang digulir hanya dari garisnya.
-                    .highPriorityGesture(geser, isEnabled: tinggi <= batas)
+                    .highPriorityGesture(geser, isEnabled: tinggi <= batas && !tergulir)
+                    .onPreferenceChange(DaftarTergulir.self) { tergulir = $0 }
                     .offset(y: tarik)
                     .transition(diam ? .opacity : .move(edge: .bottom))
                 }

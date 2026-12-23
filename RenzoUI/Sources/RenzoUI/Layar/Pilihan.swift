@@ -6,47 +6,76 @@ import SwiftUI
 struct LembarPocket: View {
     @Query(filter: #Predicate<Pocket> { !$0.disembunyikan }, sort: \Pocket.urutan) private var pocket: [Pocket]
     var judul = "Pilih Pocket"
+    var terpilih: Pocket?
     var kecuali: Pocket?
     let pilih: (Pocket) -> Void
     @State private var tambah = false
 
     var body: some View {
         let daftar = pocket.filter { $0 !== kecuali }
-        VStack(alignment: .leading, spacing: Spasi.s12) {
-            Text(judul).gaya(.subtitle).accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) {
-                ForEach(daftar) { p in
-                    Button { Getar.pilih(); pilih(p) } label: { BarisIsian(p.nama, nilai: Rupiah.teks(Hitung.saldo(p))) }
-                        .buttonStyle(.baris)
-                }
-                // Tanpa pilihan lain (misalnya Transfer dengan satu Pocket), lembarnya tidak boleh buntu.
-                if daftar.isEmpty {
-                    Button { tambah = true } label: { BarisIsian("Tambah Pocket", nilai: "") }
-                        .buttonStyle(.baris)
-                }
+        LembarDaftar(judul: judul, sasaran: terpilih?.id) {
+            ForEach(daftar) { p in
+                BarisPocket(pocket: p, terpilih: p === terpilih, terakhir: p === daftar.last) { pilih(p) }
+                    .id(p.id)
+            }
+            // Tanpa pilihan lain (misalnya Transfer dengan satu Pocket), lembarnya tidak boleh buntu.
+            if daftar.isEmpty {
+                BarisLembar(terakhir: true) { tambah = true } isi: { Text("Tambah Pocket").gaya(.body) }
             }
         }
         .fullScreenCover(isPresented: $tambah) { TambahPocket() }
     }
 }
 
-/// "Pilih Kategori" dengan saran di urutan pertama.
+/// Nama Pocket dan saldonya; saldo ikut tersembunyi bila disembunyikan di tab Pocket.
+struct BarisPocket: View {
+    @Query private var pengaturan: [Pengaturan]
+    let pocket: Pocket
+    var terpilih = false
+    var terakhir = false
+    let aksi: () -> Void
+
+    var body: some View {
+        let sembunyi = pengaturan.first?.saldoDisembunyikan ?? false
+        let saldo = sembunyi ? "Rp ••••••" : Rupiah.teks(Hitung.saldo(pocket))
+        BarisLembar(terpilih: terpilih, terakhir: terakhir, aksi: aksi) {
+            HStack(spacing: Spasi.s12) {
+                Text(pocket.nama).gaya(terpilih ? .bodyMedium : .body).frame(maxWidth: .infinity, alignment: .leading)
+                Text(saldo).gaya(.bodyMedium).nominalUtuh()
+            }
+        }
+        .accessibilityLabel("\(pocket.nama), \(sembunyi ? "saldo disembunyikan" : saldo)")
+    }
+}
+
+/// "Pilih Kategori": urut nama, yang disarankan ditandai di ujung kanan.
 struct LembarKategori: View {
-    @Query(sort: \Kategori.urutan) private var semua: [Kategori]
+    @Query private var semua: [Kategori]
+    var judul = "Pilih Kategori"
     let jenis: JenisKategori
     let terpilih: Kategori?
+    /// Tebakan untuk transaksi ini, bukan pilihan user sendiri.
+    var saran: Kategori?
+    var sertakan: (Kategori) -> Bool = { _ in true }
     let pilih: (Kategori) -> Void
 
     var body: some View {
-        var daftar = semua.filter { $0.jenis == jenis }
-        if let i = daftar.firstIndex(where: { $0 === terpilih }) { daftar.insert(daftar.remove(at: i), at: 0) }
-        return VStack(alignment: .leading, spacing: Spasi.s12) {
-            Text("Pilih Kategori").gaya(.subtitle).accessibilityAddTraits(.isHeader)
-            if terpilih != nil { Text("Disarankan").gaya(.label, Warna.teksSecondary) }
-            Alir(jarak: Spasi.s8) {
-                ForEach(daftar) { k in
-                    ChipKategori(k.nama, ikon: k.ikon, terpilih: k === terpilih) { pilih(k) }
+        let daftar = semua.filter { $0.jenis == jenis && sertakan($0) }.sorted {
+            $0.nama.compare($1.nama, options: .caseInsensitive, locale: Locale(identifier: "id_ID")) == .orderedAscending
+        }
+        LembarDaftar(judul: judul, sasaran: terpilih?.id) {
+            ForEach(daftar) { k in
+                BarisLembar(terpilih: k === terpilih, terakhir: k === daftar.last) { pilih(k) } isi: {
+                    HStack(spacing: Spasi.s12) {
+                        Ubin(ikon: k.ikon, ukuran: .baris).accessibilityHidden(true)
+                        Text(k.nama).gaya(k === terpilih ? .bodyMedium : .body)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if k === saran {
+                            Text("Rekomendasi").gaya(.label, Warna.teksSecondary).fixedSize()
+                        }
+                    }
                 }
+                .id(k.id)
             }
         }
     }
@@ -88,19 +117,20 @@ struct LembarPengeluaranAsal: View {
 
     var body: some View {
         let daftar = semua.filter { $0.jenis == .pengeluaran }.prefix(20)
-        VStack(alignment: .leading, spacing: Spasi.s12) {
-            Text("Pengeluaran asal").gaya(.subtitle).accessibilityAddTraits(.isHeader)
+        LembarDaftar(judul: "Pengeluaran asal") {
             if daftar.isEmpty {
                 Text("Belum ada Pengeluaran.").gaya(.body, Warna.teksSecondary)
             }
-            VStack(spacing: 0) {
-                ForEach(daftar) { t in
-                    Button { Getar.pilih(); pilih(t) } label: {
-                        BarisTransaksi(
-                            ikon: t.kategori?.ikon ?? "katLainnya", judul: t.judul, subjudul: Tanggal.lengkap(t.tanggal),
-                            nominal: t.jenis.teks(t.nominal), warna: t.jenis.warna)
+            ForEach(daftar) { t in
+                BarisLembar(terakhir: t === daftar.last) { pilih(t) } isi: {
+                    HStack(spacing: Spasi.s12) {
+                        VStack(alignment: .leading, spacing: Spasi.s2) {
+                            Text(t.judul).gaya(.body)
+                            Text(Tanggal.lengkap(t.tanggal)).gaya(.label, Warna.teksSecondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(t.jenis.teks(t.nominal)).gaya(.bodyMedium, t.jenis.warna).nominalUtuh()
                     }
-                    .buttonStyle(.baris)
                 }
             }
         }

@@ -74,18 +74,12 @@ struct AplikasiLangsung: View {
 
     private var lembar: some View {
         let app = dipilih ?? ""
-        return VStack(alignment: .leading, spacing: Spasi.s12) {
-            Text("Pocket untuk \(app)").gaya(.subtitle).accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) {
-                ForEach(pocket.filter { $0.jenis != .tunai }) { p in
-                    Button { Getar.pilih(); pasang(app, ke: p) } label: {
-                        BarisIsian(p.nama, nilai: Rupiah.teks(Hitung.saldo(p)))
-                    }
-                    .buttonStyle(.baris)
-                }
-                Button { tambahPocket = true } label: { BarisIsian("Tambah Pocket", nilai: "") }
-                    .buttonStyle(.baris)
+        let daftar = pocket.filter { $0.jenis != .tunai }
+        return LembarDaftar(judul: "Pocket untuk \(app)") {
+            ForEach(daftar) { p in
+                BarisPocket(pocket: p) { pasang(app, ke: p) }
             }
+            BarisLembar(terakhir: true) { tambahPocket = true } isi: { Text("Tambah Pocket").gaya(.body) }
         }
         .fullScreenCover(isPresented: $tambahPocket) {
             TambahPocket(aplikasiAwal: [app]) { dipilih = nil }

@@ -152,13 +152,13 @@ struct CatatManual: View, @MainActor Equatable {
     @ViewBuilder private func isiLembar(_ lembarnya: Lembar) -> some View {
         switch lembarnya {
         case .pocket:
-            LembarPocket {
+            LembarPocket(terpilih: pocket) {
                 pocket = $0
                 if tujuan === $0 { tujuan = nil }
                 lembar = nil
             }
         case .tujuan:
-            LembarPocket(kecuali: pocket) { tujuan = $0; lembar = nil }
+            LembarPocket(terpilih: tujuan, kecuali: pocket) { tujuan = $0; lembar = nil }
         case .kategori:
             LembarKategori(jenis: jenis == .pemasukan ? .pemasukan : .pengeluaran, terpilih: kategori) {
                 kategori = $0

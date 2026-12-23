@@ -50,7 +50,7 @@ struct SesuaikanSaldo: View {
         .onChange(of: sebenarnya) { galat = nil }
         .onChange(of: galat) { if galat != nil { Getar.galat() } }
         .bottomSheet(tampil: $pilih) {
-            LembarPocket {
+            LembarPocket(terpilih: pocket) {
                 pocket = $0
                 pilih = false
             }

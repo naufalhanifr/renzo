@@ -21,12 +21,12 @@ struct LembarPeriode: View {
     let pilih: (Periode) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spasi.s12) {
-            Text("Pilih Periode").gaya(.subtitle).accessibilityAddTraits(.isHeader)
-            LazyVStack(spacing: Spasi.s12) {
-                ForEach(daftar, id: \.self) { p in
-                    BarisRadio(p.label, terpilih: p == terpilih) { Getar.pilih(); pilih(p) }
+        LembarDaftar(judul: "Pilih Periode", sasaran: terpilih) {
+            ForEach(daftar, id: \.self) { p in
+                BarisLembar(terpilih: p == terpilih, terakhir: p == daftar.last) { pilih(p) } isi: {
+                    Text(p.label).gaya(p == terpilih ? .bodyMedium : .body)
                 }
+                .id(p)
             }
         }
     }

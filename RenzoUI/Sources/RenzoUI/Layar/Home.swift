@@ -115,8 +115,9 @@ public struct Home: View {
 
     private func ringkasan(_ periode: Periode) -> some View {
         let total = Hitung.total(transaksi, di: periode)
+        let sembunyi = pengaturan.first?.saldoDisembunyikan ?? false
         return KartuRingkasan(
-            total: Rupiah.teks(Hitung.saldoTotal(pocket)), pemasukan: Rupiah.teks(total.pemasukan),
+            total: sembunyi ? "Rp ••••••" : Rupiah.teks(Hitung.saldoTotal(pocket)), pemasukan: Rupiah.teks(total.pemasukan),
             pengeluaran: Rupiah.teks(total.pengeluaran))
     }
 
