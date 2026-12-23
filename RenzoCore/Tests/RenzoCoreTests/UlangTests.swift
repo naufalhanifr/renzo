@@ -75,10 +75,11 @@ import Testing
             namaTerbaca: "Iuran Uji")
         context.insert(bayar)
         try KelolaBills.hubungkan(bayar, context)
-        #expect(Calendar.renzo.isDate(try #require(bayar.jatuhTempoDibayar), inSameDayAs: tgl(11, 3)))
-        try KelolaBills.tandaiLunas(b, jatuhTempo: tgl(12, 8), tanggal: hariIni, context)
+        // Yang dilunasi hanya tempo dekat tanggal bayar (H-3 sampai H+7).
+        #expect(Calendar.renzo.isDate(try #require(bayar.jatuhTempoDibayar), inSameDayAs: tgl(12, 8)))
+        try KelolaBills.tandaiLunas(b, jatuhTempo: tgl(12, 1), tanggal: hariIni, context)
         #expect(Hitung.statusBills(b, jatuhTempo: tgl(12, 8), hariIni: hariIni) == .lunas)
-        #expect(Hitung.statusBills(b, jatuhTempo: tgl(12, 1), hariIni: hariIni) == .terlewat)
+        #expect(Hitung.statusBills(b, jatuhTempo: tgl(11, 24), hariIni: hariIni) == .terlewat)
         #expect(Hitung.billsBelumLunas([b], di: periode(hariIni), hariIni: hariIni) == 70_000)
     }
 
@@ -235,7 +236,8 @@ import Testing
         _ = try bills(tgl(12, 1), .mingguan, setiap: 2)
         let data = try Cadangan.ekspor(context)
         var isi = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(isi["versi"] as? Int == 2)
+        // Bills baru selalu menulis Cara Bayar, jadi versi 4.
+        #expect(isi["versi"] as? Int == 4)
         try Cadangan.impor(data, context)
         #expect(try context.fetch(FetchDescriptor<Bills>()).map(\.setiap) == [2])
 

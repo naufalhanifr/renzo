@@ -634,6 +634,8 @@ struct FormBills: View {
             case .pocketKosong: lembar = .pocket
             case .kategoriKosong: lembar = .kategori
             case .setiapTidakSah: pesan = PesanToast("Setiap harus 1 sampai 365.", nada: .bahaya)
+            case .jumlahBayarTidakSah: pesan = PesanToast("Jumlah Bayar kurang dari yang sudah dibayar.", nada: .bahaya)
+            case .sudahDibayarTidakSah: pesan = PesanToast("Sudah Dibayar harus kurang dari Jumlah Bayar.", nada: .bahaya)
             }
         } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)

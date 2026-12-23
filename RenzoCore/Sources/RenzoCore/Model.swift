@@ -229,6 +229,9 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
 
     @Relationship(inverse: \Transaksi.bills) public var pembayaran: [Transaksi] = []
 
+    /// Cara Bayar "Otomatis" (kepotong sendiri); `false` "Bayar Sendiri". Layar tidak membaca `jenis`.
+    public var bayarOtomatis: Bool { otomatis ?? (jenis == .subs) }
+
     public init(
         jenis: JenisBills, nama: String, nominal: Int, jatuhTempoPertama: Date, ulang: Ulang = .bulanan,
         setiap: Int = 1, pocket: Pocket?, kategori: Kategori?, pengingat: Bool = true

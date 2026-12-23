@@ -54,11 +54,27 @@ extension AppIntent {
         let selesai = ContinuousClock.now + batasKartu
         while true {
             guard let hasil = try cariHasilBaca(id.uuidString, context) else { return true }
-            let mirip = try Pencatat.mirip(hasil, context) != nil || Pencatat.miripMenunggu(hasil, context) != nil
-            guard try await tanya(id, mirip: mirip, sampai: selesai), !hpTerkunci else { return true }
+            // Yang tertulis di tombol sistem tidak berubah selama popup tampil.
+            func keadaan(_ p: PerluDicek) throws -> (mirip: Bool, ganti: Bool) {
+                (
+                    try Pencatat.mirip(p, context) != nil || Pencatat.miripMenunggu(p, context) != nil,
+                    try Pencatat.nominalDiganti(p, context) != nil
+                )
+            }
+            let tampil = try keadaan(hasil)
+            guard try await tanya(id, mirip: tampil.mirip, ganti: tampil.ganti, sampai: selesai), !hpTerkunci else {
+                return true
+            }
             // Dibaca ulang: isinya bisa sudah diubah atau dilewati lewat kartu.
             guard let akhir = try cariHasilBaca(id.uuidString, context) else { return true }
+            // Jadi Mirip selagi tampil: tombol yang ditekan tidak berarti "simpan", popup muncul lagi.
+            guard try keadaan(akhir) == tampil else { continue }
             do {
+                if tampil.ganti {
+                    guard let transaksi = try Pencatat.gantiNominal(akhir, context) else { continue }
+                    await KabarCatat.tercatat(transaksi, menggantikan: nil, context)
+                    return true
+                }
                 let (transaksi, lama) = try Pencatat.konfirmasiGabung(akhir, context)
                 await KabarCatat.tercatat(transaksi, menggantikan: lama, context)
                 return true
@@ -71,7 +87,7 @@ extension AppIntent {
                 case .pocketKosong: BukaPilihanIntent.minta(.pocket, id.uuidString)
                 case .pocketTujuanKosong: BukaPilihanIntent.minta(.pocketTujuan, id.uuidString)
                 // Popup muncul lagi dengan "Mirip".
-                case .pasanganBerubah: break
+                case .pasanganBerubah, .miripBills: break
                 case .pasanganTerikat: throw GalatKartu.pasanganTerikat
                 default: throw GalatKartu.belumLengkap
                 }
@@ -80,7 +96,7 @@ extension AppIntent {
     }
 
     /// Satu kemunculan popup. `true` bila "Konfirmasi" ditekan.
-    @MainActor private func tanya(_ id: UUID, mirip: Bool, sampai: ContinuousClock.Instant) async throws -> Bool {
+    @MainActor private func tanya(_ id: UUID, mirip: Bool, ganti: Bool, sampai: ContinuousClock.Instant) async throws -> Bool {
         // "Nanti", kartu yang diusap, dan waktu habis melempar galat yang sama, jadi penolakan tidak boleh
         // menghapus apa pun: hasil bacanya tetap di Perlu dicek.
         // Kartu yang dibiarkan membuat Shortcuts melapor "Timed Out"; intent selesai sendiri sebelum itu.
@@ -89,7 +105,8 @@ extension AppIntent {
             do {
                 try await requestConfirmation(
                     actionName: .custom(
-                        acceptLabel: mirip ? "Beda, simpan" : "Konfirmasi", acceptAlternatives: [],
+                        acceptLabel: ganti ? "Sama, ganti nominal" : mirip ? "Beda, simpan" : "Konfirmasi",
+                        acceptAlternatives: [],
                         denyLabel: "Nanti", denyAlternatives: [], destructive: false),
                     snippetIntent: KartuSnippet(id: id))
                 kirim.yield(.success(true))

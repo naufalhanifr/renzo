@@ -131,3 +131,29 @@ struct LewatiIntent: AppIntent {
         return .result()
     }
 }
+
+/// "Beda, simpan" di kartu saat tombol sistemnya "Sama, ganti nominal".
+struct BedaSimpanIntent: AppIntent {
+    static let title: LocalizedStringResource = "Simpan sebagai transaksi lain"
+    static let isDiscoverable = false
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @Parameter(title: "Hasil baca") var id: String
+
+    init() {}
+    init(id: String) { self.id = id }
+
+    @MainActor func perform() async throws -> some IntentResult {
+        let context = try Penyimpanan.wadah().mainContext
+        guard let hasil = try cariHasilBaca(id, context) else { return .result() }
+        do {
+            let (transaksi, lama) = try Pencatat.konfirmasiGabung(hasil, context)
+            await KabarCatat.tercatat(transaksi, menggantikan: lama, context)
+        } catch GalatCatat.kategoriKosong {
+            BukaPilihanIntent.minta(hasil.kategori == nil ? .kategori : .subKategori, id)
+            return .result()
+        }
+        tutupKartu?()
+        return .result()
+    }
+}

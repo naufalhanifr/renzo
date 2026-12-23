@@ -32,6 +32,8 @@ struct KartuSnippet: SnippetIntent {
         }
         let mirip = try Pencatat.mirip(hasil, context).map { ($0.judul, $0.nominal, $0.tanggal) }
             ?? Pencatat.miripMenunggu(hasil, context).flatMap { p in p.nominal.map { (p.judul, $0, p.tanggal) } }
+        // Catatan "Sudah"/"Tandai lunas" yang nominalnya berubah: tombol sistem "Sama, ganti nominal".
+        let ganti = try Pencatat.nominalDiganti(hasil, context)
         let kategori = hasil.kategori
         // Baris "Sub Kategori" ada bila Kategorinya (atau, selagi kosong, ada Kategori yang) bersub.
         let adaSub =
@@ -39,7 +41,8 @@ struct KartuSnippet: SnippetIntent {
             ?? context.fetch(FetchDescriptor<Kategori>()).contains { $0.induk != nil && !$0.dihapus }
         return .result(
             view: KartuKonfirmasi(
-                nominal: hasil.nominal, jenis: hasil.jenis, judul: hasil.judul,
+                nominal: hasil.nominal, jenis: hasil.jenis,
+                judul: ganti?.bills.map { "Bills: \($0.nama)" } ?? hasil.judul,
                 kategori: kategori.map { ($0.induk ?? $0).nama },
                 pocket: hasil.pocket?.nama, tanggal: hasil.tanggal, pocketTujuan: hasil.pocketTujuan?.nama,
                 pengeluaranAsal: hasil.refundDari.map { ($0.tanggal, $0.nominal) },
@@ -47,7 +50,7 @@ struct KartuSnippet: SnippetIntent {
                 menggantikan: try Pencatat.akanDiganti(hasil, context)?.judul, ringkas: true, tombolSistem: true,
                 subKategori: kategori.flatMap { $0.induk == nil ? nil : $0.nama }, adaSub: adaSub,
                 dariApp: hasil.sumber == .notifikasi ? hasil.namaApp : nil,
-                biaya: try Pencatat.biaya(hasil, context)?.nominal
+                biaya: try Pencatat.biaya(hasil, context)?.nominal, nominalLama: ganti?.nominal
             ) { aksi, label in
                 switch aksi {
                 case .kategori: Button(intent: BukaPilihanIntent(id: id, isian: .kategori)) { label }
@@ -58,7 +61,8 @@ struct KartuSnippet: SnippetIntent {
                 // diisi di snippet, dan kartu sistem tidak bisa ditutup dari kode: ubahnya lewat Nanti, Perlu dicek.
                 case .nominal, .judul, .tanggal, .pengeluaranAsal: Button(intent: DiamIntent()) { label }
                 case .subKategori: Button(intent: BukaPilihanIntent(id: id, isian: .subKategori)) { label }
-                case .nanti, .konfirmasi, .bedaSimpan: label
+                case .bedaSimpan: Button(intent: BedaSimpanIntent(id: id)) { label }
+                case .nanti, .konfirmasi: label
                 }
             })
     }

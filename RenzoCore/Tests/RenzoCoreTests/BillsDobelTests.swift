@@ -34,11 +34,12 @@ import Testing
         try context.fetch(FetchDescriptor<Transaksi>(sortBy: [SortDescriptor(\.tanggal)]))
     }
 
-    /// 1. Nama berbeda sedikit: tercatat tanpa terhubung, lalu "Tandai lunas" mencatat lagi.
+    /// 1. Nama berbeda: nominal, Pocket, dan tanggal cukup, jadi "Tandai lunas" tidak mencatat lagi.
     @Test func tandaiLunasTidakMencatatDuaKali() throws {
         let b = try bills()
         try kirim("Pembayaran ke Provider Karangan Rp150.000 berhasil.")
-        #expect(try KelolaBills.calonPembayaran(b, jatuhTempo: jam, context).map(\.id) == transaksi().map(\.id))
+        #expect(try KelolaBills.tandaiLunas(b, jatuhTempo: jam, tanggal: jam, context) == nil)
+        #expect(try transaksi().map { $0.bills?.id } == [b.id])
     }
 
     /// 2. Notifikasi datang sesudah "Tandai lunas", berhari-hari kemudian.
@@ -52,7 +53,7 @@ import Testing
 
     @Test func pakaiYangSudahAdaTidakMengubahSaldo() throws {
         let b = try bills()
-        try kirim("Pembayaran ke Provider Karangan Rp150.000 berhasil.")
+        context.insert(Transaksi(jenis: .pengeluaran, nominal: 150_000, judul: "Lain", tanggal: jam, pocket: bank))
         let ada = try #require(try KelolaBills.calonPembayaran(b, jatuhTempo: jam, context).first)
         #expect(try KelolaBills.hubungkanPembayaran(ada, ke: b, jatuhTempo: jam, context))
         #expect(try transaksi().count == 1 && Hitung.saldo(bank) == 850_000)
@@ -114,27 +115,11 @@ import Testing
     @Test(arguments: ["Pembayaran Rp150.000 ke PT Karangan berhasil.", "Autodebet Rp150.000 ke PT Karangan berhasil didebet."])
     func tidakDitebak(isi: String) throws {
         let b = try bills()
-        // Tanpa kata tagihan atau debet; atau dua Bills yang sama-sama cocok.
-        if isi.hasPrefix("Autodebet") { _ = try bills("Air Uji") }
+        // Dua Bills yang sama-sama cocok.
+        _ = try bills("Air Uji")
         try kirim(isi, selang: hari)
         #expect(try transaksi().map { $0.bills?.id } == [nil])
         #expect(try KelolaBills.calonPembayaran(b, jatuhTempo: jam, context).count == 1)
-    }
-
-    @Test(arguments: [
-        ("Rekening kamu telah didebet Rp150.000.", true),
-        ("Rekening kamu telah didebet Rp150.000 ke PT Karangan.", false),
-        ("Rekening kamu didebet Rp150.000 untuk top up.", false),
-        ("Rekening kamu didebet Rp150.000 untuk transfer.", false),
-        ("Rekening kamu didebet Rp150.000 via QRIS.", false),
-        ("Rekening kamu didebet Rp150.000 untuk tarik tunai.", false),
-        ("Tagihan Rp150.000 ke PT Karangan berhasil dibayar.", true),
-    ])
-    func didebetSajaTidakCukup(isi: String, terhubung: Bool) throws {
-        let b = try bills()
-        try kirim(isi)
-        if !isi.contains("top up") { #expect(try transaksi().count == 1) }
-        #expect(try transaksi().contains { $0.bills?.id == b.id } == terhubung)
     }
 
     @Test func jatuhTempoJauhTidakDihubungkan() throws {

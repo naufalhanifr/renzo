@@ -234,7 +234,15 @@ public enum Cadangan {
         func ada(_ id: UUID?, _ di: Set<UUID>) -> Bool { id.map(di.contains) ?? true }
         // Dua tingkat saja: induk harus Kategori dengan Jenis yang sama.
         let tingkatSatu = Set(isi.kategori.filter { $0.induk == nil }.map { "\($0.id) \($0.jenis.rawValue)" })
-        func kali(_ n: Int?) -> Bool { n.map((0...10_000).contains) ?? true }
+        func kali(_ n: Int?) -> Bool { n.map((0...IsianBills.kaliMaksimum).contains) ?? true }
+        // Penyeimbang harus Penyesuaian, dan milik satu pembayaran saja.
+        let penyesuaian = Set(isi.transaksi.filter { $0.jenis == .penyesuaian }.map(\.id))
+        let penyeimbang = isi.transaksi.compactMap(\.kompensasi)
+        func ingatan(_ teks: String?) -> Bool {
+            guard let teks else { return true }
+            let baris = teks.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+            return baris.count <= KelolaBills.batasDiingat && baris.allSatisfy(KelolaBills.bisaDiingat)
+        }
 
         // Saldo dan total dijumlahkan sebagai Int; file yang jumlahnya bisa meluap ditolak.
         let jumlah =
@@ -265,7 +273,9 @@ public enum Cadangan {
                     && ada($0.bills, bills) && ada($0.refundDari, pengeluaran) && $0.refundDari != $0.id
                     && pendek($0.judul, $0.namaTerbaca, $0.sidikGambar)
                     && ($0.nominalBillsSebelum.map(wajar) ?? true)
+                    && ($0.kompensasi == nil || $0.jenis == .pengeluaran && penyesuaian.contains($0.kompensasi!))
             }
+            && Set(penyeimbang).count == penyeimbang.count
             && isi.perluDicek.allSatisfy {
                 $0.nominal.map(wajar) ?? true && ada($0.pocket, pocket) && ada($0.pocketTujuan, pocket)
                     && ada($0.kategori, kategori) && ada($0.refundDari, pengeluaran)
@@ -274,7 +284,7 @@ public enum Cadangan {
             && isi.bills.allSatisfy {
                 wajar($0.nominal) && ada($0.pocket, pocket) && ada($0.kategori, kategori) && pendek($0.nama)
                     && (1...IsianBills.setiapMaksimum).contains($0.setiap ?? 1)
-                    && kali($0.berakhirSetelah) && kali($0.sudahDibayarAwal) && pendek($0.namaDiingat)
+                    && kali($0.berakhirSetelah) && kali($0.sudahDibayarAwal) && ingatan($0.namaDiingat)
             }
             && isi.budget.allSatisfy { wajar($0.nominal) && kategori.contains($0.kategori) }
             && isi.pemberitahuan.allSatisfy { pendek($0.judul, $0.isi) }

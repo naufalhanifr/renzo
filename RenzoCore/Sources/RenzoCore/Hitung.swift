@@ -86,6 +86,21 @@ public enum Hitung {
         return FetchDescriptor<Transaksi>(predicate: #Predicate { ($0.jatuhTempoDibayar ?? kosong) >= awal })
     }
 
+    /// "12" pada "12 dari 36": yang dibayar sebelum dicatat di Renzo ditambah pembayaran terhubung. Tidak disimpan,
+    /// jadi hapus pembayaran ikut memundurkan.
+    public static func jumlahDibayar(_ bills: Bills) -> Int {
+        let id = bills.id
+        let query = FetchDescriptor<Transaksi>(predicate: #Predicate { $0.bills?.id == id })
+        return bills.sudahDibayarAwal + ((try? bills.modelContext?.fetchCount(query)) ?? bills.pembayaran.count)
+    }
+
+    /// Sudah dibayar sebanyak `berakhirSetelah`: tanpa tempo, pengingat, atau pengaruh ke Aman Dibelanjakan.
+    public static func selesai(_ bills: Bills) -> Bool { sisaBayar(bills) == 0 }
+
+    private static func sisaBayar(_ bills: Bills) -> Int {
+        bills.berakhirSetelah.map { max(0, $0 - jumlahDibayar(bills)) } ?? .max
+    }
+
     /// Jatuh tempo Bills di dalam Periode. Tanggal 29–31 jatuh di hari terakhir bila bulannya lebih pendek.
     public static func jatuhTempo(_ bills: Bills, di periode: Periode, kalender: Calendar = .renzo) -> [Date] {
         Array(jadwal(bills, sejak: periode.mulai, kalender).prefix { $0 < periode.batas })
@@ -114,8 +129,9 @@ public enum Hitung {
 
     /// Jatuh tempo pertama yang belum dibayar mulai `sejak`. Dipakai saat Periode ini tidak punya jatuh tempo.
     public static func jatuhTempoBerikutnya(_ bills: Bills, sejak: Date, kalender: Calendar = .renzo) -> Date {
-        // Jadwalnya tidak berujung, jadi selalu ada.
-        belumDibayar(bills, sejak: sejak, kalender).first { _ in true }!
+        // Jadwalnya tidak berujung, jadi selalu ada. Yang Selesai: tanggal jadwal biasa, supaya tetap ada isinya.
+        belumDibayar(bills, sejak: sejak, kalender).first { _ in true }
+            ?? jadwal(bills, sejak: sejak, kalender).first { _ in true }!
     }
 
     public static func statusBills(
@@ -143,11 +159,15 @@ public enum Hitung {
         _ bills: Bills, di periode: Periode, hariIni: Date = .now, berikutnya: Bool = false,
         kalender: Calendar = .renzo
     ) -> [RingkasBills] {
+        guard !selesai(bills) else { return [] }
         var tempo = jatuhTempoDitagih(bills, di: periode, hariIni: hariIni, kalender: kalender)
         if berikutnya && jatuhTempo(bills, di: periode, kalender: kalender).isEmpty {
             tempo.append(jatuhTempoBerikutnya(bills, sejak: hariIni, kalender: kalender))
         }
+        // Tempo di luar sisa bayar tidak ditagih, dan bukan Lunas.
+        let tanpaBayar = Set(tanpaPembayaran(bills, tempo, kalender))
         let belum = Set(belumLunas(bills, tempo, kalender))
+        tempo.removeAll { tanpaBayar.contains($0) && !belum.contains($0) }
         let hari = kalender.startOfDay(for: hariIni)
         let kelompok = Dictionary(grouping: tempo) {
             !belum.contains($0) ? StatusBills.lunas : $0 < hari ? .terlewat : .akanDatang
@@ -163,7 +183,7 @@ public enum Hitung {
 
     /// Perkiraan biaya per bulan, untuk ringkasan Subs. Dibulatkan sekali, di totalnya.
     public static func perBulan(_ bills: [Bills]) -> Int {
-        let total = bills.reduce(0.0) { jumlah, b in
+        let total = bills.filter { !selesai($0) }.reduce(0.0) { jumlah, b in
             let kali: Double =
                 switch b.ulang {
                 case .harian: 365.0 / 12
@@ -224,8 +244,12 @@ public enum Hitung {
             })
     }
 
-    /// Yang belum Lunas dari `tempo`, yang urut terlama dulu.
+    /// Yang belum Lunas dari `tempo`, yang urut terlama dulu, paling banyak sisa bayarnya.
     static func belumLunas(_ bills: Bills, _ tempo: [Date], _ kalender: Calendar) -> [Date] {
+        Array(tanpaPembayaran(bills, tempo, kalender).prefix(sisaBayar(bills)))
+    }
+
+    private static func tanpaPembayaran(_ bills: Bills, _ tempo: [Date], _ kalender: Calendar) -> [Date] {
         guard let pertama = tempo.first else { return [] }
         let sudah = terbayar(bills, dari: pertama, kalender)
         return tempo.filter { !sudah.contains(kunci(bills, $0, kalender)) }
@@ -235,9 +259,12 @@ public enum Hitung {
     static func belumDibayar(_ bills: Bills, sejak: Date, _ kalender: Calendar) -> some Sequence<Date> {
         let sudah = terbayar(bills, dari: sejak, kalender)
         return jadwal(bills, sejak: sejak, kalender).lazy.filter { !sudah.contains(kunci(bills, $0, kalender)) }
+            .prefix(sisaBayar(bills))
     }
 
     private static func dibayar(_ bills: Bills, _ jatuhTempo: Date, _ kalender: Calendar) -> Bool {
+        // Selesai: tidak ada tempo yang masih bisa dibayar.
+        if selesai(bills) { return true }
         let rentang = kalender.dateInterval(of: bills.ulang.perTanggal ? .day : .month, for: jatuhTempo)!
         return !terbayar(bills, dari: rentang.start, sampai: rentang.end, kalender).isEmpty
     }

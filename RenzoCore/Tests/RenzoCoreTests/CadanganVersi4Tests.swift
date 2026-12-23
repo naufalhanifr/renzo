@@ -39,7 +39,10 @@ import Testing
             jenis: .pengeluaran, nominal: 50_000, judul: "Bayar Iuran", tanggal: .now, pocket: pocket, kategori: sub,
             bills: bills)
         context.insert(trx)
-        let kompensasi = UUID(), biaya = UUID()
+        let penyeimbang = Transaksi(
+            jenis: .penyesuaian, nominal: 50_000, judul: "Sesuaikan Saldo", tanggal: .now, pocket: pocket)
+        context.insert(penyeimbang)
+        let kompensasi = penyeimbang.id, biaya = UUID()
         (trx.nominalBillsSebelum, trx.kompensasi) = (45_000, kompensasi)
         let dicek = PerluDicek(
             sumber: .notifikasi, nominal: 2_500, jenis: .pengeluaran, judul: "Bayar Admin", tanggal: .now,
@@ -57,7 +60,7 @@ import Testing
         #expect(k.induk?.id == induk.id && k.dihapus && k.tanda == "admin")
         let b = try #require(try semua(Bills.self, lain).first)
         #expect(b.otomatis == false && b.berakhirSetelah == 36 && b.sudahDibayarAwal == 12 && b.namaDiingat == "IURAN.COM")
-        let t = try #require(try semua(Transaksi.self, lain).first)
+        let t = try #require(try semua(Transaksi.self, lain).first { $0.jenis == .pengeluaran })
         #expect(t.nominalBillsSebelum == 45_000 && t.kompensasi == kompensasi && t.kategori?.id == sub.id)
         #expect(try semua(PerluDicek.self, lain).first?.indukBiaya == biaya)
     }

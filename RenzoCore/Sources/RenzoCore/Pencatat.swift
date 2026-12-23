@@ -9,6 +9,10 @@ public enum GalatCatat: Error, Equatable {
     case pasanganBerubah
     /// Catatan pasangan punya Refund atau Bills: ubah Jenisnya jadi Pemasukan atau Pengeluaran.
     case pasanganTerikat
+    /// Sudah dicatat lewat "Sudah"/"Tandai lunas" selagi popup menunggu: tampilkan lagi sebagai "Mirip".
+    case miripBills
+    /// Penyeimbang "udah termasuk di Saldo" hanya mengikuti pembayarannya.
+    case penyeimbang
     /// `sisa`: yang masih bisa di-Refund dari Pengeluaran asal.
     case refundMelebihi(sisa: Int)
     /// Pengeluaran yang punya Refund tidak boleh di bawah `minimal` (total Refund-nya), atau ganti Jenis.
@@ -217,7 +221,7 @@ public enum Pencatat {
     ) throws -> [HasilCatat] {
         // Notifikasi yang sama persis, termasuk waktu tibanya, hanya diproses sekali.
         let sidik = sidikNotifikasi(judul, isi, app, hasil.tanggal)
-        for tanda in ["", tandaAutodebet, tandaBukanPindah, tandaAutodebet + tandaBukanPindah] {
+        for tanda in ["", tandaAutodebet, tandaBukanBayar].flatMap({ [$0, $0 + tandaBukanPindah] }) {
             let tersimpan = tanda + sidik
             let sudahAda =
                 try context.fetchCount(
@@ -227,10 +231,14 @@ public enum Pencatat {
         }
         let teks = judul + "\n" + isi
         // Gojek dan Shopee punya chat: kata "tagihan" atau "autodebet" dari sana tidak menandai Bills lunas.
+        // Pendaftaran autodebet dan sejenisnya menyebut nominal tagihan, tetapi bukan pembayaran.
+        let bukanBayar = KelolaBills.pendaftaran(teks) || KelolaBills.bukanPembayaran(teks)
+        // Keduanya tidak pernah benar bersamaan: `autodebet` menolak yang bukan pembayaran.
         let autodebet = !punyaChat(app) && KelolaBills.autodebet(teks, namaTerbaca: hasil.namaTerbaca)
-        let tanda = (autodebet ? tandaAutodebet : "") + (bukanPindah(teks, hasil) ? tandaBukanPindah : "")
+        let tanda = (autodebet ? tandaAutodebet : bukanBayar ? tandaBukanBayar : "") + (bukanPindah(teks, hasil) ? tandaBukanPindah : "")
         let baca = try simpanBaca(hasil, app: app, sumber: .notifikasi, sidikSumber: tanda + sidik, context)
         let otomatis = bolehOtomatis(teks, app: app)
+        if let utama = baca.utama { try isiDariBills(utama, context) }
         func putuskan(_ p: PerluDicek) throws -> HasilCatat {
             guard hasil.pasti, p.nominal != nil, p.jenis != .refund || p.refundDari != nil else { return .perluDicek(p) }
             // Gojek dan Shopee punya chat: menghapus Transaksi yang sudah tercatat harus lewat kartu.
@@ -415,6 +423,7 @@ public enum Pencatat {
         }
         let baru = try simpanKePerluDicek(hasil, app: "", sumber: sumber, pocketCadangan: pocket, context)
         baru?.sidikGambar = sidik
+        if let baru { try isiDariBills(baru, context) }
         try context.simpanAtauBatal()
         return baru
     }
@@ -603,10 +612,22 @@ public enum Pencatat {
         return isi(tertebak)
     }
 
+    /// Popup terisi dari Bills yang cocok: Kategori dan Judul. Pocket sudah sama, itu syarat cocoknya.
+    private static func isiDariBills(_ p: PerluDicek, _ context: ModelContext) throws {
+        guard let bills = try billsCocok(p, context) else { return }
+        if bills.kategori?.bisaDipilih == true { p.kategori = bills.kategori }
+        p.judul = "Bayar " + bills.nama
+        try context.simpanAtauBatal()
+    }
+
     // MARK: Konfirmasi
 
     /// Transaksi lain dengan nominal dan Pocket sama dalam selang 5 menit.
     public static func mirip(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Transaksi? {
+        if let lunas = try miripBills(perluDicek, context) {
+            sudahDiperingatkan.withLock { _ = $0.insert(perluDicek.id) }
+            return lunas
+        }
         if let berubah = try pasanganBerubah(perluDicek, context) {
             sudahDiperingatkan.withLock { _ = $0.insert(perluDicek.id) }
             return berubah
@@ -619,18 +640,74 @@ public enum Pencatat {
         let dekat = try transaksi(nominal, dekat: perluDicek.tanggal, context).first { t in
             t.id != sendiri && t.id != diganti && t.jenis != .penyesuaian && [t.pocket, t.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true }
         }
-        if let dekat { return dekat }
-        guard perluDicek.jenis == .pengeluaran else { return nil }
+        return dekat
+    }
+
+    /// Catatan "Sudah"/"Tandai lunas" yang notifikasinya baru datang: Pocket sama, lalu nominal persis dalam 7 hari,
+    /// atau cocok seperti aturan popup. Tanpa ini pembayarannya tercatat dua kali.
+    static func miripBills(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Transaksi? {
+        guard perluDicek.jenis == .pengeluaran, let nominal = perluDicek.nominal, let pocket = perluDicek.pocket
+        else { return nil }
+        let chat = perluDicek.namaApp.map(punyaChat) == true
+        let kalender = Calendar.renzo
+        let tanggal = perluDicek.tanggal
+        let hari = kalender.startOfDay(for: tanggal)
         // Sudah "Tandai lunas": notifikasinya bisa datang berhari-hari kemudian.
         let selang = TimeInterval(KelolaBills.selangCalon * 86_400)
-        let tanggal = perluDicek.tanggal
+        let id = perluDicek.id
         return try context.fetch(
             FetchDescriptor<Transaksi>(
-                predicate: #Predicate { $0.nominal == nominal }, sortBy: [SortDescriptor(\.tanggal)])
+                predicate: #Predicate { $0.jatuhTempoDibayar != nil }, sortBy: [SortDescriptor(\.tanggal)])
         ).first { t in
-            t.id != sendiri && lunasBelumDicocokkan(t) && t.pocket.map { pocket.contains($0.id) } == true
-                && [t.tanggal, t.jatuhTempoDibayar ?? t.tanggal].contains { abs($0.timeIntervalSince(tanggal)) <= selang }
+            guard t.id != id, lunasBelumDicocokkan(t), t.pocket === pocket, let bills = t.bills,
+                let tempo = t.jatuhTempoDibayar
+            else { return false }
+            if t.nominal == nominal, [t.tanggal, tempo].contains(where: { abs($0.timeIntervalSince(tanggal)) <= selang }) {
+                return true
+            }
+            let jarak = kalender.dateComponents([.day], from: kalender.startOfDay(for: tempo), to: hari).day!
+            return !chat && (-KelolaBills.sebelumTempo...KelolaBills.sesudahTempo).contains(jarak)
+                && KelolaBills.cocokIsi(bills, nominal, nama: perluDicek.namaTerbaca, chat: false)
         }
+    }
+
+    /// Bills yang akan dilunasi bila kartu ini dikonfirmasi, untuk disebut namanya di popup.
+    public static func billsCocok(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Bills? {
+        guard perluDicek.jenis == .pengeluaran, let nominal = perluDicek.nominal, let pocket = perluDicek.pocket,
+            perluDicek.sidikGambar?.hasPrefix(tandaBukanBayar) != true, try miripBills(perluDicek, context) == nil
+        else { return nil }
+        return try KelolaBills.cocok(
+            nominal, pocket, perluDicek.tanggal, nama: perluDicek.namaTerbaca,
+            chat: perluDicek.namaApp.map(punyaChat) == true, context)?.0
+    }
+
+    /// Catatan "Sudah"/"Tandai lunas" yang nominalnya bisa diganti ke nominal notifikasi ini. Ada isinya: popup
+    /// "Mirip" bertombol utama "Sama, ganti nominal" (`gantiNominal`) dan "Beda, simpan" (`konfirmasi`).
+    public static func nominalDiganti(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Transaksi? {
+        guard perluDicek.namaApp.map(punyaChat) != true, let t = try miripBills(perluDicek, context),
+            t.jejakOtomatis == tandaLunas, let nominal = perluDicek.nominal, t.nominal != nominal,
+            (totalRefund(t)...Rupiah.maksimum).contains(nominal), nominal > 0
+        else { return nil }
+        return t
+    }
+
+    /// "Sama, ganti nominal": catatan, penyeimbangnya, dan nominal Bills mengikuti notifikasi; hasil bacanya dibuang.
+    /// `nil` bila keadaannya sudah berubah; tidak ada yang diubah.
+    @discardableResult
+    public static func gantiNominal(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Transaksi? {
+        guard let t = try nominalDiganti(perluDicek, context), let bills = t.bills, let nominal = perluDicek.nominal
+        else { return nil }
+        if bills.nominal != nominal { (t.nominalBillsSebelum, bills.nominal) = (bills.nominal, nominal) }
+        t.nominal = nominal
+        KelolaBills.penyeimbang(t)?.nominal = nominal
+        t.namaTerbaca = t.namaTerbaca ?? perluDicek.namaTerbaca
+        KelolaBills.ingat(perluDicek.namaTerbaca, bills)
+        t.jejakOtomatis = dicocokkan
+        let id = perluDicek.id
+        context.delete(perluDicek)
+        try context.simpanAtauBatal()
+        PengenalPocket.selesai(id)
+        return t
     }
 
     /// Hasil baca serupa yang lebih dulu menunggu (nominal dan Pocket sama, selang 5 menit): yang datang belakangan
@@ -661,10 +738,13 @@ public enum Pencatat {
     /// Penanda di `jejakOtomatis`: catatan "Tandai lunas" sudah dipasangkan dengan notifikasinya.
     private static let dicocokkan = "dicocokkan"
 
+    /// Penanda di `jejakOtomatis`: catatan buatan "Sudah"/"Tandai lunas", yang nominalnya boleh diganti "Sama".
+    static let tandaLunas = "lunas"
+
     /// Pengeluaran buatan "Tandai lunas" (atau ketikan sendiri yang dipakai melunasi) yang notifikasinya belum ada.
     private static func lunasBelumDicocokkan(_ t: Transaksi) -> Bool {
         t.jenis == .pengeluaran && t.sumber == .manual && t.bills != nil && t.jatuhTempoDibayar != nil
-            && t.jejakOtomatis == nil
+            && (t.jejakOtomatis == nil || t.jejakOtomatis == tandaLunas)
     }
 
     /// Mencatat Transaksi dan menghapus barisnya dari Perlu dicek. Transaksi memakai id yang sama.
@@ -711,6 +791,11 @@ public enum Pencatat {
             if !berubah.refund.isEmpty || berubah.bills != nil { throw GalatCatat.pasanganTerikat }
             if sudahDiperingatkan.withLock({ $0.insert(perluDicek.id).inserted }) { throw GalatCatat.pasanganBerubah }
         }
+        // "Sudah" bisa ditekan selagi popup menunggu: diperingatkan dulu, tidak dicatat dua kali.
+        let lunas = try miripBills(perluDicek, context)
+        if lunas != nil, sudahDiperingatkan.withLock({ $0.insert(perluDicek.id).inserted }) {
+            throw GalatCatat.miripBills
+        }
         let lama = try akanDiganti(perluDicek, context)
         // Biaya admin ikut dalam simpan yang sama, dari Pocket yang dipilih. Yang Mirip tetap menunggu sendiri.
         if jenis == .pengeluaran || jenis == .transfer, let anak = try biaya(perluDicek, context),
@@ -744,9 +829,9 @@ public enum Pencatat {
             // Pilihan terbaru menimpa yang lama (sidik unik).
             context.insert(IngatanJenis(sidik: sidik, jenis: jenis))
         }
-        try KelolaBills.hubungkan(transaksi, context)
-        if perluDicek.sidikGambar?.hasPrefix(tandaAutodebet) == true {
-            try KelolaBills.hubungkanAutodebet(transaksi, context)
+        // Di atas catatan lunas yang mirip, ini "Beda, simpan": Pengeluaran biasa, tanpa kaitan ke Bills.
+        if lunas == nil, perluDicek.sidikGambar?.hasPrefix(tandaBukanBayar) != true {
+            try KelolaBills.hubungkan(transaksi, chat: perluDicek.namaApp.map(punyaChat) == true, context)
         }
         var digantikan: UUID?
         if jenis == .transfer, let diganti = perluDicek.gantikan, let tujuan,
@@ -806,10 +891,22 @@ public enum Pencatat {
 
     // MARK: Refund
 
+    /// Dipanggil sesudah Transaksi diubah, sebelum disimpan: penyeimbang mengikuti nominal dan Pocket-nya.
+    public static func samakanPenyeimbang(_ t: Transaksi) {
+        guard let penyeimbang = KelolaBills.penyeimbang(t) else { return }
+        penyeimbang.nominal = t.nominal
+        penyeimbang.pocket = t.pocket
+    }
+
     public static func totalRefund(_ pengeluaran: Transaksi) -> Int { pengeluaran.refund.reduce(0) { $0 + $1.nominal } }
 
     /// Dipanggil sebelum mengubah Transaksi yang sudah tercatat.
     public static func periksaUbah(_ t: Transaksi, jenis: JenisTransaksi, nominal: Int) throws {
+        if t.kompensasi != nil && jenis != .pengeluaran
+            || t.modelContext.map({ KelolaBills.pembayaran(penyeimbang: t, $0) != nil }) == true
+        {
+            throw GalatCatat.penyeimbang
+        }
         let minimal = totalRefund(t)
         if minimal > 0, jenis != .pengeluaran || nominal < minimal { throw GalatCatat.dibawahRefund(minimal: minimal) }
     }
@@ -817,7 +914,8 @@ public enum Pencatat {
     /// Menghapus Transaksi beserta Refund-nya dalam satu simpan. Hasilnya id yang terhapus, untuk menarik
     /// notifikasinya.
     public static func hapusTransaksi(_ t: Transaksi, _ context: ModelContext) throws -> [UUID] {
-        let semua = t.refund + [t]
+        if KelolaBills.pembayaran(penyeimbang: t, context) != nil { throw GalatCatat.penyeimbang }
+        let semua = t.refund + [t] + [KelolaBills.penyeimbang(t)].compactMap { $0 }
         let id = semua.map(\.id)
         semua.forEach(context.delete)
         try context.simpanAtauBatal()
@@ -859,7 +957,7 @@ public enum Pencatat {
 
     /// Punya Refund, atau tercatat dari hasil baca lalu diubah pemiliknya: tidak boleh dihapus oleh notifikasi lain.
     private static func dilindungi(_ t: Transaksi) -> Bool {
-        !t.refund.isEmpty || t.jejakOtomatis.map { $0 != jejak(t) && $0 != tandaKartu + jejak(t) } == true
+        !t.refund.isEmpty || t.kompensasi != nil || t.jejakOtomatis.map { $0 != jejak(t) && $0 != tandaKartu + jejak(t) } == true
     }
 
     /// Awalan jejak Transaksi yang dikonfirmasi pemilik: tidak pernah dihapus tanpa kartu.
@@ -868,6 +966,8 @@ public enum Pencatat {
     private static let tandaBiaya = "biaya\n"
     /// Di depan `sidikGambar`: teks notifikasinya menyebut autodebet atau tagihan.
     private static let tandaAutodebet = "autodebet\n"
+    /// Di depan `sidikGambar`: teksnya bukan bukti pembayaran, jadi tidak melunasi Bills.
+    private static let tandaBukanBayar = "bukanbayar\n"
     /// Di depan `sidikGambar`: belanja, tagihan, atau uang masuk yang bukan pindahan; tidak dipasangkan jadi Transfer.
     private static let tandaBukanPindah = "belanja\n"
 
