@@ -107,7 +107,9 @@ struct DaftarBills: View {
     @Environment(\.dismiss) private var tutup
     @Query(sort: \Bills.nama) private var semua: [Bills]
     /// Status Lunas dibaca `Hitung` lewat query sendiri; ini yang membuat layar digambar ulang.
-    @Query(Hitung.pembayaranTerbaru()) private var bayaran: [Transaksi]
+    /// Tanpa `#Predicate`, seperti di `PocketSembunyi`: query bersaring di layar yang didorong membuat
+    /// NavigationStack menggambar ulang tanpa henti, dan app membeku.
+    @Query private var bayaran: [Transaksi]
     @Query private var pengaturan: [Pengaturan]
     @State private var dibuka: TempoBills?
     @State private var tambah = false
@@ -787,7 +789,9 @@ struct FormBills: View {
 struct BillsStats: View {
     @Query private var semua: [Bills]
     /// Status Lunas dibaca `Hitung` lewat query sendiri; ini yang membuat layar digambar ulang.
-    @Query(Hitung.pembayaranTerbaru()) private var bayaran: [Transaksi]
+    /// Tanpa `#Predicate`, seperti di `PocketSembunyi`: query bersaring di layar yang didorong membuat
+    /// NavigationStack menggambar ulang tanpa henti, dan app membeku.
+    @Query private var bayaran: [Transaksi]
     @State private var tambah = false
     @Binding var dibuka: TempoBills?
     @Binding var pesan: PesanToast?

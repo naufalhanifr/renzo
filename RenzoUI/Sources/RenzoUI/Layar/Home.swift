@@ -15,8 +15,7 @@ public struct Home: View {
     @State private var kategori = false
     @State private var budget = false
     @State private var cek = false
-    /// Berisi tanggal, bukan Bool: lewat `isPresented` layar Bills dibuat ulang tanpa henti dan app macet.
-    @State private var bills: Date?
+    @State private var bills = false
     @State private var cari = false
     @State private var pilihPeriode = false
     /// Awal Periode yang dipilih; `nil` berarti Periode berjalan.
@@ -122,7 +121,7 @@ public struct Home: View {
         .navigationDestination(isPresented: $budget) { LayarBudget(hariIni: hariIni) }
         .navigationDestination(isPresented: $cek) { DaftarPerluDicek() }
         .navigationDestination(isPresented: $cari) { Cari() }
-        .navigationDestination(item: $bills) { DaftarBills(hariIni: $0) }
+        .navigationDestination(isPresented: $bills) { DaftarBills(hariIni: hariIni) }
         .bottomSheet(tampil: $pilihPeriode) {
             LembarPeriode(daftar: semuaPeriode, terpilih: periode) {
                 dipilih = $0.mulai
@@ -145,7 +144,7 @@ public struct Home: View {
 
     private var pintasan: some View {
         HStack(alignment: .top, spacing: 0) {
-            TilePintasan(ikon: "bills", label: "Bills") { bills = hariIni }
+            TilePintasan(ikon: "bills", label: "Bills") { bills = true }
             Spacer(minLength: 0)
             TilePintasan(ikon: "budget", label: "Budget") { budget = true }
             Spacer(minLength: 0)

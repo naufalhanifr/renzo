@@ -337,7 +337,9 @@ private struct PengaturanPengingat: View {
     @Environment(\.billsBerubah) private var billsBerubah
     @Query(sort: \Bills.nama) private var semua: [Bills]
     /// Status Lunas dibaca `Hitung` lewat query sendiri; ini yang membuat layar digambar ulang.
-    @Query(Hitung.pembayaranTerbaru()) private var bayaran: [Transaksi]
+    /// Tanpa `#Predicate`, seperti di `PocketSembunyi`: query bersaring di layar yang didorong membuat
+    /// NavigationStack menggambar ulang tanpa henti, dan app membeku.
+    @Query private var bayaran: [Transaksi]
     @Query private var pengaturan: [Pengaturan]
     @State private var ditolak = false
     @State private var pesan: PesanToast?
