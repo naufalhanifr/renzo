@@ -23,6 +23,7 @@ public struct TabBar: View {
     @State private var pil: TabRenzo?
     @Namespace private var ruang
     @Environment(\.accessibilityReduceMotion) private var diam
+    @Environment(\.accessibilityReduceTransparency) private var tembusDikurangi
 
     public init(aktif: Binding<TabRenzo>, tambah: @escaping () -> Void) {
         _aktif = aktif
@@ -52,7 +53,7 @@ public struct TabBar: View {
         .background { penanda.animation(diam ? Gerak.pudar : Gerak.pindah, value: pil) }
         .padding(.horizontal, 9)
         .padding(.vertical, Spasi.s6)
-        .glassEffect(.regular.tint(.white.opacity(0.85)), in: .capsule)
+        .glassEffect(.regular.tint(.white.opacity(tembusDikurangi ? 0.85 : 0.2)), in: .capsule)
         .padding(.horizontal, Spasi.s16)
         // Batang tetap satu ukuran seperti tab bar bawaan; huruf besar dilihat lewat tekan lama.
         .dynamicTypeSize(...DynamicTypeSize.large)
@@ -88,7 +89,7 @@ public struct TabBar: View {
 
     /// Reduce Motion: pil pudar di tempat lama lalu muncul di tempat baru, tanpa geser.
     private var penanda: some View {
-        Capsule().fill(Warna.subtle)
+        Capsule().fill(tembusDikurangi ? Warna.subtle : Color.black.opacity(0.07))
             .overlay { Capsule().strokeBorder(Warna.garisSubtle) }
             .matchedGeometryEffect(id: pil ?? aktif, in: ruang, isSource: false)
             .id(diam ? pil ?? aktif : nil)
