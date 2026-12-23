@@ -170,6 +170,8 @@ public enum Pencatat {
                     nominal, lain, arah: lain === dari ? .pengeluaran : .pemasukan, tanggal, context)
             }
         }
+        // Induk yang menumpang akan dibuang bersama Transfer-nya, jadi biayanya berdiri sendiri.
+        if !menumpang { barisBiaya?.indukBiaya = perluDicek.id }
         try context.simpanAtauBatal()
         return (menumpang ? nil : perluDicek, barisBiaya, dipasangkan)
     }
@@ -206,7 +208,7 @@ public enum Pencatat {
         let tanda = (autodebet ? tandaAutodebet : "") + (bukanPindah(teks, hasil) ? tandaBukanPindah : "")
         let baca = try simpanBaca(hasil, app: app, sumber: .notifikasi, sidikSumber: tanda + sidik, context)
         let otomatis = bolehOtomatis(teks, app: app)
-        return try [baca.utama, baca.biaya].compactMap { $0 }.map { p in
+        func putuskan(_ p: PerluDicek) throws -> HasilCatat {
             guard hasil.pasti, p.nominal != nil else { return .perluDicek(p) }
             // Gojek dan Shopee punya chat: menghapus Transaksi yang sudah tercatat harus lewat kartu.
             // Kartu yang belum dikonfirmasi tidak pernah digabung otomatis.
@@ -229,6 +231,36 @@ public enum Pencatat {
                 return .perluDicek(p)
             }
         }
+        let idBiaya = baca.biaya?.id
+        let menempel = baca.biaya?.indukBiaya != nil
+        var daftar = try baca.utama.map { [try putuskan($0)] } ?? []
+        guard let biaya = baca.biaya, let idBiaya else { return daftar }
+        if case .tercatat = daftar.first,
+            let t = try context.fetch(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == idBiaya })).first
+        {
+            t.jejakOtomatis = jejak(t)
+            try context.simpanAtauBatal()
+            daftar.append(.tercatat(t, menggantikan: nil))
+        } else if case .tercatat = daftar.first {
+            daftar.append(try putuskan(biaya))
+        } else if !menempel {
+            daftar.append(try putuskan(biaya))
+        }
+        return daftar
+    }
+
+    // MARK: Biaya admin
+
+    /// Biaya yang menempel ke hasil baca ini: nominalnya tampil di popup yang sama dan tercatat bersamanya.
+    public static func biaya(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> PerluDicek? {
+        let id: UUID? = perluDicek.id
+        return try context.fetch(FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.indukBiaya == id })).first
+    }
+
+    /// Isi daftar Perlu dicek: biaya yang induknya masih menunggu tidak tampil sendiri.
+    public static func tampil(_ daftar: [PerluDicek]) -> [PerluDicek] {
+        let ada = Set(daftar.map(\.id))
+        return daftar.filter { $0.indukBiaya.map(ada.contains) != true }
     }
 
     private static func menunggu(_ id: UUID?, _ context: ModelContext) throws -> Bool {
@@ -565,6 +597,13 @@ public enum Pencatat {
             judul = tujuan.map { "\(pocket.nama) ke \($0.nama)" } ?? "Transfer"
         }
         let lama = try akanDiganti(perluDicek, context)
+        // Biaya admin ikut dalam simpan yang sama, dari Pocket yang dipilih. Yang Mirip tetap menunggu sendiri.
+        if jenis == .pengeluaran || jenis == .transfer, let anak = try biaya(perluDicek, context),
+            let n = anak.nominal, n > 0, n <= Rupiah.maksimum
+        {
+            anak.pocket = pocket
+            if try mirip(anak, context) == nil { try catatBiaya(anak, n, pocket, context) }
+        }
         let transaksi = Transaksi(
             jenis: jenis, nominal: nominal,
             judul: judul, tanggal: tanggalSah(perluDicek.tanggal), pocket: pocket,
@@ -621,6 +660,17 @@ public enum Pencatat {
         return (transaksi, digantikan)
     }
 
+    private static func catatBiaya(_ anak: PerluDicek, _ nominal: Int, _ pocket: Pocket, _ context: ModelContext) throws {
+        let kategori = try anak.kategori ?? KelolaKategori.penampung(.pengeluaran, context)
+        let t = Transaksi(
+            jenis: .pengeluaran, nominal: nominal, judul: anak.judul, tanggal: tanggalSah(anak.tanggal),
+            pocket: pocket, kategori: kategori, sumber: anak.sumber)
+        t.id = anak.id
+        context.insert(t)
+        t.jejakOtomatis = tandaKartu + jejak(t)
+        context.delete(anak)
+    }
+
     // MARK: Refund
 
     public static func totalRefund(_ pengeluaran: Transaksi) -> Int { pengeluaran.refund.reduce(0) { $0 + $1.nominal } }
@@ -644,7 +694,10 @@ public enum Pencatat {
     /// "Sama, lewati" di kartu Mirip transaksi, atau hapus dari Perlu dicek.
     public static func lewati(_ perluDicek: PerluDicek, _ context: ModelContext) throws {
         // "Sama, lewati" pada catatan "Tandai lunas": sudah dicocokkan, notifikasi berikutnya tidak ditahan lagi.
-        if let mirip = try mirip(perluDicek, context), lunasBelumDicocokkan(mirip) { mirip.jejakOtomatis = dicocokkan }
+        let mirip = try mirip(perluDicek, context)
+        if let mirip, lunasBelumDicocokkan(mirip) { mirip.jejakOtomatis = dicocokkan }
+        // Dihapus pemilik: biayanya ikut. Pada "Sama, lewati" biayanya dibiarkan, karena belum tentu sudah tercatat.
+        if mirip == nil, let anak = try biaya(perluDicek, context) { context.delete(anak) }
         context.delete(perluDicek)
         try context.simpanAtauBatal()
     }

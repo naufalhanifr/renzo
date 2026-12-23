@@ -67,7 +67,7 @@ public enum Kabar {
         }
         // Hasil baca yang tidak diselesaikan di kartu.
         let batas = hariIni - Pencatat.selangMirip
-        for p in try context.fetch(FetchDescriptor<PerluDicek>()) where p.dibuat < batas {
+        for p in Pencatat.tampil(try context.fetch(FetchDescriptor<PerluDicek>())) where p.dibuat < batas {
             let isi = [p.judul, p.nominal.map(Rupiah.teks) ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
             tambah(.perluDicek, "Transaksi Perlu Dicek", isi, sasaran: p.id, tanggal: p.tanggal)
         }

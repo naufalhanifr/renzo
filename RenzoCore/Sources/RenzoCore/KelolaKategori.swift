@@ -3,6 +3,8 @@ import SwiftData
 
 public enum GalatKategori: Error, Equatable {
     case namaKosong, namaSudahDipakai
+    /// Ganti nama atau pindah ke nama milik baris yang sudah dihapus; pemilik tidak melihat barisnya.
+    case namaMilikDihapus
     /// "Lainnya" tidak bisa dihapus atau diganti nama.
     case bawaan
     /// Sub terakhir sebuah Kategori tidak bisa dihapus atau dipindah.
@@ -130,8 +132,9 @@ public enum KelolaKategori {
         let nama = NamaTeks.rapikan(nama)
         guard !nama.isEmpty else { throw GalatKategori.namaKosong }
         let kembar = try context.fetch(FetchDescriptor<Kategori>())
-            .contains { $0 !== sendiri && $0.jenis == jenis && $0.induk === induk && NamaTeks.sama($0.nama, nama) }
-        guard !kembar else { throw GalatKategori.namaSudahDipakai }
+            .filter { $0 !== sendiri && $0.jenis == jenis && $0.induk === induk && NamaTeks.sama($0.nama, nama) }
+        guard kembar.allSatisfy(\.dihapus) else { throw GalatKategori.namaSudahDipakai }
+        guard kembar.isEmpty else { throw GalatKategori.namaMilikDihapus }
         return nama
     }
 }

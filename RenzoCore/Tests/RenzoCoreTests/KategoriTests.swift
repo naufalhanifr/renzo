@@ -93,6 +93,22 @@ import Testing
         #expect(!buku.dihapus)
     }
 
+    @Test func namaMilikBarisTerhapusPunyaGalatSendiri() throws {
+        let hobi = try KelolaKategori.buat(nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", context)
+        try KelolaKategori.hapus(hobi, context)
+        #expect(throws: GalatKategori.namaMilikDihapus) {
+            try KelolaKategori.ubah(kategori("Makan"), nama: "hobi", ikon: "katLainnya", context)
+        }
+        let makan = try kategori("Makan")
+        let buku = try KelolaKategori.buatSub(nama: "Buku", di: makan, ikon: "katLainnya", context)
+        _ = try KelolaKategori.buatSub(nama: "Kopi", di: makan, ikon: "katLainnya", context)
+        try KelolaKategori.hapus(buku, context)
+        let transport = try kategori("Transport")
+        let lain = try KelolaKategori.buatSub(nama: "Buku", di: transport, ikon: "katLainnya", context)
+        _ = try KelolaKategori.buatSub(nama: "Bensin", di: transport, ikon: "katLainnya", context)
+        #expect(throws: GalatKategori.namaMilikDihapus) { try KelolaKategori.pindah(lain, ke: makan, context) }
+    }
+
     @Test func penampungDanBiayaAdminMengikutiTanda() throws {
         let lainnya = try kategori("Lainnya")
         #expect(try KelolaKategori.penampung(.pengeluaran, context) === lainnya)

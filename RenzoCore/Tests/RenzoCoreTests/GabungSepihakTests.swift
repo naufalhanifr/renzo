@@ -613,11 +613,10 @@ extension GabungSepihakTests {
     @Test func biayaAdminAppDuaPocketDibatasi() throws {
         try tiapKali()
         let hasil = try kirim("Transfer ke Pihak Uji Rp27.000 berhasil. Biaya admin Rp2.500.")
-        #expect(hasil.count == 2)
-        for satu in hasil {
-            let p = try kartuDari([satu])
-            #expect(try Pencatat.pocketBoleh(untuk: p, tujuan: false, context)?.count == 2)
-        }
+        // Biayanya menempel: satu kartu, dan Pocket yang dipilih berlaku untuk keduanya.
+        let p = try kartuDari(hasil)
+        #expect(try Pencatat.pocketBoleh(untuk: p, tujuan: false, context)?.count == 2)
+        #expect(try Pencatat.biaya(p, context)?.nominal == 2_500)
     }
 }
 
