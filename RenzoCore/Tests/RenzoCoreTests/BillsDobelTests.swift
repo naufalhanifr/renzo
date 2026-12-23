@@ -1,0 +1,136 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import RenzoCore
+
+/// Autodebet dan Bills tidak boleh tercatat dua kali.
+@MainActor struct BillsDobelTests {
+    let wadah = try! RenzoStore.container(inMemory: true)
+    var context: ModelContext { wadah.mainContext }
+    let bank = Pocket(nama: "Bank Uji", jenis: .bank, saldoAwal: 1_000_000)
+    let jam = Calendar.renzo.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 12))!
+    let hari: TimeInterval = 86_400
+
+    init() throws {
+        try RenzoStore.isiAwal(context)
+        context.insert(bank)
+        context.insert(AplikasiNotifikasi(namaApp: "Livin' by Mandiri", pocket: bank))
+        try context.save()
+    }
+
+    private func bills(_ nama: String = "Internet Uji", tempo: Date? = nil) throws -> Bills {
+        let kategori = try context.fetch(FetchDescriptor<Kategori>()).first { $0.jenis == .pengeluaran }
+        return try KelolaBills.simpan(
+            IsianBills(
+                jenis: .bills, nama: nama, nominal: 150_000, jatuhTempoPertama: tempo ?? jam, pocket: bank,
+                kategori: kategori), context)
+    }
+    @discardableResult private func kirim(_ isi: String, selang: TimeInterval = 0) throws -> [Pencatat.HasilCatat] {
+        let hasil = try #require(
+            Pembaca.baca(judul: "Info", isi: isi, app: "Livin' by Mandiri", diterima: jam + selang))
+        return try Pencatat.catatOtomatis(hasil, judul: "Info", isi: isi, app: "Livin' by Mandiri", context)
+    }
+    private func transaksi() throws -> [Transaksi] {
+        try context.fetch(FetchDescriptor<Transaksi>(sortBy: [SortDescriptor(\.tanggal)]))
+    }
+
+    /// 1. Nama berbeda sedikit: tercatat tanpa terhubung, lalu "Tandai lunas" mencatat lagi.
+    @Test func tandaiLunasTidakMencatatDuaKali() throws {
+        let b = try bills()
+        try kirim("Pembayaran ke Provider Karangan Rp150.000 berhasil.")
+        #expect(try KelolaBills.calonPembayaran(b, jatuhTempo: jam, context).map(\.id) == transaksi().map(\.id))
+    }
+
+    /// 2. Notifikasi datang sesudah "Tandai lunas", berhari-hari kemudian.
+    @Test func notifikasiSesudahTandaiLunasTidakOtomatis() throws {
+        let b = try bills()
+        try KelolaBills.tandaiLunas(b, jatuhTempo: jam, tanggal: jam, context)
+        let hasil = try kirim("Pembayaran ke Internet Uji Rp150.000 berhasil.", selang: 2 * hari)
+        guard case .butuhKartu = hasil.first else { return #expect(Bool(false), "tercatat dobel") }
+        #expect(try transaksi().count == 1)
+    }
+
+    @Test func pakaiYangSudahAdaTidakMengubahSaldo() throws {
+        let b = try bills()
+        try kirim("Pembayaran ke Provider Karangan Rp150.000 berhasil.")
+        let ada = try #require(try KelolaBills.calonPembayaran(b, jatuhTempo: jam, context).first)
+        #expect(try KelolaBills.hubungkanPembayaran(ada, ke: b, jatuhTempo: jam, context))
+        #expect(try transaksi().count == 1 && Hitung.saldo(bank) == 850_000)
+        #expect(Hitung.statusBills(b, jatuhTempo: jam, hariIni: jam) == .lunas)
+        #expect(try KelolaBills.hubungkanPembayaran(ada, ke: b, jatuhTempo: jam, context) == false)
+        #expect(try KelolaBills.tandaiLunas(b, jatuhTempo: jam, tanggal: jam, context) == nil)
+    }
+
+    @Test(arguments: [(-7, 150_000, true), (7, 150_000, true), (-8, 150_000, false), (0, 99_000, false)])
+    func batasCalon(selang: Int, nominal: Int, masuk: Bool) throws {
+        let b = try bills()
+        context.insert(
+            Transaksi(
+                jenis: .pengeluaran, nominal: nominal, judul: "Lain", tanggal: jam + Double(selang) * hari, pocket: bank))
+        #expect(try KelolaBills.calonPembayaran(b, jatuhTempo: jam, context).isEmpty != masuk)
+    }
+
+    @Test func namaSamaNominalBedaJadiCalon() throws {
+        let b = try bills()
+        context.insert(Transaksi(jenis: .pengeluaran, nominal: 155_000, judul: "internet uji", tanggal: jam, pocket: bank))
+        #expect(try KelolaBills.calonPembayaran(b, jatuhTempo: jam, context).count == 1)
+    }
+
+    @Test func calonDariPocketLainDanKategoriSamaUrutDanDibatasi() throws {
+        let b = try bills()
+        let lain = Pocket(nama: "Dompet Uji", jenis: .ewallet, saldoAwal: 0)
+        context.insert(lain)
+        func catat(_ nominal: Int, _ kategori: Kategori?, hariKe: Double = 0) -> Transaksi {
+            let t = Transaksi(
+                jenis: .pengeluaran, nominal: nominal, judul: "Lain", tanggal: jam + hariKe * hari, pocket: lain,
+                kategori: kategori)
+            context.insert(t)
+            return t
+        }
+        let batas = catat(165_000, b.kategori)
+        _ = catat(165_001, b.kategori)
+        _ = catat(150_001, nil)
+        let jauh = catat(150_000, nil, hariKe: 3)
+        let dekat = catat(150_000, nil, hariKe: 1)
+        let calon = try KelolaBills.calonPembayaran(b, jatuhTempo: jam, context)
+        #expect(calon.map(\.id) == [dekat.id, jauh.id, batas.id])
+        for _ in 0..<5 { _ = catat(150_000, nil) }
+        #expect(try KelolaBills.calonPembayaran(b, jatuhTempo: jam, context).count == 5)
+        #expect(try KelolaBills.hubungkanPembayaran(batas, ke: b, jatuhTempo: jam, context))
+        #expect(batas.nominal == 165_000 && batas.pocket === lain && batas.judul == "Lain" && b.nominal == 150_000)
+    }
+
+    @Test func sesudahDicocokkanTidakDitahanLagi() throws {
+        let b = try bills()
+        try KelolaBills.tandaiLunas(b, jatuhTempo: jam, tanggal: jam, context)
+        let hasil = try kirim("Pembayaran ke Internet Uji Rp150.000 berhasil.", selang: 2 * hari)
+        guard case .butuhKartu(let p) = hasil.first else { return #expect(Bool(false), "harus kartu") }
+        #expect(try Pencatat.mirip(p, context)?.bills?.id == b.id)
+        try Pencatat.lewati(p, context)
+        let lagi = try kirim("Pembayaran ke Toko Uji Rp150.000 berhasil.", selang: 3 * hari)
+        guard case .tercatat = lagi.first else { return #expect(Bool(false), "harus otomatis") }
+    }
+
+    @Test(arguments: ["Pembayaran Rp150.000 ke PT Karangan berhasil.", "Autodebet Rp150.000 ke PT Karangan berhasil."])
+    func tidakDitebak(isi: String) throws {
+        let b = try bills()
+        // Tanpa kata tagihan atau debet; atau dua Bills yang sama-sama cocok.
+        if isi.hasPrefix("Autodebet") { _ = try bills("Air Uji") }
+        try kirim(isi, selang: hari)
+        #expect(try transaksi().map { $0.bills?.id } == [nil])
+        #expect(try KelolaBills.calonPembayaran(b, jatuhTempo: jam, context).count == 1)
+    }
+
+    @Test func jatuhTempoJauhTidakDihubungkan() throws {
+        _ = try bills(tempo: jam + 5 * hari)
+        try kirim("Autodebet Rp150.000 ke PT Karangan berhasil.")
+        #expect(try transaksi().map { $0.bills?.id } == [nil])
+    }
+
+    /// 3. Autodebet dengan nama lain tidak melunasi Bills-nya.
+    @Test func autodebetNamaLainTerhubung() throws {
+        let b = try bills()
+        try kirim("Autodebet Rp150.000 ke PT Karangan berhasil.", selang: hari)
+        #expect(try transaksi().map { $0.bills?.id } == [b.id])
+    }
+}

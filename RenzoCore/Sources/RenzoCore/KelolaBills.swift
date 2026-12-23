@@ -109,6 +109,75 @@ public enum KelolaBills {
         try context.simpanAtauBatal()
     }
 
+    /// Pengeluaran yang mungkin sudah membayar jatuh tempo itu: belum terhubung ke Bills, paling jauh 7 hari, dan
+    /// nominalnya sama, namanya sama, atau Kategorinya sama dengan selisih paling banyak 10% (tagihan yang berubah
+    /// tiap bulan). Pocket mana saja, karena pemilik yang memilih. Paling banyak 5: nominal terdekat, lalu tanggal.
+    public static func calonPembayaran(_ bills: Bills, jatuhTempo: Date, _ context: ModelContext) throws -> [Transaksi] {
+        guard Hitung.statusBills(bills, jatuhTempo: jatuhTempo, hariIni: .now) != .lunas else { return [] }
+        let kalender = Calendar.renzo
+        let hari = kalender.startOfDay(for: jatuhTempo)
+        let awal = kalender.date(byAdding: .day, value: -selangCalon, to: hari)!
+        let akhir = kalender.date(byAdding: .day, value: selangCalon + 1, to: hari)!
+        func cocok(_ t: Transaksi) -> Bool {
+            if t.nominal == bills.nominal { return true }
+            if [t.namaTerbaca ?? "", t.judul].contains(where: {
+                NamaTeks.sama($0, bills.nama) || NamaTeks.sama($0, "Bayar " + bills.nama)
+            }) { return true }
+            return t.kategori != nil && t.kategori === bills.kategori
+                && abs(t.nominal - bills.nominal) * 10 <= bills.nominal
+        }
+        func jarak(_ t: Transaksi) -> (Int, TimeInterval) {
+            (abs(t.nominal - bills.nominal), abs(t.tanggal.timeIntervalSince(jatuhTempo)))
+        }
+        let calon = try context.fetch(
+            FetchDescriptor<Transaksi>(predicate: #Predicate { $0.tanggal >= awal && $0.tanggal < akhir })
+        )
+        .filter { $0.jenis == .pengeluaran && $0.bills == nil && cocok($0) }
+        .sorted { jarak($0) < jarak($1) }
+        return Array(calon.prefix(5))
+    }
+
+    /// "Pakai yang ini": menghubungkan Pengeluaran yang sudah ada. Tidak ada Transaksi baru, nominal tidak berubah.
+    /// `false` bila jatuh tempo itu sudah lunas atau Transaksinya tidak bisa dipakai.
+    @discardableResult
+    public static func hubungkanPembayaran(
+        _ transaksi: Transaksi, ke bills: Bills, jatuhTempo: Date, _ context: ModelContext
+    ) throws -> Bool {
+        guard transaksi.jenis == .pengeluaran, transaksi.bills == nil,
+            Hitung.statusBills(bills, jatuhTempo: jatuhTempo, hariIni: .now) != .lunas
+        else { return false }
+        transaksi.bills = bills
+        transaksi.jatuhTempoDibayar = Calendar.renzo.siang(jatuhTempo)
+        try context.simpanAtauBatal()
+        return true
+    }
+
+    /// Hari, untuk calon pembayaran dan notifikasi yang menyusul "Tandai lunas".
+    static let selangCalon = 7
+
+    /// Autodebet sering memakai nama lain. Hanya bila teksnya menyebut tagihan atau debet, dan tepat satu Bills
+    /// belum lunas punya nominal dan Pocket ini dengan jatuh tempo paling jauh 3 hari.
+    static func hubungkanAutodebet(_ transaksi: Transaksi, teks: String, _ context: ModelContext) throws {
+        guard transaksi.jenis == .pengeluaran, transaksi.bills == nil, let pocket = transaksi.pocket,
+            teks.range(
+                of: #"\b(auto[- ]?debe[td]|autodebit|auto[- ]?debit|tagihan|didebet|didebit)\b"#,
+                options: [.regularExpression, .caseInsensitive]) != nil
+        else { return }
+        let kalender = Calendar.renzo
+        let hari = kalender.startOfDay(for: transaksi.tanggal)
+        let sejak = kalender.date(byAdding: .day, value: -3, to: hari)!
+        let sampai = kalender.date(byAdding: .day, value: 4, to: hari)!
+        let calon: [(Bills, Date)] = try context.fetch(FetchDescriptor<Bills>()).compactMap { b in
+            guard b.nominal == transaksi.nominal, b.pocket === pocket,
+                let tempo = Hitung.belumDibayar(b, sejak: sejak, kalender).first(where: { _ in true }), tempo < sampai
+            else { return nil }
+            return (b, tempo)
+        }
+        guard calon.count == 1 else { return }
+        transaksi.bills = calon[0].0
+        transaksi.jatuhTempoDibayar = kalender.siang(calon[0].1)
+    }
+
     /// "Tandai lunas". `nil` bila jatuh tempo itu sudah lunas.
     @discardableResult
     public static func tandaiLunas(

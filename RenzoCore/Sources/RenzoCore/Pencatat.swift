@@ -204,6 +204,7 @@ public enum Pencatat {
             do {
                 let (transaksi, diganti) = try konfirmasiGabung(p, context)
                 transaksi.jejakOtomatis = jejak(transaksi)
+                try KelolaBills.hubungkanAutodebet(transaksi, teks: teks, context)
                 try context.simpanAtauBatal()
                 return .tercatat(transaksi, menggantikan: diganti)
             } catch GalatCatat.pocketKosong, GalatCatat.pocketTujuanKosong {
@@ -477,9 +478,30 @@ public enum Pencatat {
         // Transaksi yang berasal dari hasil baca ini sendiri bukan Mirip.
         let sendiri = perluDicek.id
         let diganti = try akanDiganti(perluDicek, context)?.id
-        return try transaksi(nominal, dekat: perluDicek.tanggal, context).first { t in
+        let dekat = try transaksi(nominal, dekat: perluDicek.tanggal, context).first { t in
             t.id != sendiri && t.id != diganti && t.jenis != .penyesuaian && [t.pocket, t.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true }
         }
+        if let dekat { return dekat }
+        guard perluDicek.jenis == .pengeluaran else { return nil }
+        // Sudah "Tandai lunas": notifikasinya bisa datang berhari-hari kemudian.
+        let selang = TimeInterval(KelolaBills.selangCalon * 86_400)
+        let tanggal = perluDicek.tanggal
+        return try context.fetch(
+            FetchDescriptor<Transaksi>(
+                predicate: #Predicate { $0.nominal == nominal }, sortBy: [SortDescriptor(\.tanggal)])
+        ).first { t in
+            t.id != sendiri && lunasBelumDicocokkan(t) && t.pocket.map { pocket.contains($0.id) } == true
+                && [t.tanggal, t.jatuhTempoDibayar ?? t.tanggal].contains { abs($0.timeIntervalSince(tanggal)) <= selang }
+        }
+    }
+
+    /// Penanda di `jejakOtomatis`: catatan "Tandai lunas" sudah dipasangkan dengan notifikasinya.
+    private static let dicocokkan = "dicocokkan"
+
+    /// Pengeluaran buatan "Tandai lunas" (atau ketikan sendiri yang dipakai melunasi) yang notifikasinya belum ada.
+    private static func lunasBelumDicocokkan(_ t: Transaksi) -> Bool {
+        t.jenis == .pengeluaran && t.sumber == .manual && t.bills != nil && t.jatuhTempoDibayar != nil
+            && t.jejakOtomatis == nil
     }
 
     /// Mencatat Transaksi dan menghapus barisnya dari Perlu dicek. Transaksi memakai id yang sama.
@@ -592,6 +614,8 @@ public enum Pencatat {
 
     /// "Sama, lewati" di kartu Mirip transaksi, atau hapus dari Perlu dicek.
     public static func lewati(_ perluDicek: PerluDicek, _ context: ModelContext) throws {
+        // "Sama, lewati" pada catatan "Tandai lunas": sudah dicocokkan, notifikasi berikutnya tidak ditahan lagi.
+        if let mirip = try mirip(perluDicek, context), lunasBelumDicocokkan(mirip) { mirip.jejakOtomatis = dicocokkan }
         context.delete(perluDicek)
         try context.simpanAtauBatal()
     }
