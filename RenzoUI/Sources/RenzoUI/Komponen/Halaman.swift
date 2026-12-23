@@ -34,6 +34,7 @@ struct HalamanIsian<Isi: View, Kanan: View, Aksi: View>: View {
             .scrollDismissesKeyboard(.interactively)
             AreaBawah { aksi }
         }
+        .sampaiDasar()
         .background(Warna.page)
     }
 }

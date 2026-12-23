@@ -216,6 +216,7 @@ public struct Pembukaan: View {
                 // "Lewati" berganti "Lanjut" setelah Shortcuts dibuka.
                 .animation(Gerak.pudar, value: [shortcutTerkirim, backTapTerkirim])
         }
+        .sampaiDasar()
         .id(langkah)
     }
 

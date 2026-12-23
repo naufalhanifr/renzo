@@ -109,6 +109,7 @@ struct CatatManual: View, @MainActor Equatable {
                 .padding(.bottom, Spasi.s12)
             AreaBawah { Button("Simpan", action: simpan).buttonStyle(.utama).tunggu(kurang) }
         }
+        .sampaiDasar()
         .background(Warna.page)
         // Keyboard untuk Judul cukup menutupi keypad; keduanya tidak perlu bertumpuk.
         .ignoresSafeArea(.keyboard)

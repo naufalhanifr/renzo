@@ -44,6 +44,7 @@ struct SesuaikanSaldo: View {
                 .padding(.bottom, Spasi.s12)
             AreaBawah { Button("Simpan", action: simpan).buttonStyle(.utama).tunggu(sebenarnya == nil ? "Isi Nominal dulu." : nil) }
         }
+        .sampaiDasar()
         .background(Warna.page)
         .onChange(of: sebenarnya) { galat = nil }
         .onChange(of: galat) { if galat != nil { Getar.galat() } }

@@ -32,6 +32,7 @@ public struct Terkunci: View {
         .padding(.horizontal, Spasi.s16)
         .padding(.top, Spasi.s12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .sampaiDasar()
         .background(Warna.page)
     }
 }

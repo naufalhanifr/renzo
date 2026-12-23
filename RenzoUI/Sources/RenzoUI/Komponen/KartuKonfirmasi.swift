@@ -210,10 +210,12 @@ private struct AlasKartu: ViewModifier {
 
     @ViewBuilder func body(content: Content) -> some View {
         if menempel {
-            content.background {
-                UnevenRoundedRectangle(topLeadingRadius: Radius.lembar, topTrailingRadius: Radius.lembar)
-                    .fill(Warna.card).ignoresSafeArea()
-            }
+            content
+                .background {
+                    UnevenRoundedRectangle(topLeadingRadius: Radius.lembar, topTrailingRadius: Radius.lembar)
+                        .fill(Warna.card).ignoresSafeArea()
+                }
+                .sampaiDasar()
         } else {
             content.permukaan(Warna.card, garis: Warna.garisSubtle, elevasi: .tiga)
         }

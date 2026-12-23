@@ -156,10 +156,24 @@ struct AreaBawah<Isi: View>: View {
                     .overlay(alignment: .top) { Warna.garisSubtle.frame(height: 1) }
                     .background(Warna.card)
                     .padding(.horizontal, -luber)
-                    .ignoresSafeArea(.container, edges: .bottom)
                     .preference(key: AdaAreaBawah.self, value: true)
             }
         }
+    }
+}
+
+extension View {
+    /// Wadah berisi `AreaBawah` sampai ke tepi bawah layar, supaya isinya terlihat tepat sampai garisnya.
+    func sampaiDasar() -> some View { modifier(SampaiDasar()) }
+}
+
+private struct SampaiDasar: ViewModifier {
+    @State private var ada = false
+
+    func body(content: Content) -> some View {
+        content
+            .onPreferenceChange(AdaAreaBawah.self) { ada = $0 }
+            .ignoresSafeArea(.container, edges: ada ? .bottom : [])
     }
 }
 
