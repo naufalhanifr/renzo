@@ -7,6 +7,7 @@ import Testing
 @MainActor struct BillsSatuTests {
     let context: ModelContext
     let bank: Pocket
+    let kategori: Kategori
     let jam = Date.now - 20 * 86_400
     let hari: TimeInterval = 86_400
 
@@ -15,12 +16,13 @@ import Testing
         try RenzoStore.isiAwal(context, penanda: UserDefaults(suiteName: "uji-bills-\(UUID().uuidString)")!)
         bank = Pocket(nama: "Bank Uji", jenis: .bank, saldoAwal: 1_000_000)
         context.insert(bank)
+        kategori = try #require(
+            try context.fetch(FetchDescriptor<Kategori>()).first { $0.jenis == .pengeluaran && $0.bisaDipilih })
     }
 
     private func bills(
         _ nama: String = "Musik Uji", _ nominal: Int = 50_000, kali: Int? = nil, sudah: Int = 0
     ) throws -> Bills {
-        let kategori = try context.fetch(FetchDescriptor<Kategori>()).first { $0.jenis == .pengeluaran && $0.bisaDipilih }
         return try KelolaBills.simpan(
             IsianBills(
                 jenis: .bills, nama: nama, nominal: nominal, jatuhTempoPertama: jam, pocket: bank, kategori: kategori,
@@ -34,7 +36,7 @@ import Testing
         context.insert(p)
         p.namaTerbaca = nama
         p.namaApp = app
-        p.kategori = try context.fetch(FetchDescriptor<Kategori>()).first { $0.jenis == .pengeluaran && $0.bisaDipilih }
+        p.kategori = kategori
         try context.save()
         return p
     }
@@ -70,6 +72,26 @@ import Testing
         #expect(b.namaDiingat == nil)
         KelolaBills.ingat("REK 12345", b)
         #expect(b.namaDiingat == nil)
+    }
+
+    @Test func gantiKategoriBerartiBukanBillsItu() throws {
+        let b = try bills()
+        let p = try kartu(50_000, "TOKO.KARANGAN")
+        try Pencatat.isiDariBills(p, context)
+        #expect(p.judul == "Bayar Musik Uji")
+        let lain = try #require(
+            try context.fetch(FetchDescriptor<Kategori>()).first {
+                $0.jenis == .pengeluaran && $0.bisaDipilih && $0 !== b.kategori && $0.subAktif.isEmpty
+            })
+        try Pencatat.pilihKategori(lain, untuk: p, context)
+        #expect(try Pencatat.billsCocok(p, context) == nil && p.judul != "Bayar Musik Uji")
+        // Dipilih lagi ke Kategori Bills: tersambung lagi.
+        try Pencatat.pilihKategori(try #require(b.kategori), untuk: p, context)
+        #expect(try Pencatat.billsCocok(p, context)?.id == b.id && p.judul == "Bayar Musik Uji")
+        try Pencatat.pilihKategori(lain, untuk: p, context)
+        let t = try Pencatat.konfirmasi(p, context)
+        #expect(t.bills == nil && b.namaDiingat == nil && b.nominal == 50_000)
+        #expect(Hitung.statusBills(b, jatuhTempo: jam, hariIni: jam) != .lunas)
     }
 
     /// "Sudah"/"Tandai lunas" lalu notifikasinya: nominal sama ("Sama, lewati" biasa) atau beda ("Sama, ganti").

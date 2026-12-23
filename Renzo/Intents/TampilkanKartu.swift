@@ -39,7 +39,8 @@ extension AppIntent {
         }
         let tampil: Bool
         do { tampil = try await kartu(perluDicek, context) } catch {
-            await kabari(tampil: true)
+            // Popup yang ditutup iOS karena HP dikunci bukan pilihan pemilik.
+            await kabari(tampil: !hpTerkunci)
             throw error
         }
         await kabari(tampil: tampil)
@@ -112,7 +113,7 @@ extension AppIntent {
             do {
                 try await requestConfirmation(
                     actionName: .custom(
-                        acceptLabel: ganti ? "Sama, ganti nominal" : mirip ? "Beda, simpan" : "Konfirmasi",
+                        acceptLabel: ganti ? "Sama, ganti" : mirip ? "Beda, simpan" : "Konfirmasi",
                         acceptAlternatives: [],
                         denyLabel: "Nanti", denyAlternatives: [], destructive: false),
                     snippetIntent: KartuSnippet(id: id))
@@ -136,6 +137,13 @@ extension AppIntent {
             }
         }
         defer { kunci.cancel() }
+        // Popup yang muncul di dalam jeda tidak kebagian pemberitahuan itu: diperiksa tiap detik.
+        let periksa = Task { @MainActor in
+            while !hpTerkunci { try await Task.sleep(for: .seconds(1)) }
+            KartuSnippet.reload()
+            kirim.yield(.success(false))
+        }
+        defer { periksa.cancel() }
         // Tombol sistem tidak bisa disembunyikan; sesudah "Sama, lewati" intent diakhiri supaya kartunya tutup.
         tutupKartu = {
             Task {

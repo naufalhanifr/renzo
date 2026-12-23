@@ -516,6 +516,11 @@ public enum Pencatat {
             perluDicek.judul = "Bayar " + dipilih.namaTampil
         }
         perluDicek.kategori = dipilih
+        if let bills = try billsCocok(perluDicek, context) {
+            perluDicek.judul = "Bayar " + bills.nama
+        } else {
+            try lepasJudulBills(perluDicek, context)
+        }
         try context.simpanAtauBatal()
     }
 
@@ -612,11 +617,15 @@ public enum Pencatat {
         return isi(tertebak)
     }
 
-    /// Popup terisi dari Bills yang cocok: Kategori dan Judul. Pocket sudah sama, itu syarat cocoknya.
-    private static func isiDariBills(_ p: PerluDicek, _ context: ModelContext) throws {
-        guard let bills = try billsCocok(p, context) else { return }
-        if bills.kategori?.bisaDipilih == true { p.kategori = bills.kategori }
-        p.judul = "Bayar " + bills.nama
+    /// Popup terisi dari Bills yang cocok: Kategori dan Judul. Dipanggil saat hasil baca dibuat dan sesudah Pocket-nya
+    /// dipilih.
+    public static func isiDariBills(_ p: PerluDicek, _ context: ModelContext) throws {
+        if let bills = try billsMirip(p, context) {
+            if bills.kategori?.bisaDipilih == true { p.kategori = bills.kategori }
+            p.judul = "Bayar " + bills.nama
+        } else {
+            try lepasJudulBills(p, context)
+        }
         try context.simpanAtauBatal()
     }
 
@@ -671,8 +680,14 @@ public enum Pencatat {
         }
     }
 
-    /// Bills yang akan dilunasi bila kartu ini dikonfirmasi, untuk disebut namanya di popup.
+    /// Bills yang akan dilunasi bila kartu ini dikonfirmasi. Kategori yang diganti pemilik jadi beda dengan milik
+    /// Bills berarti bukan pembayaran Bills itu.
     public static func billsCocok(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Bills? {
+        try billsMirip(perluDicek, context).flatMap { KelolaBills.bedaKategori(perluDicek.kategori, $0) ? nil : $0 }
+    }
+
+    /// Sama, sebelum Kategorinya diperhitungkan: yang mengisi popup.
+    private static func billsMirip(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Bills? {
         guard perluDicek.jenis == .pengeluaran, let nominal = perluDicek.nominal, let pocket = perluDicek.pocket,
             perluDicek.sidikGambar?.hasPrefix(tandaBukanBayar) != true, try miripBills(perluDicek, context) == nil
         else { return nil }
@@ -681,8 +696,16 @@ public enum Pencatat {
             chat: perluDicek.namaApp.map(punyaChat) == true, context)?.0
     }
 
+    /// Judul "Bayar <Bills>" tidak tinggal pada kartu yang bukan pembayaran Bills itu lagi: kembali ke hasil baca.
+    private static func lepasJudulBills(_ p: PerluDicek, _ context: ModelContext) throws {
+        guard p.jenis == .pengeluaran,
+            try context.fetch(FetchDescriptor<Bills>()).contains(where: { p.judul == "Bayar " + $0.nama })
+        else { return }
+        p.judul = judulPilihan(.pengeluaran, p.namaTerbaca) ?? "Bayar " + (p.kategori?.namaTampil ?? "Lainnya")
+    }
+
     /// Catatan "Sudah"/"Tandai lunas" yang nominalnya bisa diganti ke nominal notifikasi ini. Ada isinya: popup
-    /// "Mirip" bertombol utama "Sama, ganti nominal" (`gantiNominal`) dan "Beda, simpan" (`konfirmasi`).
+    /// "Mirip" bertombol utama "Sama, ganti" (`gantiNominal`) dan "Beda, simpan" (`konfirmasi`).
     public static func nominalDiganti(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Transaksi? {
         guard perluDicek.namaApp.map(punyaChat) != true, let t = try miripBills(perluDicek, context),
             t.jejakOtomatis == tandaLunas, let nominal = perluDicek.nominal, t.nominal != nominal,
@@ -691,7 +714,7 @@ public enum Pencatat {
         return t
     }
 
-    /// "Sama, ganti nominal": catatan, penyeimbangnya, dan nominal Bills mengikuti notifikasi; hasil bacanya dibuang.
+    /// "Sama, ganti": catatan, penyeimbangnya, dan nominal Bills mengikuti notifikasi; hasil bacanya dibuang.
     /// `nil` bila keadaannya sudah berubah; tidak ada yang diubah.
     @discardableResult
     public static func gantiNominal(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Transaksi? {
@@ -778,6 +801,10 @@ public enum Pencatat {
         if jenis == .pengeluaran || jenis == .pemasukan, kategori?.bisaDipilih != true { throw GalatCatat.kategoriKosong }
 
         // Judul "Dari ke Ke" dibuat saat kartu dibuat; Pocketnya bisa sudah diganti.
+        // Kategori bisa diganti tanpa lewat `pilihKategori`: Judul Bills tetap tidak ikut tercatat.
+        if try billsCocok(perluDicek, context) == nil, try billsMirip(perluDicek, context) != nil {
+            try lepasJudulBills(perluDicek, context)
+        }
         var judul = perluDicek.judul
         if jenis == .pengeluaran, perluDicek.namaTerbaca == nil, let kategori, try judulKategori(judul, context) {
             judul = "Bayar " + kategori.namaTampil

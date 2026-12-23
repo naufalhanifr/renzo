@@ -95,7 +95,9 @@ struct PilihIntent: AppIntent {
             if let kategori = try context.fetch(FetchDescriptor<Kategori>()).first(where: { $0.id == dipilih }) {
                 try Pencatat.pilihKategori(kategori, untuk: hasil, context)
             }
-        case .pocket: hasil.pocket = try context.fetch(FetchDescriptor<Pocket>()).first { $0.id == dipilih }
+        case .pocket:
+            hasil.pocket = try context.fetch(FetchDescriptor<Pocket>()).first { $0.id == dipilih }
+            try Pencatat.isiDariBills(hasil, context)
         case .pocketTujuan: hasil.pocketTujuan = try context.fetch(FetchDescriptor<Pocket>()).first { $0.id == dipilih }
         case nil: break
         }
@@ -132,7 +134,7 @@ struct LewatiIntent: AppIntent {
     }
 }
 
-/// "Beda, simpan" di kartu saat tombol sistemnya "Sama, ganti nominal".
+/// "Beda, simpan" di kartu saat tombol sistemnya "Sama, ganti".
 struct BedaSimpanIntent: AppIntent {
     static let title: LocalizedStringResource = "Simpan sebagai transaksi lain"
     static let isDiscoverable = false

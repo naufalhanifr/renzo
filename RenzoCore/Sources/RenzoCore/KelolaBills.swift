@@ -335,6 +335,12 @@ public enum KelolaBills {
         return calon.count == 1 ? calon[0] : nil
     }
 
+    /// Tidak berlaku bila Kategori Bills tidak bisa dipilih di popup.
+    static func bedaKategori(_ kategori: Kategori?, _ bills: Bills) -> Bool {
+        guard let kategori, let milik = bills.kategori, milik.bisaDipilih else { return false }
+        return kategori !== milik
+    }
+
     static func cocokIsi(_ b: Bills, _ nominal: Int, nama: String?, chat: Bool) -> Bool {
         if chat { return b.nominal == nominal && nama.map { NamaTeks.sama($0, b.nama) } == true }
         return b.nominal == nominal || nama.map { namaCocok(b, $0) } == true && abs(nominal - b.nominal) * 5 <= b.nominal
@@ -366,7 +372,8 @@ public enum KelolaBills {
     static func hubungkan(_ transaksi: Transaksi, chat: Bool = false, _ context: ModelContext) throws {
         guard transaksi.jenis == .pengeluaran, transaksi.bills == nil, let pocket = transaksi.pocket,
             let (bills, tempo) = try cocok(
-                transaksi.nominal, pocket, transaksi.tanggal, nama: transaksi.namaTerbaca, chat: chat, context)
+                transaksi.nominal, pocket, transaksi.tanggal, nama: transaksi.namaTerbaca, chat: chat, context),
+            !bedaKategori(transaksi.kategori, bills)
         else { return }
         transaksi.bills = bills
         transaksi.jatuhTempoDibayar = Calendar.renzo.siang(tempo)
