@@ -18,12 +18,12 @@ public enum RencanaMigrasi: SchemaMigrationPlan {
 
 public enum RenzoStore {
     /// Tanpa iCloud: data hanya di HP.
-    public static func container(inMemory: Bool = false) throws -> ModelContainer {
+    public static func container(inMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {
         let skema = Schema(versionedSchema: SkemaV1.self)
         return try ModelContainer(
             for: skema, migrationPlan: RencanaMigrasi.self,
-            configurations: ModelConfiguration(
-                schema: skema, isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none))
+            configurations: url.map { ModelConfiguration(schema: skema, url: $0, cloudKitDatabase: .none) }
+                ?? ModelConfiguration(schema: skema, isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none))
     }
 
     /// Mengisi Kategori bawaan dan Pengaturan saat pertama dibuka. Aman dipanggil berulang.
