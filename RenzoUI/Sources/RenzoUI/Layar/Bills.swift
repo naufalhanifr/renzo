@@ -285,7 +285,14 @@ private struct DetailBills: View {
 }
 
 extension Ulang {
-    fileprivate var nama: String { self == .bulanan ? "Tiap bulan" : "Tiap tahun" }
+    fileprivate var nama: String {
+        switch self {
+        case .harian: "Tiap hari"
+        case .mingguan: "Tiap minggu"
+        case .bulanan: "Tiap bulan"
+        case .tahunan: "Tiap tahun"
+        }
+    }
 }
 
 struct FormBills: View {
