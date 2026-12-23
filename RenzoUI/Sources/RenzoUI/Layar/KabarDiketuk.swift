@@ -82,16 +82,15 @@ private struct BukaKabar: ViewModifier {
             // Lapisan tersendiri, bukan dorongan dari akar: tetap tampil di atas layar yang sedang terbuka tanpa
             // menutupnya, jadi isian yang belum disimpan tidak hilang.
             // shortcut: bila sebuah lembar sedang terbuka, layarnya baru tampil sesudah lembarnya ditutup.
-            .fullScreenCover(item: $layar, onDismiss: hapus) { layar in
-                NavigationStack {
-                    switch layar {
-                    case .transaksi(let t):
-                        DetailTransaksi(transaksi: t) {
-                            dibuang = t
-                            self.layar = nil
-                        }
-                    case .perluDicek: DaftarPerluDicek()
+            .halaman(tampil: Binding(get: { layar != nil }, set: { if !$0 { layar = nil } }), selesai: hapus) { tutup in
+                switch layar {
+                case .transaksi(let t):
+                    DetailTransaksi(transaksi: t) {
+                        dibuang = t
+                        tutup()
                     }
+                case .perluDicek: DaftarPerluDicek()
+                case nil: EmptyView()
                 }
             }
             .toast($pesan)

@@ -96,7 +96,7 @@ public struct BarisCentang: View {
                 Text(judul)
                     .gaya(.body, aktif ? Warna.teksPrimary : Warna.teksDisabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if let keterangan { Text(keterangan).gaya(.body, Warna.teksSecondary) }
+                if let keterangan { Text(keterangan).gaya(.body, Warna.teksSecondary).nominalUtuh() }
             }
             .frame(minHeight: 48)
             .contentShape(.rect)

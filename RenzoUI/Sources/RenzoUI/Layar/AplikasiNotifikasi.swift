@@ -70,6 +70,8 @@ struct AplikasiLangsung: View {
     @State private var dipilih: String?
     @State private var centang: Set<UUID> = []
     @State private var tambahPocket = false
+    @State private var pesan: PesanToast?
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
     var body: some View {
         VStack(spacing: Spasi.s12) {
             Input("Cari app", contoh: "Cari app", nilai: $cari, tanpaLabel: true)
@@ -90,8 +92,8 @@ struct AplikasiLangsung: View {
         let daftar = pocket.filter { $0.jenis != .tunai }
         let sembunyi = pengaturan.first?.saldoDisembunyikan ?? false
         return VStack(spacing: Spasi.s12) {
-            // Lebih rendah dari biasa: ada dua tombol di bawahnya, dan lembarnya harus muat di layar 667 pt.
-            LembarDaftar(judul: "Pocket untuk \(app)", batas: 360) {
+            // Lebih rendah dari biasa: ada tombol di bawahnya, dan lembarnya harus muat di layar 667 pt.
+            LembarDaftar(judul: "Pocket untuk \(app)", batas: ukuranHuruf.isAccessibilitySize ? 200 : 400) {
                 Text("Centang lebih dari satu, dan Renzo menanyakan Pocket di setiap notifikasi.")
                     .gaya(.label, Warna.teksSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -106,12 +108,15 @@ struct AplikasiLangsung: View {
                     }
                 }
             }
-            Button("Tambah Pocket") { tambahPocket = true }.buttonStyle(.kedua)
-            Button("Simpan") { simpan(app) }.buttonStyle(.utama)
+            BarisTombol {
+                Button("Tambah Pocket") { tambahPocket = true }.buttonStyle(.kedua)
+                Button("Simpan") { simpan(app) }.buttonStyle(.utama)
+            }
         }
         // Pocket yang baru dibuat dari lembar ini langsung tercentang.
         .onChange(of: tersambung(app)) { lama, baru in centang.formUnion(baru.subtracting(lama)) }
-        .fullScreenCover(isPresented: $tambahPocket) { TambahPocket(aplikasiAwal: [app]) }
+        .toast($pesan)
+        .halaman(tampil: $tambahPocket) { _ in TambahPocket(aplikasiAwal: [app]) }
     }
 
     private func tersambung(_ app: String) -> Set<UUID> { Set(aplikasi.pocket(app: app).map(\.id)) }
@@ -121,8 +126,11 @@ struct AplikasiLangsung: View {
             var milik = Set(p.aplikasi.map(\.app))
             guard milik.contains(app) != centang.contains(p.id) else { continue }
             milik.formSymmetricDifference([app])
-            // Galat di sini hanya untuk Pocket tunai, yang tidak ditawarkan di lembar.
-            try? KelolaPocket.aturAplikasi(milik, untuk: p, context)
+            do { try KelolaPocket.aturAplikasi(milik, untuk: p, context) } catch {
+                // Lembarnya tetap terbuka, supaya tidak terlihat seperti tersimpan.
+                pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+                return
+            }
         }
         dipilih = nil
     }

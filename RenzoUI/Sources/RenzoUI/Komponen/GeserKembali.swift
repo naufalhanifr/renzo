@@ -26,3 +26,40 @@ struct GeserKembali: UIViewControllerRepresentable {
         return tumpukan.viewControllers.count > 1
     }
 }
+
+extension View {
+    /// Layar penuh untuk tempat yang tidak bisa mendorong sendiri (lembar, akar app): tetap masuk dari kanan
+    /// dan bisa digeser kembali, sementara yang di bawahnya utuh. `isi` menerima cara menutup dirinya.
+    func halaman<Isi: View>(
+        tampil: Binding<Bool>, selesai: (() -> Void)? = nil,
+        @ViewBuilder isi: @escaping (_ tutup: @escaping () -> Void) -> Isi
+    ) -> some View {
+        fullScreenCover(isPresented: tampil, onDismiss: selesai) {
+            LayarDorong(tutup: { tampil.wrappedValue = false }, isi: isi)
+        }
+        // Cover-nya sendiri tidak bergerak; yang bergerak dorongan di dalamnya.
+        .transaction(value: tampil.wrappedValue) { $0.disablesAnimations = true }
+    }
+}
+
+/// Akar bening supaya dorongan dan geser kembali bawaan sistem berlaku untuk layar pertamanya.
+private struct LayarDorong<Isi: View>: View {
+    let tutup: () -> Void
+    let isi: (@escaping () -> Void) -> Isi
+    @State private var buka = false
+
+    var body: some View {
+        NavigationStack {
+            Color.clear
+                .containerBackground(.clear, for: .navigation)
+                .navigationDestination(isPresented: $buka) {
+                    isi { buka = false }
+                        .toolbarVisibility(.hidden, for: .navigationBar)
+                        // `onDisappear` juga datang saat layar ini mendorong layar lain; `buka` masih `true` saat itu.
+                        .onDisappear { if !buka { tutup() } }
+                }
+        }
+        .presentationBackground(.clear)
+        .onAppear { buka = true }
+    }
+}

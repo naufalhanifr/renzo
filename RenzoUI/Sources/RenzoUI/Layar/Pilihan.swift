@@ -25,7 +25,7 @@ struct LembarPocket: View {
                 BarisLembar(terakhir: true) { tambah = true } isi: { Text("Tambah Pocket").gaya(.body) }
             }
         }
-        .fullScreenCover(isPresented: $tambah) { TambahPocket() }
+        .halaman(tampil: $tambah) { _ in TambahPocket() }
     }
 }
 
