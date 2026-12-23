@@ -53,3 +53,12 @@ import UIKit
             refundDari: asal))
     #expect(try riwayat()[0].keluar == 145_000)
 }
+
+@MainActor @Test func daftarIkonLengkapDanUnik() {
+    let aset = KelompokIkon.semua.flatMap(\.isi).map(\.aset)
+    #expect(aset.count == 218)
+    #expect(Set(aset).count == aset.count)
+    for nama in aset {
+        #expect(UIImage(named: nama, in: .module, with: nil) != nil, "\(nama)")
+    }
+}

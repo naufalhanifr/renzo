@@ -46,11 +46,6 @@ struct DaftarKategori: View {
 
 /// "Tambah Kategori" dan "Edit Kategori".
 private struct FormKategori: View {
-    private static let ikonPilihan = [
-        ("katBelanja", "Belanja"), ("katMakan", "Makan"), ("katTransport", "Transport"), ("katTagihan", "Tagihan"),
-        ("katKopi", "Kopi"), ("katKesehatan", "Kesehatan"), ("katHiburan", "Hiburan"), ("katLainnya", "Lainnya"),
-    ]
-
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var tutup
     @State private var nama: String
@@ -58,6 +53,7 @@ private struct FormKategori: View {
     @State private var ikon: String
     @State private var galat: GalatKategori?
     @State private var dialog = false
+    @State private var pilihIkon = false
     @State private var pesan: PesanToast?
     @Query private var bills: [Bills]
     @Query private var perluDicek: [PerluDicek]
@@ -83,10 +79,13 @@ private struct FormKategori: View {
                         galat: galat == .namaKosong || galat == .namaSudahDipakai)
                 }
                 if milik == nil {
-                    BarisPilih("Jenis", pilihan: [JenisKategori.pengeluaran, .pemasukan], nilai: $jenis, nama: label)
+                    BarisPilih(
+                        "Jenis", pilihan: [JenisKategori.pengeluaran, .pemasukan], nilai: $jenis, pemisah: true,
+                        nama: label)
                 } else {
-                    BarisIsian("Jenis", nilai: label(jenis), panah: false, redup: true)
+                    BarisIsian("Jenis", nilai: label(jenis), pemisah: true, panah: false, redup: true)
                 }
+                barisIkon
             }
             if galat == .namaKosong || galat == .namaSudahDipakai {
                 Text(galat == .namaKosong ? "Isi nama dulu." : "Nama ini sudah dipakai.")
@@ -94,25 +93,6 @@ private struct FormKategori: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .transition(.opacity.animation(Gerak.pudar))
             }
-            Text("Ikon").gaya(.body, Warna.teksSecondary).frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 0) {
-                ForEach(Self.ikonPilihan, id: \.0) { aset, nama in
-                    let dipilih = ikon == aset
-                    Button { ikon = aset } label: {
-                        Image(ikon: aset)
-                            .foregroundStyle(dipilih ? Warna.teksOnPrimary : Warna.ikonPrimary)
-                            .frame(width: 36, height: 36)
-                            .background(dipilih ? Warna.aksi : Warna.card, in: .circle)
-                            .overlay { Circle().strokeBorder(Warna.garisSubtle) }
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.baris)
-                    .accessibilityLabel("Ikon \(nama)")
-                    .accessibilityAddTraits(dipilih ? .isSelected : [])
-                }
-            }
-            .animation(Gerak.pudar, value: ikon)
         } kanan: {
             if let milik, !milik.bawaan {
                 TombolIkon(ikon: "trash", label: "Hapus Kategori") { dialog = true }
@@ -125,8 +105,25 @@ private struct FormKategori: View {
         .onChange(of: nama) { galat = nil }
         .onChange(of: galat) { if galat != nil { Getar.galat() } }
         .geserGalat(galat)
+        .navigationDestination(isPresented: $pilihIkon) { PilihIkon(terpilih: $ikon) }
         .lapisan(dialog) { konfirmasi }
         .toast($pesan)
+    }
+
+    private var barisIkon: some View {
+        Button { pilihIkon = true } label: {
+            HStack(spacing: Spasi.s12) {
+                Text("Ikon").gaya(.body, Warna.teksSecondary).frame(maxWidth: .infinity, alignment: .leading)
+                BulatIkon(aset: ikon, dipilih: true, sisi: 36)
+                Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
+            }
+            .padding(.horizontal, Spasi.s12)
+            .padding(.vertical, Spasi.s6)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.baris)
+        .accessibilityLabel("Ikon")
+        .accessibilityValue(KelompokIkon.semua.flatMap(\.isi).first { $0.aset == ikon }?.nama ?? "")
     }
 
     @ViewBuilder private var konfirmasi: some View {
