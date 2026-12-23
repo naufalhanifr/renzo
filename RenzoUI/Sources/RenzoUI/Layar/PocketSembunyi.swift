@@ -6,7 +6,10 @@ import SwiftUI
 struct PocketSembunyi: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var tutup
-    @Query(filter: #Predicate<Pocket> { $0.disembunyikan }, sort: \Pocket.urutan) private var pocket: [Pocket]
+    // Disaring di sini, bukan lewat `#Predicate`: query bersaring di layar yang didorong membuat NavigationStack
+    // menggambar ulang tanpa henti, dan app membeku.
+    @Query(sort: \Pocket.urutan) private var semua: [Pocket]
+    private var pocket: [Pocket] { semua.filter(\.disembunyikan) }
     @Query private var pengaturan: [Pengaturan]
     @State private var pesan: PesanToast?
 
