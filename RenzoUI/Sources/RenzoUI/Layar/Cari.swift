@@ -36,7 +36,7 @@ struct Cari: View {
                 .transition(.ganti)
             } else if !kata.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 EmptyState(
-                    ikon: "search32", judul: "Tidak ada hasil",
+                    ikon: "search32", judul: "Tidak Ada Hasil",
                     isi: "Coba Judul, Kategori, Pocket, atau nominal lain.")
             }
         }

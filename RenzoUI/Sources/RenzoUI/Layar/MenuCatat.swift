@@ -79,16 +79,16 @@ private struct AlurCatat: ViewModifier {
 
     private var menu: some View {
         VStack(alignment: .leading, spacing: Spasi.s12) {
-            Text("Catat transaksi").gaya(.subtitle).accessibilityAddTraits(.isHeader)
-            baris("edit", "Catat manual", "Isi sendiri nominal dan Kategori") {
+            Text("Catat Transaksi").gaya(.subtitle).accessibilityAddTraits(.isHeader)
+            baris("edit", "Catat Manual", "Isi sendiri nominal dan Kategori") {
                 mau = .manual
                 tampil = false
             }
-            baris("camera", "Scan struk", "Foto struk, angka terisi sendiri") {
+            baris("camera", "Scan Struk", "Foto struk, angka terisi sendiri") {
                 mau = .struk
                 tampil = false
             }
-            baris("screenshot", "Dari screenshot", "Baca bukti transfer atau bayar") {
+            baris("screenshot", "Dari Screenshot", "Baca bukti transfer atau bayar") {
                 mau = .screenshot
                 tampil = false
             }

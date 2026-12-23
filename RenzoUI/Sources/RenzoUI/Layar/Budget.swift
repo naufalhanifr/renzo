@@ -32,7 +32,7 @@ struct LayarBudget: View {
         HalamanIsian("Budget", kembali: { tutup() }) {
             PilPeriode(semua: semua, periode: periode, dipilih: $dipilih, lembar: $pilihPeriode)
             if baris.isEmpty {
-                EmptyState(ikon: "budget", judul: "Belum ada Budget", isi: "Beri batas Pengeluaran per Kategori.")
+                EmptyState(ikon: "budget", judul: "Belum Ada Budget", isi: "Beri batas Pengeluaran per Kategori.")
             } else {
                 ringkasan(terpakai, batas, periode)
                 daftar(baris)
@@ -67,7 +67,7 @@ struct LayarBudget: View {
             judul("Budget", periode.memuat(hariIni) ? "\(sisaHari) hari lagi" : periode.pendek)
             Tumpuk(sejajar: .top) {
                 angka("Terpakai", Rupiah.teks(terpakai))
-                angka("Total budget", Rupiah.teks(batas))
+                angka("Total Budget", Rupiah.teks(batas))
                 angka("Sisa", Rupiah.teks(batas - terpakai), terpakai > batas ? Warna.bahaya : Warna.pemasukan)
             }
             garisPakai(terpakai, batas)

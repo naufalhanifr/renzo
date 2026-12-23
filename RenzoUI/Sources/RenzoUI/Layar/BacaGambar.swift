@@ -49,8 +49,8 @@ struct BacaGambar: View {
     var body: some View {
         VStack(spacing: 0) {
             HeaderHalaman(
-                tahap == .membaca ? (struk ? "Membaca struk" : "Membaca screenshot")
-                    : struk ? "Scan struk" : "Dari screenshot",
+                tahap == .membaca ? (struk ? "Membaca Struk" : "Membaca Screenshot")
+                    : struk ? "Scan Struk" : "Dari Screenshot",
                 kembali: { tutup() }) { EmptyView() }
             isi.frame(maxHeight: .infinity)
         }
@@ -71,12 +71,12 @@ struct BacaGambar: View {
         case .membaca: menunggu
         case .ditolak:
             kosong(
-                "camera", "Kamera belum diizinkan", "Izinkan kamera di Settings, atau pilih foto dari galeri.",
+                "camera", "Kamera Belum Diizinkan", "Izinkan kamera di Settings, atau pilih foto dari galeri.",
                 kiri: ("Pilih dari galeri", { galeri = true }),
                 kanan: ("Buka Settings", { buka(URL(string: UIApplication.openSettingsURLString)!) }))
         case .gagal:
             kosong(
-                "warning32", struk ? "Struk tidak terbaca" : "Screenshot tidak terbaca",
+                "warning32", struk ? "Struk Tidak Terbaca" : "Screenshot Tidak Terbaca",
                 struk
                     ? "Nominalnya tidak ketemu. Foto ulang, atau isi sendiri."
                     : "Nominalnya tidak ketemu. Pilih gambar lain, atau isi sendiri.",
@@ -136,7 +136,7 @@ struct BacaGambar: View {
             .frame(maxHeight: .infinity)
             // Bentuk Kartu Konfirmasi yang akan muncul.
             Skeleton {
-                VStack(alignment: .leading, spacing: Spasi.s12) {
+                VStack(spacing: Spasi.s12) {
                     Balok(lebar: 110)
                     Balok(lebar: 190, tinggi: 36)
                     Balok(lebar: 150, tinggi: 16)
@@ -152,7 +152,7 @@ struct BacaGambar: View {
                     Balok(tinggi: 48).padding(.top, Spasi.s24)
                 }
                 .padding(Spasi.s16)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
             .background {
                 UnevenRoundedRectangle(topLeadingRadius: Radius.lembar, topTrailingRadius: Radius.lembar)

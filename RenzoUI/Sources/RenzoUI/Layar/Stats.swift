@@ -198,7 +198,7 @@ private struct RingkasanStats: View {
         let terpakai = RiwayatHari.susun(transaksi, [], di: periode)
             .first { $0.id == Calendar.renzo.startOfDay(for: hariIni) }?.keluar ?? 0
         KartuRingkasan(
-            label: "Aman dibelanjakan hari ini", nilai: Rupiah.teks(angka.perHari),
+            label: "Aman Dibelanjakan Hari Ini", nilai: Rupiah.teks(angka.perHari),
             keterangan: "per hari · \(angka.sisaHari) hari lagi · \(Rupiah.teks(terpakai)) terpakai")
         Tumpuk(sejajar: .top, jarak: Spasi.s12) {
             angkaKecil("Bebas Periode", Rupiah.teks(angka.bebasPeriode))
@@ -252,7 +252,7 @@ private struct RingkasanStats: View {
         let rata = titik.reduce(0) { $0 + $1.nilai } / titik.count
         return kartu("Tren") {
             SegmentedControl(Arus.allCases, terpilih: $tren)
-            angkaKecil("Rata-rata per Periode", Rupiah.teks(rata))
+            angkaKecil("Rata-Rata per Periode", Rupiah.teks(rata))
             let dasar = batasGrafik(titik.map(\.nilai))
             Tumbuh("tren") { tumbuh in
                 Chart(Array(titik.enumerated()), id: \.offset) { i, t in
@@ -308,7 +308,7 @@ private struct RingkasanStats: View {
             // Transfer tidak punya Kategori.
             SegmentedControl([Arus.pengeluaran, .pemasukan], terpilih: $kategori)
             if bagian.isEmpty {
-                Text("Belum ada transaksi").gaya(.body, Warna.teksSecondary).frame(maxWidth: .infinity, minHeight: 62)
+                Text("Belum Ada Transaksi").gaya(.body, Warna.teksSecondary).frame(maxWidth: .infinity, minHeight: 62)
             } else {
                 HStack(spacing: Spasi.s16) {
                     Tumbuh("donat", pudarSaja: true) { _ in

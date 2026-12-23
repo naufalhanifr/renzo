@@ -126,7 +126,7 @@ struct LembarPengeluaranAsal: View {
 
     var body: some View {
         let daftar = semua.filter { $0.jenis == .pengeluaran }.prefix(20)
-        LembarDaftar(judul: "Pengeluaran asal") {
+        LembarDaftar(judul: "Pengeluaran Asal") {
             if daftar.isEmpty {
                 Text("Belum ada Pengeluaran.").gaya(.body, Warna.teksSecondary)
             }

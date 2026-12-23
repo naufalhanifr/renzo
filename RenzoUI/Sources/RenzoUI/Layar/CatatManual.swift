@@ -82,12 +82,12 @@ struct CatatManual: View, @MainActor Equatable {
 
     var body: some View {
         VStack(spacing: 0) {
-            HeaderHalaman(milik != nil ? "Edit transaksi" : transferDari == nil ? "Catat manual" : "Transfer", kembali: { tutup() }) { EmptyView() }
+            HeaderHalaman(milik != nil ? "Edit Transaksi" : transferDari == nil ? "Catat Manual" : "Transfer", kembali: { tutup() }) { EmptyView() }
             ScrollView {
                 VStack(spacing: Spasi.s12) {
                     if dariGambar {
                         Banner(
-                            "Nominal tidak terbaca", pesan: "Isian lain sudah diisi. Tambahkan nominalnya.",
+                            "Nominal Tidak Terbaca", pesan: "Isian lain sudah diisi. Tambahkan nominalnya.",
                             nada: .peringatan)
                     }
                     // Pengeluaran yang sudah di-Refund tidak boleh berganti jenis.

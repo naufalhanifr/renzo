@@ -35,7 +35,7 @@ public struct More: View {
                             "\(Calendar.renzo.component(.day, from: periode.mulai)) – \(Calendar.renzo.component(.day, from: periode.selesai))",
                             .periode)
                         baris("info", "Setup Shortcuts", nil, .shortcuts)
-                        baris("kategori", "Aplikasi notifikasi", nil, .aplikasi)
+                        baris("kategori", "Aplikasi Notifikasi", nil, .aplikasi)
                         baris("backtap", "Back Tap", nil, .backTap, pemisah: false)
                     }
                     JudulBagian("Pengaturan")
@@ -49,7 +49,7 @@ public struct More: View {
                     }
                     JudulBagian("Data")
                     KartuMenu {
-                        baris("export", "Cadangan data", "Ekspor, impor, CSV", .cadangan, pemisah: false)
+                        baris("export", "Cadangan Data", "Ekspor, impor, CSV", .cadangan, pemisah: false)
                     }
                 }
                 .padding(.horizontal, Spasi.s16)
@@ -185,7 +185,7 @@ private struct HalamanAplikasi: View {
     @Environment(\.dismiss) private var tutup
 
     var body: some View {
-        HalamanIsian("Aplikasi notifikasi", kembali: { tutup() }) { AplikasiLangsung() }
+        HalamanIsian("Aplikasi Notifikasi", kembali: { tutup() }) { AplikasiLangsung() }
     }
 }
 
@@ -209,11 +209,11 @@ private struct PengaturanPengingat: View {
         let daftar = urutBills(semua, periode: periode, hariIni: hariIni)
         HalamanIsian("Pengingat Bills", kembali: { tutup() }) {
             if ditolak {
-                Banner("Notifikasi belum diizinkan", pesan: "Pengingat tidak bisa dikirim.", nada: .peringatan)
+                Banner("Notifikasi Belum Diizinkan", pesan: "Pengingat tidak bisa dikirim.", nada: .peringatan)
             }
             if daftar.isEmpty {
                 EmptyState(
-                    ikon: "bills", judul: "Belum ada Bills",
+                    ikon: "bills", judul: "Belum Ada Bills",
                     isi: "Tambahkan tagihan rutin supaya diingatkan sehari sebelum jatuh tempo.")
             } else {
                 KartuMenu {

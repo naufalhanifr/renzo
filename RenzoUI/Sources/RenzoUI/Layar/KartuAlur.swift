@@ -26,7 +26,7 @@ private struct KartuAlur: ViewModifier {
             }
             // Di atas kartu; Batal kembali ke kartu dengan isian tetap.
             .lapisan(mauHapus && kartu != nil) {
-                Dialog("Hapus transaksi?", isi: "Transaksi ini belum tercatat. Tidak bisa dibatalkan.", bahaya: true) {
+                Dialog("Hapus Transaksi?", isi: "Transaksi ini belum tercatat. Tidak bisa dibatalkan.", bahaya: true) {
                     Button("Batal") { mauHapus = false }.buttonStyle(.kedua)
                     Button("Hapus") {
                         Getar.hapus()
@@ -154,7 +154,7 @@ private struct UbahNominal: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spasi.s12) {
-            Text("Ubah jenis dan nominal").gaya(.subtitle).accessibilityAddTraits(.isHeader)
+            Text("Ubah Jenis dan Nominal").gaya(.subtitle).accessibilityAddTraits(.isHeader)
             DaftarJenis(terpilih: jenis) { jenis = $0 }
             NominalBesar(nilai: nominal)
             Keypad(nilai: $nominal)

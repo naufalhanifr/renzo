@@ -11,10 +11,10 @@ struct DaftarPerluDicek: View {
     @Environment(\.accessibilityReduceMotion) private var diam
 
     var body: some View {
-        HalamanIsian("Perlu dicek", kembali: { tutup() }) {
+        HalamanIsian("Perlu Dicek", kembali: { tutup() }) {
             if daftar.isEmpty {
                 EmptyState(
-                    ikon: "success", judul: "Semua sudah dicek",
+                    ikon: "success", judul: "Semua Sudah Dicek",
                     isi: "Tidak ada transaksi yang menunggu konfirmasi.")
                 .containerRelativeFrame(.vertical) { tinggi, _ in tinggi * 0.8 }
             } else {

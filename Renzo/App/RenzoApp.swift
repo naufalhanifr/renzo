@@ -31,7 +31,7 @@ struct RenzoApp: App {
             Akar().modelContainer(wadah)
         } else {
             VStack(spacing: Spasi.s12) {
-                EmptyState(ikon: "warning32", judul: "Gagal memuat", isi: "Data tidak bisa dibaca. Coba lagi.")
+                EmptyState(ikon: "warning32", judul: "Gagal Memuat", isi: "Data tidak bisa dibaca. Coba lagi.")
                 Button("Coba lagi") { wadah = try? Penyimpanan.wadah() }.buttonStyle(.utama)
             }
             .padding(Spasi.s16)

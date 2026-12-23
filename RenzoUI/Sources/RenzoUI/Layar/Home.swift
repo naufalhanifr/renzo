@@ -136,7 +136,7 @@ public struct Home: View {
     }
 
     private var kosong: some View {
-        EmptyState(ikon: "receipt", judul: "Belum ada transaksi", isi: "Transaksi Periode ini akan muncul di sini.")
+        EmptyState(ikon: "receipt", judul: "Belum Ada Transaksi", isi: "Transaksi Periode ini akan muncul di sini.")
     }
 
     @ViewBuilder private func daily(_ periode: Periode) -> some View {

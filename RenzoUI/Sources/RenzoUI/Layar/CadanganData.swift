@@ -43,7 +43,7 @@ struct CadanganData: View {
     @State private var pesan: PesanToast?
 
     var body: some View {
-        HalamanIsian("Cadangan data", kembali: { tutup() }) {
+        HalamanIsian("Cadangan Data", kembali: { tutup() }) {
             Text(
                 "Data disimpan di HP ini. Simpan juga file cadangan sendiri. Isinya bisa dibaca siapa pun yang punya file itu."
             )
@@ -86,7 +86,7 @@ struct CadanganData: View {
             if case .success(let url) = hasil { baca(url) }
         }
         .lapisan(isiFile != nil) {
-            Dialog("Impor cadangan?", isi: "Semua data di Renzo sekarang akan diganti isi file cadangan.") {
+            Dialog("Impor Cadangan?", isi: "Semua data di Renzo sekarang akan diganti isi file cadangan.") {
                 Button("Batal") { isiFile = nil }.buttonStyle(.kedua)
                 Button("Impor", action: impor).buttonStyle(.utama)
             }

@@ -32,7 +32,7 @@ private struct DaftarNotifikasi: View {
         HalamanIsian("Notifikasi", kembali: { tutup() }) {
             if semua.isEmpty {
                 EmptyState(
-                    ikon: "bell", judul: "Belum ada kabar", isi: "Kalau ada yang perlu kamu cek, muncul di sini.")
+                    ikon: "bell", judul: "Belum Ada Kabar", isi: "Kalau ada yang perlu kamu cek, muncul di sini.")
                 .containerRelativeFrame(.vertical) { tinggi, _ in tinggi * 0.8 }
             }
             ForEach(kelompok, id: \.key) { hari, daftar in

@@ -96,7 +96,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
             }
             if let mirip {
                 Banner(
-                    "Mirip transaksi lain",
+                    "Mirip Transaksi Lain",
                     pesan: ringkas
                         ? "\(Rupiah.teks(mirip.nominal)) sudah tercatat jam \(Tanggal.jam(mirip.tanggal))."
                         : "\(mirip.judul) \(Rupiah.teks(mirip.nominal)) sudah tercatat jam \(Tanggal.jam(mirip.tanggal)).",
@@ -173,7 +173,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     private var kepala: String {
         // Selama belum pasti, `jenis` hanya pengisi (Pengeluaran).
         switch jenis {
-        case .pengeluaran, .penyesuaian: "Konfirmasi transaksi"
+        case .pengeluaran, .penyesuaian: "Konfirmasi Transaksi"
         case .pemasukan: "Konfirmasi Pemasukan"
         case .transfer: "Konfirmasi Transfer"
         case .refund: "Konfirmasi Refund"

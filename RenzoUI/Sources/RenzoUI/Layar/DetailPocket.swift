@@ -44,10 +44,10 @@ struct DetailPocket: View {
                     .buttonStyle(.baris)
                 }
             }
-            if !milik.isEmpty { JudulBagian("Riwayat Pocket ini") }
+            if !milik.isEmpty { JudulBagian("Riwayat Pocket Ini") }
             if !milik.isEmpty, riwayat.isEmpty {
                 EmptyState(
-                    ikon: "receipt", judul: "Belum ada transaksi", isi: "Transaksi Periode ini akan muncul di sini.")
+                    ikon: "receipt", judul: "Belum Ada Transaksi", isi: "Transaksi Periode ini akan muncul di sini.")
             }
             ForEach(riwayat) { KartuHari(hari: $0) { dilihat = $0 } }
         } kanan: {
@@ -93,7 +93,7 @@ struct DetailPocket: View {
         let bagian = porsi(periode)
         let jumlah = bagian.reduce(0) { $0 + $1.nilai }
         return VStack(spacing: 0) {
-            JudulBagian("Ringkasan Pocket ini", keterangan: (Calendar.renzo.isDate(periode.mulai, equalTo: periode.selesai, toGranularity: .month)
+            JudulBagian("Ringkasan Pocket Ini", keterangan: (Calendar.renzo.isDate(periode.mulai, equalTo: periode.selesai, toGranularity: .month)
                     ? "\(Calendar.renzo.component(.day, from: periode.mulai))" : Tanggal.pendek(periode.mulai))
                     + " – " + Tanggal.pendek(periode.selesai))
             baris("Pemasukan", Rupiah.teks(total.pemasukan), Warna.pemasukan)

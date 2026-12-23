@@ -15,7 +15,7 @@ public struct Terkunci: View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             EmptyState(
-                ikon: "faceid32", judul: "Renzo terkunci",
+                ikon: "faceid32", judul: "Renzo Terkunci",
                 isi: gagal
                     ? "Face ID belum berhasil. Kamu bisa mencoba lagi."
                     : "Buka dengan Face ID untuk melihat uangmu.")

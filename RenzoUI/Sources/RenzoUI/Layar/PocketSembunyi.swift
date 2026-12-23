@@ -12,7 +12,7 @@ struct PocketSembunyi: View {
 
     var body: some View {
         let sembunyi = pengaturan.first?.saldoDisembunyikan ?? false
-        HalamanIsian("Pocket disembunyikan", kembali: { tutup() }) {
+        HalamanIsian("Pocket Disembunyikan", kembali: { tutup() }) {
             ForEach(pocket) { p in
                 VStack(spacing: Spasi.s8) {
                     HStack(spacing: 0) {

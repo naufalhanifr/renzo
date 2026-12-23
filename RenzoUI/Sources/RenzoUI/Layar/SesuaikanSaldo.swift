@@ -22,7 +22,7 @@ struct SesuaikanSaldo: View {
         let saldo = Hitung.saldo(pocket)
         let selisih = sebenarnya.map { $0 - saldo }
         VStack(spacing: 0) {
-            HeaderHalaman("Sesuaikan saldo", kembali: { tutup() }) { EmptyView() }
+            HeaderHalaman("Sesuaikan Saldo", kembali: { tutup() }) { EmptyView() }
             ScrollView {
                 VStack(spacing: Spasi.s12) {
                     NominalBesar("Saldo sebenarnya", nilai: sebenarnya, galat: galat)

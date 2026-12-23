@@ -119,7 +119,7 @@ struct DaftarBills: View {
         HalamanIsian(jenis.nama, kembali: { tutup() }) {
             if daftar.isEmpty {
                 EmptyState(
-                    ikon: jenis.ikon, judul: "Belum ada \(jenis.nama)",
+                    ikon: jenis.ikon, judul: "Belum Ada \(jenis.nama)",
                     isi: "Tambahkan \(jenis == .bills ? "tagihan rutin" : "langganan") supaya diingatkan sehari sebelum jatuh tempo.")
                 .containerRelativeFrame(.vertical) { tinggi, _ in tinggi * 0.8 }
             } else {
@@ -143,11 +143,11 @@ struct DaftarBills: View {
     private func ringkasan(_ daftar: [Bills], _ periode: Periode) -> KartuRingkasan {
         if jenis == .bills {
             return KartuRingkasan(
-                label: "Belum dibayar Periode ini",
+                label: "Belum Dibayar Periode Ini",
                 nilai: Rupiah.teks(Hitung.billsBelumLunas(daftar, di: periode, hariIni: hariIni)), keterangan: periode.label)
         }
         return KartuRingkasan(
-            label: "Total per bulan", nilai: Rupiah.teks(Hitung.perBulan(daftar)), keterangan: "\(daftar.count) langganan")
+            label: "Total per Bulan", nilai: Rupiah.teks(Hitung.perBulan(daftar)), keterangan: "\(daftar.count) langganan")
     }
 
     private func kartu(_ b: BarisTempo, pemisah: Bool) -> BarisTransaksi {
@@ -258,11 +258,11 @@ private struct DetailBills: View {
             if banyak { jatuhTempoPeriode(daftar) }
             // Disembunyikan bila semua pembayarannya sudah tampil di daftar jatuh tempo.
             if !riwayat.isEmpty || bills.pembayaran.isEmpty {
-                Text("Riwayat pembayaran").gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
+                Text("Riwayat Pembayaran").gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
                 LazyVStack(spacing: 0) {
                     if riwayat.isEmpty {
-                        Text("Belum ada pembayaran").gaya(.body, Warna.teksSecondary)
+                        Text("Belum Ada Pembayaran").gaya(.body, Warna.teksSecondary)
                             .frame(maxWidth: .infinity, minHeight: 62)
                     }
                     ForEach(riwayat) { t in
@@ -308,7 +308,7 @@ private struct DetailBills: View {
     }
 
     @ViewBuilder private func jatuhTempoPeriode(_ daftar: [(tempo: Date, status: StatusBills)]) -> some View {
-        Text("Jatuh tempo Periode ini").gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
+        Text("Jatuh Tempo Periode Ini").gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
         LazyVStack(spacing: 0) {
             ForEach(daftar, id: \.tempo) { d in
@@ -553,7 +553,7 @@ struct BillsStats: View {
                 .accessibilityAddTraits(.isHeader)
             if baris.isEmpty {
                 EmptyState(
-                    ikon: "bills", judul: semua.isEmpty ? "Belum ada Bills" : "Tidak ada Bills",
+                    ikon: "bills", judul: semua.isEmpty ? "Belum Ada Bills" : "Tidak Ada Bills",
                     isi: semua.isEmpty
                         ? "Tambahkan tagihan rutin supaya diingatkan sehari sebelum jatuh tempo."
                         : "Tidak ada yang jatuh tempo di Periode ini.")

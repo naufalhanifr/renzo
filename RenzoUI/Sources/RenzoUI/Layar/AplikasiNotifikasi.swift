@@ -23,7 +23,7 @@ private struct DaftarAplikasi: View {
         }
         if kelompok.isEmpty {
             EmptyState(
-                ikon: "search32", judul: "App tidak ditemukan", isi: "Tambahkan lewat \"App tidak ada di daftar\".")
+                ikon: "search32", judul: "App Tidak Ditemukan", isi: "Tambahkan lewat \"App tidak ada di daftar\".")
         }
         ForEach(kelompok, id: \.0) { k, daftar in
             JudulBagian(k)
@@ -117,7 +117,7 @@ struct PilihAplikasi: View {
     }
 
     var body: some View {
-        HalamanIsian("Aplikasi notifikasi", kembali: { tutup() }) {
+        HalamanIsian("Aplikasi Notifikasi", kembali: { tutup() }) {
             Input("Cari app", contoh: "Cari app", nilai: $cari, tanpaLabel: true)
             DaftarAplikasi(lain: aplikasi.map(\.namaApp), cari: cari) { pilihan.contains($0) } keadaan: { app in
                 guard let p = aplikasi.first(where: { $0.namaApp == app })?.pocket, p !== milik else {

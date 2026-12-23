@@ -52,7 +52,7 @@ private struct DetailTransaksi: View {
 
     var body: some View {
         let t = transaksi
-        HalamanIsian("Detail transaksi", kembali: { tutup() }) {
+        HalamanIsian("Detail Transaksi", kembali: { tutup() }) {
             VStack(alignment: .leading, spacing: Spasi.s2) {
                 Text(t.judul).gaya(.label, Warna.teksSecondary)
                 Text(t.jenis.teks(t.nominal)).gaya(.display, t.jenis.warna).lineLimit(1).minimumScaleFactor(0.4)
@@ -78,7 +78,7 @@ private struct DetailTransaksi: View {
             TombolIkon(ikon: "trash", label: "Hapus transaksi") { dialog = true }
         }
         .lapisan(dialog) {
-            Dialog("Hapus transaksi?", isi: "Saldo Pocket dihitung ulang. Tidak bisa dibatalkan.", bahaya: true) {
+            Dialog("Hapus Transaksi?", isi: "Saldo Pocket dihitung ulang. Tidak bisa dibatalkan.", bahaya: true) {
                 Button("Batal") { dialog = false }.buttonStyle(.kedua)
                 Button("Hapus") {
                     Getar.hapus()

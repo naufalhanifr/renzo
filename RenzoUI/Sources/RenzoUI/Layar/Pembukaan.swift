@@ -73,7 +73,7 @@ public struct Pembukaan: View {
         case .sapaan:
             susunan(tengah: true) {
                 AnimasiOnboarding()
-                judul("Hai, selamat datang di Renzo",
+                judul("Hai, Selamat Datang di Renzo",
                       "Renzo mencatat uang keluar dan masuk dari notifikasi, screenshot, dan foto struk. Datamu disimpan di HP ini.")
             } aksi: {
                 Button("Mulai") { langkah = pocket.isEmpty ? .pocket : .periode }.buttonStyle(.utama)
@@ -81,7 +81,7 @@ public struct Pembukaan: View {
         case .pocket:
             susunan(titik: 1) {
                 AnimasiOnboarding()
-                judul("Buat Pocket pertama",
+                judul("Buat Pocket Pertama",
                       "Pocket adalah tempat kamu menyimpan uang. Saldo awal diisi sekali, setelah itu dihitung dari transaksi.")
                 KartuBaris {
                     BarisPilih("Jenis", pilihan: JenisPocket.allCases, nilai: $isian.jenis, pemisah: true) { $0.label }
@@ -157,7 +157,7 @@ public struct Pembukaan: View {
             }
         case .aplikasi:
             susunan(titik: 4) {
-                judul("Aplikasi notifikasi", "Centang app yang kamu pakai, lalu pilih Pocket-nya.")
+                judul("Aplikasi Notifikasi", "Centang app yang kamu pakai, lalu pilih Pocket-nya.")
                 AplikasiLangsung()
             } aksi: {
                 Button("Lewati") { langkah = .backTap }.buttonStyle(.ketiga)
