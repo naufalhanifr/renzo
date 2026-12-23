@@ -11,7 +11,13 @@ import UIKit
 private let batasKartu = Duration.seconds(180)
 
 /// HP terkunci: tidak ada popup, konfirmasi, maupun nominal di notifikasi.
-@MainActor var hpTerkunci: Bool { !UIApplication.shared.isProtectedDataAvailable }
+@MainActor var hpTerkunci: Bool {
+    !UIApplication.shared.isProtectedDataAvailable || terkunciSejak.map { $0.duration(to: .now) < jedaKunci } == true
+}
+/// iOS memberi tahu beberapa detik sebelum `isProtectedDataAvailable` berubah; selama jeda itu dianggap terkunci.
+/// Berbatas waktu, karena yang dibuka lagi di jeda itu tidak pernah dikabarkan.
+@MainActor private var terkunciSejak: ContinuousClock.Instant?
+private let jedaKunci = Duration.seconds(15)
 
 extension AppIntent {
     /// Kartu konfirmasi sistem untuk satu hasil baca, lalu mencatatnya bila pemilik setuju.
@@ -63,7 +69,8 @@ extension AppIntent {
             }
             let tampil = try keadaan(hasil)
             guard try await tanya(id, mirip: tampil.mirip, ganti: tampil.ganti, sampai: selesai), !hpTerkunci else {
-                return true
+                // Hilang karena HP dikunci bukan pilihan pemilik: dianggap tidak tampil, rem tidak menyala.
+                return !hpTerkunci
             }
             // Dibaca ulang: isinya bisa sudah diubah atau dilewati lewat kartu.
             guard let akhir = try cariHasilBaca(id.uuidString, context) else { return true }
@@ -117,6 +124,18 @@ extension AppIntent {
             kirim.yield(.success(false))
         }
         defer { batas.cancel() }
+        // HP dikunci selagi popup tampil: ditutup seperti waktu habis, dan isinya dikosongkan bila iOS membiarkannya.
+        let kunci = Task { @MainActor in
+            let dikunci = NotificationCenter.default.notifications(
+                named: UIApplication.protectedDataWillBecomeUnavailableNotification)
+            for await _ in dikunci.map({ _ in () }) {
+                terkunciSejak = .now
+                KartuSnippet.reload()
+                kirim.yield(.success(false))
+                break
+            }
+        }
+        defer { kunci.cancel() }
         // Tombol sistem tidak bisa disembunyikan; sesudah "Sama, lewati" intent diakhiri supaya kartunya tutup.
         tutupKartu = {
             Task {

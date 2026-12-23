@@ -15,6 +15,8 @@ struct KartuSnippet: SnippetIntent {
     init(id: UUID) { self.id = id.uuidString }
 
     @MainActor func perform() async throws -> some IntentResult & ShowsSnippetView {
+        // Terkunci: kartunya kosong, tanpa nominal, Judul, dan Pocket.
+        if hpTerkunci { return .result(view: KabarKartu("Buka Renzo untuk melihatnya.")) }
         let context = try Penyimpanan.wadah().mainContext
         guard let hasil = try cariHasilBaca(id, context) else {
             let tersimpan = try cariTransaksi(id, context) != nil
