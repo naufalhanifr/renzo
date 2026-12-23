@@ -77,7 +77,32 @@ public enum GalatPocket: Error, Equatable {
     case aplikasiDipakai(namaApp: String, pocket: String)
 }
 
+public enum SetelanApp {
+    case pocket(Pocket)
+    /// Selalu lewat kartu dengan Pocket yang dipilih di sana; tidak pernah disambungkan sendiri.
+    case pilihTiapKali
+    /// Seperti belum pernah dicentang: kartu berikutnya menyambungkannya.
+    case lepas
+}
+
 public enum KelolaPocket {
+    public static func setelAplikasi(_ namaApp: String, ke setelan: SetelanApp, _ context: ModelContext) throws {
+        let nama = AplikasiDidukung.cocokkan(namaApp) ?? namaApp
+        let baris = try context.fetch(FetchDescriptor<AplikasiNotifikasi>()).first { $0.namaApp == nama }
+        let pocket: Pocket?
+        switch setelan {
+        case .lepas:
+            if let baris { context.delete(baris) }
+            return try context.simpanAtauBatal()
+        case .pocket(let p):
+            if p.jenis == .tunai { throw GalatPocket.tunaiTanpaAplikasi }
+            pocket = p
+        case .pilihTiapKali: pocket = nil
+        }
+        if let baris { baris.pocket = pocket } else { context.insert(AplikasiNotifikasi(namaApp: nama, pocket: pocket)) }
+        try context.simpanAtauBatal()
+    }
+
     /// Tidak menyimpan apa pun bila ada isian yang salah.
     @discardableResult
     public static func buat(
@@ -89,7 +114,7 @@ public enum KelolaPocket {
         let pocket = Pocket(
             nama: nama, jenis: jenis, saldoAwal: saldoAwal, urutan: (semua.map(\.urutan).max() ?? -1) + 1)
         context.insert(pocket)
-        for app in aplikasi { context.insert(AplikasiNotifikasi(namaApp: app, pocket: pocket)) }
+        pasang(aplikasi, ke: pocket, context)
         try context.simpanAtauBatal()
         return pocket
     }
@@ -158,7 +183,15 @@ public enum KelolaPocket {
     private static func pasang(_ aplikasi: Set<String>, ke pocket: Pocket, _ context: ModelContext) {
         let lama = Set(pocket.aplikasi.map(\.namaApp))
         for baris in pocket.aplikasi where !aplikasi.contains(baris.namaApp) { context.delete(baris) }
-        for app in aplikasi.subtracting(lama) { context.insert(AplikasiNotifikasi(namaApp: app, pocket: pocket)) }
+        // App "Pilih tiap kali" sudah punya baris; dipakai ulang karena namanya unik.
+        let ada = (try? context.fetch(FetchDescriptor<AplikasiNotifikasi>())) ?? []
+        for app in aplikasi.subtracting(lama) {
+            if let baris = ada.first(where: { $0.namaApp == app && $0.pocket == nil }) {
+                baris.pocket = pocket
+            } else {
+                context.insert(AplikasiNotifikasi(namaApp: app, pocket: pocket))
+            }
+        }
     }
 
     private static func periksaIsian(

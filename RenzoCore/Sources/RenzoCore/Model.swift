@@ -47,12 +47,14 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// Baris ada berarti app dicentang. Satu app hanya milik satu Pocket.
+/// Baris ada berarti app dicentang. Satu app hanya milik satu Pocket; `pocket` nil berarti "Pilih tiap kali".
 @Model public final class AplikasiNotifikasi {
     @Attribute(.unique) public var namaApp: String
     public var pocket: Pocket?
 
-    public init(namaApp: String, pocket: Pocket) {
+    public var pilihTiapKali: Bool { pocket == nil }
+
+    public init(namaApp: String, pocket: Pocket?) {
         self.namaApp = namaApp
         self.pocket = pocket
     }

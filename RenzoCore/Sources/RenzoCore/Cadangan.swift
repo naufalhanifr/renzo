@@ -29,7 +29,7 @@ public enum Cadangan {
         struct P: Codable {
             var id: UUID, nama: String, jenis: JenisPocket, saldoAwal: Int, disembunyikan: Bool, urutan: Int, dibuat: Date
         }
-        struct A: Codable { var namaApp: String, pocket: UUID }
+        struct A: Codable { var namaApp: String, pocket: UUID? }
         struct K: Codable { var id: UUID, nama: String, jenis: JenisKategori, ikon: String, bawaan: Bool, urutan: Int }
         struct T: Codable {
             var id: UUID, jenis: JenisTransaksi, nominal: Int, judul: String, namaTerbaca: String?, tanggal: Date
@@ -73,9 +73,7 @@ public enum Cadangan {
                     id: $0.id, nama: $0.nama, jenis: $0.jenis, saldoAwal: $0.saldoAwal,
                     disembunyikan: $0.disembunyikan, urutan: $0.urutan, dibuat: $0.dibuat)
             },
-            aplikasi: try semua(AplikasiNotifikasi.self, context).compactMap { a in
-                a.pocket.map { .init(namaApp: a.namaApp, pocket: $0.id) }
-            },
+            aplikasi: try semua(AplikasiNotifikasi.self, context).map { .init(namaApp: $0.namaApp, pocket: $0.pocket?.id) },
             kategori: try semua(Kategori.self, context).map {
                 .init(id: $0.id, nama: $0.nama, jenis: $0.jenis, ikon: $0.ikon, bawaan: $0.bawaan, urutan: $0.urutan)
             },
@@ -194,7 +192,7 @@ public enum Cadangan {
             && JenisKategori.allCases.allSatisfy { jenis in isi.kategori.contains { $0.jenis == jenis && $0.bawaan } }
             && isi.pocket.allSatisfy { saldo($0.saldoAwal) && urut($0.urutan) && pendek($0.nama) }
             && isi.kategori.allSatisfy { urut($0.urutan) && pendek($0.nama, $0.ikon) }
-            && isi.aplikasi.allSatisfy { pocket.contains($0.pocket) && pendek($0.namaApp) }
+            && isi.aplikasi.allSatisfy { ada($0.pocket, pocket) && pendek($0.namaApp) }
             && isi.transaksi.allSatisfy {
                 ($0.jenis == .penyesuaian ? saldo($0.nominal) : wajar($0.nominal))
                     && pocket.contains($0.pocket) && ada($0.pocketTujuan, pocket) && ada($0.kategori, kategori)
@@ -232,7 +230,7 @@ public enum Cadangan {
         }
         try RenzoStore.namaiAdmin(context)
         for a in isi.aplikasi {
-            context.insert(AplikasiNotifikasi(namaApp: a.namaApp, pocket: pocket[a.pocket]!))
+            context.insert(AplikasiNotifikasi(namaApp: a.namaApp, pocket: a.pocket.flatMap { pocket[$0] }))
         }
         for b in isi.bills {
             let baru = Bills(

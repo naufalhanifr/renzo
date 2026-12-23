@@ -431,4 +431,91 @@ extension GabungSepihakTests {
     }
 }
 
+extension GabungSepihakTests {
+    private func tiapKali(_ app: String = "Livin' by Mandiri") throws {
+        try KelolaPocket.setelAplikasi(app, ke: .pilihTiapKali, context)
+    }
+
+    @Test func selaluKartuDanTidakPernahMenyambungkan() throws {
+        try tiapKali()
+        for menit in [0.0, 30] {
+            let p = try kartuDari(try kirim("Pembayaran Rp150.000 berhasil.", menit: menit))
+            #expect(p.pocket == nil && p.pocketTujuan == nil)
+            #expect(throws: GalatCatat.pocketKosong) { try Pencatat.konfirmasi(p, context) }
+            p.pocket = bank
+            try Pencatat.konfirmasi(p, context)
+        }
+        let baris = try context.fetch(FetchDescriptor<AplikasiNotifikasi>())
+            .filter { $0.namaApp == "Livin' by Mandiri" }
+        #expect(baris.count == 1 && baris[0].pilihTiapKali)
+    }
+
+    /// Top up dari app "Pilih tiap kali" dan kabar Gojek, dua urutan, kartu mana pun dikonfirmasi dulu.
+    @Test(arguments: [true, false], [true, false])
+    func topUpTiapKaliSatuTransfer(bankDulu: Bool, konfirmasiBank: Bool) throws {
+        context.delete(tabungan)
+        try tiapKali()
+        try KelolaPocket.setelAplikasi("Gojek", ke: .pocket(ojek), context)
+        let dariBank = "Top up GoPay Rp150.000 berhasil."
+        let dariApp = "Isi saldo GoPay Rp150.000 berhasil."
+        if bankDulu {
+            try kirim(dariBank)
+            try kirim(dariApp, app: "Gojek", menit: 1)
+        } else {
+            try kirim(dariApp, app: "Gojek")
+            try kirim(dariBank, menit: 1)
+        }
+        var menunggu = try context.fetch(FetchDescriptor<PerluDicek>())
+        if !konfirmasiBank { menunggu.reverse() }
+        menunggu.sort { a, _ in (a.namaApp != "Gojek") == konfirmasiBank }
+        let p = try #require(menunggu.first)
+        if p.jenis != .transfer { try Pencatat.ubahJenis(p, menjadi: .transfer, context) }
+        p.pocket = bank
+        p.pocketTujuan = ojek
+        try konfirmasiSesuaiJanji(p, menghapus: try Pencatat.akanDiganti(p, context) == nil ? 0 : 1)
+        // Sisa kartu, bila ada, harus memperingatkan sebagai Mirip.
+        for sisa in try context.fetch(FetchDescriptor<PerluDicek>()) {
+            sisa.pocket = sisa.pocket ?? bank
+            #expect(try Pencatat.mirip(sisa, context) != nil)
+            try Pencatat.lewati(sisa, context)
+        }
+        try satuTransfer()
+    }
+
+    @Test func duaRekeningDiSatuAppSatuTransfer() throws {
+        tabungan.nama = "Celengan"
+        try tiapKali()
+        let p = try kartuDari(try kirim("Transfer ke Celengan Rp150.000 berhasil."))
+        #expect(p.jenis == .transfer && p.pocketTujuan === tabungan && p.pocket == nil)
+        p.pocket = bank
+        try Pencatat.konfirmasi(p, context)
+        let q = try kartuDari(try kirim("Dana masuk Rp150.000.", menit: 1))
+        q.pocket = tabungan
+        #expect(try Pencatat.mirip(q, context) != nil)
+        try Pencatat.lewati(q, context)
+        #expect(try transaksi().map(\.jenis) == [.transfer])
+        #expect(Hitung.saldo(bank) == 850_000 && Hitung.saldo(tabungan) == 1_150_000)
+    }
+
+    @Test func setelanDanCadangan() throws {
+        try tiapKali()
+        let data = try Cadangan.ekspor(context)
+        try KelolaPocket.setelAplikasi("Livin' by Mandiri", ke: .lepas, context)
+        try Cadangan.impor(data, context)
+        func baris() throws -> [AplikasiNotifikasi] {
+            try context.fetch(FetchDescriptor<AplikasiNotifikasi>()).filter { $0.namaApp == "Livin' by Mandiri" }
+        }
+        #expect(try baris().map(\.pilihTiapKali) == [true])
+        let p = try #require(try context.fetch(FetchDescriptor<Pocket>()).first { $0.nama == "Mandiri Harian" })
+        try KelolaPocket.aturAplikasi(["Livin' by Mandiri"], untuk: p, context)
+        #expect(try baris().map { $0.pocket?.id } == [p.id])
+        try KelolaPocket.aturAplikasi([], untuk: p, context)
+        #expect(try baris().isEmpty)
+        try tiapKali()
+        let baru = try KelolaPocket.buat(
+            nama: "Kantong Uji", jenis: .bank, saldoAwal: 0, aplikasi: ["Livin' by Mandiri"], context)
+        #expect(try baris().map { $0.pocket?.id } == [baru.id])
+    }
+}
+
 private let isiSaldoGoPay = "Isi saldo GoPay Rp150.000 berhasil."

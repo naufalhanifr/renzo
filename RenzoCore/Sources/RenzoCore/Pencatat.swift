@@ -34,6 +34,7 @@ public enum Pencatat {
         _ context: ModelContext
     ) throws -> (utama: PerluDicek?, biaya: PerluDicek?) {
         var barisBiaya: PerluDicek?
+        let tiapKali = try aplikasi(app, context)?.pilihTiapKali == true
         let pocket = try pocket(app: app, context) ?? pocketCadangan
         // Screenshot dan struk diminta pemilik sendiri, jadi selalu disimpan walau app-nya tidak dikenali.
         if pocket == nil, sumber == .notifikasi, app.isEmpty { return (nil, nil) }
@@ -50,7 +51,7 @@ public enum Pencatat {
         {
             nama = nil
         }
-        if jenis != .refund, pocket != nil, let n = nama {
+        if jenis != .refund, pocket != nil || tiapKali, let n = nama {
             let lain = try pocketAktif(context).filter { $0 !== pocket }
             // Tarik dan setor tunai mencari Pocket berjenis tunai, apa pun namanya.
             if jenis == .transfer, n == "Tunai" {
@@ -125,6 +126,8 @@ public enum Pencatat {
             pocketTujuan: ke, kategori: kategori, namaTerbaca: nama, refundDari: asal)
         simpan(perluDicek, app: app, pocket, context)
         perluDicek.gantikan = gantikan
+        // Sisi pengirim baru diketahui setelah Pocket dipilih di kartu.
+        if tiapKali, pocket == nil { perluDicek.pengirim = masuk ? dipilihMasuk : dipilihKeluar }
         perluDicek.belumPasti = !hasil.pasti && jenis == .pengeluaran
         perluDicek.sidik = hasil.sidik
         perluDicek.sidikGambar = sidikSumber
@@ -220,9 +223,9 @@ public enum Pencatat {
         // Bila masih ada kartu pasangannya, kartu itu yang dibersihkan, bukan catatan.
         guard perluDicek.sumber == .notifikasi,
             try pasanganDiPerluDicek(
-                nominal, tanggal, pengirim: perluDicek.pengirim, dari, ke, kecuali: perluDicek, context) == nil
+                nominal, tanggal, pengirim: pengirim(perluDicek), dari, ke, kecuali: perluDicek, context) == nil
         else { return nil }
-        return try sepihak(nominal, tanggal, dari, ke, pengirim: perluDicek.pengirim, context)
+        return try sepihak(nominal, tanggal, dari, ke, pengirim: pengirim(perluDicek), context)
     }
 
     /// App di luar daftar selalu lewat kartu. App di daftar otomatis hanya bila kalimatnya menyatakan uang sudah
@@ -359,7 +362,7 @@ public enum Pencatat {
 
     /// Shortcuts kadang gagal mengambil isi notifikasi. Satu kabar per app per 5 menit, hanya untuk app tercentang.
     public static func tandaiTidakTerbaca(app: String, tanggal: Date, _ context: ModelContext) throws {
-        guard try pocket(app: app, context) != nil else { return }
+        guard try aplikasi(app, context) != nil else { return }
         let isi = "Notifikasi \(app) tidak terbaca. Cek app-nya, lalu catat manual bila perlu."
         let sejak = tanggal - selangMirip
         let ada = try context.fetch(
@@ -502,9 +505,9 @@ public enum Pencatat {
         transaksi.id = perluDicek.id
         transaksi.sidikGambar = perluDicek.sidikGambar
         context.insert(transaksi)
-        transaksi.pengirim = perluDicek.pengirim
+        transaksi.pengirim = pengirim(perluDicek)
         if perluDicek.pengirim == nil, perluDicek.sumber == .notifikasi, let app = perluDicek.namaApp, !app.isEmpty,
-            try self.pocket(app: app, context) == nil
+            try self.aplikasi(app, context) == nil
         {
             // Pada Transfer belum tentu sisi "Dari": diingat hanya Pocket yang namanya cocok dengan app.
             let kata = Set(NamaTeks.kata(app))
@@ -635,12 +638,15 @@ public enum Pencatat {
         try context.fetch(FetchDescriptor<PerluDicek>(sortBy: [SortDescriptor(\.tanggal)])).first { p in
             guard p !== sendiri, p.sumber == .notifikasi, p.nominal == nominal, p.jenis == .transfer,
                 abs(p.tanggal.timeIntervalSince(tanggal)) <= selangMirip,
-                let pengirim = p.pengirim, pengirim != asal
+                p.pengirim != nil
             else { return false }
-            let masuk = pengirim == p.pocketTujuan?.id
-            guard pengirim == (masuk ? ke : dari).id else { return false }
+            let masuk = p.pengirim == dipilihMasuk || p.pengirim == p.pocketTujuan?.id
+            // Kartu "Pilih tiap kali" belum tentu sudah punya Pocket sisinya: cukup bila sisi lawannya cocok.
+            let belumDipilih = self.pengirim(p) == nil
+            let sisi = self.pengirim(p) ?? (masuk ? ke : dari).id
+            guard sisi != asal, sisi == (masuk ? ke : dari).id else { return false }
             let lawan = masuk ? p.pocket : p.pocketTujuan
-            return lawan == nil ? p.namaTerbaca == nil : lawan?.id == (masuk ? dari : ke).id
+            return lawan == nil ? !belumDipilih && p.namaTerbaca == nil : lawan?.id == (masuk ? dari : ke).id
         }
     }
 
@@ -773,10 +779,26 @@ public enum Pencatat {
         try context.fetch(FetchDescriptor<Pocket>(sortBy: [SortDescriptor(\.urutan)])).filter { !$0.disembunyikan }
     }
 
-    private static func pocket(app: String, _ context: ModelContext) throws -> Pocket? {
+    private static func aplikasi(_ app: String, _ context: ModelContext) throws -> AplikasiNotifikasi? {
         let tercentang = try context.fetch(FetchDescriptor<AplikasiNotifikasi>())
         let nama = AplikasiDidukung.cocokkan(app, tambahan: tercentang.map(\.namaApp))
-        return tercentang.first { $0.namaApp == nama }?.pocket
+        return tercentang.first { $0.namaApp == nama }
+    }
+
+    private static func pocket(app: String, _ context: ModelContext) throws -> Pocket? {
+        try aplikasi(app, context)?.pocket
+    }
+
+    /// Penanda `pengirim` untuk app "Pilih tiap kali": sisi yang dipilih pemilik, uang keluar atau masuk.
+    private static let dipilihKeluar = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
+    private static let dipilihMasuk = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2))
+
+    private static func pengirim(_ p: PerluDicek) -> UUID? {
+        switch p.pengirim {
+        case dipilihKeluar: p.pocket?.id
+        case dipilihMasuk: (p.jenis == .transfer ? p.pocketTujuan : p.pocket)?.id
+        default: p.pengirim
+        }
     }
 
     private static func judul(
