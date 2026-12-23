@@ -21,8 +21,8 @@ struct IsianPocket {
         case .namaKosong: "Isi nama dulu."
         case .namaSudahDipakai: "Nama ini sudah dipakai."
         case .saldoAwalNegatif: "Saldo awal tidak boleh minus."
-        case .tunaiTanpaAplikasi: "Pocket Tunai tidak bisa disambungkan ke app."
-        case .aplikasiDipakai(let app, let pocket): "\(app) sudah dipakai \(pocket)."
+        // Sisanya hanya Tunai: satu app sekarang boleh di banyak Pocket.
+        case .some: "Pocket Tunai tidak bisa disambungkan ke app."
         }
     }
 
@@ -112,7 +112,7 @@ struct TambahPocket: View {
         _isian = State(
             initialValue: IsianPocket(
                 jenis: pocket.jenis, nama: pocket.nama, saldoAwal: pocket.saldoAwal,
-                aplikasi: Set(pocket.aplikasi.map(\.namaApp))))
+                aplikasi: Set(pocket.aplikasi.map(\.app))))
         self.tersimpan = tersimpan
     }
 

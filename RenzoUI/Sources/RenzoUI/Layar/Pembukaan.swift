@@ -162,7 +162,7 @@ public struct Pembukaan: View {
             }
         case .aplikasi:
             susunan(titik: 4) {
-                judul("Aplikasi Notifikasi", "Centang app yang kamu pakai, lalu pilih Pocket-nya.")
+                judul("Aplikasi Notifikasi", "Centang app yang kamu pakai, lalu pilih Pocket.")
                 AplikasiLangsung()
             } aksi: {
                 Button("Lewati") { langkah = .backTap }.buttonStyle(.ketiga)

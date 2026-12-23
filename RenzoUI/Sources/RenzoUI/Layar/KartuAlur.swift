@@ -102,14 +102,18 @@ private struct KartuAlur: ViewModifier {
                 tersimpan()
             }
         case .pocket:
-            LembarPocket(terpilih: p.pocket, kecuali: p.jenis == .transfer ? p.pocketTujuan : nil) { p.pocket = $0; tersimpan() }
+            LembarPocket(terpilih: p.pocket, kecuali: p.jenis == .transfer ? p.pocketTujuan : nil, boleh: boleh(p, tujuan: false)) { p.pocket = $0; tersimpan() }
         case .pocketTujuan:
-            LembarPocket(terpilih: p.pocketTujuan, kecuali: p.pocket) { p.pocketTujuan = $0; tersimpan() }
+            LembarPocket(terpilih: p.pocketTujuan, kecuali: p.pocket, boleh: boleh(p, tujuan: true)) { p.pocketTujuan = $0; tersimpan() }
         case .pengeluaranAsal:
             LembarPengeluaranAsal { p.refundDari = $0; tersimpan() }
         case .tanggal:
             LembarTanggal(p.tanggal) { p.tanggal = $0; tersimpan() }
         }
+    }
+
+    private func boleh(_ p: PerluDicek, tujuan: Bool) -> [Pocket]? {
+        (try? Pencatat.pocketBoleh(untuk: p, tujuan: tujuan, context)) ?? nil
     }
 
     private func tersimpan() {

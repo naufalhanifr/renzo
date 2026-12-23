@@ -8,11 +8,13 @@ struct LembarPocket: View {
     var judul = "Pilih Pocket"
     var terpilih: Pocket?
     var kecuali: Pocket?
+    /// Pocket milik app untuk kartu dari app dengan beberapa Pocket; `nil` berarti semua.
+    var boleh: [Pocket]?
     let pilih: (Pocket) -> Void
     @State private var tambah = false
 
     var body: some View {
-        let daftar = pocket.filter { $0 !== kecuali }
+        let daftar = pocket.filter { $0 !== kecuali && boleh?.contains($0) != false }
         LembarDaftar(judul: judul, sasaran: terpilih?.id) {
             ForEach(daftar) { p in
                 BarisPocket(pocket: p, terpilih: p === terpilih, terakhir: p === daftar.last) { pilih(p) }
