@@ -1,0 +1,89 @@
+import SwiftUI
+
+/// Nomor versi app, dari Bundle app.
+let versiApp = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+
+/// Isi "Yang Baru", versi terbaru di atas. Isi saat menaikkan `MARKETING_VERSION`; diperiksa tes app.
+public let yangBaru: [(versi: String, perubahan: [String])] = [
+    (
+        "0.2.0",
+        [
+            "Bills yang cocok dengan notifikasi bank langsung tercatat.",
+            "Form Bills dibagi jadi Tagihan dan Jadwal.",
+            "Bagian Tentang di More.",
+        ]
+    ),
+    (
+        "0.1.0",
+        [
+            "Catat dari notifikasi bank, screenshot, dan foto struk.",
+            "Bills dengan pengingat sehari sebelum jatuh tempo.",
+            "Budget per Kategori dan sub Kategori.",
+        ]
+    ),
+]
+
+struct TentangRenzo: View {
+    @Environment(\.dismiss) private var tutup
+
+    private let fitur = [
+        ("bell", "Dari Notifikasi", "Notifikasi bank dan e-wallet dibaca, kamu tinggal konfirmasi."),
+        ("receipt", "Dari Screenshot dan Struk", "Nominal dan nama tokonya diisi otomatis."),
+        ("calendar", "Bills dan Budget", "Diingatkan sebelum jatuh tempo, dan kelihatan sisa batas belanjanya."),
+        ("lock", "Tersimpan di iPhone Ini", "Catatanmu tidak dikirim ke Renzo."),
+    ]
+
+    var body: some View {
+        HalamanIsian("Tentang Renzo", kembali: { tutup() }) {
+            VStack(spacing: Spasi.s8) {
+                LogoBerputar()
+                Group {
+                    Text("Renzo").gaya(.title, Warna.teksSecondary).accessibilityAddTraits(.isHeader)
+                    Text("Versi \(versiApp)").gaya(.body, Warna.teksSecondary)
+                    Text("Renzo mencatat keuanganmu tanpa perlu mengetik satu per satu.")
+                        .gaya(.body, Warna.teksSecondary)
+                }
+                .multilineTextAlignment(.center)
+                KartuBaris {
+                    ForEach(fitur, id: \.1) { ikon, judul, isi in
+                        HStack(spacing: Spasi.s12) {
+                            Ubin(ikon: ikon, ukuran: .baris)
+                            VStack(alignment: .leading, spacing: Spasi.s2) {
+                                Text(judul).gaya(.bodyMedium)
+                                Text(isi).gaya(.label, Warna.teksSecondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(Spasi.s12)
+                        .accessibilityElement(children: .combine)
+                        if judul != fitur.last?.1 { Garis() }
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct LayarYangBaru: View {
+    @Environment(\.dismiss) private var tutup
+
+    var body: some View {
+        HalamanIsian("Yang Baru", kembali: { tutup() }) {
+            ForEach(yangBaru, id: \.versi) { rilis in
+                JudulBagian(rilis.versi)
+                KartuBaris {
+                    VStack(alignment: .leading, spacing: Spasi.s8) {
+                        ForEach(rilis.perubahan, id: \.self) { teks in
+                            HStack(alignment: .firstTextBaseline, spacing: Spasi.s8) {
+                                Text("•").gaya(.body, Warna.teksSecondary).accessibilityHidden(true)
+                                Text(teks).gaya(.body, Warna.teksSecondary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                    }
+                    .padding(Spasi.s12)
+                }
+            }
+        }
+    }
+}

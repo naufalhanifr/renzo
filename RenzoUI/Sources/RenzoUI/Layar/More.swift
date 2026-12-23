@@ -8,10 +8,10 @@ extension EnvironmentValues {
     @Entry public var autentikasi: @MainActor () async -> HasilFaceID = { .batal }
 }
 
-/// Tab "More": pengaturan Transaksi, app, dan data.
+/// Tab "More": pengaturan Transaksi, app, data, dan tentang app.
 public struct More: View {
     private enum Tujuan: String, Identifiable {
-        case periode, shortcuts, aplikasi, backTap, pengingat, faceID, cadangan, privasi
+        case periode, shortcuts, aplikasi, backTap, pengingat, faceID, cadangan, tentang, yangBaru, privasi
         var id: Self { self }
     }
 
@@ -49,8 +49,17 @@ public struct More: View {
                     }
                     JudulBagian("Data")
                     KartuMenu {
-                        baris("export", "Cadangan Data", "Ekspor, impor, CSV", .cadangan)
-                        baris("lock", "Privasi", "Di mana data disimpan", .privasi, pemisah: false)
+                        baris("export", "Cadangan Data", "Ekspor, impor, CSV", .cadangan, pemisah: false)
+                    }
+                    JudulBagian("Tentang")
+                    KartuMenu {
+                        baris("info", "Tentang Renzo", nil, .tentang)
+                        baris("note", "Yang Baru", versiApp, .yangBaru)
+                        baris("lock", "Privasi", "Di mana data disimpan", .privasi)
+                        ShareLink(
+                            item: "Aku pakai Renzo buat mencatat keuangan dari notifikasi bank, screenshot, dan foto struk."
+                        ) { isiBaris("export", "Bagikan Renzo", nil, pemisah: false) }
+                            .buttonStyle(.baris)
                     }
                 }
                 .padding(.horizontal, Spasi.s16)
@@ -72,6 +81,8 @@ public struct More: View {
         case .pengingat: PengaturanPengingat(hariIni: hariIni)
         case .faceID: PengaturanFaceID()
         case .cadangan: CadanganData()
+        case .tentang: TentangRenzo()
+        case .yangBaru: LayarYangBaru()
         case .privasi: Privasi()
         }
     }
@@ -79,24 +90,26 @@ public struct More: View {
     private func baris(
         _ ikon: String, _ judul: String, _ keterangan: String?, _ ke: Tujuan, pemisah: Bool = true
     ) -> some View {
-        Button { tujuan = ke } label: {
-            HStack(spacing: Spasi.s12) {
-                Ubin(ikon: ikon, ukuran: .baris)
-                VStack(alignment: .leading, spacing: Spasi.s2) {
-                    Text(judul).gaya(.body)
-                    if let keterangan { Text(keterangan).gaya(.label, Warna.teksSecondary) }
-                }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
+        Button { tujuan = ke } label: { isiBaris(ikon, judul, keterangan, pemisah: pemisah) }
+            .buttonStyle(.baris)
+    }
+
+    private func isiBaris(_ ikon: String, _ judul: String, _ keterangan: String?, pemisah: Bool) -> some View {
+        HStack(spacing: Spasi.s12) {
+            Ubin(ikon: ikon, ukuran: .baris)
+            VStack(alignment: .leading, spacing: Spasi.s2) {
+                Text(judul).gaya(.body)
+                if let keterangan { Text(keterangan).gaya(.label, Warna.teksSecondary) }
             }
-            .padding(.vertical, Spasi.s12)
-            .frame(minHeight: 60)
-            .overlay(alignment: .bottom) { if pemisah { Warna.pemisah.frame(height: 1) } }
-            .contentShape(.rect)
-            .accessibilityElement(children: .combine)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
         }
-        .buttonStyle(.baris)
+        .padding(.vertical, Spasi.s12)
+        .frame(minHeight: 60)
+        .overlay(alignment: .bottom) { if pemisah { Warna.pemisah.frame(height: 1) } }
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
     }
 }
 
