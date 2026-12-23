@@ -70,14 +70,18 @@ import UserNotifications
             isi: "\(ke) dari \(app) menunggu di Perlu Dicek.", tersembunyi: "Transaksi perlu dicek")
     }
 
+    static func diizinkan() async -> Bool {
+        let izin = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        return izin == .authorized || izin == .provisional
+    }
+
     /// `userInfo` hanya id, supaya FE bisa membuka layarnya.
     private static func kirim(
         id: UUID, pengenal: String? = nil, kunci: String = "", info: [String: Any]? = nil, judul: String, isi: String,
         tersembunyi: String
     ) async {
         let pusat = UNUserNotificationCenter.current()
-        let izin = await pusat.notificationSettings().authorizationStatus
-        guard izin == .authorized || izin == .provisional else { return }
+        guard await diizinkan() else { return }
         daftarkanKategori()
         let konten = UNMutableNotificationContent()
         konten.title = judul

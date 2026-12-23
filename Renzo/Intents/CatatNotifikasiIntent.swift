@@ -44,7 +44,8 @@ struct CatatNotifikasiIntent: AppIntent {
                 judul: judul ?? "", isi: isi ?? "", app: app, diterima: waktu,
                 ingat: { Pencatat.ingatan($0, context) })
         else { return .result() }
-        let catatan = try Pencatat.catatOtomatis(hasil, judul: judul ?? "", isi: isi ?? "", app: app, context)
+        let catatan = try Pencatat.catatOtomatis(
+            hasil, judul: judul ?? "", isi: isi ?? "", app: app, izinKabar: await KabarCatat.diizinkan(), context)
         var kartu: [PerluDicek] = []
         // Notifikasi dulu: kartu bisa menunggu sampai tiga menit.
         for satu in catatan {

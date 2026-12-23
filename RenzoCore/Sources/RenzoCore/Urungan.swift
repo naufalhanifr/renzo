@@ -126,6 +126,8 @@ public struct Urungan {
                     b.t.pengirim = b.pengirim
                     for p in dicek where b.menunggu.contains(p.id) && p.refundDari == nil { p.refundDari = b.t }
                 }
+                // Penghapusan dibatalkan: Bills-nya tidak perlu bertanya lagi.
+                for id in baris.compactMap(\.bills) { PengenalPocket.tanyaDulu(id, false) }
             }
         }
     }

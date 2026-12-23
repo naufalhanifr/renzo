@@ -32,10 +32,12 @@ import Testing
         return try KelolaBills.simpan(isian, context)
     }
 
-    private func kirim(_ isi: String? = nil, app: String? = nil, selang: TimeInterval = 0) throws -> [Pencatat.HasilCatat] {
+    private func kirim(
+        _ isi: String? = nil, app: String? = nil, judul: String = "Info", izin: Bool = true, selang: TimeInterval = 0
+    ) throws -> [Pencatat.HasilCatat] {
         let (isi, app) = (isi ?? teks, app ?? self.app)
-        let hasil = try #require(Pembaca.baca(judul: "Info", isi: isi, app: app, diterima: jam + selang))
-        return try Pencatat.catatOtomatis(hasil, judul: "Info", isi: isi, app: app, context)
+        let hasil = try #require(Pembaca.baca(judul: judul, isi: isi, app: app, diterima: jam + selang))
+        return try Pencatat.catatOtomatis(hasil, judul: judul, isi: isi, app: app, izinKabar: izin, context)
     }
 
     private func transaksi() throws -> [Transaksi] {
@@ -101,20 +103,98 @@ import Testing
         #expect(try transaksi().count == sebelum)
     }
 
+    /// 65 kalimat pertama dari SE (No 33), sisanya tambahan: tidak satu pun bukti bayar pemilik.
     @Test(arguments: [
+        "Sudah bayar ke Listrik Uji Rp150.000? Cek tagihanmu.",
+        "Pembayaran ke Listrik Uji Rp150.000 sudah dibayar? Yuk cek.",
+        "Pembayaran terakhir berhasil. Tagihan baru ke Listrik Uji Rp150.000.",
+        "Pembayaran Rp150.000 ke Listrik Uji sudah dibayar pihak lain",
+        "Payment of Rp150.000 to Listrik Uji was not successful.",
+        "Payment of Rp150.000 to Listrik Uji is not yet successful",
+        "Permintaan pembayaran Rp150.000 ke Listrik Uji sukses.",
+        "Verifikasi berhasil untuk pembayaran Rp150.000 ke Listrik Uji.",
+        "Login berhasil. Lanjutkan pembayaran Rp150.000 ke Listrik Uji.",
+        "Jadwal pembayaran Rp150.000 ke Listrik Uji sukses.",
+        "Pengaturan pembayaran Rp150.000 ke Listrik Uji berhasil.",
+        "Pembayaran berkala Rp150.000 ke Listrik Uji berhasil aktif.",
+        "Pembayaran rutin Rp150.000 ke Listrik Uji sukses mulai bulan depan.",
+        "Reminder: payment of Rp150.000 to Listrik Uji. Last payment successful.",
+        "Pengingat: pembayaran Rp150.000 ke Listrik Uji. Sudah bayar? Abaikan pesan ini.",
+        "Pembayaran favorit ke Listrik Uji Rp150.000 berhasil tersimpan.",
+        "Kode bayar Rp150.000 ke Listrik Uji sukses terbit.",
+        "Promo! Pembayaran ke Listrik Uji Rp150.000 sukses dapat cashback Rp10.000.",
+        "Tiap pembayaran Rp150.000 ke Listrik Uji berhasil, kamu dapat 1 kupon.",
+        "ANI UJI sudah bayar Rp150.000 ke Listrik Uji.",
+        "ANI UJI berhasil bayar Rp150.000 ke Listrik Uji pakai Jenius.",
+        "ANI UJI minta kamu bayar Rp150.000 ke Listrik Uji. Permintaan sukses.",
+        "Pengembalian pembayaran Rp150.000 ke Listrik Uji berhasil.",
+        "Pembayaran Rp150.000 ke Listrik Uji berhasil. Dana sudah kami kembalikan.",
+        "Pesan dari ANI UJI: Pembayaran ke Listrik Uji Rp150.000 berhasil",
+        "Sudah bayar Listrik Uji Rp150.000? Bayar sekarang di Livin'.",
+        "Udah bayar tagihan ke Listrik Uji Rp150.000 bulan ini?",
+        "Tagihan Listrik Uji Rp150.000 sudah tersedia. Pembayaran berhasil bulan lalu.",
+        "Tagihan ke Listrik Uji Rp150.000 bulan ini. Pembayaran bulan lalu berhasil.",
+        "Pembayaran Rp150.000 ke Listrik Uji berhasil dibatalkan.",
+        "Pembatalan pembayaran Rp150.000 ke Listrik Uji berhasil.",
+        "Pembayaran Rp150.000 ke Listrik Uji dibatalkan. Saldo tidak terpotong.",
+        "Pembayaran Rp150.000 ke Listrik Uji ditolak. Transaksi sebelumnya berhasil.",
+        "Pembayaran Rp150.000 ke Listrik Uji kurang berhasil.",
+        "Pembayaran Rp150.000 ke Listrik Uji unsuccessful.",
+        "Pembayaran Rp150.000 ke Listrik Uji blm berhasil",
+        "Pembayaran Rp150.000 ke Listrik Uji tak berhasil",
+        "Pembayaran Rp150.000 ke Listrik Uji gak berhasil",
+        "Pembayaran Rp150.000 ke Listrik Uji nggak berhasil, saldo ga terpotong",
+        "Pembayaran Rp150.000 ke Listrik Uji belum dapat dinyatakan berhasil",
+        "Pembayaran Rp150.000 ke Listrik Uji tidak bisa diproses. Pembayaran berhasil akan muncul di riwayat.",
+        "Pembayaran Rp150.000 ke Listrik Uji sedang diproses. Dana telah dipotong.",
+        "Pembayaran Rp150.000 ke Listrik Uji pending. Saldo terpotong.",
+        "Permintaan pembayaran Rp150.000 ke Listrik Uji berhasil dikirim.",
+        "Jadwal pembayaran Rp150.000 ke Listrik Uji berhasil disimpan.",
+        "Autodebit Rp150.000 ke Listrik Uji berhasil.",
+        "Your scheduled payment of Rp150.000 to Listrik Uji setup is successful.",
+        "Pembayaran Rp150.000 ke Listrik Uji tanggal 10 besok. Pembayaran bulan lalu berhasil.",
+        "Besok pembayaran Rp150.000 ke Listrik Uji. Kalau sudah dibayar, abaikan.",
+        "Tagihan Listrik Uji Rp150.000 berhasil ditambahkan.",
+        "Tagihan ke Listrik Uji Rp150.000 berhasil tersimpan.",
+        "Nomor virtual account Listrik Uji Rp150.000 berhasil terbuat.",
+        "Cashback Rp150.000 berhasil! Bayar ke Listrik Uji sekarang.",
+        "Cicil pembayaran Rp150.000 ke Listrik Uji 0%. Sudah bayar 3x gratis 1x.",
+        "Setiap pembayaran sukses Rp150.000 ke Listrik Uji dapat poin.",
+        "Pembayaran Rp150.000 ke Listrik Uji oleh ANI UJI berhasil.",
+        "Split bill: ANI UJI sudah bayar Rp150.000 ke Listrik Uji.",
+        "Limit pembayaran Rp150.000 ke Listrik Uji berhasil naik.",
+        "Pembayaran Rp150.000 ke Listrik Uji berhasil dikembalikan.",
+        "Reversal pembayaran Rp150.000 ke Listrik Uji berhasil.",
+        "Transfer masuk Rp1 dari ANI UJI. Berita: pembayaran Rp150.000 ke Listrik Uji berhasil.",
+        "ANI UJI mengirim pesan: Pembayaran Rp150.000 ke Listrik Uji berhasil.",
+        "Dana masuk dari Pembayaran Rp150.000 ke Listrik Uji berhasil",
+        "Kamu terima Rp1 dari ANI UJI \"Pembayaran Rp150.000 ke Listrik Uji berhasil\"",
+        "Permintaan transfer dari ANI UJI. Catatan: sudah bayar Rp150.000 ke Listrik Uji",
         "Tagihan ke Listrik Uji Rp150.000 siap dibayar.",
         "Pembayaran ke Listrik Uji Rp150.000 harus segera dibayar.",
-        "Pembayaran ke Listrik Uji Rp150.000 belum berhasil.",
-        "Pembayaran ke Listrik Uji Rp150.000 akan didebet besok.",
-        "Pembayaran ke Listrik Uji Rp150.000 berhasil dibuat, mohon dibayar.",
         "Pembayaran ke Listrik Uji Rp150.000 berhasil dijadwalkan.",
-        "Pembayaran ke Listrik Uji Rp150.000 berhasil dibuat.",
+        "Kamu bisa bayar Rp150.000 ke Listrik Uji, dijamin sukses.",
+        "Pembayaran Rp150.000 ke Listrik Uji akan berhasil",
+        "Pembayaran Rp150.000 ke Listrik Uji sudah dibayar sebagian",
+        "Contoh: pembayaran Rp150.000 ke Listrik Uji berhasil",
+        "Pembayaran Rp150.000 ke Listrik Uji will be successful",
     ])
     func pengingatTagihanTidakMelunasi(isi: String) throws {
         try bills()
         guard let hasil = Pembaca.baca(judul: "Info", isi: isi, app: app, diterima: jam) else { return }
-        _ = try Pencatat.catatOtomatis(hasil, judul: "Info", isi: isi, app: app, context)
+        _ = try Pencatat.catatOtomatis(hasil, judul: "Info", isi: isi, app: app, izinKabar: true, context)
         #expect(try transaksi().isEmpty)
+    }
+
+    @Test(arguments: [
+        "Pembayaran Rp150.000 ke Listrik Uji berhasil.",
+        "Pembayaran Listrik Uji Rp150.000 berhasil",
+        "Rekening kamu telah didebet Rp150.000 untuk Listrik Uji",
+        "Payment of Rp150.000 to Listrik Uji was successful",
+    ])
+    func buktiBayarTetapOtomatis(isi: String) throws {
+        try bills()
+        guard case .tercatat = try kirim(isi).first else { return #expect(Bool(false), "masih popup") }
     }
 
     @Test func bulanPertamaPopupBulanKeduaOtomatis() throws {
@@ -145,6 +225,52 @@ import Testing
         guard case .tercatat(let t, _) = try kirim(isi).first else { return #expect(Bool(false), "tidak tercatat") }
         #expect(try Pencatat.ringkasanHasil(t, context) == "Rp 150.000 · Bank Uji · Biaya admin Rp 2.500")
         #expect(try transaksi().count == 2 && Hitung.saldo(bank) == 847_500)
+    }
+
+    @Test(arguments: ["Permintaan uang", "Pengingat", "Pesan baru"])
+    func judulIkutDinilai(judul: String) throws {
+        try bills()
+        _ = try kirim(judul: judul)
+        #expect(try transaksi().isEmpty)
+    }
+
+    /// E-wallet meneruskan teks orang lain (No 34).
+    @Test(arguments: ["GoPay", "DANA", "OVO", "ShopeePay", "LinkAja"])
+    func ewalletSelaluPopup(app: String) throws {
+        try bills()
+        context.insert(AplikasiNotifikasi(namaApp: app, pocket: bank))
+        try context.save()
+        _ = try kirim(app: app)
+        #expect(try transaksi().isEmpty)
+    }
+
+    /// Tanpa izin notifikasi tidak ada kabar Lunas, jadi popup (No 37).
+    @Test func tanpaIzinKabarPopup() throws {
+        try bills()
+        #expect(popup(try kirim(izin: false)) != nil)
+        #expect(try transaksi().isEmpty)
+    }
+
+    /// No 35: dihapus atau dilepas, berikutnya bertanya; dikonfirmasi sekali, lalu otomatis lagi.
+    @Test(arguments: ["hapus", "lepasLaluHapus"])
+    func sesudahDikoreksiBertanyaDulu(cara: String) throws {
+        let b = try bills()
+        _ = try kirim()
+        let t = try #require(try transaksi().first)
+        if cara == "lepasLaluHapus" { try KelolaBills.lepas(t, context) }
+        _ = try Pencatat.hapusTransaksi(t, context)
+        let p = try #require(popup(try kirim(selang: 31 * hari)))
+        try Pencatat.konfirmasi(p, context)
+        #expect(try transaksi().map { $0.bills?.id } == [b.id])
+        guard case .tercatat = try kirim(selang: 61 * hari).first else { return #expect(Bool(false), "masih popup") }
+    }
+
+    @Test func undoHapusTidakMembuatBertanya() throws {
+        try bills()
+        _ = try kirim()
+        _ = try Pencatat.hapusTransaksi(try #require(try transaksi().first), context)
+        try #require(Urungan.terakhir).kembalikan(context)
+        guard case .tercatat = try kirim(selang: 31 * hari).first else { return #expect(Bool(false), "popup") }
     }
 
     @Test func tinggalSatuKali() throws {

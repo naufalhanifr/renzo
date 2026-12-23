@@ -23,6 +23,17 @@ public enum PengenalPocket {
         set { simpan.set(newValue, forKey: kunciMenunggu) }
     }
 
+    private static let kunciTanya = "billsTanyaDulu"
+
+    /// Bills yang pelunasan otomatisnya pernah dihapus atau dilepas: popup dulu sampai dikonfirmasi lagi. Hanya UUID.
+    static func tanyaDulu(_ bills: UUID) -> Bool { simpan.stringArray(forKey: kunciTanya)?.contains(bills.uuidString) == true }
+
+    static func tanyaDulu(_ bills: UUID, _ ya: Bool) {
+        var semua = Set(simpan.stringArray(forKey: kunciTanya) ?? [])
+        if ya { semua.insert(bills.uuidString) } else { semua.remove(bills.uuidString) }
+        simpan.set(Array(semua), forKey: kunciTanya)
+    }
+
     /// Untuk Detail Pocket.
     public static func daftar(_ pocket: Pocket) -> [(app: String, pengenal: String)] {
         let id = pocket.id.uuidString
