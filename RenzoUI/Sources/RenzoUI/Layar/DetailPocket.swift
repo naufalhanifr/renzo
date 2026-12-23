@@ -167,7 +167,7 @@ struct DetailPocket: View {
     private func porsi(_ periode: Periode) -> [(nama: String, nilai: Int)] {
         var per: [String: Int] = [:]
         for t in semua where t.jenis == .pengeluaran && t.pocket === pocket && periode.memuat(t.tanggal) {
-            per[t.kategori?.nama ?? "Lainnya", default: 0] += t.nominal - t.refund.reduce(0) { $0 + $1.nominal }
+            per[t.kategori?.utama.nama ?? "Lainnya", default: 0] += t.nominal - t.refund.reduce(0) { $0 + $1.nominal }
         }
         return porsiTeratas(per.map { ($0.key, $0.value) }, banyak: 4)
     }

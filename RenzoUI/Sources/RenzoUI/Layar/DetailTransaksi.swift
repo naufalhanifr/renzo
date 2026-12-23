@@ -72,7 +72,10 @@ struct DetailTransaksi: View {
                     baris("Dari", t.pocket?.nama)
                     baris("Ke", t.pocketTujuan?.nama)
                 } else {
-                    if t.jenis != .penyesuaian { baris("Kategori", t.kategori?.nama) }
+                    if t.jenis != .penyesuaian {
+                        baris("Kategori", t.kategori?.utama.nama)
+                        if let sub = t.kategori, sub.induk != nil { baris("Sub Kategori", sub.nama) }
+                    }
                     baris("Pocket", t.pocket?.nama)
                 }
                 baris("Cara Catat", caraCatat)

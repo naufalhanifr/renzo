@@ -137,7 +137,7 @@ struct CatatManual: View, @MainActor Equatable {
             baris("Ke", tujuan?.nama ?? "Pilih Pocket", .tujuan)
         } else {
             baris("Pocket", pocket?.nama ?? "Pilih Pocket", .pocket)
-            baris("Kategori", kategori?.nama ?? "Pilih Kategori", .kategori)
+            baris("Kategori", kategori?.jalur ?? "Pilih Kategori", .kategori)
             BarisTeks("Judul", contoh: "Otomatis bila kosong", teks: $judul, pemisah: true)
         }
         baris("Tanggal", Tanggal.lengkap(tanggal), .tanggal, pemisah: false)
@@ -189,7 +189,7 @@ struct CatatManual: View, @MainActor Equatable {
             switch jenis {
             case .transfer: "\(pocket.nama) ke \(tujuan?.nama ?? "")"
             case .pemasukan: ketik.isEmpty ? "Pemasukan" : ketik
-            case .pengeluaran: ketik.isEmpty ? JudulOtomatis.rapikan("Bayar \(kategori?.nama ?? "")") : ketik
+            case .pengeluaran: ketik.isEmpty ? JudulOtomatis.rapikan("Bayar \(kategori?.namaTampil ?? "")") : ketik
             }
         let tanggal = Pencatat.tanggalSah(self.tanggal)
         let ke = jenis == .transfer ? tujuan : nil

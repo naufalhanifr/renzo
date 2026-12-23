@@ -5,7 +5,7 @@ import SwiftUI
 /// Kartu Konfirmasi di dalam app beserta lembar-lembar untuk mengubah isinya.
 private struct KartuAlur: ViewModifier {
     private enum Ubah: String, Identifiable {
-        case nominal, judul, jenis, kategori, pocket, pocketTujuan, pengeluaranAsal, tanggal
+        case nominal, judul, jenis, kategori, subKategori, pocket, pocketTujuan, pengeluaranAsal, tanggal
         var id: String { rawValue }
     }
 
@@ -50,18 +50,21 @@ private struct KartuAlur: ViewModifier {
         let mirip = (try? Pencatat.mirip(p, context)) ?? nil
         let diganti = (try? Pencatat.akanDiganti(p, context)) ?? nil
         return KartuKonfirmasi(
-            nominal: p.nominal, jenis: p.jenis, judul: p.judul, kategori: p.kategori?.nama, pocket: p.pocket?.nama,
+            nominal: p.nominal, jenis: p.jenis, judul: p.judul, kategori: p.kategori?.utama.nama, pocket: p.pocket?.nama,
             tanggal: p.tanggal, pocketTujuan: p.pocketTujuan?.nama,
             pengeluaranAsal: p.refundDari.map { ($0.tanggal, $0.nominal) },
             mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) }, menggantikan: diganti?.judul, belumPasti: p.belumPasti,
             ubahJenis: { ubah = .jenis },
-            hapus: { mauHapus = true }, menempel: true
+            hapus: { mauHapus = true }, menempel: true,
+            subKategori: p.kategori?.induk == nil ? nil : p.kategori?.nama,
+            adaSub: p.kategori.map { !$0.utama.subAktif.isEmpty } ?? false
         ) { aksi, label in
             Button {
                 switch aksi {
                 case .nominal: ubah = .nominal
                 case .judul: ubah = .judul
-                case .kategori, .subKategori: ubah = .kategori
+                case .kategori: ubah = .kategori
+                case .subKategori: ubah = .subKategori
                 case .pocket: ubah = .pocket
                 case .pocketTujuan: ubah = .pocketTujuan
                 case .pengeluaranAsal: ubah = .pengeluaranAsal
@@ -75,7 +78,7 @@ private struct KartuAlur: ViewModifier {
             }
         }
         // Isian yang diganti lewat lembar berganti halus; hanya di app, kartu iOS tidak ikut.
-        .animation(Gerak.pudar, value: "\(p.nominal ?? 0)|\(p.jenis)|\(p.judul)|\(p.kategori?.nama ?? "")|\(p.pocket?.nama ?? "")|\(p.pocketTujuan?.nama ?? "")|\(p.tanggal)")
+        .animation(Gerak.pudar, value: "\(p.nominal ?? 0)|\(p.jenis)|\(p.judul)|\(p.kategori?.jalur ?? "")|\(p.pocket?.nama ?? "")|\(p.pocketTujuan?.nama ?? "")|\(p.tanggal)")
     }
 
     private func gantiJenis(_ p: PerluDicek, _ jenis: JenisTransaksi) {
@@ -96,8 +99,11 @@ private struct KartuAlur: ViewModifier {
             LembarJenis(terpilih: p.belumPasti ? nil : p.jenis) { gantiJenis(p, $0) }
         case .judul:
             UbahJudul(judul: p.judul) { p.judul = JudulOtomatis.ketikan($0, lama: p.judul); tersimpan() }
-        case .kategori:
-            LembarKategori(jenis: p.jenis == .pemasukan ? .pemasukan : .pengeluaran, terpilih: p.kategori, saran: p.kategori) {
+        case .kategori, .subKategori:
+            LembarKategori(
+                jenis: p.jenis == .pemasukan ? .pemasukan : .pengeluaran, terpilih: p.kategori, saran: p.kategori,
+                induk: bagian == .subKategori ? p.kategori?.utama : nil
+            ) {
                 p.kategori = $0
                 tersimpan()
             }

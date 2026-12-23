@@ -255,7 +255,7 @@ private struct DetailBills: View {
                 }
                 baris("Ulang", bills.ulang.nama(bills.setiap))
                 baris("Pocket Pembayar", bills.pocket?.nama)
-                baris("Kategori", bills.kategori?.nama)
+                baris("Kategori", bills.kategori?.jalur)
                 if !banyak { baris("Status", status.lencana.teks) }
                 BarisSakelar("Pengingat H-1", nyala: Binding(get: { bills.pengingat }, set: ingatkan))
             }
@@ -548,7 +548,7 @@ struct FormBills: View {
                 ) { $0?.nama(1) ?? "Custom" }
                 if custom { barisSetiap }
                 tombol("Pocket Pembayar", pocket?.nama ?? "Pilih Pocket", .pocket)
-                tombol("Kategori", kategori?.nama ?? "Pilih Kategori", .kategori)
+                tombol("Kategori", kategori?.jalur ?? "Pilih Kategori", .kategori)
                 BarisSakelar(
                     "Ingatkan H-1",
                     nyala: Binding(get: { pengingat }, set: { (pengingat, pengingatDipilih) = ($0, true) }))

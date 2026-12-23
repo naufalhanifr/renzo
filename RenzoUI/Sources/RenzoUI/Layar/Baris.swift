@@ -5,7 +5,7 @@ import SwiftUI
 extension BarisTransaksi {
     init(_ t: Transaksi, denganTanggal: Bool = false, pemisah: Bool) {
         let golongan: String? = switch t.jenis {
-        case .pengeluaran: t.kategori?.nama
+        case .pengeluaran: t.kategori?.namaTampil
         case .pemasukan: "Pemasukan"
         case .transfer: "Transfer"
         case .penyesuaian: nil

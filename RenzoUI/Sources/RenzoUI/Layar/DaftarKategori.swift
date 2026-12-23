@@ -17,23 +17,16 @@ struct DaftarKategori: View {
     @State private var pesan: PesanToast?
 
     var body: some View {
-        let daftar = semua.filter { $0.jenis == jenis.kategori }.urutPilihan
+        let daftar = semua.filter { $0.jenis == jenis.kategori && $0.induk == nil && !$0.dihapus }.urutPilihan
         HalamanIsian("Kategori", kembali: { tutup() }) {
             SegmentedControl(Jenis.allCases, terpilih: $jenis)
             VStack(spacing: 0) {
                 ForEach(daftar) { k in
                     if !k.terhapus {
-                        Button { dibuka = k } label: {
-                            HStack(spacing: Spasi.s12) {
-                                Ubin(ikon: k.ikon, ukuran: .baris)
-                                Text(k.nama).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
-                                Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
-                            }
-                            .padding(.vertical, Spasi.s12)
-                            .overlay(alignment: .bottom) { if k !== daftar.last { Warna.pemisah.frame(height: 1) } }
-                            .contentShape(.rect)
-                        }
-                        .buttonStyle(.baris)
+                        BarisDaftarKategori(
+                            kategori: k, keterangan: k.subAktif.map(\.nama).joined(separator: ", "),
+                            pemisah: k !== daftar.last
+                        ) { dibuka = k }
                     }
                 }
             }
@@ -48,6 +41,64 @@ struct DaftarKategori: View {
     }
 }
 
+private struct BarisDaftarKategori: View {
+    let kategori: Kategori
+    var keterangan = ""
+    let pemisah: Bool
+    let buka: () -> Void
+
+    var body: some View {
+        Button(action: buka) {
+            HStack(spacing: Spasi.s12) {
+                Ubin(ikon: kategori.ikon, ukuran: .baris).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Spasi.s2) {
+                    Text(kategori.nama).gaya(.body)
+                    if !keterangan.isEmpty {
+                        Text(keterangan).gaya(.label, Warna.teksSecondary).lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
+            }
+            .padding(.vertical, Spasi.s12)
+            .overlay(alignment: .bottom) { if pemisah { Warna.pemisah.frame(height: 1) } }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.baris)
+    }
+}
+
+private struct BarisIkon: View {
+    let ikon: String
+    let buka: () -> Void
+
+    var body: some View {
+        Button(action: buka) {
+            HStack(spacing: Spasi.s12) {
+                Text("Ikon").gaya(.body, Warna.teksSecondary).frame(maxWidth: .infinity, alignment: .leading)
+                BulatIkon(aset: ikon, dipilih: true, sisi: 36)
+                Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
+            }
+            .padding(.horizontal, Spasi.s12)
+            .padding(.vertical, Spasi.s6)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.baris)
+        .accessibilityLabel("Ikon")
+        .accessibilityValue(KelompokIkon.semua.flatMap(\.isi).first { $0.aset == ikon }?.nama ?? "")
+    }
+}
+
+private func teksGalat(_ galat: GalatKategori, sebutan: String) -> String? {
+    switch galat {
+    case .namaKosong: "Isi nama dulu."
+    case .namaSudahDipakai: "Nama ini sudah dipakai."
+    case .namaMilikDihapus:
+        "Nama ini milik \(sebutan) yang sudah dihapus. Tambah \(sebutan) dengan nama ini buat memakainya lagi."
+    case .bawaan, .subTerakhir, .tujuanTidakSah: nil
+    }
+}
+
 /// "Tambah Kategori" dan "Edit Kategori".
 private struct FormKategori: View {
     @Environment(\.modelContext) private var context
@@ -59,8 +110,12 @@ private struct FormKategori: View {
     @State private var dialog = false
     @State private var pilihIkon = false
     @State private var pesan: PesanToast?
+    @State private var subPertama = "Lainnya"
+    @State private var subDibuka: Kategori?
+    @State private var tambahSub = false
     @Query private var bills: [Bills]
-    @Query private var perluDicek: [PerluDicek]
+    /// Dibaca lewat query supaya daftar sub digambar ulang sesudah ditambah, dipindah, atau dihapus.
+    @Query private var semua: [Kategori]
     let milik: Kategori?
     /// Dipanggil setelah formnya tertutup dan Kategori-nya dihapus.
     let dihapus: (PesanToast) -> Void
@@ -81,25 +136,24 @@ private struct FormKategori: View {
                 if milik?.bawaan == true {
                     BarisIsian("Nama", nilai: nama, pemisah: true, panah: false, redup: true)
                 } else {
-                    BarisTeks(
-                        "Nama", contoh: "Isi nama", teks: $nama, pemisah: true,
-                        galat: galat == .namaKosong || galat == .namaSudahDipakai)
+                    BarisTeks("Nama", contoh: "Isi nama", teks: $nama, pemisah: true, galat: galat != nil)
                 }
                 if milik == nil {
                     BarisPilih(
                         "Jenis", pilihan: [JenisKategori.pengeluaran, .pemasukan], nilai: $jenis, pemisah: true,
                         nama: label)
+                    BarisTeks("Sub Pertama", contoh: "Isi nama", teks: $subPertama, pemisah: true)
                 } else {
                     BarisIsian("Jenis", nilai: label(jenis), pemisah: true, panah: false, redup: true)
                 }
-                barisIkon
+                BarisIkon(ikon: ikon) { pilihIkon = true }
             }
-            if galat == .namaKosong || galat == .namaSudahDipakai {
-                Text(galat == .namaKosong ? "Isi nama dulu." : "Nama ini sudah dipakai.")
-                    .gaya(.label, Warna.bahaya)
+            if let teks = galat.flatMap({ teksGalat($0, sebutan: "Kategori") }) {
+                Text(teks).gaya(.label, Warna.bahaya)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .transition(.opacity.animation(Gerak.pudar))
             }
+            if let milik, !milik.terhapus { daftarSub(milik) }
         } kanan: {
             if let milik, !milik.bawaan {
                 TombolIkon(ikon: "trash", label: "Hapus Kategori") { dialog = true }
@@ -107,30 +161,34 @@ private struct FormKategori: View {
         } aksi: {
             Button("Simpan", action: simpan)
                 .buttonStyle(.utama)
-                .tunggu(nama.trimmingCharacters(in: .whitespaces).isEmpty ? "Isi Nama dulu." : nil)
+                .tunggu(
+                    nama.trimmingCharacters(in: .whitespaces).isEmpty
+                        || milik == nil && subPertama.trimmingCharacters(in: .whitespaces).isEmpty ? "Isi Nama dulu." : nil)
         }
         .onChange(of: nama) { galat = nil }
         .onChange(of: galat) { if galat != nil { Getar.galat() } }
         .geserGalat(galat)
         .navigationDestination(isPresented: $pilihIkon) { PilihIkon(terpilih: $ikon) }
+        .navigationDestination(item: $subDibuka) { k in FormSub(k, di: k.utama) { pesan = $0 } }
+        .navigationDestination(isPresented: $tambahSub) { if let milik { FormSub(nil, di: milik) } }
         .lapisan(dialog) { konfirmasi }
         .toast($pesan)
     }
 
-    private var barisIkon: some View {
-        Button { pilihIkon = true } label: {
-            HStack(spacing: Spasi.s12) {
-                Text("Ikon").gaya(.body, Warna.teksSecondary).frame(maxWidth: .infinity, alignment: .leading)
-                BulatIkon(aset: ikon, dipilih: true, sisi: 36)
-                Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
+    @ViewBuilder private func daftarSub(_ milik: Kategori) -> some View {
+        let sub = semua.filter { $0.induk === milik && !$0.dihapus }.urutPilihan
+        Text("Sub Kategori").gaya(.label, Warna.teksSecondary).accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        if !sub.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(sub) { k in
+                    BarisDaftarKategori(kategori: k, pemisah: k !== sub.last) { subDibuka = k }
+                }
             }
             .padding(.horizontal, Spasi.s12)
-            .padding(.vertical, Spasi.s6)
-            .contentShape(.rect)
+            .permukaan(Warna.card, elevasi: .satu)
         }
-        .buttonStyle(.baris)
-        .accessibilityLabel("Ikon")
-        .accessibilityValue(KelompokIkon.semua.flatMap(\.isi).first { $0.aset == ikon }?.nama ?? "")
+        Button("Tambah Sub") { tambahSub = true }.buttonStyle(.kedua)
     }
 
     @ViewBuilder private var konfirmasi: some View {
@@ -147,16 +205,21 @@ private struct FormKategori: View {
 
     private func akibatHapus(_ kategori: Kategori) -> String {
         // Hanya akibat yang benar-benar terjadi yang disebut.
-        let pindah = [
-            (kategori.transaksi.count, "Transaksi"), (bills.filter { $0.kategori === kategori }.count, "Bills"),
-            (perluDicek.filter { $0.kategori === kategori }.count, "Perlu dicek"),
-        ].filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }
+        let sub = kategori.subAktif
+        let semuanya = [kategori] + sub
         var akibat: [String] = []
-        if !pindah.isEmpty {
-            akibat.append(pindah.formatted(.list(type: .and).locale(Locale(identifier: "id_ID"))) + " pindah ke Lainnya")
+        if semuanya.contains(where: { !$0.transaksi.isEmpty }) {
+            akibat.append("Transaksi lama tetap di \(kategori.nama).")
         }
-        if kategori.budget != nil { akibat.append("Budget \(kategori.nama) terhapus") }
-        return akibat.isEmpty ? "Kategori ini belum dipakai." : akibat.joined(separator: " dan ") + "."
+        if !sub.isEmpty { akibat.append("Sub-nya ikut terhapus.") }
+        let budgetSub = sub.contains { $0.budget != nil }
+        if kategori.budget != nil {
+            akibat.append("Budget \(kategori.nama)\(budgetSub ? " dan sub-nya" : "") terhapus.")
+        } else if budgetSub {
+            akibat.append("Budget sub-nya terhapus.")
+        }
+        akibat += akibatBills(semuanya, bills, context)
+        return akibat.isEmpty ? "Kategori ini belum dipakai." : akibat.joined(separator: " ")
     }
 
     private func hapus(_ kategori: Kategori) {
@@ -180,7 +243,151 @@ private struct FormKategori: View {
             if let milik {
                 try KelolaKategori.ubah(milik, nama: nama, ikon: ikon, context)
             } else {
-                _ = try KelolaKategori.buat(nama: nama, jenis: jenis, ikon: ikon, context)
+                _ = try KelolaKategori.buat(nama: nama, jenis: jenis, ikon: ikon, subPertama: subPertama, context)
+            }
+            tutup()
+        } catch let error as GalatKategori {
+            galat = error
+        } catch {
+            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+        }
+    }
+}
+
+@MainActor private func akibatBills(_ dibuang: [Kategori], _ bills: [Bills], _ context: ModelContext) -> [String] {
+    let jumlah = bills.filter { b in dibuang.contains { b.kategori === $0 } }.count
+    guard jumlah > 0, let jenis = dibuang.first?.jenis,
+        let tujuan = (try? KelolaKategori.penampung(jenis, context)) ?? nil
+    else { return [] }
+    return ["\(jumlah) Bills pindah ke \(tujuan.jalur)."]
+}
+
+/// "Tambah Sub" dan "Edit Sub".
+private struct FormSub: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var tutup
+    @State private var nama: String
+    @State private var induk: Kategori
+    @State private var ikon: String
+    @State private var galat: GalatKategori?
+    @State private var dialog = false
+    @State private var pilihIkon = false
+    @State private var pindah = false
+    @State private var pesan: PesanToast?
+    @Query private var bills: [Bills]
+    @Query private var semua: [Kategori]
+    let milik: Kategori?
+    let dihapus: (PesanToast) -> Void
+
+    init(_ milik: Kategori?, di induk: Kategori, dihapus: @escaping (PesanToast) -> Void = { _ in }) {
+        self.milik = milik
+        self.dihapus = dihapus
+        _induk = State(initialValue: induk)
+        _nama = State(initialValue: milik?.nama ?? "")
+        _ikon = State(initialValue: milik?.ikon ?? induk.ikon)
+    }
+
+    private var satuSatunya: Bool { milik?.induk.map { $0.subAktif.count <= 1 } ?? false }
+    private var bisaDiubah: Bool { milik?.bawaan != true }
+
+    var body: some View {
+        HalamanIsian(milik == nil ? "Tambah Sub" : "Edit Sub", kembali: { tutup() }) {
+            KartuBaris {
+                if bisaDiubah {
+                    BarisTeks("Nama", contoh: "Isi nama", teks: $nama, pemisah: true, galat: galat != nil)
+                } else {
+                    BarisIsian("Nama", nilai: nama, pemisah: true, panah: false, redup: true)
+                }
+                if milik == nil {
+                    BarisPilih(
+                        "Kategori",
+                        pilihan: semua.filter { $0.jenis == induk.jenis && $0.induk == nil && !$0.dihapus }.urutPilihan,
+                        nilai: $induk, pemisah: true, nama: \.nama)
+                } else if satuSatunya || !bisaDiubah {
+                    BarisIsian("Kategori", nilai: induk.nama, pemisah: true, panah: false, redup: true)
+                } else {
+                    Button { pindah = true } label: { BarisIsian("Kategori", nilai: induk.nama, pemisah: true) }
+                        .buttonStyle(.baris)
+                }
+                BarisIkon(ikon: ikon) { pilihIkon = true }
+            }
+            if let teks = galat.flatMap({ teksGalat($0, sebutan: "Sub Kategori") }) {
+                Text(teks).gaya(.label, Warna.bahaya)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(.opacity.animation(Gerak.pudar))
+            }
+            if satuSatunya, let asal = milik?.induk {
+                Text("Ini satu-satunya sub di \(asal.nama), jadi tidak bisa dihapus atau dipindah. Tambah sub lain dulu.")
+                    .gaya(.label, Warna.teksSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } kanan: {
+            if milik != nil, bisaDiubah, !satuSatunya {
+                TombolIkon(ikon: "trash", label: "Hapus Sub Kategori") { dialog = true }
+            }
+        } aksi: {
+            Button("Simpan", action: simpan)
+                .buttonStyle(.utama)
+                .tunggu(nama.trimmingCharacters(in: .whitespaces).isEmpty ? "Isi Nama dulu." : nil)
+        }
+        .onChange(of: nama) { galat = nil }
+        .onChange(of: induk) { galat = nil }
+        .onChange(of: galat) { if galat != nil { Getar.galat() } }
+        .geserGalat(galat)
+        .navigationDestination(isPresented: $pilihIkon) { PilihIkon(terpilih: $ikon) }
+        .lembar(tampil: $pindah) {
+            LembarKategori(jenis: induk.jenis, terpilih: induk, tanpaSub: true) {
+                induk = $0
+                pindah = false
+            }
+        }
+        .lapisan(dialog) { konfirmasi }
+        .toast($pesan)
+    }
+
+    @ViewBuilder private var konfirmasi: some View {
+        if let milik {
+            Dialog("Hapus \(milik.nama)?", isi: akibatHapus(milik), bahaya: true) {
+                Button("Batal") { dialog = false }.buttonStyle(.kedua)
+                Button("Hapus") {
+                    Getar.hapus()
+                    hapus(milik)
+                }.buttonStyle(.utama)
+            }
+        }
+    }
+
+    private func akibatHapus(_ sub: Kategori) -> String {
+        var akibat: [String] = []
+        if !sub.transaksi.isEmpty { akibat.append("Transaksi lama tetap di \(sub.jalur).") }
+        if sub.budget != nil { akibat.append("Budget \(sub.nama) terhapus.") }
+        akibat += akibatBills([sub], bills, context)
+        return akibat.isEmpty ? "Sub Kategori ini belum dipakai." : akibat.joined(separator: " ")
+    }
+
+    private func hapus(_ sub: Kategori) {
+        dialog = false
+        // Ditutup dulu, supaya layar ini tidak membaca sub yang sudah dihapus.
+        tutup()
+        let context = context
+        Task {
+            try? await Task.sleep(for: .seconds(0.5))
+            do {
+                try KelolaKategori.hapus(sub, context)
+                dihapus(PesanToast("Kategori dihapus", nada: .info))
+            } catch {
+                dihapus(PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya))
+            }
+        }
+    }
+
+    private func simpan() {
+        do {
+            if let milik {
+                try KelolaKategori.ubah(milik, nama: nama, ikon: ikon, context)
+                if milik.induk !== induk { try KelolaKategori.pindah(milik, ke: induk, context) }
+            } else {
+                _ = try KelolaKategori.buatSub(nama: nama, di: induk, ikon: ikon, context)
             }
             tutup()
         } catch let error as GalatKategori {

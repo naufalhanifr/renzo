@@ -50,18 +50,26 @@ struct BarisPocket: View {
     }
 }
 
+extension Kategori {
+    /// Kategori-nya sendiri, atau induk dari sub.
+    var utama: Kategori { induk ?? self }
+    fileprivate var palingBawah: Bool { bawaan || nama.caseInsensitiveCompare("Lainnya") == .orderedSame }
+}
+
 extension [Kategori] {
-    /// Urutan daftar Kategori: A–Z, "Lainnya" (bawaan) selalu paling bawah.
+    /// Urutan daftar Kategori dan sub: A–Z, "Lainnya" selalu paling bawah.
     var urutPilihan: [Kategori] {
         sorted {
-            if $0.bawaan != $1.bawaan { return $1.bawaan }
+            let (a, b) = ($0.palingBawah, $1.palingBawah)
+            if a != b { return b }
             return $0.nama.compare($1.nama, options: .caseInsensitive, locale: Locale(identifier: "id_ID"))
                 == .orderedAscending
         }
     }
 }
 
-/// "Pilih Kategori": urut nama, yang disarankan ditandai di ujung kanan.
+/// "Pilih Kategori": urut nama, yang disarankan ditandai di ujung kanan. Kategori yang punya sub membuka
+/// daftar sub-nya, kecuali bila sub-nya hanya satu (langsung terisi) atau yang dicari Kategori-nya.
 struct LembarKategori: View {
     @Query private var semua: [Kategori]
     var judul = "Pilih Kategori"
@@ -70,25 +78,41 @@ struct LembarKategori: View {
     /// Tebakan untuk transaksi ini, bukan pilihan user sendiri.
     var saran: Kategori?
     var sertakan: (Kategori) -> Bool = { _ in true }
+    var tanpaSub = false
+    /// Kategori yang daftar sub-nya sedang terbuka.
+    @State var induk: Kategori?
     let pilih: (Kategori) -> Void
 
     var body: some View {
-        let daftar = semua.filter { $0.jenis == jenis && sertakan($0) }.urutPilihan
-        LembarDaftar(judul: judul, sasaran: terpilih?.id) {
+        let daftar = (induk?.subAktif ?? semua.filter { $0.jenis == jenis && $0.induk == nil && !$0.dihapus && sertakan($0) })
+            .urutPilihan
+        LembarDaftar(judul: induk?.nama ?? judul, sasaran: (induk == nil ? terpilih?.utama : terpilih)?.id) {
             ForEach(daftar) { k in
-                BarisLembar(terpilih: k === terpilih, terakhir: k === daftar.last) { pilih(k) } isi: {
+                let dipilih = k === terpilih || induk == nil && k === terpilih?.utama
+                BarisLembar(terpilih: dipilih, terakhir: k === daftar.last) { buka(k) } isi: {
                     HStack(spacing: Spasi.s12) {
                         Ubin(ikon: k.ikon, ukuran: .baris).accessibilityHidden(true)
-                        Text(k.nama).gaya(k === terpilih ? .bodyMedium : .body)
+                        Text(k.nama).gaya(dipilih ? .bodyMedium : .body)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        if k === saran {
+                        if k === saran || induk == nil && k === saran?.utama {
                             Text("Rekomendasi").gaya(.label, Warna.teksSecondary).fixedSize()
                         }
                     }
                 }
                 .id(k.id)
             }
+            if induk != nil {
+                Button("Kembali") { induk = nil }.buttonStyle(.kedua).padding(.top, Spasi.s12)
+            }
         }
+        .id(induk?.id)
+    }
+
+    private func buka(_ k: Kategori) {
+        let sub = k.subAktif
+        if tanpaSub || induk != nil || sub.isEmpty { return pilih(k) }
+        if sub.count == 1 { return pilih(sub[0]) }
+        induk = k
     }
 }
 
