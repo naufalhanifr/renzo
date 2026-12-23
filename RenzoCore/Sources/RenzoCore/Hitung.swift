@@ -61,6 +61,19 @@ public enum Hitung {
     }
 
     // MARK: Bills
+    // Fungsi yang melihat Lunas membaca store lewat query, bukan `bills.pembayaran`.
+
+    /// Untuk `@Query` di layar yang menampilkan status Bills. SwiftUI tidak melihat query di dalam `Hitung`, jadi
+    /// layarnya harus mengamati ini supaya digambar ulang saat pembayaran dicatat atau dihapus.
+    public static func pembayaranTerbaru(
+        sejak: Date = .now, kalender: Calendar = .renzo
+    ) -> FetchDescriptor<Transaksi> {
+        // Dua bulan ke belakang mencakup Periode lalu, satu-satunya tagihan lama yang masih dibawa.
+        let bulanIni = kalender.dateInterval(of: .month, for: sejak)!.start
+        let awal = kalender.date(byAdding: .month, value: -2, to: bulanIni)!
+        let kosong = Date.distantPast
+        return FetchDescriptor<Transaksi>(predicate: #Predicate { ($0.jatuhTempoDibayar ?? kosong) >= awal })
+    }
 
     /// Jatuh tempo Bills di dalam Periode. Tanggal 29–31 jatuh di hari terakhir bila bulannya lebih pendek.
     public static func jatuhTempo(_ bills: Bills, di periode: Periode, kalender: Calendar = .renzo) -> [Date] {

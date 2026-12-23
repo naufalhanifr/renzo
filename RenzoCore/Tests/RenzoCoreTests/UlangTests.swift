@@ -217,6 +217,20 @@ import Testing
         #expect(belum == 5 * 30 * 1_000)
     }
 
+    @Test func pembayaranTerbaruBerubahSaatDibayarDanDihapus() throws {
+        let b = try bills(tgl(10, 1), .bulanan)
+        let query = Hitung.pembayaranTerbaru(sejak: tgl(12, 10))
+        try KelolaBills.tandaiLunas(b, jatuhTempo: tgl(9, 1), tanggal: tgl(9, 1), context)
+        #expect(try context.fetch(query).isEmpty, "lebih lama dari dua bulan")
+        let bayar = try #require(
+            try KelolaBills.tandaiLunas(b, jatuhTempo: tgl(12, 1), tanggal: tgl(12, 10), context))
+        #expect(try context.fetch(query).count == 1)
+        context.delete(bayar)
+        try context.save()
+        #expect(try context.fetch(query).isEmpty)
+        #expect(Hitung.statusBills(b, jatuhTempo: tgl(12, 1), hariIni: tgl(12, 10)) == .terlewat)
+    }
+
     @Test func cadanganMembawaSetiapDanMenerimaVersiLama() throws {
         _ = try bills(tgl(12, 1), .mingguan, setiap: 2)
         let data = try Cadangan.ekspor(context)
