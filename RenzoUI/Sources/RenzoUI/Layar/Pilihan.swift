@@ -48,6 +48,17 @@ struct BarisPocket: View {
     }
 }
 
+extension [Kategori] {
+    /// Urutan daftar Kategori: A–Z, "Lainnya" (bawaan) selalu paling bawah.
+    var urutPilihan: [Kategori] {
+        sorted {
+            if $0.bawaan != $1.bawaan { return $1.bawaan }
+            return $0.nama.compare($1.nama, options: .caseInsensitive, locale: Locale(identifier: "id_ID"))
+                == .orderedAscending
+        }
+    }
+}
+
 /// "Pilih Kategori": urut nama, yang disarankan ditandai di ujung kanan.
 struct LembarKategori: View {
     @Query private var semua: [Kategori]
@@ -60,9 +71,7 @@ struct LembarKategori: View {
     let pilih: (Kategori) -> Void
 
     var body: some View {
-        let daftar = semua.filter { $0.jenis == jenis && sertakan($0) }.sorted {
-            $0.nama.compare($1.nama, options: .caseInsensitive, locale: Locale(identifier: "id_ID")) == .orderedAscending
-        }
+        let daftar = semua.filter { $0.jenis == jenis && sertakan($0) }.urutPilihan
         LembarDaftar(judul: judul, sasaran: terpilih?.id) {
             ForEach(daftar) { k in
                 BarisLembar(terpilih: k === terpilih, terakhir: k === daftar.last) { pilih(k) } isi: {

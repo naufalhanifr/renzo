@@ -38,7 +38,7 @@ public struct Katalog: View {
                     KartuPilihan(
                         judul: "Pilih Kategori",
                         pilihan: [
-                            "Makan", "Belanja", "Transport", "Listrik", "Ngopi", "Kesehatan", "Hiburan", "Biaya admin",
+                            "Makan", "Belanja", "Transport", "Listrik", "Ngopi", "Kesehatan", "Hiburan", "Admin",
                             "Lainnya",
                         ].map { (UUID(), $0, "katLainnya") }, terpilih: nil
                     ) { _, label in Button {} label: { label } }

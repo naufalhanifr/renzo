@@ -15,6 +15,7 @@ struct BarisLembar<Isi: View>: View {
                 .padding(.vertical, Spasi.s8)
                 .frame(minHeight: 56)
                 .background(terpilih ? Warna.subtle : .clear, in: .rect(cornerRadius: Radius.isi))
+                .padding(.vertical, Spasi.s4)
                 .overlay(alignment: .bottom) {
                     if !terakhir { Garis() }
                 }

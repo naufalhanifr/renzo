@@ -10,13 +10,13 @@ struct DaftarKategori: View {
     }
 
     @Environment(\.dismiss) private var tutup
-    @Query(sort: \Kategori.urutan) private var semua: [Kategori]
+    @Query private var semua: [Kategori]
     @State private var jenis = Jenis.pengeluaran
     @State private var dibuka: Kategori?
     @State private var tambah = false
 
     var body: some View {
-        let daftar = semua.filter { $0.jenis == jenis.kategori }
+        let daftar = semua.filter { $0.jenis == jenis.kategori }.urutPilihan
         HalamanIsian("Kategori", kembali: { tutup() }) {
             SegmentedControl(Jenis.allCases, terpilih: $jenis)
             VStack(spacing: 0) {
