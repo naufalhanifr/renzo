@@ -29,8 +29,10 @@ struct CatatNotifikasiIntent: AppIntent {
 
     @MainActor func perform() async throws -> some IntentResult {
         let app = AplikasiDidukung.nama(idApp: idApp) ?? namaApp ?? ""
-        let context = try Penyimpanan.wadah().mainContext
         let waktu = diterima.flatMap { (Pencatat.tanggalAwal...Date.now).contains($0) ? $0 : nil } ?? .now
+        // Sebelum disaring: promo dan isi kosong pun membuktikan sambungannya.
+        StatusSambungan.catat(app: app, waktu: waktu)
+        let context = try Penyimpanan.wadah().mainContext
         if (judul ?? "").isEmpty, (isi ?? "").isEmpty {
             try Pencatat.tandaiTidakTerbaca(app: app, tanggal: waktu, context)
             return .result()
