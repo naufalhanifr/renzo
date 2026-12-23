@@ -8,7 +8,12 @@ public enum JenisTransaksi: String, Codable, CaseIterable, Sendable {
 }
 public enum Sumber: String, Codable, CaseIterable, Sendable { case notifikasi, screenshot, struk, manual }
 public enum JenisBills: String, Codable, CaseIterable, Sendable { case bills, subs }
-public enum Ulang: String, Codable, CaseIterable, Sendable { case bulanan, tahunan }
+public enum Ulang: String, Codable, CaseIterable, Sendable {
+    case harian, mingguan, bulanan, tahunan
+
+    /// Harian dan mingguan bisa jatuh tempo beberapa kali sebulan: Lunas dicocokkan per tanggal, bukan per bulan.
+    var perTanggal: Bool { self == .harian || self == .mingguan }
+}
 public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     case perluDicek, billsBesok, billsTerlewat, tidakTerbaca
 }
@@ -184,6 +189,8 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     public var nominal: Int
     public var jatuhTempoPertama: Date
     public var ulang: Ulang
+    /// Berulang tiap sekian `ulang`, dihitung dari `jatuhTempoPertama`.
+    public var setiap: Int = 1
     public var pocket: Pocket?
     public var kategori: Kategori?
     public var pengingat: Bool
@@ -192,7 +199,7 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
 
     public init(
         jenis: JenisBills, nama: String, nominal: Int, jatuhTempoPertama: Date, ulang: Ulang = .bulanan,
-        pocket: Pocket?, kategori: Kategori?, pengingat: Bool = true
+        setiap: Int = 1, pocket: Pocket?, kategori: Kategori?, pengingat: Bool = true
     ) {
         id = UUID()
         self.jenis = jenis
@@ -200,6 +207,7 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
         self.nominal = nominal
         self.jatuhTempoPertama = jatuhTempoPertama
         self.ulang = ulang
+        self.setiap = setiap
         self.pocket = pocket
         self.kategori = kategori
         self.pengingat = pengingat

@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 public enum GalatBills: Error, Equatable {
-    case namaKosong, nominalKosong, pocketKosong, kategoriKosong
+    case namaKosong, nominalKosong, pocketKosong, kategoriKosong, setiapTidakSah
 }
 
 /// Isian form Bills dan Subs.
@@ -12,22 +12,27 @@ public struct IsianBills {
     public var nominal: Int
     public var jatuhTempoPertama: Date
     public var ulang: Ulang
+    public var setiap: Int
     public var pocket: Pocket?
     public var kategori: Kategori?
     public var pengingat: Bool
 
+    public static let setiapMaksimum = 365
+
+    /// `pengingat` kosong berarti bawaan: menyala, kecuali Bills harian.
     public init(
         jenis: JenisBills, nama: String, nominal: Int, jatuhTempoPertama: Date, ulang: Ulang = .bulanan,
-        pocket: Pocket?, kategori: Kategori?, pengingat: Bool = true
+        setiap: Int = 1, pocket: Pocket?, kategori: Kategori?, pengingat: Bool? = nil
     ) {
         self.jenis = jenis
         self.nama = nama
         self.nominal = nominal
         self.jatuhTempoPertama = jatuhTempoPertama
         self.ulang = ulang
+        self.setiap = setiap
         self.pocket = pocket
         self.kategori = kategori
-        self.pengingat = pengingat
+        self.pengingat = pengingat ?? (ulang != .harian)
     }
 }
 
@@ -43,7 +48,9 @@ public enum KelolaBills {
         guard (1...Rupiah.maksimum).contains(isian.nominal) else { throw GalatBills.nominalKosong }
         guard isian.pocket != nil else { throw GalatBills.pocketKosong }
         guard isian.kategori != nil else { throw GalatBills.kategoriKosong }
+        guard (1...IsianBills.setiapMaksimum).contains(isian.setiap) else { throw GalatBills.setiapTidakSah }
         let pertama = pertama(isian, bills, tempoDiedit)
+        let dariPerTanggal = bills?.ulang.perTanggal == true
         let hasil = bills ?? Bills(
             jenis: isian.jenis, nama: nama, nominal: isian.nominal, jatuhTempoPertama: isian.jatuhTempoPertama,
             pocket: nil, kategori: nil)
@@ -53,22 +60,34 @@ public enum KelolaBills {
         hasil.nominal = isian.nominal
         hasil.jatuhTempoPertama = Calendar.renzo.siang(pertama)
         hasil.ulang = isian.ulang
+        hasil.setiap = isian.setiap
         hasil.pocket = isian.pocket
         hasil.kategori = isian.kategori
         hasil.pengingat = isian.pengingat
+        if dariPerTanggal && !isian.ulang.perTanggal {
+            // Jadwal baru dicocokkan per bulan: satu bayaran harian tidak boleh melunasi tempo di tanggal lain.
+            // Pembayarannya tetap tercatat dan terhubung.
+            for t in hasil.pembayaran {
+                guard let dibayar = t.jatuhTempoDibayar else { continue }
+                let tempo = Hitung.jatuhTempo(hasil, sepadan: dibayar)
+                if tempo.map({ Calendar.renzo.isDate($0, inSameDayAs: dibayar) }) != true { t.jatuhTempoDibayar = nil }
+            }
+        }
         try context.simpanAtauBatal()
         return hasil
     }
 
     /// Ganti hari di bulan yang sama hanya mengganti hari jatuh tempo pertama, supaya tagihan Periode lalu tidak
-    /// hilang. Pindah bulan atau ganti Ulang memakai tanggal baru.
+    /// hilang. Pindah bulan atau ganti Ulang memakai tanggal baru; harian dan mingguan selalu memakai tanggal baru.
     private static func pertama(_ isian: IsianBills, _ bills: Bills?, _ tempoDiedit: Date?) -> Date {
         let baru = isian.jatuhTempoPertama
         let kalender = Calendar.renzo
         guard let bills, let tempoDiedit, isian.ulang == bills.ulang,
+            isian.setiap == bills.setiap,
             kalender.isDate(baru, equalTo: tempoDiedit, toGranularity: .month)
         else { return baru }
         if kalender.isDate(baru, inSameDayAs: tempoDiedit) { return bills.jatuhTempoPertama }
+        if bills.ulang.perTanggal { return baru }
         let pertama = bills.jatuhTempoPertama
         if bills.ulang == .tahunan, kalender.component(.month, from: pertama) != kalender.component(.month, from: baru) {
             return baru
@@ -79,7 +98,7 @@ public enum KelolaBills {
         // yang pasti punya, jadi tempo yang sedang diedit tetap ada.
         // shortcut: tagihan bulan asal yang belum dibayar tidak dibawa; menyimpannya butuh kolom hari terpisah.
         while kalender.range(of: .day, in: .month, for: bulan)!.count < hari {
-            bulan = kalender.date(byAdding: .month, value: bills.ulang == .tahunan ? 12 : 1, to: bulan)!
+            bulan = kalender.date(byAdding: .month, value: bills.setiap * (bills.ulang == .tahunan ? 12 : 1), to: bulan)!
         }
         return kalender.tanggal(hari, diBulan: bulan)
     }

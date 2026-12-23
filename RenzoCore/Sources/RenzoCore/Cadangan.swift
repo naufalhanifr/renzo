@@ -8,7 +8,7 @@ public enum GalatCadangan: Error, Equatable {
 /// Cadangan data: satu file JSON berisi semua data, tidak terenkripsi. Layar yang membagikannya harus
 /// memberi tahu pemilik, dan menghapus file sementaranya setelah dibagikan atau dibatalkan.
 public enum Cadangan {
-    static let versi = 1
+    static let versi = 2
     public static let ukuranMaksimum = 20_000_000
     public static let ekstensi = "renzocadangan"
 
@@ -45,6 +45,8 @@ public enum Cadangan {
         }
         struct B: Codable {
             var id: UUID, jenis: JenisBills, nama: String, nominal: Int, jatuhTempoPertama: Date, ulang: Ulang
+            /// Tidak ada di versi 1.
+            var setiap: Int?
             var pocket: UUID?, kategori: UUID?, pengingat: Bool
         }
         struct G: Codable { var kategori: UUID, nominal: Int }
@@ -98,7 +100,8 @@ public enum Cadangan {
             bills: try semua(Bills.self, context).map {
                 .init(
                     id: $0.id, jenis: $0.jenis, nama: $0.nama, nominal: $0.nominal,
-                    jatuhTempoPertama: $0.jatuhTempoPertama, ulang: $0.ulang, pocket: $0.pocket?.id,
+                    jatuhTempoPertama: $0.jatuhTempoPertama, ulang: $0.ulang, setiap: $0.setiap,
+                    pocket: $0.pocket?.id,
                     kategori: $0.kategori?.id, pengingat: $0.pengingat)
             },
             budget: try semua(Budget.self, context).compactMap { b in
@@ -124,7 +127,7 @@ public enum Cadangan {
         guard data.count <= ukuranMaksimum else { throw GalatCadangan.terlaluBesar }
         struct Versi: Decodable { var versi: Int }
         guard let v = try? JSONDecoder().decode(Versi.self, from: data) else { throw GalatCadangan.rusak }
-        guard v.versi == versi else { throw GalatCadangan.versiTidakDikenal }
+        guard (1...versi).contains(v.versi) else { throw GalatCadangan.versiTidakDikenal }
         // Tanggal yang sangat jauh membuat layar yang berjalan bulan demi bulan macet.
         let pembaca = JSONDecoder()
         pembaca.dateDecodingStrategy = .custom { isian in
@@ -204,6 +207,7 @@ public enum Cadangan {
             }
             && isi.bills.allSatisfy {
                 wajar($0.nominal) && ada($0.pocket, pocket) && ada($0.kategori, kategori) && pendek($0.nama)
+                    && (1...IsianBills.setiapMaksimum).contains($0.setiap ?? 1)
             }
             && isi.budget.allSatisfy { wajar($0.nominal) && kategori.contains($0.kategori) }
             && isi.pemberitahuan.allSatisfy { pendek($0.judul, $0.isi) }
@@ -232,7 +236,7 @@ public enum Cadangan {
         for b in isi.bills {
             let baru = Bills(
                 jenis: b.jenis, nama: b.nama, nominal: b.nominal, jatuhTempoPertama: b.jatuhTempoPertama,
-                ulang: b.ulang, pocket: nil, kategori: nil, pengingat: b.pengingat)
+                ulang: b.ulang, setiap: b.setiap ?? 1, pocket: nil, kategori: nil, pengingat: b.pengingat)
             baru.id = b.id
             context.insert(baru)
             baru.pocket = b.pocket.flatMap { pocket[$0] }

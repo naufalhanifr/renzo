@@ -3,6 +3,14 @@ import Foundation
 public enum StatusBills: Sendable { case akanDatang, lunas, terlewat }
 
 /// Semua angka ringkasan dihitung dari Transaksi dan tidak pernah disimpan.
+/// Gabungan jatuh tempo satu Bills yang statusnya sama.
+public struct RingkasBills: Equatable, Sendable {
+    public let status: StatusBills
+    public let jatuhTempo: Date
+    public let jumlah: Int
+    public let total: Int
+}
+
 public enum Hitung {
     public struct Total: Equatable, Sendable {
         public var pemasukan = 0
@@ -55,15 +63,17 @@ public enum Hitung {
 
     /// Jatuh tempo Bills di dalam Periode. Tanggal 29–31 jatuh di hari terakhir bila bulannya lebih pendek.
     public static func jatuhTempo(_ bills: Bills, di periode: Periode, kalender: Calendar = .renzo) -> [Date] {
-        var hasil: [Date] = []
-        var bulan = kalender.dateInterval(of: .month, for: periode.mulai)!.start
-        while bulan < periode.batas {
-            if let tanggal = jatuhTempo(bills, diBulan: bulan, kalender), periode.memuat(tanggal) {
-                hasil.append(tanggal)
-            }
-            bulan = kalender.date(byAdding: .month, value: 1, to: bulan)!
+        Array(jadwal(bills, sejak: periode.mulai, kalender).prefix { $0 < periode.batas })
+    }
+
+    /// Jatuh tempo pada jadwal sekarang yang setara dengan `tanggal`: hari yang sama untuk harian dan mingguan,
+    /// bulan yang sama untuk bulanan dan tahunan.
+    public static func jatuhTempo(_ bills: Bills, sepadan tanggal: Date, kalender: Calendar = .renzo) -> Date? {
+        let satuan: Calendar.Component = bills.ulang.perTanggal ? .day : .month
+        let awal = kalender.dateInterval(of: satuan, for: tanggal)!.start
+        return jadwal(bills, sejak: awal, kalender).first { _ in true }.flatMap {
+            kalender.isDate($0, equalTo: tanggal, toGranularity: satuan) ? $0 : nil
         }
-        return hasil
     }
 
     /// Yang ditagih di Periode itu, terlama dulu. Periode berjalan juga membawa yang belum Lunas dari satu
@@ -74,21 +84,16 @@ public enum Hitung {
         let sendiri = jatuhTempo(bills, di: periode, kalender: kalender)
         guard periode.memuat(hariIni) else { return sendiri }
         let lalu = Periode(tanggalMulai: periode.tanggalMulai, memuat: periode.mulai - 1, kalender: kalender)
-        return jatuhTempo(bills, di: lalu, kalender: kalender).filter { !dibayar(bills, $0, kalender) } + sendiri
+        let sudah = terbayar(bills, kalender)
+        return jatuhTempo(bills, di: lalu, kalender: kalender)
+            .filter { !sudah.contains(kunci(bills, $0, kalender)) } + sendiri
     }
 
     /// Jatuh tempo pertama yang belum dibayar mulai `sejak`. Dipakai saat Periode ini tidak punya jatuh tempo.
     public static func jatuhTempoBerikutnya(_ bills: Bills, sejak: Date, kalender: Calendar = .renzo) -> Date {
-        let awalHari = kalender.startOfDay(for: sejak)
-        var bulan = kalender.dateInterval(of: .month, for: max(awalHari, bills.jatuhTempoPertama))!.start
-        while true {
-            if let tanggal = jatuhTempo(bills, diBulan: bulan, kalender), tanggal >= awalHari,
-                !dibayar(bills, tanggal, kalender)
-            {
-                return tanggal
-            }
-            bulan = kalender.date(byAdding: .month, value: 1, to: bulan)!
-        }
+        let sudah = terbayar(bills, kalender)
+        // Jadwalnya tidak berujung, jadi selalu ada.
+        return jadwal(bills, sejak: sejak, kalender).first { !sudah.contains(kunci(bills, $0, kalender)) }!
     }
 
     public static func statusBills(
@@ -103,24 +108,86 @@ public enum Hitung {
         _ bills: [Bills], di periode: Periode, hariIni: Date = .now, kalender: Calendar = .renzo
     ) -> Int {
         bills.reduce(0) { jumlah, b in
+            let sudah = terbayar(b, kalender)
             let belum = jatuhTempoDitagih(b, di: periode, hariIni: hariIni, kalender: kalender)
-                .filter { !dibayar(b, $0, kalender) }
+                .filter { !sudah.contains(kunci(b, $0, kalender)) }
             return jumlah + b.nominal * belum.count
         }
     }
 
-    private static func jatuhTempo(_ bills: Bills, diBulan bulan: Date, _ kalender: Calendar) -> Date? {
-        let pertama = kalender.dateComponents([.day, .month], from: bills.jatuhTempoPertama)
-        if bills.ulang == .tahunan, kalender.component(.month, from: bulan) != pertama.month { return nil }
-        let tanggal = kalender.tanggal(pertama.day!, diBulan: bulan)
-        return tanggal >= kalender.startOfDay(for: bills.jatuhTempoPertama) ? tanggal : nil
+    /// Jatuh tempo satu Bills digabung per status, untuk baris daftar: paling banyak satu per status, urut
+    /// Terlewat, Akan datang, Lunas. `jatuhTempo`: Terlewat yang terlama, Akan datang yang terdekat, Lunas yang
+    /// terbaru. `berikutnya`: bila Periode ini tidak punya jatuh tempo sendiri, yang berikutnya ikut.
+    public static func ringkasBills(
+        _ bills: Bills, di periode: Periode, hariIni: Date = .now, berikutnya: Bool = false,
+        kalender: Calendar = .renzo
+    ) -> [RingkasBills] {
+        var tempo = jatuhTempoDitagih(bills, di: periode, hariIni: hariIni, kalender: kalender)
+        if berikutnya && jatuhTempo(bills, di: periode, kalender: kalender).isEmpty {
+            tempo.append(jatuhTempoBerikutnya(bills, sejak: hariIni, kalender: kalender))
+        }
+        let sudah = terbayar(bills, kalender)
+        let hari = kalender.startOfDay(for: hariIni)
+        let kelompok = Dictionary(grouping: tempo) {
+            sudah.contains(kunci(bills, $0, kalender)) ? StatusBills.lunas : $0 < hari ? .terlewat : .akanDatang
+        }
+        return [StatusBills.terlewat, .akanDatang, .lunas].compactMap { status in
+            kelompok[status].map {
+                RingkasBills(
+                    status: status, jatuhTempo: status == .lunas ? $0.last! : $0.first!, jumlah: $0.count,
+                    total: bills.nominal * $0.count)
+            }
+        }
+    }
+
+    /// Perkiraan biaya per bulan, untuk ringkasan Subs. Dibulatkan sekali, di totalnya.
+    public static func perBulan(_ bills: [Bills]) -> Int {
+        let total = bills.reduce(0.0) { jumlah, b in
+            let kali: Double =
+                switch b.ulang {
+                case .harian: 365.0 / 12
+                case .mingguan: 52.0 / 12
+                case .bulanan: 1
+                case .tahunan: 1.0 / 12
+                }
+            return jumlah + Double(b.nominal) * kali / Double(max(1, b.setiap))
+        }
+        return Int(total.rounded())
+    }
+
+    /// Semua jatuh tempo mulai `sejak`, tanpa ujung. Langsung melompat ke sana, tidak berjalan dari tanggal mulai.
+    private static func jadwal(_ bills: Bills, sejak: Date, _ kalender: Calendar) -> some Sequence<Date> {
+        let pertama = kalender.startOfDay(for: bills.jatuhTempoPertama)
+        let awal = max(kalender.startOfDay(for: sejak), pertama)
+        let setiap = max(1, bills.setiap)
+        let ke: Int
+        let tanggal: (Int) -> Date
+        if bills.ulang.perTanggal {
+            let langkah = setiap * (bills.ulang == .mingguan ? 7 : 1)
+            ke = (kalender.dateComponents([.day], from: pertama, to: awal).day! + langkah - 1) / langkah
+            tanggal = { kalender.date(byAdding: .day, value: $0 * langkah, to: pertama)! }
+        } else {
+            let langkah = setiap * (bills.ulang == .tahunan ? 12 : 1)
+            let bulan = kalender.dateInterval(of: .month, for: pertama)!.start
+            let bulanAwal = kalender.dateInterval(of: .month, for: awal)!.start
+            let hari = kalender.component(.day, from: pertama)
+            ke = kalender.dateComponents([.month], from: bulan, to: bulanAwal).month! / langkah
+            tanggal = { kalender.tanggal(hari, diBulan: kalender.date(byAdding: .month, value: $0 * langkah, to: bulan)!) }
+        }
+        return sequence(first: ke) { $0 + 1 }.lazy.map(tanggal).drop { $0 < awal }
+    }
+
+    private static func kunci(_ bills: Bills, _ jatuhTempo: Date, _ kalender: Calendar) -> Date {
+        // Bulanan per bulan, bukan per hari: tanggal Bills bisa diubah sesudah dibayar, dan tempo hanya satu per bulan.
+        kalender.dateInterval(of: bills.ulang.perTanggal ? .day : .month, for: jatuhTempo)!.start
+    }
+
+    private static func terbayar(_ bills: Bills, _ kalender: Calendar) -> Set<Date> {
+        Set(bills.pembayaran.compactMap { $0.jatuhTempoDibayar.map { kunci(bills, $0, kalender) } })
     }
 
     private static func dibayar(_ bills: Bills, _ jatuhTempo: Date, _ kalender: Calendar) -> Bool {
-        // Per bulan, bukan per hari: tanggal Bills bisa diubah sesudah dibayar, dan tempo hanya satu per bulan.
-        bills.pembayaran.contains { t in
-            t.jatuhTempoDibayar.map { kalender.isDate($0, equalTo: jatuhTempo, toGranularity: .month) } == true
-        }
+        terbayar(bills, kalender).contains(kunci(bills, jatuhTempo, kalender))
     }
 
     // MARK: Aman dibelanjakan
