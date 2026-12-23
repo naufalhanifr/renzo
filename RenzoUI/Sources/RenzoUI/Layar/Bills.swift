@@ -403,7 +403,7 @@ private struct TanyaLunas: Equatable {
     let calon: [Transaksi]
 }
 
-/// "Sudah tercatat?": satu calon tanpa radio; beberapa calon harus dipilih dulu.
+/// "Sudah Tercatat?": satu calon tanpa radio; beberapa calon harus dipilih dulu.
 private struct LembarSudahTercatat: View {
     let calon: [Transaksi]
     let baru: () -> Void
@@ -414,7 +414,7 @@ private struct LembarSudahTercatat: View {
     var body: some View {
         let terpilih = calon.count == 1 ? calon.first : dipilih
         VStack(spacing: Spasi.s12) {
-            LembarDaftar(judul: "Sudah tercatat?", batas: ukuranHuruf.isAccessibilitySize ? 200 : 400) {
+            LembarDaftar(judul: "Sudah Tercatat?", batas: ukuranHuruf.isAccessibilitySize ? 300 : 400) {
                 Text("\"Pakai yang ini\" menandai lunas tanpa mencatat pengeluaran baru.")
                     .gaya(.label, Warna.teksSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -448,7 +448,7 @@ private struct LembarSudahTercatat: View {
                     }
                 }
             }
-            BarisTombol {
+            AreaBawah(luber: Spasi.s16) {
                 Button("Catat baru", action: baru).buttonStyle(.kedua)
                 Button("Pakai yang ini") { terpilih.map(pakai) }.buttonStyle(.utama).disabled(terpilih == nil)
             }

@@ -108,7 +108,7 @@ struct AplikasiLangsung: View {
                     }
                 }
             }
-            BarisTombol {
+            AreaBawah(luber: Spasi.s16) {
                 Button("Tambah Pocket") { tambahPocket = true }.buttonStyle(.kedua)
                 Button("Simpan") { simpan(app) }.buttonStyle(.utama)
             }

@@ -16,22 +16,27 @@ public struct Dialog<Aksi: View>: View {
     }
 
     public var body: some View {
-        VStack(spacing: Spasi.s12) {
-            if bahaya {
-                Image(ikon: "danger")
-                    .foregroundStyle(Warna.bahaya)
-                    .frame(width: 48, height: 48)
-                    .background(Warna.latarBahaya, in: .circle)
-                    .accessibilityHidden(true)
+        VStack(spacing: 0) {
+            VStack(spacing: Spasi.s12) {
+                if bahaya {
+                    Image(ikon: "danger")
+                        .foregroundStyle(Warna.bahaya)
+                        .frame(width: 48, height: 48)
+                        .background(Warna.latarBahaya, in: .circle)
+                        .accessibilityHidden(true)
+                }
+                VStack(spacing: Spasi.s8) {
+                    Text(judul).gaya(.subtitle).accessibilityAddTraits(.isHeader)
+                    Text(isi).gaya(.body, Warna.teksSecondary)
+                }
+                .multilineTextAlignment(.center)
             }
-            VStack(spacing: Spasi.s8) {
-                Text(judul).gaya(.subtitle).accessibilityAddTraits(.isHeader)
-                Text(isi).gaya(.body, Warna.teksSecondary)
-            }
-            .multilineTextAlignment(.center)
+            .padding(Spasi.s16)
+            Warna.garisSubtle.frame(height: 1)
             BarisTombol { aksi }
+                .padding([.horizontal, .bottom], Spasi.s16)
+                .padding(.top, Spasi.s12)
         }
-        .padding(Spasi.s16)
         .frame(maxWidth: 320)
         .permukaan(Warna.card, radius: Radius.lembar, elevasi: .tiga)
     }
