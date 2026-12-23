@@ -743,7 +743,10 @@ public enum Pencatat {
                 && p.indukBiaya == nil && perluDicek.indukBiaya != p.id && p.judul != Pembaca.judulBiaya
                 && p.nominal == nominal && p.jenis == perluDicek.jenis
                 && abs(p.tanggal.timeIntervalSince(perluDicek.tanggal)) <= selangMirip
-                && [p.pocket, p.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true }
+                // Salah satunya belum ber-Pocket (app dengan beberapa Pocket): app yang sama sudah cukup.
+                && (pocket.isEmpty || p.pocket == nil && p.pocketTujuan == nil
+                    ? p.namaApp == perluDicek.namaApp
+                    : [p.pocket, p.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true })
         }
     }
 

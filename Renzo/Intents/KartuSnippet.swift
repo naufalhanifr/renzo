@@ -32,10 +32,14 @@ struct KartuSnippet: SnippetIntent {
         if let isian = BukaPilihanIntent.terbuka[id] {
             return .result(view: try daftarPilihan(isian, hasil, context))
         }
-        let mirip = try Pencatat.mirip(hasil, context).map { ($0.judul, $0.nominal, $0.tanggal) }
+        // Jadi Mirip selagi popup tampil (Pocket baru dipilih): tanpa banner; ditekan, popup muncul lagi dengan tombol
+        // yang benar dan bannernya, sebelum apa pun tercatat.
+        let tombol = tombolTampil[id]
+        let cocok = try Pencatat.mirip(hasil, context).map { ($0.judul, $0.nominal, $0.tanggal) }
             ?? Pencatat.miripMenunggu(hasil, context).flatMap { p in p.nominal.map { (p.judul, $0, p.tanggal) } }
+        let mirip = tombol?.mirip == false ? nil : cocok
         // Catatan "Sudah"/"Tandai lunas" yang nominalnya berubah: tombol sistem "Sama, ganti".
-        let ganti = try Pencatat.nominalDiganti(hasil, context)
+        let ganti = tombol?.ganti == false ? nil : try Pencatat.nominalDiganti(hasil, context)
         let kategori = hasil.kategori
         // Baris "Sub Kategori" ada bila Kategorinya (atau, selagi kosong, ada Kategori yang) bersub.
         let adaSub =

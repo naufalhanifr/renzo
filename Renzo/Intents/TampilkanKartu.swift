@@ -5,6 +5,9 @@ import SwiftData
 import UIKit
 
 @MainActor private var kartuTampil = false
+/// Tombol sistem yang sedang tampil, per hasil baca. Tulisannya tidak bisa berubah selama popup tampil, jadi banner
+/// "Mirip" hanya boleh muncul bila tombolnya memang untuk "Mirip".
+@MainActor var tombolTampil: [String: (mirip: Bool, ganti: Bool)] = [:]
 /// Diisi selagi kartu tampil.
 @MainActor var tutupKartu: (() -> Void)?
 /// Shortcuts memutus sekitar 4 menit.
@@ -27,8 +30,10 @@ extension AppIntent {
         let dariNotifikasi = perluDicek.sumber == .notifikasi
         let app = perluDicek.namaApp
         // App chat yang popup-nya baru saja ditutup: tanpa popup, satu notifikasi yang diperbarui jumlahnya.
-        if dariNotifikasi, let ke = RemPopup.tahan(app: app) {
-            return await KabarCatat.direm(perluDicek, ke: ke)
+        if dariNotifikasi, RemPopup.tahan(app: app) != nil {
+            // Jumlah semua yang menunggu dari app itu, termasuk yang popup-nya sudah ditutup.
+            let menunggu = try context.fetchCount(FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.namaApp == app }))
+            return await KabarCatat.direm(perluDicek, ke: menunggu)
         }
         // Kartu dari notifikasi yang berakhir tanpa tercatat (juga "Nanti", diusap, diputus iOS, atau tidak sempat
         // tampil) dikabarkan satu kali. "Sama, lewati" sudah menghapus hasil bacanya.
@@ -55,6 +60,7 @@ extension AppIntent {
         let id = perluDicek.id
         defer {
             kartuTampil = false
+            tombolTampil[id.uuidString] = nil
             BukaPilihanIntent.tutup(id.uuidString)
         }
         // Satu batas untuk semua kemunculan, supaya intent selesai sebelum Shortcuts memutusnya.
@@ -69,6 +75,7 @@ extension AppIntent {
                 )
             }
             let tampil = try keadaan(hasil)
+            tombolTampil[id.uuidString] = tampil
             guard try await tanya(id, mirip: tampil.mirip, ganti: tampil.ganti, sampai: selesai), !hpTerkunci else {
                 // Hilang karena HP dikunci bukan pilihan pemilik: dianggap tidak tampil, rem tidak menyala.
                 return !hpTerkunci

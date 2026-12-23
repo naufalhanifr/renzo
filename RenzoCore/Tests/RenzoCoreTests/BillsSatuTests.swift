@@ -126,6 +126,21 @@ import Testing
         #expect(try jumlah() == 1)
     }
 
+    /// QA 149: yang pertama belum dipilih Pocket-nya, yang kedua tetap Mirip.
+    @Test func menungguTanpaPocketTetapMirip() throws {
+        let pertama = try kartu(33_000, "Warung Uji")
+        pertama.pocket = nil
+        pertama.dibuat = .now - 60
+        let kedua = try kartu(33_000, "Warung Uji")
+        #expect(try Pencatat.miripMenunggu(kedua, context)?.id == pertama.id)
+        // Sebaliknya juga: yang kedua belum ber-Pocket.
+        pertama.pocket = bank
+        kedua.pocket = nil
+        #expect(try Pencatat.miripMenunggu(kedua, context)?.id == pertama.id)
+        pertama.namaApp = "App Lain"
+        #expect(try Pencatat.miripMenunggu(kedua, context) == nil)
+    }
+
     @Test func gojekTidakMenggantiNominal() throws {
         let b = try bills()
         try KelolaBills.tandaiLunas(b, jatuhTempo: jam, tanggal: jam, context)
