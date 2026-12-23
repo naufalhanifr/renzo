@@ -90,10 +90,10 @@ extension Pembaca {
             && !semua.memuat(
                 #"\b(qris|merchant|toko|warung|kedai|resto|cafe|kafe|struk|subtotal|kasir|kembalian|belanja|pembelian|pembayaran|bayar|mart|store|shop)\b"#)
 
-        let judul = nama.map { n in
+        let judul = nama.map(JudulOtomatis.rapikan).map { n in
             switch jenis {
             case .pemasukan: "Transfer dari " + n
-            case .transfer: "Top up " + n
+            case .transfer: "Top Up " + n
             default: (keOrang ? "Transfer ke " : "Bayar ") + n
             }
         }

@@ -134,18 +134,18 @@ public enum Pembaca {
         let berupaTransfer =
             teks.memuat(#"\b(transfer|trf|dikirim|terkirim|kirim uang|sent)\b"#)
             && !teks.memuat(#"\b(pembayaran|bayar|dibayar|membayar|belanja|pembelian|qris|merchant|paid|payment|purchase)\b"#)
-        var judulBaru = nama.map { nama in
+        var judulBaru = nama.map(JudulOtomatis.rapikan).map { nama in
             switch jenis {
             case .refund: "Refund " + nama
             case .pemasukan: "Transfer dari " + nama
-            case .transfer: tarikTunai ? "Tarik tunai" : setorTunai ? "Setor tunai" : "Top up " + nama
+            case .transfer: tarikTunai ? "Tarik Tunai" : setorTunai ? "Setor Tunai" : "Top Up " + nama
             default: (berupaTransfer ? "Transfer ke " : "Bayar ") + nama
             }
         }
         var pasti = dipilih != nil || terbaca != nil
         var tebakan = tebakKategori(nama, biaya == nil ? teks : teks.ganti(#"\bbiaya[^.\n]*"#, ""), jenis)
         if dipilih == nil, !refund, biayaSaja(teks, keluar: terbacaSendiri == false), terbacaSendiri != true {
-            (jenis, masuk, nama, judulBaru, tebakan) = (.pengeluaran, false, nil, judulBiaya, "Biaya admin")
+            (jenis, masuk, nama, judulBaru, tebakan) = (.pengeluaran, false, nil, judulBiaya, "Biaya Admin")
             pasti = !ragu
         }
         return HasilBaca(
@@ -545,7 +545,7 @@ public enum Pembaca {
     // MARK: Kategori
 
     private static let petunjuk: [(kategori: String, pola: String)] = [
-        ("Biaya admin", #"\bbiaya (admin|layanan)\b"#),
+        ("Biaya Admin", #"\bbiaya (admin|layanan)\b"#),
         ("Listrik", #"\b(pln|listrik)\b"#),
         ("Ngopi", #"\b(kopi|coffee|kafe|cafe|kedai|espresso)\b"#),
         ("Makan", #"\b(warung|resto|restoran|rumah makan|bakso|soto|nasi|ayam|sate|mie?|geprek|padang|seafood|dapur|gofood|grabfood|shopeefood|bakery|roti|martabak|catering)\b"#),

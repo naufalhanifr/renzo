@@ -61,7 +61,7 @@ public enum ContohData {
         ) {
             context.insert(
                 Transaksi(
-                    jenis: .pengeluaran, nominal: nominal, judul: "Bayar " + (nama ?? kat.lowercased()),
+                    jenis: .pengeluaran, nominal: nominal, judul: "Bayar " + (nama ?? kat),
                     tanggal: tanggal, pocket: p, kategori: k(kat), namaTerbaca: nama, sumber: sumber))
         }
         func masuk(_ tanggal: Date, _ judul: String, _ nominal: Int, _ kat: String, _ p: Pocket) {
@@ -171,10 +171,10 @@ public enum ContohData {
                 sumber: sumber, nominal: nominal, jenis: .pengeluaran, judul: "Bayar " + nama, tanggal: tanggal,
                 pocket: gopay, kategori: k("Lainnya"), namaTerbaca: nama)
             context.insert(dicek)
-            kabar(.perluDicek, "Transaksi perlu dicek", "Bayar \(nama) · \(Rupiah.teks(nominal))", dicek.id, tanggal)
+            kabar(.perluDicek, "Transaksi Perlu Dicek", "Bayar \(nama) · \(Rupiah.teks(nominal))", dicek.id, tanggal)
         }
-        kabar(.billsTerlewat, "Bills terlewat", "Iuran RT · Rp 55.000", iuran.id, tgl(12, 16, 9, 0))
-        kabar(.billsBesok, "Bills jatuh tempo besok", "Iuran RT · Rp 55.000", iuran.id, tgl(12, 14, 9, 0))
+        kabar(.billsTerlewat, "Bills Terlewat", "Iuran RT · Rp 55.000", iuran.id, tgl(12, 16, 9, 0))
+        kabar(.billsBesok, "Bills Jatuh Tempo Besok", "Iuran RT · Rp 55.000", iuran.id, tgl(12, 14, 9, 0))
 
         for (nama, nominal) in [
             ("Makan", 2_000_000), ("Belanja", 2_000_000), ("Transport", 1_500_000), ("Hiburan", 1_000_000),

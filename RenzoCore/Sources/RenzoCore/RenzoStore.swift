@@ -33,7 +33,7 @@ public enum RenzoStore {
             let pengeluaran = [
                 ("Makan", "katMakan"), ("Belanja", "katBelanja"), ("Transport", "katTransport"),
                 ("Listrik", "katTagihan"), ("Ngopi", "katKopi"), ("Kesehatan", "katKesehatan"),
-                ("Hiburan", "katHiburan"), ("Biaya admin", "katBiaya"), ("Lainnya", "katLainnya"),
+                ("Hiburan", "katHiburan"), ("Biaya Admin", "katBiaya"), ("Lainnya", "katLainnya"),
             ]
             let pemasukan = [
                 ("Gaji", "katGaji"), ("Freelance", "katGaji"), ("Penjualan", "katGaji"), ("Lainnya", "katLainnya"),
@@ -44,6 +44,11 @@ public enum RenzoStore {
                         Kategori(nama: nama, jenis: jenis, ikon: ikon, bawaan: nama == "Lainnya", urutan: urutan))
                 }
             }
+        }
+        // Store lama: nama bawaan ikut Title Case, kecuali pemilik sudah mengubahnya.
+        let kategori = try context.fetch(FetchDescriptor<Kategori>()).filter { $0.jenis == .pengeluaran }
+        if !kategori.contains(where: { $0.nama == "Biaya Admin" }) {
+            kategori.first { $0.nama == "Biaya admin" }?.nama = "Biaya Admin"
         }
         try context.save()
     }

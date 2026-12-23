@@ -104,7 +104,7 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     @Relationship(inverse: \Transaksi.refundDari) public var refund: [Transaksi] = []
     @Relationship(inverse: \PerluDicek.refundDari) var perluDicekRefund: [PerluDicek] = []
     public var sumber: Sumber
-    /// Sidik teks gambar asalnya, supaya gambar yang sama tidak masuk dua kali.
+    /// Sidik teks gambar atau notifikasi asalnya, supaya yang sama tidak masuk dua kali.
     public var sidikGambar: String? = nil
     /// Transfer ini sudah membuang satu notifikasi pasangannya.
     public var notifikasiDibuang: Bool

@@ -71,16 +71,16 @@ func nominalTidakTerbaca(teks: String) { #expect(Pembaca.nominal(teks) == nil) }
         hasilJudul: "Bayar Kedai Teduh"),
     Kasus(
         judul: "Top up berhasil", isi: "Saldo GoPay kamu bertambah Rp100.000 dari Mandiri.", nominal: 100_000,
-        jenis: .transfer, masuk: true, nama: "Mandiri", hasilJudul: "Top up Mandiri"),
+        jenis: .transfer, masuk: true, nama: "Mandiri", hasilJudul: "Top Up Mandiri"),
     Kasus(
         judul: "Top up berhasil", isi: "Top up Rp100.000 dari Mandiri udah masuk.", nominal: 100_000,
-        jenis: .transfer, masuk: true, nama: "Mandiri", hasilJudul: "Top up Mandiri"),
+        jenis: .transfer, masuk: true, nama: "Mandiri", hasilJudul: "Top Up Mandiri"),
     Kasus(
         app: "Livin' by Mandiri", judul: "Transaksi berhasil", isi: "Top up GoPay sebesar Rp100.000 berhasil.",
-        nominal: 100_000, jenis: .transfer, nama: "GoPay", hasilJudul: "Top up GoPay"),
+        nominal: 100_000, jenis: .transfer, nama: "GoPay", hasilJudul: "Top Up GoPay"),
     Kasus(
         app: "Livin' by Mandiri", judul: "Transaksi berhasil", isi: "Tarik tunai Rp500.000 di ATM PASAR KARANGAN berhasil.",
-        nominal: 500_000, jenis: .transfer, nama: "Tunai", hasilJudul: "Tarik tunai"),
+        nominal: 500_000, jenis: .transfer, nama: "Tunai", hasilJudul: "Tarik Tunai"),
     Kasus(
         judul: "Refund berhasil", isi: "Refund Rp127.000 dari Minimarket Harapan udah masuk ke saldo kamu.",
         nominal: 127_000, jenis: .refund, masuk: true, nama: "Minimarket Harapan",

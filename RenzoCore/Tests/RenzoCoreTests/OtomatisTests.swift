@@ -1,0 +1,154 @@
+import Foundation
+import SwiftData
+import Testing
+
+@testable import RenzoCore
+
+@MainActor struct OtomatisTests {
+    let wadah = try! RenzoStore.container(inMemory: true)
+    var context: ModelContext { wadah.mainContext }
+    let bank = Pocket(nama: "Mandiri", jenis: .bank, saldoAwal: 1_000_000)
+    let ojek = Pocket(nama: "GoPay", jenis: .ewallet, saldoAwal: 100_000, urutan: 1)
+    let jam = Calendar.renzo.date(from: DateComponents(year: 2026, month: 12, day: 19, hour: 12))!
+
+    init() throws {
+        try RenzoStore.isiAwal(context)
+        for p in [bank, ojek] { context.insert(p) }
+        for (app, p) in [("Livin' by Mandiri", bank), ("GoPay", ojek), ("Gojek", ojek)] {
+            context.insert(AplikasiNotifikasi(namaApp: app, pocket: p))
+        }
+        try context.save()
+    }
+
+    private func kirim(_ isi: String, app: String = "Livin' by Mandiri", menit: Double = 0) throws
+        -> [Pencatat.HasilCatat]
+    {
+        let hasil = try #require(Pembaca.baca(judul: "Info", isi: isi, app: app, diterima: jam + menit * 60))
+        return try Pencatat.catatOtomatis(hasil, judul: "Info", isi: isi, app: app, context)
+    }
+    private func nama(_ hasil: [Pencatat.HasilCatat]) -> [String] {
+        hasil.map {
+            switch $0 {
+            case .tercatat: "tercatat"
+            case .butuhKartu: "kartu"
+            case .perluDicek: "dicek"
+            }
+        }
+    }
+    private func transaksi() throws -> [Transaksi] {
+        try context.fetch(FetchDescriptor<Transaksi>(sortBy: [SortDescriptor(\.tanggal)]))
+    }
+    private func menunggu() throws -> Int { try context.fetchCount(FetchDescriptor<PerluDicek>()) }
+
+    private let belanja = "Pembayaran Rp45.000 ke WARUNG SEDERHANA berhasil."
+
+    @Test func yangJelasLangsungTercatat() throws {
+        #expect(nama(try kirim(belanja)) == ["tercatat"])
+        let t = try #require(try transaksi().first)
+        #expect(t.judul == "Bayar Warung Sederhana" && t.pocket === bank && t.sumber == .notifikasi)
+        #expect(Pencatat.ringkasan(t) == "−Rp 45.000 · Mandiri · Makan")
+        #expect(try menunggu() == 0)
+    }
+
+    @Test func notifikasiYangSamaTidakDobel() throws {
+        _ = try kirim(belanja)
+        #expect(try kirim(belanja).isEmpty)
+        #expect(try transaksi().count == 1 && menunggu() == 0)
+    }
+
+    @Test(arguments: [(5.0, "kartu"), (5.1, "tercatat")])
+    func miripBertanyaSampaiLimaMenit(menit: Double, harapan: String) throws {
+        _ = try kirim(belanja)
+        #expect(nama(try kirim(belanja, menit: menit)) == [harapan])
+    }
+
+    @Test func biayaAdminIkutTercatat() throws {
+        #expect(
+            nama(try kirim("Transfer Rp500.000 ke DODI KARANGAN berhasil. Biaya admin Rp6.500"))
+                == ["tercatat", "tercatat"])
+        #expect(try Set(transaksi().map(\.judul)) == ["Transfer ke Dodi Karangan", "Bayar Admin"])
+        #expect(try transaksi().first { $0.judul == "Bayar Admin" }?.kategori?.nama == "Biaya Admin")
+    }
+
+    @Test func appBelumTersambungLewatKartu() throws {
+        #expect(nama(try kirim(belanja, app: "OVO")) == ["kartu"])
+        #expect(try transaksi().isEmpty)
+    }
+
+    @Test(arguments: [
+        ("Shopee", "Halo kak, pembayaran Rp500.000 ke Toko Uji berhasil ya", true),
+        ("Gojek", "tolong bayar Rp20.000 tunai ya", true),
+        ("Gojek", "Pembayaran Rp20.000 ke Toko Uji berhasil kak", true),
+        ("Gojek", "Pembayaran Rp20.000 ke Toko Uji berhasil.", false),
+        ("GoPay", "Rp20.000 udah dikirim ke BNI RATNA KARANGAN. Yuk cek riwayatmu ya", false),
+    ])
+    func kalimatSepertiChatLewatKartu(app: String, isi: String, chat: Bool) throws {
+        context.insert(AplikasiNotifikasi(namaApp: "Shopee", pocket: ojek))
+        #expect(nama(try kirim(isi, app: app)) == [chat ? "kartu" : "tercatat"])
+    }
+
+    @Test func arahBelumPastiMasukPerluDicek() throws {
+        var hasil = try #require(Pembaca.baca(judul: "Info", isi: belanja, app: "GoPay", diterima: jam))
+        hasil.pasti = false
+        #expect(nama(try Pencatat.catatOtomatis(hasil, judul: "Info", isi: belanja, app: "GoPay", context)) == ["dicek"])
+        #expect(try transaksi().isEmpty)
+    }
+
+    private func dompet(_ menit: Double) throws -> [Pencatat.HasilCatat] {
+        try kirim("Top up Rp20.000 dari Mandiri berhasil.", app: "Gojek", menit: menit)
+    }
+    private func keluar(_ menit: Double) throws -> [Pencatat.HasilCatat] {
+        try kirim("Pembayaran Rp20.000 berhasil.", menit: menit)
+    }
+
+    @Test func catatanBankDigantiSatuTransfer() throws {
+        _ = try keluar(0)
+        let lama = try #require(try transaksi().first?.id)
+        let hasil = try dompet(1)
+        guard case .tercatat(let t, let diganti) = hasil.first else { return #expect(Bool(false), "\(nama(hasil))") }
+        #expect(diganti == lama && t.jenis == .transfer)
+        #expect(Pencatat.ringkasan(t) == "Rp 20.000 · Mandiri ke GoPay")
+        #expect(try transaksi().map(\.jenis) == [.transfer] && menunggu() == 0)
+    }
+
+    @Test func kabarBankSesudahTransferDibuang() throws {
+        _ = try dompet(0)
+        #expect(try keluar(1).isEmpty)
+        #expect(try transaksi().map(\.jenis) == [.transfer] && menunggu() == 0)
+    }
+
+    @Test(arguments: [(5.0, 1), (5.1, 2)])
+    func pasanganDigabungSampaiLimaMenit(menit: Double, jumlah: Int) throws {
+        _ = try keluar(0)
+        _ = try dompet(menit)
+        #expect(try transaksi().count == jumlah)
+    }
+
+    @Test func topUpKeduaYangSamaBertanya() throws {
+        _ = try dompet(0)
+        _ = try keluar(0.5)
+        #expect(nama(try dompet(4)) == ["kartu"])
+    }
+
+    @Test func judulDirapikan() {
+        #expect(JudulOtomatis.rapikan("WARUNG SEDERHANA DI PLN") == "Warung Sederhana di PLN")
+        #expect(JudulOtomatis.rapikan("GoPay iPhone (cabang)") == "GoPay iPhone (Cabang)")
+        #expect(JudulOtomatis.rapikan("toko ovo BCA") == "Toko OVO BCA")
+    }
+
+    @Test(arguments: [("Biaya admin", "Biaya Admin"), ("Ongkos Bank", "Ongkos Bank")])
+    func kategoriLamaIkutTitleCase(lama: String, baru: String) throws {
+        let kategori = try #require(try context.fetch(FetchDescriptor<Kategori>()).first { $0.nama == "Biaya Admin" })
+        kategori.nama = lama
+        try RenzoStore.isiAwal(context)
+        #expect(kategori.nama == baru)
+    }
+
+    @Test func namaLamaTetapDitemukanSebagaiTebakan() throws {
+        let kategori = try #require(try context.fetch(FetchDescriptor<Kategori>()).first { $0.nama == "Biaya Admin" })
+        kategori.nama = "Biaya admin"
+        try context.save()
+        _ = try kirim("Biaya admin Rp1.000 telah didebet dari rekening Anda")
+        #expect(try transaksi().first?.kategori === kategori)
+    }
+}

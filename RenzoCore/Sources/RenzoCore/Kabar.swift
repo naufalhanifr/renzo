@@ -46,10 +46,10 @@ public enum Kabar {
                 if bills.ulang.perTanggal {
                     // Harian tidak menyalakan titik merah lagi tiap hari.
                     perbaruiSatu(
-                        .billsTerlewat, "Bills terlewat", isi, sasaran: bills.id, tanggal: tanggal,
+                        .billsTerlewat, "Bills Terlewat", isi, sasaran: bills.id, tanggal: tanggal,
                         belumDibaca: bills.ulang == .mingguan)
                 } else {
-                    tambah(.billsTerlewat, "Bills terlewat", isi, sasaran: bills.id, tanggal: tanggal)
+                    tambah(.billsTerlewat, "Bills Terlewat", isi, sasaran: bills.id, tanggal: tanggal)
                 }
             }
             if Hitung.jatuhTempo(bills, di: periodeBesok, kalender: kalender).contains(besok),
@@ -57,10 +57,10 @@ public enum Kabar {
             {
                 let tanggal = jamSembilan(besok, geser: -1)
                 if bills.ulang != .harian {
-                    tambah(.billsBesok, "Bills jatuh tempo besok", isi, sasaran: bills.id, tanggal: tanggal)
+                    tambah(.billsBesok, "Bills Jatuh Tempo Besok", isi, sasaran: bills.id, tanggal: tanggal)
                 } else if bills.pengingat {
                     perbaruiSatu(
-                        .billsBesok, "Bills jatuh tempo besok", isi, sasaran: bills.id, tanggal: tanggal,
+                        .billsBesok, "Bills Jatuh Tempo Besok", isi, sasaran: bills.id, tanggal: tanggal,
                         belumDibaca: false)
                 }
             }
@@ -69,7 +69,7 @@ public enum Kabar {
         let batas = hariIni - Pencatat.selangMirip
         for p in try context.fetch(FetchDescriptor<PerluDicek>()) where p.dibuat < batas {
             let isi = [p.judul, p.nominal.map(Rupiah.teks) ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
-            tambah(.perluDicek, "Transaksi perlu dicek", isi, sasaran: p.id, tanggal: p.tanggal)
+            tambah(.perluDicek, "Transaksi Perlu Dicek", isi, sasaran: p.id, tanggal: p.tanggal)
         }
         try context.simpanAtauBatal()
     }

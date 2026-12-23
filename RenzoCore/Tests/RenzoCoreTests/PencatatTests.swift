@@ -46,10 +46,13 @@ import Testing
         #expect(Hitung.saldo(gopay) == 499_000)
     }
 
-    @Test func appTidakDicentangDiabaikan() throws {
-        #expect(try terima("Rp45.000 ke Warung Sederhana.", app: "OVO") == nil)
+    @Test func appBelumTersambungDisimpanTanpaPocketDanTanpaNamaAppDiabaikan() throws {
         #expect(try terima("Rp45.000 ke Warung Sederhana.", app: "") == nil)
-        #expect(try semua(PerluDicek.self).isEmpty)
+        let p = try #require(try terima("Rp45.000 ke Warung Sederhana.", app: "OVO"))
+        #expect(p.pocket == nil)
+        p.pocket = mandiri
+        try Pencatat.konfirmasi(p, context)
+        #expect(try terima("Rp50.000 ke Warung Sederhana.", app: "OVO", menit: 60)?.pocket === mandiri)
     }
 
     @Test(arguments: ["gopay", "Livin'", "Livin\u{2019} by Mandiri"])
@@ -58,18 +61,17 @@ import Testing
     }
 
     /// `isiAwal` saja, seperti Intent yang jalan sebelum pembukaan selesai.
-    @Test func belumAdaPocketDiabaikan() throws {
+    @Test func belumAdaPocketMenungguTanpaPocket() throws {
         let kosong = ModelContext(try RenzoStore.container(inMemory: true))
         try RenzoStore.isiAwal(kosong)
         let hasil = try #require(
             Pembaca.baca(judul: "Transfer berhasil", isi: "Rp1.000 udah dikirim ke BNI RATNA KARANGAN.", app: "GoPay", diterima: jam))
-        #expect(try Pencatat.simpanKePerluDicek(hasil, app: "GoPay", kosong) == nil)
-        #expect(try kosong.fetchCount(FetchDescriptor<PerluDicek>()) == 0)
+        #expect(try Pencatat.simpanKePerluDicek(hasil, app: "GoPay", kosong)?.pocket == nil)
     }
 
     @Test func shopeeBukanShopeePay() throws {
         context.insert(AplikasiNotifikasi(namaApp: "ShopeePay", pocket: gopay))
-        #expect(try terima("Bayar Rp45.000 ke Warung Sederhana.", app: "Shopee") == nil)
+        #expect(try terima("Bayar Rp45.000 ke Warung Sederhana.", app: "Shopee")?.pocket == nil)
     }
 
     @Test func kategoriDisarankanDariTransaksiTerakhir() throws {
@@ -81,11 +83,11 @@ import Testing
     }
 
     @Test func judulTanpaNamaMemakaiKategori() throws {
-        #expect(try terima("Pembayaran Rp45.000 berhasil.")?.judul == "Bayar lainnya")
+        #expect(try terima("Pembayaran Rp45.000 berhasil.")?.judul == "Bayar Lainnya")
     }
 
-    @Test(arguments: [(10.0, true), (10.1, false), (-10.0, true)])
-    func miripDalamSepuluhMenit(menit: Double, mirip: Bool) throws {
+    @Test(arguments: [(5.0, true), (5.1, false), (-5.0, true)])
+    func miripDalamLimaMenit(menit: Double, mirip: Bool) throws {
         let a = try Pencatat.konfirmasi(#require(try terima("Rp45.000 ke Warung Sederhana.")), context)
         let b = try #require(try terima("Rp45.000 ke Toko Karangan.", app: "Gojek", menit: menit))
         #expect(try Pencatat.mirip(b, context)?.id == (mirip ? a.id : nil))
@@ -281,8 +283,8 @@ extension PencatatTests {
         let p = try #require(
             try terima("Transfer Rp500.000 ke DODI KARANGAN berhasil. Biaya admin Rp6.500", app: "Livin' by Mandiri"))
         let admin = try #require(try semua(PerluDicek.self).first { $0.id != p.id })
-        #expect(p.nominal == 500_000 && p.kategori?.nama != "Biaya admin")
-        #expect(admin.nominal == 6_500 && admin.jenis == .pengeluaran && admin.kategori?.nama == "Biaya admin")
+        #expect(p.nominal == 500_000 && p.kategori?.nama != "Biaya Admin")
+        #expect(admin.nominal == 6_500 && admin.jenis == .pengeluaran && admin.kategori?.nama == "Biaya Admin")
     }
 
     @Test func appDiLuarDaftarDisimpanTanpaPocketLaluDiingat() throws {
@@ -302,8 +304,8 @@ extension PencatatTests {
         #expect(try semua(Transaksi.self).count == 1)
     }
 
-    @Test func isiKosongMemberiSatuKabarPerSepuluhMenit() throws {
-        for menit in [0.0, 5, 20] {
+    @Test func isiKosongMemberiSatuKabarPerLimaMenit() throws {
+        for menit in [0.0, 4, 20] {
             try Pencatat.tandaiTidakTerbaca(app: "GoPay", tanggal: jam + menit * 60, context)
         }
         try Pencatat.tandaiTidakTerbaca(app: "App Karangan", tanggal: jam, context)

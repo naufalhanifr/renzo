@@ -60,7 +60,7 @@ import Testing
         try Kabar.perbarui(context, hariIni: tgl(2026, 12, 19, 14, 0))
         try Kabar.perbarui(context, hariIni: tgl(2026, 12, 19, 20, 0))
         let kabar = try context.fetch(FetchDescriptor<Pemberitahuan>())
-        #expect(kabar.map(\.judul) == ["Bills jatuh tempo besok"])
+        #expect(kabar.map(\.judul) == ["Bills Jatuh Tempo Besok"])
         #expect(kabar.first?.isi == "\(b.nama) · \(Rupiah.teks(b.nominal))")
         #expect(kabar.first?.sasaran == b.id)
         #expect(kabar.first?.tanggal == tgl(2026, 12, 19, 9, 0))

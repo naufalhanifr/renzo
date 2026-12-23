@@ -15,7 +15,7 @@ private func baca(_ isi: String) -> HasilBaca? {
 func hanyaBiaya(isi: String) throws {
     let h = try #require(baca(isi))
     #expect(h.jenis == .pengeluaran && !h.masuk && h.pasti && h.namaTerbaca == nil && h.biaya == nil)
-    #expect(h.judul == "Bayar Admin" && h.tebakanKategori == "Biaya admin")
+    #expect(h.judul == "Bayar Admin" && h.tebakanKategori == "Biaya Admin")
 }
 
 @Test(arguments: [

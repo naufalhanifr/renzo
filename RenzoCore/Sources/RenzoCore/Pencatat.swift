@@ -9,20 +9,29 @@ public enum GalatCatat: Error, Equatable {
 /// Mengubah hasil baca menjadi Perlu dicek, lalu menjadi Transaksi setelah dikonfirmasi pemilik.
 public enum Pencatat {
     /// Selang waktu untuk Mirip transaksi dan notifikasi pasangan Transfer.
-    static let selangMirip: TimeInterval = 10 * 60
+    static let selangMirip: TimeInterval = 5 * 60
 
     // MARK: Menyimpan hasil baca
 
-    /// `nil` bila app dari daftar tidak dicentang, atau notifikasi ini pasangan Transfer yang sudah tercatat.
-    /// App di luar daftar disimpan dengan Pocket kosong.
+    /// `nil` bila nama app kosong, atau notifikasi ini pasangan Transfer yang sudah tercatat.
+    /// App yang belum tersambung ke Pocket disimpan dengan Pocket kosong.
     @discardableResult
     public static func simpanKePerluDicek(
         _ hasil: HasilBaca, app: String, sumber: Sumber = .notifikasi, pocketCadangan: Pocket? = nil,
         _ context: ModelContext
     ) throws -> PerluDicek? {
+        try simpanBaca(hasil, app: app, sumber: sumber, pocketCadangan: pocketCadangan, context).utama
+    }
+
+    /// `biaya`: hasil baca terpisah untuk biaya admin yang disebut di notifikasi yang sama.
+    private static func simpanBaca(
+        _ hasil: HasilBaca, app: String, sumber: Sumber, pocketCadangan: Pocket? = nil, sidikSumber: String? = nil,
+        _ context: ModelContext
+    ) throws -> (utama: PerluDicek?, biaya: PerluDicek?) {
+        var barisBiaya: PerluDicek?
         let pocket = try pocket(app: app, context) ?? pocketCadangan
         // Screenshot dan struk diminta pemilik sendiri, jadi selalu disimpan walau app-nya tidak dikenali.
-        if pocket == nil, sumber == .notifikasi, app.isEmpty || AplikasiDidukung.cocokkan(app) != nil { return nil }
+        if pocket == nil, sumber == .notifikasi, app.isEmpty { return (nil, nil) }
 
         let tanggal = tanggalSah(hasil.tanggal)
         var jenis = hasil.jenis
@@ -72,11 +81,12 @@ public enum Pencatat {
         }
 
         if let biaya = hasil.biaya, jenis == .pengeluaran || jenis == .transfer {
-            let admin = try kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Biaya admin", context)
-            simpan(
-                PerluDicek(
-                    sumber: sumber, nominal: biaya, jenis: .pengeluaran, judul: Pembaca.judulBiaya,
-                    tanggal: tanggal, pocket: pocket, kategori: admin), app: app, pocket, context)
+            let admin = try kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Biaya Admin", context)
+            let baris = PerluDicek(
+                sumber: sumber, nominal: biaya, jenis: .pengeluaran, judul: Pembaca.judulBiaya,
+                tanggal: tanggal, pocket: pocket, kategori: admin)
+            simpan(baris, app: app, pocket, context)
+            barisBiaya = baris
         }
         // Notifikasi app lain untuk Transfer yang sama sering tidak menyebut nama apa pun.
         // Biaya admin juga tanpa nama, tetapi bukan kabar lain dari Transfer itu.
@@ -87,7 +97,7 @@ public enum Pencatat {
                 tanpaNama: nama == nil && hasil.jenis == .transfer, belanjaTanpaNama: tanpaNama, tanggal, context)
         {
             try context.simpanAtauBatal()
-            return nil
+            return (nil, barisBiaya)
         }
 
         let asal = jenis == .refund ? try pengeluaranAsal(hasil, context) : nil
@@ -112,6 +122,7 @@ public enum Pencatat {
         perluDicek.gantikan = gantikan
         perluDicek.belumPasti = !hasil.pasti && jenis == .pengeluaran
         perluDicek.sidik = hasil.sidik
+        perluDicek.sidikGambar = sidikSumber
         var menumpang = false
         if let nominal = hasil.nominal, let pocket, sumber == .notifikasi {
             if tanpaNama {
@@ -128,7 +139,67 @@ public enum Pencatat {
             }
         }
         try context.simpanAtauBatal()
-        return menumpang ? nil : perluDicek
+        return (menumpang ? nil : perluDicek, barisBiaya)
+    }
+
+    // MARK: Catat otomatis
+
+    public enum HasilCatat {
+        /// `menggantikan`: id catatan app lain yang dilebur ke Transfer ini; notifikasinya perlu ditarik.
+        case tercatat(Transaksi, menggantikan: UUID?)
+        /// Pocket tidak dikenali, Mirip transaksi, atau kalimat seperti chat: pemilik memutuskan di kartu.
+        case butuhKartu(PerluDicek)
+        /// Nominal kosong, arah belum pasti, atau Refund tanpa asal: tanpa kartu.
+        case perluDicek(PerluDicek)
+    }
+
+    /// Jalur notifikasi: yang jelas langsung tercatat lewat `konfirmasi`. Hasil utama lebih dulu, lalu biaya
+    /// adminnya. Kosong berarti tidak ada yang perlu dilakukan. Teksnya tidak disimpan.
+    public static func catatOtomatis(
+        _ hasil: HasilBaca, judul: String, isi: String, app: String, _ context: ModelContext
+    ) throws -> [HasilCatat] {
+        // Notifikasi yang sama persis, termasuk waktu tibanya, hanya diproses sekali.
+        let sidik = sidikNotifikasi(judul, isi, app, hasil.tanggal)
+        let sudahAda =
+            try context.fetchCount(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.sidikGambar == sidik }))
+            + context.fetchCount(FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.sidikGambar == sidik }))
+        guard sudahAda == 0 else { return [] }
+        let baca = try simpanBaca(hasil, app: app, sumber: .notifikasi, sidikSumber: sidik, context)
+        let chat = bergayaChat(judul + "\n" + isi, app: app)
+        return try [baca.utama, baca.biaya].compactMap { $0 }.map { p in
+            guard hasil.pasti, p.nominal != nil else { return .perluDicek(p) }
+            guard !chat, try mirip(p, context) == nil else { return .butuhKartu(p) }
+            let diganti = p.gantikan
+            do {
+                let transaksi = try konfirmasi(p, context)
+                return .tercatat(transaksi, menggantikan: transaksi.notifikasiDibuang ? diganti : nil)
+            } catch GalatCatat.pocketKosong, GalatCatat.pocketTujuanKosong {
+                return .butuhKartu(p)
+            } catch is GalatCatat {
+                return .perluDicek(p)
+            }
+        }
+    }
+
+    /// App yang punya chat: kalimat bergaya obrolan bisa ditulis orang lain. Gaya santai app sendiri
+    /// ("udah dikirim", "yuk") bukan penanda.
+    private static func bergayaChat(_ teks: String, app: String) -> Bool {
+        guard ["Gojek", "Shopee"].contains(AplikasiDidukung.cocokkan(app) ?? app) else { return false }
+        return teks.memuat(
+            #"(^|[.!?] )(halo|hallo|hai|hi|min|pak|bu)\b|\b(kak|kakak|gan|sis|bang|saya|aku)\b|\b(ya+|dong|kok)\b *([.!,]|$)|\?"#)
+    }
+
+    private static func sidikNotifikasi(_ judul: String, _ isi: String, _ app: String, _ tanggal: Date) -> String {
+        let teks = [app, judul, isi, String(Int(tanggal.timeIntervalSince1970))].joined(separator: "\n")
+        return SHA256.hash(data: Data(teks.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Isi notifikasi "Pencatatan … Berhasil": "−Rp 45.000 · Mandiri · Makan", atau "Rp 500.000 · Mandiri ke GoPay".
+    public static func ringkasan(_ t: Transaksi) -> String {
+        let pocket = t.pocket?.nama ?? ""
+        if t.jenis == .transfer { return "\(Rupiah.teks(t.nominal)) · \(pocket) ke \(t.pocketTujuan?.nama ?? "")" }
+        let tanda = t.jenis == .pengeluaran ? "−" : "+"
+        return [tanda + Rupiah.teks(t.nominal), pocket, t.kategori?.nama].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// 1 Januari 2000. Daftar Periode berjalan bulan demi bulan, jadi tanggal yang terlalu jauh membuatnya macet.
@@ -198,9 +269,9 @@ public enum Pencatat {
     /// `nil` bila judulnya bergantung pada Kategori (Pengeluaran tanpa nama).
     private static func judulPilihan(_ jenis: JenisTransaksi, _ nama: String?) -> String? {
         switch jenis {
-        case .pengeluaran: nama.map { "Bayar " + $0 }
-        case .pemasukan: nama.map { "Transfer dari " + $0 } ?? "Pemasukan"
-        case .refund: nama.map { "Refund " + $0 } ?? "Refund"
+        case .pengeluaran: nama.map { "Bayar " + JudulOtomatis.rapikan($0) }
+        case .pemasukan: nama.map { "Transfer dari " + JudulOtomatis.rapikan($0) } ?? "Pemasukan"
+        case .refund: nama.map { "Refund " + JudulOtomatis.rapikan($0) } ?? "Refund"
         case .transfer, .penyesuaian: "Transfer"
         }
     }
@@ -211,7 +282,7 @@ public enum Pencatat {
         perluDicek.namaApp = String(app.prefix(NamaTeks.panjangMaksimum))
     }
 
-    /// Shortcuts kadang gagal mengambil isi notifikasi. Satu kabar per app per 10 menit, hanya untuk app tercentang.
+    /// Shortcuts kadang gagal mengambil isi notifikasi. Satu kabar per app per 5 menit, hanya untuk app tercentang.
     public static func tandaiTidakTerbaca(app: String, tanggal: Date, _ context: ModelContext) throws {
         guard try pocket(app: app, context) != nil else { return }
         let isi = "Notifikasi \(app) tidak terbaca. Cek app-nya, lalu catat manual bila perlu."
@@ -235,7 +306,7 @@ public enum Pencatat {
         defer {
             if otomatis {
                 perluDicek.judul = judulPilihan(jenis, nama)
-                    ?? "Bayar \(perluDicek.kategori?.nama.lowercased() ?? "lainnya")"
+                    ?? "Bayar \(perluDicek.kategori?.nama ?? "Lainnya")"
                 try? context.save()
             }
         }
@@ -275,12 +346,12 @@ public enum Pencatat {
             }
         }
         let semua = try context.fetch(FetchDescriptor<Kategori>()).filter { $0.jenis == jenis }
-        return semua.first { $0.nama == tebakan } ?? semua.first(where: \.bawaan)
+        return semua.first { k in tebakan.map { NamaTeks.sama(k.nama, $0) } == true } ?? semua.first(where: \.bawaan)
     }
 
     // MARK: Konfirmasi
 
-    /// Transaksi lain dengan nominal dan Pocket sama dalam selang 10 menit.
+    /// Transaksi lain dengan nominal dan Pocket sama dalam selang 5 menit.
     public static func mirip(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Transaksi? {
         guard let nominal = perluDicek.nominal else { return nil }
         let pocket = [perluDicek.pocket, perluDicek.pocketTujuan].compactMap { $0?.id }
@@ -323,10 +394,17 @@ public enum Pencatat {
         transaksi.sidikGambar = perluDicek.sidikGambar
         context.insert(transaksi)
         transaksi.pengirim = perluDicek.pengirim
-        if perluDicek.pengirim == nil, perluDicek.sumber == .notifikasi, pocket.jenis != .tunai,
-            let app = perluDicek.namaApp, !app.isEmpty, try self.pocket(app: app, context) == nil
+        if perluDicek.pengirim == nil, perluDicek.sumber == .notifikasi, let app = perluDicek.namaApp, !app.isEmpty,
+            try self.pocket(app: app, context) == nil
         {
-            context.insert(AplikasiNotifikasi(namaApp: app, pocket: pocket))
+            // Pada Transfer belum tentu sisi "Dari": diingat hanya Pocket yang namanya cocok dengan app.
+            let kata = Set(NamaTeks.kata(app))
+            let milik =
+                jenis != .transfer
+                ? pocket : [pocket, tujuan].compactMap { $0 }.first { !kata.isDisjoint(with: NamaTeks.kata($0.nama)) }
+            if let milik, milik.jenis != .tunai {
+                context.insert(AplikasiNotifikasi(namaApp: AplikasiDidukung.cocokkan(app) ?? app, pocket: milik))
+            }
         }
         if perluDicek.jenisDipilih, let sidik = perluDicek.sidik {
             // Pilihan terbaru menimpa yang lama (sidik unik).
@@ -439,7 +517,7 @@ public enum Pencatat {
 
     // MARK: Transfer antar rekening sendiri
 
-    /// Catatan berlawanan arah di Pocket lain dengan nominal dan nama terbaca sama dalam 10 menit.
+    /// Catatan berlawanan arah di Pocket lain dengan nominal dan nama terbaca sama dalam 5 menit.
     private static func pasanganAntarRekening(
         _ nominal: Int, _ nama: String, _ pocket: Pocket, arah: JenisTransaksi, _ tanggal: Date,
         _ context: ModelContext
@@ -524,7 +602,7 @@ public enum Pencatat {
         switch jenis {
         case .refund: return "Refund"
         case .pemasukan: return "Pemasukan"
-        default: return "Bayar " + (kategori?.nama.lowercased() ?? "lainnya")
+        default: return "Bayar " + (kategori?.nama ?? "Lainnya")
         }
     }
 }
