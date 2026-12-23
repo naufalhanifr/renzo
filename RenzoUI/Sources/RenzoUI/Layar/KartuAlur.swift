@@ -160,7 +160,7 @@ private struct UbahNominal: View {
             Keypad(nilai: $nominal)
             Button("Simpan") { simpan(jenis, nominal ?? 0) }
                 .buttonStyle(.utama)
-                .disabled((nominal ?? 0) == 0)
+                .tunggu((nominal ?? 0) == 0 ? "Isi Nominal dulu." : nil)
         }
     }
 }
@@ -206,7 +206,7 @@ private struct UbahJudul: View {
             Input("Judul", nilai: $judul)
             Button("Simpan") { simpan(judul.trimmingCharacters(in: .whitespacesAndNewlines)) }
                 .buttonStyle(.utama)
-                .disabled(judul.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .tunggu(judul.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Isi Judul dulu." : nil)
         }
     }
 }

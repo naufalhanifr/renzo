@@ -106,8 +106,7 @@ struct CatatManual: View, @MainActor Equatable {
             .scrollBounceBehavior(.basedOnSize)
             VStack(spacing: Spasi.s12) {
                 Keypad(nilai: $nominal)
-                    .padding(.horizontal, Spasi.s16)
-                Button("Simpan", action: simpan).buttonStyle(.utama)
+                Button("Simpan", action: simpan).buttonStyle(.utama).tunggu(kurang)
             }
             .padding(.horizontal, Spasi.s16)
             .padding(.bottom, Spasi.s12)
@@ -125,6 +124,12 @@ struct CatatManual: View, @MainActor Equatable {
         }
         .lembar(item: $lembar) { isiLembar($0) }
         .toast($pesan)
+    }
+
+    private var kurang: String? {
+        if (nominal ?? 0) == 0 { return "Isi Nominal dulu." }
+        if pocket == nil || jenis == .transfer && tujuan == nil { return "Pilih Pocket dulu." }
+        return jenis != .transfer && kategori == nil ? "Pilih Kategori dulu." : nil
     }
 
     @ViewBuilder private var isian: some View {

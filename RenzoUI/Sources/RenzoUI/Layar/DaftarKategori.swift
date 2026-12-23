@@ -120,7 +120,7 @@ private struct FormKategori: View {
         } aksi: {
             Button("Simpan", action: simpan)
                 .buttonStyle(.utama)
-                .disabled(nama.trimmingCharacters(in: .whitespaces).isEmpty)
+                .tunggu(nama.trimmingCharacters(in: .whitespaces).isEmpty ? "Isi Nama dulu." : nil)
         }
         .onChange(of: nama) { galat = nil }
         .onChange(of: galat) { if galat != nil { Getar.galat() } }

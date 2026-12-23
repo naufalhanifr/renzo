@@ -133,3 +133,8 @@ public struct TombolIkon: View {
         .accessibilityLabel(label)
     }
 }
+
+extension View {
+    /// Tombol Simpan/Lanjut: nonaktif selama `kurang` terisi. Isian yang kurang hanya disampaikan ke VoiceOver.
+    func tunggu(_ kurang: String?) -> some View { disabled(kurang != nil).accessibilityHint(kurang ?? "") }
+}

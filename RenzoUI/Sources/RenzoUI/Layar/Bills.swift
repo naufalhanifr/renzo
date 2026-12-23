@@ -343,7 +343,7 @@ struct FormBills: View {
                 BarisSakelar("Ingatkan H-1", nyala: $pengingat)
             }
         } aksi: {
-            Button("Simpan", action: simpan).buttonStyle(.utama)
+            Button("Simpan", action: simpan).buttonStyle(.utama).tunggu(kurang)
         }
         .lembar(item: $lembar) { isiLembar($0) }
         .onChange(of: nama) { galat = nil }
@@ -365,6 +365,13 @@ struct FormBills: View {
         case .kategori:
             LembarKategori(jenis: .pengeluaran, terpilih: kategori) { kategori = $0; lembar = nil }
         }
+    }
+
+    private var kurang: String? {
+        if nama.trimmingCharacters(in: .whitespaces).isEmpty { return "Isi Nama dulu." }
+        if (nominal ?? 0) == 0 { return "Isi Nominal dulu." }
+        if pocket == nil { return "Pilih Pocket dulu." }
+        return kategori == nil ? "Pilih Kategori dulu." : nil
     }
 
     private func simpan() {

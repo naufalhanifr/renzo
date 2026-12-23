@@ -93,7 +93,7 @@ public struct Pembukaan: View {
             } aksi: {
                 Button("Lanjut") { if isian.simpan(context) { langkah = .periode } }
                     .buttonStyle(.utama)
-                    .disabled(!isian.lengkap)
+                    .tunggu(isian.lengkap ? nil : "Isi Nama dulu.")
             }
             .onChange(of: isian.nama) { isian.galat = nil }
             .onChange(of: isian.galat) { if isian.galat != nil { Getar.galat() } }
