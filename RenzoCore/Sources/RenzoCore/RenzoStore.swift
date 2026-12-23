@@ -20,31 +20,35 @@ public enum RenzoStore {
     /// Tanpa iCloud: data hanya di HP.
     public static func container(inMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {
         let skema = Schema(versionedSchema: SkemaV1.self)
-        return try ModelContainer(
+        let wadah = try ModelContainer(
             for: skema, migrationPlan: RencanaMigrasi.self,
             configurations: url.map { ModelConfiguration(schema: skema, url: $0, cloudKitDatabase: .none) }
                 ?? ModelConfiguration(schema: skema, isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none))
+        // Di sini, supaya juga jalan bila notifikasi datang sebelum app dibuka. Gagal: data tetap lama, app tetap
+        // terbuka, dicoba lagi saat dibuka berikutnya.
+        if !inMemory, let folder = folder(wadah) {
+            try? Migrasi.jalankan(ModelContext(wadah), folder: folder)
+        }
+        return wadah
+    }
+
+    private static func folder(_ wadah: ModelContainer) -> URL? {
+        wadah.configurations.first?.url.deletingLastPathComponent()
+    }
+
+    /// Cadangan yang ditulis sebelum migrasi, selama belum 30 hari; dipulihkan lewat `Cadangan.impor`.
+    public static func cadanganSebelumPembaruan(_ wadah: ModelContainer) -> URL? {
+        guard let berkas = folder(wadah)?.appendingPathComponent(Migrasi.berkas),
+            FileManager.default.fileExists(atPath: berkas.path)
+        else { return nil }
+        return berkas
     }
 
     /// Mengisi Kategori bawaan dan Pengaturan saat pertama dibuka. Aman dipanggil berulang.
     public static func isiAwal(_ context: ModelContext, penanda: UserDefaults = .standard) throws {
         _ = try pengaturan(context)
-        if try context.fetchCount(FetchDescriptor<Kategori>()) == 0 {
-            let pengeluaran = [
-                ("Makan", "katMakan"), ("Belanja", "katBelanja"), ("Transport", "katTransport"),
-                ("Listrik", "katTagihan"), ("Ngopi", "katKopi"), ("Kesehatan", "katKesehatan"),
-                ("Hiburan", "katHiburan"), ("Admin", "katBiaya"), ("Lainnya", "katLainnya"),
-            ]
-            let pemasukan = [
-                ("Gaji", "katGaji"), ("Freelance", "katGaji"), ("Penjualan", "katGaji"), ("Lainnya", "katLainnya"),
-            ]
-            for (jenis, daftar) in [(JenisKategori.pengeluaran, pengeluaran), (.pemasukan, pemasukan)] {
-                for (urutan, (nama, ikon)) in daftar.enumerated() {
-                    context.insert(
-                        Kategori(nama: nama, jenis: jenis, ikon: ikon, bawaan: nama == "Lainnya", urutan: urutan))
-                }
-            }
-        }
+        // Store kosong: daftar bawaan. Sama dengan migrasi dari nol.
+        if try context.fetchCount(FetchDescriptor<Kategori>()) == 0 { try Migrasi.ubah(context) }
         // Sekali saja, supaya pemilik bisa menamainya "Biaya Admin" lagi.
         if !penanda.bool(forKey: "kategoriAdmin") { try namaiAdmin(context) }
         try context.save()

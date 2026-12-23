@@ -12,7 +12,7 @@ import Testing
     }
 
     func kategori(_ nama: String) throws -> Kategori {
-        try #require(try context.fetch(FetchDescriptor<Kategori>()).first { $0.nama == nama && $0.jenis == .pengeluaran })
+        try #require(try context.fetch(FetchDescriptor<Kategori>()).first { $0.nama == nama && $0.jenis == .pengeluaran && $0.induk == nil })
     }
 
     func catat(_ pocket: Pocket, _ kategori: Kategori?, _ nominal: Int = 10_000) -> Transaksi {

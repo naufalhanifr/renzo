@@ -20,8 +20,10 @@ import SwiftData
             try Pencatat.mirip(p, context) == nil, try Pencatat.miripMenunggu(p, context) == nil,
             !(chat && menggantikan)
         else { return [satu] }
-        if p.kategori == nil, p.jenis != .refund {
-            p.kategori = try KelolaKategori.penampung(p.jenis == .pemasukan ? .pemasukan : .pengeluaran, context)
+        if p.kategori?.bisaDipilih != true, p.jenis != .refund, p.jenis != .transfer {
+            // Kategori tertebak tanpa sub: pemilik memilih sub pertamanya.
+            p.kategori = try p.kategori?.subAktif.first
+                ?? KelolaKategori.penampung(p.jenis == .pemasukan ? .pemasukan : .pengeluaran, context)
         }
         let t = try Pencatat.konfirmasi(p, context)
         otomatis(t)
@@ -40,7 +42,7 @@ import SwiftData
 @discardableResult @MainActor func pilihLaluKonfirmasiGabung(_ p: PerluDicek, _ context: ModelContext) throws
     -> (transaksi: Transaksi, menggantikan: UUID?)
 {
-    if p.kategori == nil, p.jenis == .pengeluaran || p.jenis == .pemasukan {
+    if p.kategori?.bisaDipilih != true, p.jenis == .pengeluaran || p.jenis == .pemasukan {
         p.kategori = try KelolaKategori.penampung(p.jenis == .pemasukan ? .pemasukan : .pengeluaran, context)
     }
     return try Pencatat.konfirmasiGabung(p, context)

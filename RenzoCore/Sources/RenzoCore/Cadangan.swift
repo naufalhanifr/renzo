@@ -13,6 +13,8 @@ public enum Cadangan {
     static let versi = 4
     /// Jauh di atas pemakaian wajar; lebih dari ini tiap notifikasi jadi lambat. Ekspor tidak pernah melewatinya.
     static let batasPerluDicek = 5_000, batasPemberitahuan = 10_000
+    /// Lebih longgar daripada ekspor manual, supaya cadangan otomatis sebelum migrasi selalu bisa dipulihkan.
+    static let batasPerluDicekImpor = 50_000
     /// Versi terendah yang memuat isinya, supaya build lama hanya menolak yang tidak bisa dibacanya utuh:
     /// 4 bila ada isian versi 4, 3 bila ada app yang tersambung ke lebih dari satu Pocket.
     private static func versiIsi(_ isi: Isi) -> Int {
@@ -86,8 +88,11 @@ public enum Cadangan {
 
     // MARK: Ekspor
 
-    public static func ekspor(_ context: ModelContext) throws -> Data {
-        guard try context.fetchCount(FetchDescriptor<PerluDicek>()) <= batasPerluDicek else {
+    public static func ekspor(_ context: ModelContext) throws -> Data { try ekspor(context, otomatis: false) }
+
+    /// `otomatis`: cadangan sebelum migrasi, yang harus selalu bisa dibuat, jadi tanpa batas Perlu dicek.
+    static func ekspor(_ context: ModelContext, otomatis: Bool) throws -> Data {
+        guard try otomatis || context.fetchCount(FetchDescriptor<PerluDicek>()) <= batasPerluDicek else {
             throw GalatCadangan.perluDicekPenuh
         }
         let s = try RenzoStore.pengaturan(context)
@@ -158,6 +163,40 @@ public enum Cadangan {
     /// Mengganti semua data. Seluruh isi diperiksa dulu; bila ada yang salah, data lama tidak berubah.
     /// Kunci Face ID tidak ikut file: tetap seperti di HP ini.
     public static func impor(_ data: Data, _ context: ModelContext) throws {
+        let isi = try baca(data)
+
+        let faceID = try RenzoStore.pengaturan(context).faceID
+        do {
+            // Relasi ke Transaksi dilepas sekaligus dulu; menghapus satu per satu memperbarui daftar itu tiap kali.
+            for p in try semua(Pocket.self, context) { (p.transaksi, p.transferMasuk) = ([], []) }
+            for k in try semua(Kategori.self, context) { (k.transaksi, k.sub) = ([], []) }
+            for b in try semua(Bills.self, context) { b.pembayaran = [] }
+            try semua(AplikasiNotifikasi.self, context).forEach(context.delete)
+            try semua(PerluDicek.self, context).forEach(context.delete)
+            try semua(Transaksi.self, context).forEach(context.delete)
+            try semua(Budget.self, context).forEach(context.delete)
+            try semua(Bills.self, context).forEach(context.delete)
+            try semua(Pocket.self, context).forEach(context.delete)
+            try semua(Kategori.self, context).forEach(context.delete)
+            try semua(Pemberitahuan.self, context).forEach(context.delete)
+            try semua(Pengaturan.self, context).forEach(context.delete)
+            try semua(IngatanJenis.self, context).forEach(context.delete)
+            try pasang(isi, faceID: faceID, context)
+            // Cadangan dari sebelum dua tingkat: dimigrasi dalam simpan yang sama.
+            try Migrasi.ubah(context)
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+        PengenalPocket.bersihkan()
+        Kabar.lupakanBelum()
+        Urungan.generasi += 1
+        Urungan.terakhir = nil
+    }
+
+    /// Isi file yang lolos semua pemeriksaan impor.
+    private static func baca(_ data: Data) throws -> Isi {
         guard data.count <= ukuranMaksimum else { throw GalatCadangan.terlaluBesar }
         struct Versi: Decodable { var versi: Int }
         guard let v = try? JSONDecoder().decode(Versi.self, from: data) else { throw GalatCadangan.rusak }
@@ -178,34 +217,10 @@ public enum Cadangan {
         }
         isi.aplikasi = samakanEjaan(isi.aplikasi)
         guard sah(isi) else { throw GalatCadangan.rusak }
-
-        let faceID = try RenzoStore.pengaturan(context).faceID
-        do {
-            // Relasi ke Transaksi dilepas sekaligus dulu; menghapus satu per satu memperbarui daftar itu tiap kali.
-            for p in try semua(Pocket.self, context) { (p.transaksi, p.transferMasuk) = ([], []) }
-            for k in try semua(Kategori.self, context) { (k.transaksi, k.sub) = ([], []) }
-            for b in try semua(Bills.self, context) { b.pembayaran = [] }
-            try semua(AplikasiNotifikasi.self, context).forEach(context.delete)
-            try semua(PerluDicek.self, context).forEach(context.delete)
-            try semua(Transaksi.self, context).forEach(context.delete)
-            try semua(Budget.self, context).forEach(context.delete)
-            try semua(Bills.self, context).forEach(context.delete)
-            try semua(Pocket.self, context).forEach(context.delete)
-            try semua(Kategori.self, context).forEach(context.delete)
-            try semua(Pemberitahuan.self, context).forEach(context.delete)
-            try semua(Pengaturan.self, context).forEach(context.delete)
-            try semua(IngatanJenis.self, context).forEach(context.delete)
-            try pasang(isi, faceID: faceID, context)
-            try context.save()
-        } catch {
-            context.rollback()
-            throw error
-        }
-        PengenalPocket.bersihkan()
-        Kabar.lupakanBelum()
-        Urungan.generasi += 1
-        Urungan.terakhir = nil
+        return isi
     }
+
+    static func bisaDipulihkan(_ data: Data) -> Bool { (try? baca(data)) != nil }
 
     /// Satu app satu ejaan, supaya sambungannya terbaca sebagai app yang sama.
     private static func samakanEjaan(_ aplikasi: [Isi.A]) -> [Isi.A] {
@@ -254,7 +269,7 @@ public enum Cadangan {
 
         return jumlah <= 4e18 && isi.pocket.count <= 1_000 && isi.kategori.count <= 1_000 && isi.bills.count <= 1_000
             // Jauh di atas pemakaian wajar; file yang lebih besar membuat tiap notifikasi lambat.
-            && isi.perluDicek.count <= batasPerluDicek && isi.ingatan.count <= 50_000
+            && isi.perluDicek.count <= batasPerluDicekImpor && isi.ingatan.count <= 50_000
             && isi.transaksi.allSatisfy { $0.tanggal >= Pencatat.tanggalAwal } && unik(isi.pocket.map(\.id)) && unik(isi.kategori.map(\.id)) && unik(isi.transaksi.map(\.id))
             && unik(isi.perluDicek.map(\.id)) && unik(isi.bills.map(\.id)) && unik(isi.pemberitahuan.map(\.id))
             && unik(isi.ingatan.map(\.sidik)) && isi.ingatan.allSatisfy { pendek($0.sidik) }

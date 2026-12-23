@@ -13,7 +13,26 @@ public enum ContohData {
             baris.sasaran = sasaran
             context.insert(baris)
         }
-        try RenzoStore.isiAwal(context)
+        // Ditulis dengan daftar lama lalu dimigrasi, seperti pemilik lama: nama di layar tetap sama dengan Figma.
+        let lama: [(JenisKategori, [(String, String)])] = [
+            (.pengeluaran, [
+                ("Makan", "katMakan"), ("Belanja", "katBelanja"), ("Transport", "katTransport"),
+                ("Listrik", "katTagihan"), ("Ngopi", "katKopi"), ("Kesehatan", "katKesehatan"),
+                ("Hiburan", "katHiburan"), ("Admin", "katBiaya"), ("Lainnya", "katLainnya"),
+            ]),
+            (.pemasukan, [
+                ("Gaji", "katGaji"), ("Freelance", "katGaji"), ("Penjualan", "katGaji"), ("Lainnya", "katLainnya"),
+            ]),
+        ]
+        if try context.fetchCount(FetchDescriptor<Kategori>()) == 0 {
+            for (jenis, daftar) in lama {
+                for (urutan, (nama, ikon)) in daftar.enumerated() {
+                    context.insert(
+                        Kategori(nama: nama, jenis: jenis, ikon: ikon, bawaan: nama == "Lainnya", urutan: urutan))
+                }
+            }
+        }
+        _ = try RenzoStore.pengaturan(context)
         try RenzoStore.pengaturan(context).pembukaanSelesai = true
         let kategori = try context.fetch(FetchDescriptor<Kategori>())
         func k(_ nama: String, _ jenis: JenisKategori = .pengeluaran) -> Kategori {
@@ -190,6 +209,7 @@ public enum ContohData {
         ] {
             p.saldoAwal = saldo - Hitung.saldo(p)
         }
+        try Migrasi.ubah(context)
         try context.save()
     }
 

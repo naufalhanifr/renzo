@@ -514,11 +514,11 @@ extension GabungSepihakTests {
             try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])["versi"] as? Int ?? 0
         }
         let satu = try Cadangan.ekspor(context)
-        #expect(try versi(satu) == 2)
+        #expect(try versi(satu) == 4)
         try tiapKali()
         #expect(try Set(pockets()) == [bank.id, tabungan.id])
         let dua = try Cadangan.ekspor(context)
-        #expect(try versi(dua) == 3)
+        #expect(try versi(dua) == 4)
         try Cadangan.impor(satu, context)
         #expect(try pockets() == [bank.id])
         try Cadangan.impor(dua, context)

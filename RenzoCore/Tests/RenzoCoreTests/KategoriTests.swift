@@ -123,23 +123,20 @@ import Testing
             try KelolaKategori.ubah(kategori("Makan"), nama: "hobi", ikon: "katLainnya", context)
         }
         let makan = try kategori("Makan")
-        let buku = try KelolaKategori.buatSub(nama: "Buku", di: makan, ikon: "katLainnya", context)
+        let buku = try KelolaKategori.buatSub(nama: "Komik", di: makan, ikon: "katLainnya", context)
         _ = try KelolaKategori.buatSub(nama: "Kopi", di: makan, ikon: "katLainnya", context)
         try KelolaKategori.hapus(buku, context)
         let transport = try kategori("Transport")
-        let lain = try KelolaKategori.buatSub(nama: "Buku", di: transport, ikon: "katLainnya", context)
-        _ = try KelolaKategori.buatSub(nama: "Bensin", di: transport, ikon: "katLainnya", context)
+        let lain = try KelolaKategori.buatSub(nama: "Komik", di: transport, ikon: "katLainnya", context)
+        _ = try KelolaKategori.buatSub(nama: "Solar", di: transport, ikon: "katLainnya", context)
         #expect(throws: GalatKategori.namaMilikDihapus) { try KelolaKategori.pindah(lain, ke: makan, context) }
     }
 
     @Test func penampungDanBiayaAdminMengikutiTanda() throws {
-        let lainnya = try kategori("Lainnya")
-        #expect(try KelolaKategori.penampung(.pengeluaran, context) === lainnya)
-        let penampung = try KelolaKategori.buatSub(nama: "Lainnya", di: lainnya, ikon: "katLainnya", context)
-        penampung.tanda = "lainnya"
-        let admin = try KelolaKategori.buatSub(nama: "Potongan", di: lainnya, ikon: "katLainnya", context)
-        admin.tanda = "admin"
-        try context.save()
+        let penampung = try #require(try KelolaKategori.penampung(.pengeluaran, context))
+        #expect(penampung.induk?.nama == "Lainnya" && penampung.tanda == "lainnya")
+        let admin = try kategori("Admin")
+        try KelolaKategori.ubah(admin, nama: "Potongan", ikon: "katLainnya", context)
         func tebakAdmin() throws -> Kategori? {
             try Pencatat.kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Admin", context)
         }

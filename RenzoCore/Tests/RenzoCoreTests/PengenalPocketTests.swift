@@ -44,13 +44,13 @@ import Testing
             let pertama = try terima("20.000")
             #expect(pertama.pocket === utama)
             pertama.pocket = jajan
-            try Pencatat.konfirmasi(pertama, context)
+            try pilihLaluKonfirmasi(pertama, context)
             #expect(PengenalPocket.daftar(jajan).map(\.pengenal) == ["Kantong Jajan"])
 
             let kedua = try terima("30.000", menit: 60)
             #expect(kedua.pocket === jajan)
             kedua.pocket = utama
-            try Pencatat.konfirmasi(kedua, context)
+            try pilihLaluKonfirmasi(kedua, context)
             #expect(try terima("40.000", menit: 120).pocket == nil)
 
             PengenalPocket.hapus("Kantong Jajan", app: "Jago", utama)

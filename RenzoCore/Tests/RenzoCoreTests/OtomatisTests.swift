@@ -46,7 +46,7 @@ import Testing
         #expect(nama(try kirim(belanja)) == ["tercatat"])
         let t = try #require(try transaksi().first)
         #expect(t.judul == "Bayar Warung Sederhana" && t.pocket === bank && t.sumber == .notifikasi)
-        #expect(Pencatat.ringkasan(t) == "−Rp 45.000 · Mandiri · Makan")
+        #expect(Pencatat.ringkasan(t) == "−Rp 45.000 · Mandiri · Makan di Luar")
         #expect(try menunggu() == 0)
     }
 
@@ -145,7 +145,7 @@ import Testing
             return #expect(Bool(false))
         }
         p.pocket = ojek
-        try Pencatat.konfirmasi(p, context)
+        try pilihLaluKonfirmasi(p, context)
         let lagi = try kirim(isi, app: "Dompet Karangan", menit: 60)
         #expect(nama(lagi) == ["kartu"])
         guard case .butuhKartu(let q) = lagi.first else { return }

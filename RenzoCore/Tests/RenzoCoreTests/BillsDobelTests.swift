@@ -19,7 +19,7 @@ import Testing
     }
 
     private func bills(_ nama: String = "Internet Uji", tempo: Date? = nil) throws -> Bills {
-        let kategori = try context.fetch(FetchDescriptor<Kategori>()).first { $0.jenis == .pengeluaran }
+        let kategori = try context.fetch(FetchDescriptor<Kategori>()).first { $0.jenis == .pengeluaran && $0.bisaDipilih }
         return try KelolaBills.simpan(
             IsianBills(
                 jenis: .bills, nama: nama, nominal: 150_000, jatuhTempoPertama: tempo ?? jam, pocket: bank,

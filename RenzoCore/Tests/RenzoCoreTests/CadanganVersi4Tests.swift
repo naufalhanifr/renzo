@@ -22,7 +22,10 @@ import Testing
     }
 
     @Test func tanpaIsianBaruTetapVersiLama() throws {
-        #expect(try versi(Cadangan.ekspor(context)) == 2)
+        // Store yang belum dimigrasi: belum ada sub.
+        let lama = try wadahUji()
+        lama.mainContext.insert(Kategori(nama: "Makan", jenis: .pengeluaran, ikon: "katMakan"))
+        #expect(try versi(Cadangan.ekspor(lama.mainContext)) == 2)
     }
 
     @Test func isianBaruPulangPergi() throws {

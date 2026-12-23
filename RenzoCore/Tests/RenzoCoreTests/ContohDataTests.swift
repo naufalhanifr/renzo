@@ -59,15 +59,15 @@ func tgl(_ tahun: Int, _ bulan: Int, _ hari: Int, _ jam: Int = 0, _ menit: Int =
                 .reduce(0) { $0 + $1.nominal }
         }
         for (nama, n) in [
-            ("Makan", 2_100_000), ("Belanja", 1_300_000), ("Transport", 1_150_000), ("Hiburan", 800_000),
+            ("Makan", 2_856_000), ("Belanja", 1_300_000), ("Transport", 1_150_000), ("Hiburan", 800_000),
             ("Ngopi", 756_000), ("Lainnya", 900_000),
-        ] { #expect(jumlah { $0.kategori?.nama == nama } == n, "\(nama)") }
+        ] { #expect(jumlah { $0.kategori?.namaTampil == nama || $0.kategori?.induk?.nama == nama } == n, "\(nama)") }
         for (nama, n) in [
             ("Mandiri", 2_760_000), ("SeaBank", 1_500_000), ("Jago", 1_240_000), ("Tunai", 761_000),
             ("GoPay", 495_000), ("OVO", 250_000),
         ] { #expect(jumlah { $0.pocket?.nama == nama } == n, "\(nama)") }
         for (nama, n) in [("Makan", 1_100_000), ("Belanja", 690_000), ("Transport", 550_000), ("Lainnya", 420_000)] {
-            #expect(jumlah { $0.pocket?.nama == "Mandiri" && $0.kategori?.nama == nama } == n, "Mandiri \(nama)")
+            #expect(jumlah { $0.pocket?.nama == "Mandiri" && $0.kategori?.namaTampil == nama } == n, "Mandiri \(nama)")
         }
     }
 
@@ -104,12 +104,13 @@ func tgl(_ tahun: Int, _ bulan: Int, _ hari: Int, _ jam: Int = 0, _ menit: Int =
 
     @Test func budget() throws {
         let makan = try context.fetch(FetchDescriptor<Budget>()).first { $0.kategori?.nama == "Makan" }!
-        #expect(Hitung.pemakaianBudget(makan, transaksi, di: des) == 2_100_000)
+        #expect(Hitung.pemakaianBudget(makan, transaksi, di: des) == 2_856_000)
     }
 
     @Test func isiAwalTidakDobel() throws {
+        let jumlah = try context.fetchCount(FetchDescriptor<Kategori>())
         try RenzoStore.isiAwal(context)
-        #expect(try context.fetchCount(FetchDescriptor<Kategori>()) == 13)
+        #expect(try context.fetchCount(FetchDescriptor<Kategori>()) == jumlah)
         #expect(try context.fetchCount(FetchDescriptor<Pengaturan>()) == 1)
     }
 

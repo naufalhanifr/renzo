@@ -138,7 +138,7 @@ import Testing
         #expect(try masuk(["10.17"] + struk) === pertama)
         let lain = try masuk(struk.map { $0.replacingOccurrences(of: "10:15", with: "10:40") })
         #expect(lain != nil && lain !== pertama)
-        try Pencatat.konfirmasi(pertama, context)
+        try pilihLaluKonfirmasi(pertama, context)
         #expect(try masuk(struk) == nil)
     }
 

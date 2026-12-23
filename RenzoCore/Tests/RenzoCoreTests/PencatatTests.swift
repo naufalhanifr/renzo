@@ -77,9 +77,9 @@ import Testing
     @Test func kategoriDisarankanDariTransaksiTerakhir() throws {
         let p = try #require(try terima("Rp45.000 ke Warung Sederhana."))
         #expect(p.kategori?.nama == "Makan")
-        p.kategori = try semua(Kategori.self).first { $0.nama == "Belanja" }
+        p.kategori = try semua(Kategori.self).first { $0.nama == "Supermarket" }
         try pilihLaluKonfirmasi(p, context)
-        #expect(try terima("Rp60.000 ke WARUNG SEDERHANA.", menit: 60)?.kategori?.nama == "Belanja")
+        #expect(try terima("Rp60.000 ke WARUNG SEDERHANA.", menit: 60)?.kategori?.nama == "Supermarket")
     }
 
     @Test func judulTanpaNamaMemakaiKategori() throws {
