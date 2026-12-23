@@ -125,7 +125,11 @@ public enum Pencatat {
         perluDicek.sidikGambar = sidikSumber
         var menumpang = false
         if let nominal = hasil.nominal, let pocket, sumber == .notifikasi {
-            if tanpaNama {
+            if jenis == .transfer, nama == nil, lawan == nil {
+                // Lawannya tidak disebut: bila Transfer dari app lain sudah menunggu, tanpa kartu kedua. Ia dibuang
+                // saat Transfer itu dikonfirmasi.
+                menumpang = try transferMenunggu(nominal, pocket, masuk: masuk, tanggal, context) != nil
+            } else if tanpaNama {
                 // Transfernya masih menunggu: hasil baca ini tetap disimpan, tanpa kartu kedua. Ia baru dihapus
                 // saat Transfer itu dikonfirmasi, jadi tidak hilang bila Transfernya dilewati.
                 if let transfer = try transferMenunggu(nominal, pocket, masuk: jenis == .pemasukan, tanggal, context) {
@@ -324,7 +328,7 @@ public enum Pencatat {
             FetchDescriptor<Pemberitahuan>(predicate: #Predicate { $0.isi == isi && $0.tanggal > sejak }))
         guard ada.isEmpty else { return }
         context.insert(
-            Pemberitahuan(jenis: .tidakTerbaca, judul: "Notifikasi tidak terbaca", isi: isi, tanggal: tanggal))
+            Pemberitahuan(jenis: .tidakTerbaca, judul: "Notifikasi Tidak Terbaca", isi: isi, tanggal: tanggal))
         try context.simpanAtauBatal()
     }
 

@@ -489,7 +489,7 @@ public enum Pembaca {
             if teks.memuat(#"\bjadi saldo\b"#) { return true }
             let masuk = teks.memuat(#"\bdari\b(?! (rekening|saldo|kantong))|\b(ditambahkan|bertambah|nambah|masuk|diterima)\b"#)
             let keluar = teks.memuat(
-                #"\b(didebet|didebit|berkurang|terpotong|dipotong)\b|\bdari (rekening|saldo|kantong)\b|\btop ?up( saldo)? (gopay|ovo|dana|shopeepay|linkaja|astrapay)\b"#)
+                #"\b(didebet|didebit|berkurang|terpotong|dipotong)\b|\bdari (rekening|saldo|kantong)\b|\btop ?up( saldo)? (gopay|ovo|dana|shopeepay|linkaja|astrapay|e[- ]?wallet|dompet (digital|elektronik))\b"#)
             return masuk == keluar ? nil : masuk
         }
         let adaTujuan = teks.memuat(#"\b(ke|kepada|to)\b"#)
@@ -561,7 +561,9 @@ public enum Pembaca {
         nama = nama.trimmingCharacters(in: .whitespaces.union(.punctuationCharacters))
         if nama.count < 2
             || !usaha && nama.memuat(
-                #"^(paket|pulsa|tagihan|cicilan|pesanan|order|you|your|kamu|anda|mu|nya|(teman|total)( (kamu|anda|mu|tagihan|pembayaran|belanja|transaksi))?$|ini|itu|sini|dana|uang|transfer|berhasil|sukses|telah|sudah|udah|sebesar|senilai|sejumlah|seharga|sebanyak|senominal|qris|tunai|aplikasi|app|transaksi|pembayaran|diterima|dibayar|diproses|nominal|tujuan|penerima|pengirim|dompet|kartu)\b"#)
+                #"^(paket|pulsa|tagihan|cicilan|pesanan|order|you|your|kamu|anda|mu|nya|(teman|total)( (kamu|anda|mu|tagihan|pembayaran|belanja|transaksi))?$|ini|itu|sini|dana|uang|transfer|berhasil|sukses|telah|sudah|udah|sebesar|senilai|sejumlah|seharga|sebanyak|senominal|qris|tunai|aplikasi|app|transaksi|pembayaran|diterima|dibayar|diproses|nominal|tujuan|penerima|pengirim|dompet|kartu|e[- ]?wallet)\b"#)
+            // Alamat web bukan nama toko.
+            || nama.memuat(#"^(https?://|www\.)|\.(com|co\.id|net|org)(/|$)"#)
         {
             // "DANA" juga nama e-wallet, jadi hanya boleh saat Top up.
             if !(simpanBank && nama.lowercased() == "dana") { return nil }

@@ -119,3 +119,49 @@ import Testing
         #expect(try transaksi().isEmpty)
     }
 }
+
+extension GabungSepihakTests {
+    @Test(arguments: [
+        "Top up e-wallet Rp150.000 berhasil.", "Top up dompet digital Rp150.000 berhasil.",
+        "Top up dompet elektronik Rp150.000 berhasil.",
+    ])
+    func kataUmumBukanNama(isi: String) throws {
+        let h = try #require(Pembaca.baca(judul: "Info", isi: isi, app: "Livin' by Mandiri", diterima: jam))
+        #expect(h.jenis == .transfer && h.namaTerbaca == nil && !h.masuk && h.pasti)
+    }
+
+    @Test(arguments: [true, false], [isiSaldoGoPay, "Top up Rp150.000 dari Mandiri berhasil masuk ke GoPay kamu."])
+    func topUpEwalletDariBankJadiSatuTransfer(bankDulu: Bool, kabar: String) throws {
+        let dariBank = "Top up e-wallet Rp150.000 berhasil."
+        if bankDulu { try kirim(dariBank) }
+        try kirim(kabar, app: "GoPay", menit: 1)
+        if !bankDulu { try kirim(dariBank, menit: 2) }
+        let p = try #require(
+            try context.fetch(FetchDescriptor<PerluDicek>(sortBy: [SortDescriptor(\.tanggal)])).last {
+                $0.pengirim == ojek.id
+            } ?? context.fetch(FetchDescriptor<PerluDicek>()).first)
+        p.pocket = bank
+        p.pocketTujuan = ojek
+        try Pencatat.konfirmasi(p, context)
+        try satuTransfer()
+        #expect(try context.fetchCount(FetchDescriptor<PerluDicek>()) == 0)
+    }
+
+    @Test(arguments: [true, false])
+    func topUpEwalletOtomatisSatuPocketMandiri(bankDulu: Bool) throws {
+        context.delete(tabungan)
+        if bankDulu { try kirim("Top up e-wallet Rp150.000 berhasil.") }
+        try kirim("Top up Rp150.000 dari Mandiri berhasil masuk ke GoPay kamu.", app: "GoPay", menit: 1)
+        if !bankDulu { try kirim("Top up e-wallet Rp150.000 berhasil.", menit: 2) }
+        #expect(try transaksi().map(\.jenis) == [.transfer])
+        #expect(try context.fetchCount(FetchDescriptor<PerluDicek>()) == 0)
+    }
+
+    @Test(arguments: ["Pembayaran Rp45.000 di www.tokouji.com berhasil.", "Pembayaran Rp45.000 di tokouji.co.id berhasil."])
+    func alamatWebBukanNamaToko(isi: String) throws {
+        let h = try #require(Pembaca.baca(judul: "Info", isi: isi, app: "Livin' by Mandiri", diterima: jam))
+        #expect(h.namaTerbaca == nil)
+    }
+}
+
+private let isiSaldoGoPay = "Isi saldo GoPay Rp150.000 berhasil."
