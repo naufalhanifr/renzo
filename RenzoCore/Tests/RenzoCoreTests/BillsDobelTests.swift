@@ -219,6 +219,11 @@ import Testing
         ("Daftar autodebet tagihan Rp150.000 berhasil.", false),
         ("Autodebet tagihan Rp150.000 berhasil disetel.", false),
         ("Autodebet Rp150.000 berhasil.", true),
+        ("Autodebet Rp150.000 berhasil dibuat.", false),
+        ("Autodebet Rp150.000 berhasil dihentikan.", false),
+        ("Autodebet Rp150.000 berhasil dinonaktifkan.", false),
+        ("Autodebet Rp150.000 berhasil diubah.", false),
+        ("Autodebet Rp150.000 belum didebet.", false),
         ("Debet otomatis Rp150.000 berhasil.", true),
         ("Autodebet Rp150.000 dari rekening yang sudah terdaftar berhasil.", true),
     ])
@@ -237,6 +242,7 @@ import Testing
         "Pembayaran autodebet Rp150.000 berhasil.",
         "Pembayaran autodebet Rp150.000 berhasil dilakukan.",
         "Pembayaran otomatis Rp150.000 berhasil diproses.",
+        "Autodebet Rp150.000 telah didebet. Bukti transaksi disimpan.",
         "Tagihan Rp150.000 berhasil dibayar.",
         "Autodebet Rp150.000 dari rekening terdaftar berhasil didebet.",
         "Autodebet Rp150.000 dari rekening yang sudah terdaftar telah didebet.",
@@ -264,5 +270,13 @@ import Testing
     @Test func biayaPendaftaranTetapOtomatis() throws {
         try kirim("Pembayaran biaya pendaftaran kursus Rp150.000 berhasil.")
         #expect(try transaksi().count == 1)
+    }
+
+    /// Lebih panjang dari yang dibaca pembaca: tidak diputuskan otomatis.
+    @Test(arguments: [(900, 1), (1_000, 0)])
+    func teksKepanjanganLewatKartu(isian: Int, tercatat: Int) throws {
+        try kirim("Autodebet Rp150.000 telah didebet. " + String(repeating: "x", count: isian))
+        #expect(try transaksi().count == tercatat)
+        #expect(try context.fetchCount(FetchDescriptor<PerluDicek>()) == 1 - tercatat)
     }
 }

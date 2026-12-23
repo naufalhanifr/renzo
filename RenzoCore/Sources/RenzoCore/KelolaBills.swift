@@ -157,10 +157,30 @@ public enum KelolaBills {
 
     static let polaAutodebet = #"\b(auto[- ]?deb(et|it|ed)(ed)?|(debet|debit|pendebetan|bayar|pembayaran) otomatis)\b"#
     /// Kata kerja yang menyatakan uangnya sudah berpindah.
-    private static let polaDipotong = #"(?<!belum |tidak )\b(dibayar(kan)?|terbayar|didebet|didebit|dipotong|terpotong)\b"#
+    private static let polaDipotong = #"(?<!belum |tidak )\b"# + kataDipotong + #"\b"#
 
     private static func memuat(_ teks: String, _ pola: String) -> Bool {
         teks.range(of: pola, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    private static let kataDipotong = "(dibayar(kan)?|terbayar|didebet|didebit|dipotong|terpotong)"
+    /// Kata kerja "di-" yang bukan pembayaran: "dibuat", "dihentikan", "diubah".
+    private static let polaBukanBayar = #"\bdi-?(?!bayar|debet|debit|potong|lakukan|proses|gital)[a-z]{3,}"#
+
+    /// Kata selesai di dalam janji, permintaan, atau tawaran tidak dihitung.
+    static func tanpaJanji(_ teks: String) -> String {
+        teks.replacingOccurrences(
+            of: #"\b(nanti|silakan|silahkan|agar|supaya|biar|akan|jika|bila|setelah|kalau|apabila|bisa|dapatkan|hingga|tinggal|harus|nunggu|menunggu)\b(?:[^.!?\n]|\.(?=\d))*"#,
+            with: "", options: [.regularExpression, .caseInsensitive])
+    }
+
+    /// Lawan `buktiBayar`, untuk kartu: autodebet yang menyatakan belum atau bukan pembayaran.
+    /// "berhasil" saja bukan keduanya.
+    static func bukanPembayaran(_ teks: String) -> Bool {
+        memuat(teks, polaAutodebet) && !buktiBayar(tanpaJanji(teks))
+            && memuat(
+                teks,
+                polaBukanBayar + #"|\b(dijadwalkan|penjadwalan)\b|\b(belum|tidak|akan)\b[^.!?\n]*\b"# + kataDipotong)
     }
 
     /// Pertahanan utama terhadap pesan pendaftaran dan sejenisnya, apa pun katanya: "berhasil" saja bukan bukti bayar.
@@ -170,7 +190,7 @@ public enum KelolaBills {
                 teks,
                 polaDipotong + #"|\bpembayaran\b(?:[^.!?\n]|\.(?=\d))*\b(berhasil|sukses)\b"#
                     // "berhasil dibuat", "dihentikan", dan sejenisnya bukan pembayaran.
-                    + #"(?!(?:[^.!?\n]|\.(?=\d))*\bdi-?(?!bayar|debet|debit|potong|lakukan|proses|gital)[a-z]{3,})"#)
+                    + #"(?!(?:[^.!?\n]|\.(?=\d))*"# + polaBukanBayar + ")")
     }
 
     /// Lapis kedua: pendaftaran atau aktivasi, yang juga tidak menghubungkan kartu yang dikonfirmasi.
@@ -188,7 +208,7 @@ public enum KelolaBills {
     /// Autodebet sering memakai nama lain: hanya teks yang menyebut tagihan atau debet. Dinilai saat teksnya masih
     /// ada, karena kartu baru terhubung saat dikonfirmasi.
     static func autodebet(_ teks: String, namaTerbaca: String?) -> Bool {
-        guard !pendaftaran(teks) else { return false }
+        guard !pendaftaran(teks), !bukanPembayaran(teks) else { return false }
         func menyebut(_ pola: String) -> Bool {
             teks.range(of: #"\b("# + pola + #")\b"#, options: [.regularExpression, .caseInsensitive]) != nil
         }

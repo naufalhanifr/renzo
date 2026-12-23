@@ -252,7 +252,8 @@ public enum Pencatat {
     /// App di luar daftar selalu lewat kartu. App di daftar otomatis hanya bila kalimatnya menyatakan uang sudah
     /// berpindah. Gojek dan Shopee punya chat: kata selesainya lebih sedikit dan gaya obrolan juga lewat kartu.
     static func bolehOtomatis(_ teks: String, app: String) -> Bool {
-        guard let nama = AplikasiDidukung.cocokkan(app) else { return false }
+        // Sepanjang yang dibaca `Pembaca`; lebih dari itu lewat kartu.
+        guard teks.unicodeScalars.count <= 1_000, let nama = AplikasiDidukung.cocokkan(app) else { return false }
         let utuh = Pembaca.rapikan(teks)
         // Ringkasan, pinjaman, dan ajakan membuka tautan tidak pernah otomatis.
         let tahan =
@@ -261,10 +262,7 @@ public enum Pencatat {
             + #"|\b(siap|bisa|dapat|segera) (di|untuk |langsung )?(cair(kan)?|masuk|diterima|terima|disetujui)\b"#
             + #"|https?://|www\.|\b[a-z0-9-]+\.(com|id|co|ly|me|link|net|io|app|xyz|shop)\b|\b[a-z0-9-]+\.[a-z]{2,}/|\b(klik|click|tautan|klaim)\b|\btap (di sini|here|link)\b"#
         guard !utuh.memuat(tahan), !KelolaBills.pendaftaran(utuh) else { return false }
-        // Kata selesai di dalam janji, permintaan, atau tawaran tidak dihitung.
-        let teks = utuh.ganti(
-            #"\b(nanti|silakan|silahkan|agar|supaya|biar|akan|jika|bila|setelah|kalau|apabila|bisa|dapatkan|hingga|tinggal|harus|nunggu|menunggu)\b(?:[^.!?\n]|\.(?=\d))*"#,
-            "")
+        let teks = KelolaBills.tanpaJanji(utuh)
         if utuh.memuat(KelolaBills.polaAutodebet), !KelolaBills.buktiBayar(teks) { return false }
         // Gojek dan Shopee: "dibayar", "diterima", atau "terkirim" saja belum berarti selesai.
         let selesai =
