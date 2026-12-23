@@ -342,4 +342,47 @@ extension GabungSepihakTests {
     }
 }
 
+extension GabungSepihakTests {
+    private func kartuTransfer() throws -> PerluDicek {
+        let p = try kartuDari(try kirim("Pembayaran Rp90.000 berhasil.", app: "Dompet Karangan"))
+        try Pencatat.ubahJenis(p, menjadi: .transfer, context)
+        p.pocket = bank
+        p.pocketTujuan = ojek
+        p.judul = "\(bank.nama) ke \(ojek.nama)"
+        return p
+    }
+
+    @Test(arguments: [true, false])
+    func judulTersimpanMengikutiPocketAkhir(gantiDari: Bool) throws {
+        let p = try kartuTransfer()
+        if gantiDari { p.pocket = tabungan } else { p.pocketTujuan = tabungan }
+        let harus = gantiDari ? "\(tabungan.nama) ke \(ojek.nama)" : "\(bank.nama) ke \(tabungan.nama)"
+        #expect(try Pencatat.konfirmasi(p, context).judul == harus)
+    }
+
+    @Test(arguments: [JenisTransaksi.pengeluaran, .pemasukan])
+    func judulMengikutiJenisBolakBalik(jenis: JenisTransaksi) throws {
+        let p = try kartuTransfer()
+        p.pocket = tabungan
+        try Pencatat.ubahJenis(p, menjadi: jenis, context)
+        #expect(p.judul == (jenis == .pemasukan ? "Pemasukan" : "Bayar \(p.kategori?.nama ?? "")"))
+        // Kategori diganti sesudah judul dibuat.
+        p.kategori = try context.fetch(FetchDescriptor<Kategori>()).first {
+            $0.jenis == p.kategori?.jenis && $0 !== p.kategori
+        }
+        try Pencatat.ubahJenis(p, menjadi: .transfer, context)
+        p.pocketTujuan = bank
+        #expect(try Pencatat.konfirmasi(p, context).judul == "\(tabungan.nama) ke \(bank.nama)")
+    }
+
+    @Test func judulKetikanPemilikTidakDiubah() throws {
+        let p = try kartuTransfer()
+        p.judul = "Jatah Uji"
+        try Pencatat.ubahJenis(p, menjadi: .pengeluaran, context)
+        try Pencatat.ubahJenis(p, menjadi: .transfer, context)
+        p.pocketTujuan = tabungan
+        #expect(try Pencatat.konfirmasi(p, context).judul == "Jatah Uji")
+    }
+}
+
 private let isiSaldoGoPay = "Isi saldo GoPay Rp150.000 berhasil."

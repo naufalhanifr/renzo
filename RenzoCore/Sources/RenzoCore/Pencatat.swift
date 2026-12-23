@@ -370,6 +370,13 @@ public enum Pencatat {
         try context.simpanAtauBatal()
     }
 
+    /// shortcut: dikenali dari bentuknya, jadi judul ketikan yang persis "<Pocket> ke <Pocket>" ikut dianggap otomatis;
+    /// perlu kolom penanda bila itu mengganggu.
+    private static func judulPasanganPocket(_ judul: String, _ context: ModelContext) throws -> Bool {
+        let nama = try context.fetch(FetchDescriptor<Pocket>()).map(\.nama)
+        return nama.contains { dari in nama.contains { judul == "\(dari) ke \($0)" } }
+    }
+
     /// Kategori yang ditinggalkan saat Jenis berpindah golongan. Cukup selama app hidup; tanpa kolom baru.
     private static let kategoriDitinggal = Mutex<[UUID: [JenisKategori: UUID]]>([:])
 
@@ -378,7 +385,13 @@ public enum Pencatat {
     public static func ubahJenis(_ perluDicek: PerluDicek, menjadi jenis: JenisTransaksi, _ context: ModelContext) throws {
         // Judul yang sudah diubah pemilik tidak ditimpa.
         let nama = perluDicek.namaTerbaca
-        let otomatis = ["", nama, judulPilihan(perluDicek.jenis, nama)].contains(perluDicek.judul)
+        var otomatis = ["", nama, judulPilihan(perluDicek.jenis, nama)].contains(perluDicek.judul)
+        if !otomatis { otomatis = try judulPasanganPocket(perluDicek.judul, context) }
+        // Tanpa nama, "Bayar <Kategori>" buatan Renzo; Kategorinya bisa sudah diganti sesudah judul dibuat.
+        if !otomatis, nama == nil, perluDicek.judul.hasPrefix("Bayar ") {
+            otomatis = try context.fetch(FetchDescriptor<Kategori>())
+                .contains { $0.jenis == .pengeluaran && perluDicek.judul == "Bayar \($0.nama)" }
+        }
         if perluDicek.belumPasti || jenis != perluDicek.jenis { perluDicek.jenisDipilih = true }
         perluDicek.belumPasti = false
         defer {
@@ -475,10 +488,15 @@ public enum Pencatat {
         let kategori = jenis == .refund ? asal?.kategori : jenis == .transfer ? nil : perluDicek.kategori
         if jenis == .pengeluaran || jenis == .pemasukan, kategori == nil { throw GalatCatat.kategoriKosong }
 
+        // Judul "Dari ke Ke" dibuat saat kartu dibuat; Pocketnya bisa sudah diganti.
+        var judul = perluDicek.judul
+        if jenis == .transfer, try judul == "Transfer" || judulPasanganPocket(judul, context) {
+            judul = tujuan.map { "\(pocket.nama) ke \($0.nama)" } ?? "Transfer"
+        }
         let lama = try akanDiganti(perluDicek, context)
         let transaksi = Transaksi(
             jenis: jenis, nominal: nominal,
-            judul: perluDicek.judul == "Transfer" ? tujuan.map { "\(pocket.nama) ke \($0.nama)" } ?? "Transfer" : perluDicek.judul, tanggal: tanggalSah(perluDicek.tanggal), pocket: pocket,
+            judul: judul, tanggal: tanggalSah(perluDicek.tanggal), pocket: pocket,
             pocketTujuan: tujuan, kategori: kategori, namaTerbaca: perluDicek.namaTerbaca, refundDari: asal,
             sumber: perluDicek.sumber)
         transaksi.id = perluDicek.id
