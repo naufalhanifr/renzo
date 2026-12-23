@@ -153,7 +153,7 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     public var pengirim: UUID?
     /// App pengirim. App di luar daftar disambungkan ke Pocket yang dipilih saat dikonfirmasi.
     public var namaApp: String?
-    /// Catatan pertama dari transfer antar rekening sendiri; digantikan saat Transfer ini dikonfirmasi.
+    /// Hasil baca atau Transaksi dari app lain untuk Transfer yang sama; dihapus saat Transfer ini dikonfirmasi.
     public var gantikan: UUID?
     /// Arah uangnya tidak jelas: belum bisa dikonfirmasi sebelum pemilik memilih jenis.
     public var belumPasti: Bool = false
