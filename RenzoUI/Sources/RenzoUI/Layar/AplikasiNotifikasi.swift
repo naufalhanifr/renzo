@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Daftar app per kelompok dengan kotak centang dan pencarian.
 private struct DaftarAplikasi: View {
-    /// App di luar daftar yang sudah tersambung lewat "Catat Renzo Lain".
+    /// App di luar daftar yang sudah tersambung lewat "Catat Renzo".
     let lain: [String]
     let cari: String
     let terpilih: (String) -> Bool
@@ -142,21 +142,15 @@ struct PilihAplikasi: View {
     }
 }
 
-/// "App tidak ada di daftar": panduan memasang shortcut kedua.
+/// "App tidak ada di daftar": panduan menambah app ke "Catat Renzo".
 struct PanduanAppLain: View {
     @Environment(\.dismiss) private var tutup
-    @State private var pesan: PesanToast?
 
     var body: some View {
-        HalamanIsian("Tambah app lain", kembali: { tutup() }) {
+        HalamanIsian("Tambah App Lain", kembali: { tutup() }) {
             LangkahAppLain()
         } aksi: {
-            Button("Selesai") { tutup() }.buttonStyle(.kedua)
-            Button("Tambah Shortcut") {
-                if !PasangShortcut.buka("Catat Renzo Lain") { pesan = .shortcutGagal }
-            }
-            .buttonStyle(.utama)
+            Button("Selesai") { tutup() }.buttonStyle(.utama)
         }
-        .toast($pesan)
     }
 }

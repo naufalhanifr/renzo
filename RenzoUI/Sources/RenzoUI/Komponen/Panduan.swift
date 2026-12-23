@@ -97,25 +97,45 @@ struct LangkahShortcuts: View {
                 GambarTambahShortcut(nama: "Catat Renzo")
             }
             LangkahTimeline(
-                2, Text("Ketuk \(tebal("Edit")), ketuk \(tebal("panah")) setelah app terakhir, lalu nyalakan \(tebal("Enabled"))."),
+                2, Text("Ketuk \(tebal("Edit")), ketuk \(tebal("App")), lalu pilih bank atau e-wallet. Tambah lainnya lewat \(tebal("+"))."))
+            {
+                GambarIOS(nama: "panduanShortcutApp")
+            }
+            LangkahTimeline(
+                3, Text("Ketuk \(tebal("panahnya")), lalu nyalakan \(tebal("Enabled")) atau \(tebal("Automation"))."),
                 terakhir: true
             ) { GambarIOS(nama: "panduanShortcutAktif") }
         }
     }
 }
 
-/// Langkah shortcut kedua untuk app di luar daftar.
+/// Baris "Shortcuts" di layar iOS, digambar sendiri.
+private struct GambarShortcuts: View {
+    var body: some View {
+        Text("Shortcuts").gaya(.label)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Spasi.s6)
+            .frame(height: 36)
+            .background(Warna.card, in: .rect(cornerRadius: 6))
+            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Warna.pemasukan, lineWidth: 2) }
+            .padding(Spasi.s6)
+            .frame(width: 128, height: 96)
+            .background(Warna.subtle, in: .rect(cornerRadius: 16))
+            .dynamicTypeSize(.large)
+    }
+}
+
+/// Langkah menambah app ke "Catat Renzo" yang sudah terpasang.
 struct LangkahAppLain: View {
     var body: some View {
         VStack(spacing: 0) {
-            LangkahTimeline(1, Text("Ketuk \(tebal("Tambah Shortcut")), pilih \(tebal("Shortcuts")), lalu ketuk \(tebal("Add Shortcut")).")) {
-                GambarTambahShortcut(nama: "Catat Renzo Lain")
+            LangkahTimeline(1, Text("Buka \(tebal("Shortcuts")), buka \(tebal("Catat Renzo")), lalu ketuk \(tebal("Edit")).")) {
+                GambarShortcuts()
             }
-            LangkahTimeline(2, Text("Ketuk \(tebal("Edit")), ketuk \(tebal("App")), lalu pilih app-mu.")) {
+            LangkahTimeline(2, Text("Ketuk \(tebal("+")), lalu pilih app-mu."), terakhir: true) {
                 GambarIOS(nama: "panduanShortcutApp")
-            }
-            LangkahTimeline(3, Text("Ketuk \(tebal("panahnya")), lalu nyalakan \(tebal("Enabled"))."), terakhir: true) {
-                GambarIOS(nama: "panduanShortcutAktif")
             }
         }
     }
