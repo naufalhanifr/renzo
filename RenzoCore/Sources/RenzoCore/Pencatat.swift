@@ -308,7 +308,7 @@ public enum Pencatat {
         let pocket = t.pocket?.nama ?? ""
         if t.jenis == .transfer { return "\(Rupiah.teks(t.nominal)) · \(pocket) ke \(t.pocketTujuan?.nama ?? "")" }
         let tanda = t.jenis == .pengeluaran ? "−" : "+"
-        return [tanda + Rupiah.teks(t.nominal), pocket, t.kategori?.nama].compactMap { $0 }.joined(separator: " · ")
+        return [tanda + Rupiah.teks(t.nominal), pocket, t.kategori?.namaTampil].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// 1 Januari 2000. Daftar Periode berjalan bulan demi bulan, jadi tanggal yang terlalu jauh membuatnya macet.
@@ -424,14 +424,14 @@ public enum Pencatat {
         // Tanpa nama, "Bayar <Kategori>" buatan Renzo; Kategorinya bisa sudah diganti sesudah judul dibuat.
         if !otomatis, nama == nil, perluDicek.judul.hasPrefix("Bayar ") {
             otomatis = try context.fetch(FetchDescriptor<Kategori>())
-                .contains { $0.jenis == .pengeluaran && perluDicek.judul == "Bayar \($0.nama)" }
+                .contains { $0.jenis == .pengeluaran && perluDicek.judul == "Bayar \($0.namaTampil)" }
         }
         if perluDicek.belumPasti || jenis != perluDicek.jenis { perluDicek.jenisDipilih = true }
         perluDicek.belumPasti = false
         defer {
             if otomatis {
                 perluDicek.judul = judulPilihan(jenis, nama)
-                    ?? "Bayar \(perluDicek.kategori?.nama ?? "Lainnya")"
+                    ?? "Bayar \(perluDicek.kategori?.namaTampil ?? "Lainnya")"
                 try? context.save()
             }
         }
@@ -461,7 +461,7 @@ public enum Pencatat {
                     return isi[id]?[golongan]
                 }
                 perluDicek.kategori = try dulu.flatMap { d in
-                    try context.fetch(FetchDescriptor<Kategori>(predicate: #Predicate { $0.id == d })).first
+                    try context.fetch(FetchDescriptor<Kategori>(predicate: #Predicate { $0.id == d && !$0.dihapus })).first
                 } ?? kategoriDisarankan(nama: nama, jenis: golongan, tebakan: nil, context)
             }
         }
@@ -477,13 +477,22 @@ public enum Pencatat {
                 FetchDescriptor<Transaksi>(
                     predicate: #Predicate { $0.namaTerbaca != nil }, sortBy: [SortDescriptor(\.tanggal, order: .reverse)]))
             if let kategori = terbaru.lazy.filter({ NamaTeks.sama($0.namaTerbaca!, nama) }).compactMap(\.kategori)
-                .first(where: { $0.jenis == jenis })
+                .first(where: { $0.jenis == jenis && !$0.dihapus })
             {
                 return kategori
             }
         }
         let semua = try context.fetch(FetchDescriptor<Kategori>()).filter { $0.jenis == jenis }
-        return semua.first { k in tebakan.map { NamaTeks.sama(k.nama, $0) } == true } ?? semua.first(where: \.bawaan)
+        // Biaya admin mengikuti tanda, walau sub-nya diganti nama atau dipindah.
+        if tebakan == "Admin", jenis == .pengeluaran {
+            let admin = semua.filter { $0.tanda == "admin" }
+            if !admin.isEmpty {
+                return try admin.first { !$0.dihapus } ?? KelolaKategori.penampung(jenis, context)
+            }
+        }
+        let cocok = semua.filter { k in !k.dihapus && tebakan.map { NamaTeks.sama(k.nama, $0) } == true }
+        // Hanya Kategori yang tertebak: sub-nya dibiarkan untuk dipilih, tidak diisi "Lainnya" diam-diam.
+        return cocok.first { $0.induk != nil } ?? cocok.first ?? semua.first(where: \.bawaan)
     }
 
     // MARK: Konfirmasi
@@ -935,7 +944,7 @@ public enum Pencatat {
         switch jenis {
         case .refund: return "Refund"
         case .pemasukan: return "Pemasukan"
-        default: return "Bayar " + (kategori?.nama ?? "Lainnya")
+        default: return "Bayar " + (kategori?.namaTampil ?? "Lainnya")
         }
     }
 }

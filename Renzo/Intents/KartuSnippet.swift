@@ -33,7 +33,7 @@ struct KartuSnippet: SnippetIntent {
         let mirip = try Pencatat.mirip(hasil, context)
         return .result(
             view: KartuKonfirmasi(
-                nominal: hasil.nominal, jenis: hasil.jenis, judul: hasil.judul, kategori: hasil.kategori?.nama,
+                nominal: hasil.nominal, jenis: hasil.jenis, judul: hasil.judul, kategori: hasil.kategori?.namaTampil,
                 pocket: hasil.pocket?.nama, tanggal: hasil.tanggal, pocketTujuan: hasil.pocketTujuan?.nama,
                 pengeluaranAsal: hasil.refundDari.map { ($0.tanggal, $0.nominal) },
                 mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) },
@@ -66,7 +66,7 @@ struct KartuSnippet: SnippetIntent {
         let catatan = [ringkasan, dipilih.adaLain ? "Kategori lain ada di Renzo, lewat Nanti." : ""].filter { !$0.isEmpty }
         return AnyView(
             KartuPilihan(
-                judul: "Pilih Kategori", pilihan: dipilih.isi.map { ($0.id, $0.nama, $0.ikon) }, terpilih: terpilih,
+                judul: "Pilih Kategori", pilihan: dipilih.isi.map { ($0.id, $0.namaTampil, $0.ikon) }, terpilih: terpilih,
                 catatan: catatan.isEmpty ? nil : catatan.joined(separator: "\n")
             ) { dipilih, label in
                 Button(intent: PilihIntent(id: id, pilihan: dipilih)) { label }

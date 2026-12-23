@@ -5,58 +5,132 @@ public enum GalatKategori: Error, Equatable {
     case namaKosong, namaSudahDipakai
     /// "Lainnya" tidak bisa dihapus atau diganti nama.
     case bawaan
+    /// Sub terakhir sebuah Kategori tidak bisa dihapus atau dipindah.
+    case subTerakhir
+    /// Tujuan harus Kategori (bukan sub) yang masih ada, berjenis sama.
+    case tujuanTidakSah
 }
 
-/// Jenis Kategori tidak bisa diubah setelah dibuat.
+extension Kategori {
+    public var subAktif: [Kategori] { sub.filter { !$0.dihapus }.sorted { $0.urutan < $1.urutan } }
+    /// Sub, atau Kategori yang belum punya sub.
+    public var bisaDipilih: Bool { !dihapus && (induk != nil || subAktif.isEmpty) }
+    /// Nama di Riwayat, Cari, kartu, dan notifikasi. Sub "Lainnya" memakai nama Kategorinya.
+    public var namaTampil: String { induk.map { NamaTeks.sama(nama, "Lainnya") ? $0.nama : nama } ?? nama }
+    /// "Makan › Makan di Luar", untuk Detail dan ekspor.
+    public var jalur: String { induk.map { "\($0.nama) › \(nama)" } ?? nama }
+    /// Pilihan "Lainnya" yang selalu paling bawah.
+    var iniLainnya: Bool { bawaan || tanda == "lainnya" && induk?.bawaan == true }
+}
+
+/// Jenis Kategori tidak bisa diubah setelah dibuat. Nama unik di antara saudaranya, termasuk yang sudah dihapus;
+/// membuat lagi nama yang dihapus menghidupkan baris lamanya.
 public enum KelolaKategori {
+    /// Kategori baru langsung punya satu sub. Sub lama Kategori yang dihidupkan lagi tidak ikut hidup.
     @discardableResult
-    public static func buat(nama: String, jenis: JenisKategori, ikon: String, _ context: ModelContext) throws
-        -> Kategori
-    {
-        let nama = try periksa(nama, jenis, kecuali: nil, context)
-        let sejenis = try context.fetch(FetchDescriptor<Kategori>()).filter { $0.jenis == jenis }
-        let kategori = Kategori(
-            nama: nama, jenis: jenis, ikon: ikon, urutan: (sejenis.map(\.urutan).max() ?? -1) + 1)
-        // "Lainnya" tetap paling akhir.
-        if let lainnya = sejenis.first(where: \.bawaan) {
-            kategori.urutan = lainnya.urutan
-            lainnya.urutan += 1
-        }
-        context.insert(kategori)
+    public static func buat(
+        nama: String, jenis: JenisKategori, ikon: String, subPertama: String = "Lainnya", _ context: ModelContext
+    ) throws -> Kategori {
+        guard !NamaTeks.rapikan(subPertama).isEmpty else { throw GalatKategori.namaKosong }
+        let kategori = try tambah(nama, jenis, ikon, induk: nil, context)
+        if kategori.subAktif.isEmpty { _ = try tambah(subPertama, jenis, ikon, induk: kategori, context) }
         try context.simpanAtauBatal()
         return kategori
+    }
+
+    @discardableResult
+    public static func buatSub(nama: String, di induk: Kategori, ikon: String, _ context: ModelContext) throws
+        -> Kategori
+    {
+        guard induk.induk == nil, !induk.dihapus else { throw GalatKategori.tujuanTidakSah }
+        let sub = try tambah(nama, induk.jenis, ikon, induk: induk, context)
+        try context.simpanAtauBatal()
+        return sub
     }
 
     public static func ubah(_ kategori: Kategori, nama: String, ikon: String, _ context: ModelContext) throws {
         if kategori.bawaan {
             guard nama == kategori.nama else { throw GalatKategori.bawaan }
         } else {
-            kategori.nama = try periksa(nama, kategori.jenis, kecuali: kategori, context)
+            kategori.nama = try periksa(nama, kategori.jenis, induk: kategori.induk, kecuali: kategori, context)
         }
         kategori.ikon = ikon
         try context.simpanAtauBatal()
     }
 
-    /// Transaksi, Bills, dan Perlu dicek pindah ke "Lainnya"; Budget ikut terhapus.
-    public static func hapus(_ kategori: Kategori, _ context: ModelContext) throws {
-        guard !kategori.bawaan,
-            let lainnya = try context.fetch(FetchDescriptor<Kategori>())
-                .first(where: { $0.bawaan && $0.jenis == kategori.jenis })
-        else { throw GalatKategori.bawaan }
-        for t in kategori.transaksi { t.kategori = lainnya }
-        for b in kategori.bills { b.kategori = lainnya }
-        for p in kategori.perluDicek { p.kategori = lainnya }
-        context.delete(kategori)
+    public static func pindah(_ sub: Kategori, ke tujuan: Kategori, _ context: ModelContext) throws {
+        guard let asal = sub.induk, tujuan.induk == nil, !tujuan.dihapus, tujuan.jenis == sub.jenis, tujuan !== asal
+        else { throw GalatKategori.tujuanTidakSah }
+        guard asal.subAktif.count > 1 else { throw GalatKategori.subTerakhir }
+        _ = try periksa(sub.nama, sub.jenis, induk: tujuan, kecuali: sub, context)
+        sub.urutan = (tujuan.sub.map(\.urutan).max() ?? -1) + 1
+        sub.induk = tujuan
         try context.simpanAtauBatal()
     }
 
+    /// Transaksi tetap di Kategori yang dihapus. Budget-nya terhapus, Bills pindah ke penampung, dan Kategori
+    /// di Perlu dicek dikosongkan supaya dipilih lagi. Menghapus Kategori ikut menghapus sub-nya.
+    public static func hapus(_ kategori: Kategori, _ context: ModelContext) throws {
+        guard !kategori.bawaan else { throw GalatKategori.bawaan }
+        if let induk = kategori.induk, induk.subAktif.count <= 1 { throw GalatKategori.subTerakhir }
+        let dibuang = [kategori] + kategori.subAktif
+        for k in dibuang {
+            k.dihapus = true
+            if let budget = k.budget {
+                k.budget = nil
+                context.delete(budget)
+            }
+        }
+        let tujuan = try penampung(kategori.jenis, context)
+        for k in dibuang {
+            for b in Array(k.bills) { b.kategori = tujuan }
+            for p in Array(k.perluDicek) { p.kategori = nil }
+        }
+        try context.simpanAtauBatal()
+    }
+
+    /// Sub "Lainnya" di Kategori "Lainnya", atau sub pertamanya bila itu sudah dihapus.
+    public static func penampung(_ jenis: JenisKategori, _ context: ModelContext) throws -> Kategori? {
+        guard
+            let lainnya = try context.fetch(FetchDescriptor<Kategori>()).first(where: { $0.bawaan && $0.jenis == jenis })
+        else { return nil }
+        let sub = lainnya.subAktif
+        return sub.first { $0.tanda == "lainnya" } ?? sub.first ?? lainnya
+    }
+
+    /// Belum menyimpan.
+    private static func tambah(
+        _ nama: String, _ jenis: JenisKategori, _ ikon: String, induk: Kategori?, _ context: ModelContext
+    ) throws -> Kategori {
+        let nama = NamaTeks.rapikan(nama)
+        guard !nama.isEmpty else { throw GalatKategori.namaKosong }
+        let saudara = try context.fetch(FetchDescriptor<Kategori>()).filter { $0.jenis == jenis && $0.induk === induk }
+        let lama = saudara.first { NamaTeks.sama($0.nama, nama) }
+        if let lama, !lama.dihapus { throw GalatKategori.namaSudahDipakai }
+        let kategori = lama ?? Kategori(nama: nama, jenis: jenis, ikon: ikon)
+        kategori.nama = nama
+        kategori.ikon = ikon
+        kategori.dihapus = false
+        kategori.urutan = (saudara.map(\.urutan).max() ?? -1) + 1
+        // "Lainnya" tetap paling akhir.
+        if let lainnya = saudara.first(where: { $0 !== kategori && !$0.dihapus && ($0.bawaan || $0.tanda == "lainnya") }) {
+            kategori.urutan = lainnya.urutan
+            lainnya.urutan += 1
+        }
+        if lama == nil {
+            context.insert(kategori)
+            kategori.induk = induk
+        }
+        return kategori
+    }
+
     private static func periksa(
-        _ nama: String, _ jenis: JenisKategori, kecuali sendiri: Kategori?, _ context: ModelContext
+        _ nama: String, _ jenis: JenisKategori, induk: Kategori?, kecuali sendiri: Kategori, _ context: ModelContext
     ) throws -> String {
         let nama = NamaTeks.rapikan(nama)
         guard !nama.isEmpty else { throw GalatKategori.namaKosong }
         let kembar = try context.fetch(FetchDescriptor<Kategori>())
-            .contains { $0 !== sendiri && $0.jenis == jenis && NamaTeks.sama($0.nama, nama) }
+            .contains { $0 !== sendiri && $0.jenis == jenis && $0.induk === induk && NamaTeks.sama($0.nama, nama) }
         guard !kembar else { throw GalatKategori.namaSudahDipakai }
         return nama
     }

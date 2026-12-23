@@ -203,6 +203,7 @@ import Testing
 
     @Test func judulDirapikan() {
         #expect(JudulOtomatis.rapikan("WARUNG SEDERHANA DI PLN") == "Warung Sederhana di PLN")
+        #expect(JudulOtomatis.rapikan("PARKIR PER JAM") == "Parkir per Jam")
         #expect(JudulOtomatis.rapikan("GoPay iPhone (cabang)") == "GoPay iPhone (Cabang)")
         #expect(JudulOtomatis.rapikan("toko ovo BCA") == "Toko OVO BCA")
     }

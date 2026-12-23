@@ -44,11 +44,22 @@ public enum Hitung {
         }
     }
 
-    /// Terpakai per Kategori Budget di Periode itu. Aturan refund sama dengan `total`.
+    /// Terpakai per Budget di Periode itu; Budget Kategori menghitung semua sub-nya. Aturan refund sama dengan `total`.
     public static func pemakaianBudget(_ budget: Budget, _ transaksi: [Transaksi], di periode: Periode) -> Int {
-        transaksi.reduce(0) { jumlah, t in
+        let sasaran = budget.kategori?.id
+        return transaksi.reduce(0) { jumlah, t in
             let kategori = t.jenis == .refund ? t.refundDari?.kategori : t.kategori
-            return kategori?.id == budget.kategori?.id ? jumlah + pengeluaran(t, periode) : jumlah
+            let cocok = kategori?.id == sasaran || sasaran != nil && kategori?.induk?.id == sasaran
+            return cocok ? jumlah + pengeluaran(t, periode) : jumlah
+        }
+    }
+
+    /// Total semua Budget. Budget sub ikut hanya bila Kategorinya tanpa Budget, supaya tidak terhitung dua kali.
+    public static func totalBudget(_ budget: [Budget], _ transaksi: [Transaksi], di periode: Periode)
+        -> (batas: Int, terpakai: Int)
+    {
+        budget.filter { $0.kategori?.induk?.budget == nil }.reduce((0, 0)) {
+            ($0.0 + $1.nominal, $0.1 + pemakaianBudget($1, transaksi, di: periode))
         }
     }
 

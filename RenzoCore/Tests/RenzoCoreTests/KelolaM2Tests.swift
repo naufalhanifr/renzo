@@ -63,15 +63,4 @@ import Testing
             try KelolaKategori.ubah(kategori("Lainnya"), nama: "Lain", ikon: "katLainnya", context)
         }
     }
-
-    @Test func hapusKategoriMemindahkanIsiKeLainnya() throws {
-        let p = try KelolaPocket.buat(nama: "Tunai", jenis: .tunai, saldoAwal: 0, context)
-        let makan = try kategori("Makan")
-        let t = catat(p, makan)
-        context.insert(Budget(kategori: makan, nominal: 500_000))
-        try context.save()
-        try KelolaKategori.hapus(makan, context)
-        #expect(t.kategori?.nama == "Lainnya")
-        #expect(try context.fetch(FetchDescriptor<Budget>()).isEmpty)
-    }
 }

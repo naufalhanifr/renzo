@@ -369,7 +369,7 @@ public enum Cadangan {
         let baris = try context.fetch(FetchDescriptor<Transaksi>(sortBy: [SortDescriptor(\.tanggal)])).map { t in
             [
                 format.string(from: t.tanggal), t.jenis.rawValue, sel(t.judul), String(t.nominal),
-                sel(t.pocket?.nama ?? ""), sel(t.pocketTujuan?.nama ?? ""), sel(t.kategori?.nama ?? ""),
+                sel(t.pocket?.nama ?? ""), sel(t.pocketTujuan?.nama ?? ""), sel(t.kategori?.jalur ?? ""),
                 t.sumber.rawValue,
             ].joined(separator: ",")
         }

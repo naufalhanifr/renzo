@@ -1,6 +1,6 @@
 /// Title Case untuk Judul, yang dibuat Renzo maupun diketik pemilik. Nama Pocket, Kategori, dan sub tidak.
 public enum JudulOtomatis {
-    private static let kecil: Set = ["di", "ke", "dari", "dan", "atau", "yang", "untuk", "dengan"]
+    private static let kecil: Set = ["di", "ke", "dari", "dan", "atau", "yang", "untuk", "dengan", "per"]
     /// Merek dan singkatan dengan ejaannya sendiri.
     private static let tetap = Dictionary(
         uniqueKeysWithValues: [
