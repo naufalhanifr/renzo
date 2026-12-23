@@ -42,6 +42,8 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     /// Nama app pengirim notifikasi; kepalanya menjadi "Dari {dariApp}".
     let dariApp: String?
     let biaya: Int?
+    /// Nominal Bills yang sudah tercatat sebelum berubah. Diisi: "Sama, ganti" dari sistem, "Beda, simpan" di kartu.
+    let nominalLama: Int?
     let tombol: (AksiKartu, AnyView) -> Tombol
 
     public init(
@@ -49,7 +51,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         pocketTujuan: String? = nil, pengeluaranAsal: PengeluaranAsal? = nil, mirip: Mirip? = nil,
         menggantikan: String? = nil, ringkas: Bool = false, tombolSistem: Bool = false, belumPasti: Bool = false, ubahJenis: (() -> Void)? = nil,
         hapus: (() -> Void)? = nil, menempel: Bool = false,
-        subKategori: String? = nil, adaSub: Bool = false, dariApp: String? = nil, biaya: Int? = nil,
+        subKategori: String? = nil, adaSub: Bool = false, dariApp: String? = nil, biaya: Int? = nil, nominalLama: Int? = nil,
         @ViewBuilder tombol: @escaping (AksiKartu, AnyView) -> Tombol
     ) {
         self.nominal = nominal
@@ -72,6 +74,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         self.adaSub = adaSub
         self.dariApp = dariApp
         self.biaya = biaya
+        self.nominalLama = nominalLama
         self.tombol = tombol
     }
 
@@ -93,6 +96,8 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                 } else {
                     BarisTombol { pasanganTombol }
                 }
+            } else if nominalLama != nil {
+                tombol(.bedaSimpan, AnyView(Text("Beda, simpan"))).buttonStyle(.kedua)
             } else if mirip != nil {
                 // "Beda, simpan" dan "Nanti" sudah dari tombol bawaan sistem.
                 tombol(.samaLewati, AnyView(Text("Sama, lewati"))).buttonStyle(.kedua)
@@ -106,8 +111,12 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         .dynamicTypeSize(...(tombolSistem ? DynamicTypeSize.xxLarge : .accessibility5))
     }
 
-    private var jarak: CGFloat { (tombolSistem ? mirip != nil : ringkas) ? Spasi.s4 : Spasi.s8 }
-    private var tegak: CGFloat { !tombolSistem ? tepi : mirip != nil ? Spasi.s4 : Spasi.s12 }
+    /// Popup terpadat (Mirip, Menggantikan, dan biaya sekaligus) melewati tinggi yang diberi iOS, jadi biayanya
+    /// naik ke baris nominal.
+    private var biayaSebaris: Bool { tombolSistem && mirip != nil && menggantikan != nil }
+    private var adaBanner: Bool { mirip != nil || nominalLama != nil }
+    private var jarak: CGFloat { (tombolSistem ? adaBanner : ringkas) ? Spasi.s4 : Spasi.s8 }
+    private var tegak: CGFloat { !tombolSistem ? tepi : adaBanner ? Spasi.s4 : Spasi.s12 }
 
     @ViewBuilder private var rincian: some View {
         Text(dariApp.map { "Dari \($0)" } ?? kepala)
@@ -129,11 +138,16 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                     .accessibilityLabel("Hapus")
                 }
             }
-        isian(.nominal) {
-            Text(nominal.map(belumPasti ? Rupiah.teks : jenis.teks) ?? "Rp –")
-                .gaya(.display, nominal == nil ? Warna.teksTertiary : belumPasti ? Warna.teksPrimary : jenis.warna)
-                .lineLimit(1)
-                .minimumScaleFactor(0.4)
+        HStack(alignment: .firstTextBaseline, spacing: Spasi.s8) {
+            isian(.nominal) {
+                Text(nominal.map(belumPasti ? Rupiah.teks : jenis.teks) ?? "Rp –")
+                    .gaya(.display, nominal == nil ? Warna.teksTertiary : belumPasti ? Warna.teksPrimary : jenis.warna)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
+            }
+            if let biaya, biayaSebaris {
+                Text("Biaya admin \(Rupiah.teks(biaya))").gaya(.label).lineLimit(1).minimumScaleFactor(0.7)
+            }
         }
         if jenis != .transfer, !judul.isEmpty {
             isian(.judul) { Text(judul).gaya(.body).multilineTextAlignment(.center) }
@@ -143,10 +157,12 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                 Text("Isi nominal").gaya(.body, tombolSistem ? Warna.teksSecondary : Warna.info).underline(!tombolSistem)
             }
         }
-        if let biaya {
+        if let biaya, !biayaSebaris {
             Text("Biaya admin \(Rupiah.teks(biaya))").gaya(.bodyMedium)
         }
-        if let mirip, tombolSistem {
+        if let nominalLama, let nominal, tombolSistem {
+            Banner("", pesan: "Mirip: \(Rupiah.teks(nominalLama)) jadi \(Rupiah.teks(nominal))", nada: .peringatan, radius: Radius.isi, jarak: Spasi.s8)
+        } else if let mirip, tombolSistem {
             Banner("", pesan: "Mirip: sudah tercatat jam \(Tanggal.jam(mirip.tanggal))", nada: .peringatan, radius: Radius.isi, jarak: Spasi.s8)
         } else if let mirip {
             Banner(
