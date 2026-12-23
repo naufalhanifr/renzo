@@ -11,7 +11,7 @@ extension EnvironmentValues {
 /// Tab "More": pengaturan Transaksi, app, dan data.
 public struct More: View {
     private enum Tujuan: String, Identifiable {
-        case periode, shortcuts, aplikasi, backTap, pengingat, faceID, cadangan
+        case periode, shortcuts, aplikasi, backTap, pengingat, faceID, cadangan, privasi
         var id: Self { self }
     }
 
@@ -49,7 +49,8 @@ public struct More: View {
                     }
                     JudulBagian("Data")
                     KartuMenu {
-                        baris("export", "Cadangan Data", "Ekspor, impor, CSV", .cadangan, pemisah: false)
+                        baris("export", "Cadangan Data", "Ekspor, impor, CSV", .cadangan)
+                        baris("lock", "Privasi", "Di mana data disimpan", .privasi, pemisah: false)
                     }
                 }
                 .padding(.horizontal, Spasi.s16)
@@ -71,6 +72,7 @@ public struct More: View {
         case .pengingat: PengaturanPengingat(hariIni: hariIni)
         case .faceID: PengaturanFaceID()
         case .cadangan: CadanganData()
+        case .privasi: Privasi()
         }
     }
 
@@ -105,6 +107,32 @@ private struct KartuMenu<Isi: View>: View {
         VStack(spacing: 0) { isi }
             .padding(.horizontal, Spasi.s12)
             .permukaan(Warna.card, elevasi: .satu)
+    }
+}
+
+private struct Privasi: View {
+    @Environment(\.dismiss) private var tutup
+
+    private let bagian = [
+        ("Data di iPhone Ini", "Catatanmu disimpan di iPhone ini dan tidak dikirim ke Renzo."),
+        ("Cadangan iCloud", "Kalau Cadangan iCloud menyala, data Renzo ikut tersimpan di sana."),
+        ("File Cadangan dan CSV", "Siapa pun yang memegang filenya bisa membaca isinya. Simpan dan kirim dengan hati-hati."),
+        ("Catat Renzo", "Pasang hanya dari dalam Renzo. Shortcut dari orang lain bisa meneruskan notifikasi bank, termasuk kode OTP."),
+        ("Kunci Face ID", "Ini pilihan. Nyalakan di More bila mau."),
+    ]
+
+    var body: some View {
+        HalamanIsian("Privasi", kembali: { tutup() }) {
+            VStack(alignment: .leading, spacing: Spasi.s24) {
+                ForEach(bagian, id: \.0) { judul, isi in
+                    VStack(alignment: .leading, spacing: Spasi.s4) {
+                        Text(judul).gaya(.bodyMedium).accessibilityAddTraits(.isHeader)
+                        Text(isi).gaya(.body, Warna.teksSecondary)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 
