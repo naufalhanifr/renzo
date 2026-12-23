@@ -92,7 +92,7 @@ struct RiwayatKalender: View {
         let perHari = Dictionary(uniqueKeysWithValues: riwayat.map { ($0.id, $0) })
         VStack(spacing: Spasi.s12) {
             KisiKalender(periode: periode, perHari: perHari, terpilih: terpilih) { diketuk = $0 }
-                .padding(Spasi.s8)
+                .padding(Spasi.s16)
                 .permukaan(Warna.card, elevasi: .satu)
             // Isi hari yang baru pudar masuk.
             Group {
@@ -128,14 +128,19 @@ struct KisiKalender: View {
         let sel = (-geser..<(geser + jumlah + 6) / 7 * 7 - geser).map {
             kalender.date(byAdding: .day, value: $0, to: periode.mulai)!
         }
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 0) {
-            ForEach(["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"], id: \.self) { nama in
-                Text(nama).gaya(.label, Warna.teksSecondary).lineLimit(1).minimumScaleFactor(0.5)
-                    .frame(minHeight: 32)
-                    .accessibilityHidden(true)
+        // 7 × 44 + 6 × 3 = 326 pada layar 390.
+        let kolom = Array(repeating: GridItem(.flexible(), spacing: 3), count: 7)
+        return VStack(spacing: Spasi.s8) {
+            LazyVGrid(columns: kolom) {
+                ForEach(["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"], id: \.self) { nama in
+                    Text(nama).gaya(.label, Warna.teksSecondary).lineLimit(1).minimumScaleFactor(0.5)
+                }
             }
-            ForEach(sel, id: \.self) { tanggal in
-                tombol(tanggal, perHari[tanggal], terpilih: tanggal == terpilih)
+            .accessibilityHidden(true)
+            LazyVGrid(columns: kolom, spacing: Spasi.s4) {
+                ForEach(sel, id: \.self) { tanggal in
+                    tombol(tanggal, perHari[tanggal], terpilih: tanggal == terpilih)
+                }
             }
         }
         // Tujuh kolom tidak muat di ukuran huruf terbesar; nominal terpotong lebih buruk daripada huruf dibatasi.
@@ -149,16 +154,14 @@ struct KisiKalender: View {
         return Button { pilih(tanggal) } label: {
             VStack(spacing: 0) {
                 Text("\(kalender.component(.day, from: tanggal))")
-                    .gaya(.body, didalam ? Warna.teksPrimary : Warna.teksTertiary)
+                    .gaya(.label, didalam ? Warna.teksPrimary : Warna.teksTertiary)
                 if let masuk { Text(masuk).gaya(.kecil, Warna.pemasukan) }
                 if let keluar { Text(keluar).gaya(.kecil, Warna.pengeluaran) }
             }
             .lineLimit(1)
             .minimumScaleFactor(0.5)
-            // Jarak antarsel, supaya nominal tidak menempel saat teks besar.
-            .padding(.horizontal, Spasi.s2)
-            .padding(.vertical, Spasi.s4)
-            .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity, alignment: .top)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 64, maxHeight: .infinity, alignment: .top)
             .background {
                 if terpilih {
                     Color.clear.permukaan(Warna.subtle, radius: Radius.isi, garis: Warna.aksi)

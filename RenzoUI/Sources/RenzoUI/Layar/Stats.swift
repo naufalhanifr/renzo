@@ -217,8 +217,11 @@ private struct RingkasanStats: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func kartu(_ judul: String, keterangan: String? = nil, @ViewBuilder isi: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: Spasi.s12) {
+    private func kartu(
+        _ judul: String, keterangan: String? = nil, tepi: CGFloat = Spasi.s12, jarak: CGFloat = Spasi.s12,
+        @ViewBuilder isi: () -> some View
+    ) -> some View {
+        VStack(alignment: .leading, spacing: jarak) {
             HStack {
                 Text(judul).gaya(.subtitle).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: Spasi.s8)
@@ -226,7 +229,7 @@ private struct RingkasanStats: View {
             }
             isi()
         }
-        .padding(Spasi.s12)
+        .padding(tepi)
         .frame(maxWidth: .infinity, alignment: .leading)
         .permukaan(Warna.card, elevasi: .satu)
     }
@@ -406,7 +409,8 @@ private struct RingkasanStats: View {
 
     private var kalender: some View {
         let hari = RiwayatHari.susun(transaksi, perluDicek, di: periode)
-        return kartu("Kalender", keterangan: "\(Tanggal.bulan(periode.selesai)) \(Calendar.renzo.component(.year, from: periode.selesai))") {
+        let bulan = "\(Tanggal.bulan(periode.selesai)) \(Calendar.renzo.component(.year, from: periode.selesai))"
+        return kartu("Kalender", keterangan: bulan, tepi: Spasi.s16, jarak: Spasi.s8) {
             KisiKalender(
                 periode: periode, perHari: Dictionary(uniqueKeysWithValues: hari.map { ($0.id, $0) }),
                 terpilih: periode.memuat(hariIni) ? Calendar.renzo.startOfDay(for: hariIni) : nil, pilih: bukaKalender)
