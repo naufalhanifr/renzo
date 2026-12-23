@@ -1,9 +1,14 @@
 import CryptoKit
 import Foundation
 import SwiftData
+import Synchronization
 
 public enum GalatCatat: Error, Equatable {
-    case jenisBelumPasti, nominalKosong, pocketKosong, pocketTujuanKosong, kategoriKosong, pengeluaranAsalKosong, refundMelebihi
+    case jenisBelumPasti, nominalKosong, pocketKosong, pocketTujuanKosong, kategoriKosong, pengeluaranAsalKosong
+    /// `sisa`: yang masih bisa di-Refund dari Pengeluaran asal.
+    case refundMelebihi(sisa: Int)
+    /// Pengeluaran yang punya Refund tidak boleh di bawah `minimal` (total Refund-nya), atau ganti Jenis.
+    case dibawahRefund(minimal: Int)
 }
 
 /// Mengubah hasil baca menjadi Perlu dicek, lalu menjadi Transaksi setelah dikonfirmasi pemilik.
@@ -205,7 +210,7 @@ public enum Pencatat {
         guard p.jenis == .transfer, p.sumber == .notifikasi, let nominal = p.nominal else { return nil }
         if let id = p.gantikan {
             let t = try context.fetch(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == id })).first
-            return t.flatMap { diedit($0) ? nil : $0 }
+            return t.flatMap { dilindungi($0) ? nil : $0 }
         }
         guard let dari = p.pocket, let ke = p.pocketTujuan else { return nil }
         return try sepihak(nominal, p.tanggal, dari, ke, pengirim: p.pengirim, context)
@@ -356,6 +361,9 @@ public enum Pencatat {
         try context.simpanAtauBatal()
     }
 
+    /// Kategori yang ditinggalkan saat Jenis berpindah golongan. Cukup selama app hidup; tanpa kolom baru.
+    private static let kategoriDitinggal = Mutex<[UUID: [JenisKategori: UUID]]>([:])
+
     /// Jenis dipilih atau dibetulkan pemilik. Isian yang tidak berlaku untuk jenis baru dikosongkan.
     /// Pocket yang sudah ada jadi sisi asal; untuk Transfer yang uangnya masuk, tukar lewat baris Dari dan Ke.
     public static func ubahJenis(_ perluDicek: PerluDicek, menjadi jenis: JenisTransaksi, _ context: ModelContext) throws {
@@ -379,15 +387,20 @@ public enum Pencatat {
         perluDicek.pocketTujuan = nil
         perluDicek.refundDari = nil
         perluDicek.gantikan = nil
-        switch jenis {
-        case .pengeluaran, .pemasukan:
+        // Transfer dan Refund tidak memakai Kategori: dibiarkan, supaya masih ada bila Jenisnya dikembalikan.
+        if jenis == .pengeluaran || jenis == .pemasukan {
             let golongan: JenisKategori = jenis == .pemasukan ? .pemasukan : .pengeluaran
-            perluDicek.kategori = try kategoriDisarankan(
-                nama: nama, jenis: golongan, tebakan: nil, context)
-        case .transfer, .penyesuaian:
-            perluDicek.kategori = nil
-        case .refund:
-            perluDicek.kategori = nil
+            let lama = perluDicek.kategori
+            if lama?.jenis != golongan {
+                let id = perluDicek.id
+                let dulu = kategoriDitinggal.withLock { isi in
+                    if let lama { isi[id, default: [:]][lama.jenis] = lama.id }
+                    return isi[id]?[golongan]
+                }
+                perluDicek.kategori = try dulu.flatMap { d in
+                    try context.fetch(FetchDescriptor<Kategori>(predicate: #Predicate { $0.id == d })).first
+                } ?? kategoriDisarankan(nama: nama, jenis: golongan, tebakan: nil, context)
+            }
         }
         try context.simpanAtauBatal()
     }
@@ -427,7 +440,7 @@ public enum Pencatat {
             digabung = try sepihak(nominal, perluDicek.tanggal, dari, ke, pengirim: perluDicek.pengirim, context)?.id
         }
         return try transaksi(nominal, dekat: perluDicek.tanggal, context).first { t in
-            t.id != sendiri && (t.id != diganti || diedit(t)) && t.id != digabung && t.jenis != .penyesuaian && [t.pocket, t.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true }
+            t.id != sendiri && (t.id != diganti || dilindungi(t)) && t.id != digabung && t.jenis != .penyesuaian && [t.pocket, t.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true }
         }
     }
 
@@ -454,8 +467,8 @@ public enum Pencatat {
         if jenis == .transfer, tujuan == nil || tujuan === pocket { throw GalatCatat.pocketTujuanKosong }
         let asal = jenis == .refund ? perluDicek.refundDari : nil
         if jenis == .refund, asal == nil { throw GalatCatat.pengeluaranAsalKosong }
-        if let asal, nominal > asal.nominal - asal.refund.reduce(0, { $0 + $1.nominal }) {
-            throw GalatCatat.refundMelebihi
+        if let asal, nominal > asal.nominal - totalRefund(asal) {
+            throw GalatCatat.refundMelebihi(sisa: max(asal.nominal - totalRefund(asal), 0))
         }
         let kategori = jenis == .refund ? asal?.kategori : jenis == .transfer ? nil : perluDicek.kategori
         if jenis == .pengeluaran || jenis == .pemasukan, kategori == nil { throw GalatCatat.kategoriKosong }
@@ -507,6 +520,26 @@ public enum Pencatat {
         return (transaksi, digantikan)
     }
 
+    // MARK: Refund
+
+    public static func totalRefund(_ pengeluaran: Transaksi) -> Int { pengeluaran.refund.reduce(0) { $0 + $1.nominal } }
+
+    /// Dipanggil sebelum mengubah Transaksi yang sudah tercatat.
+    public static func periksaUbah(_ t: Transaksi, jenis: JenisTransaksi, nominal: Int) throws {
+        let minimal = totalRefund(t)
+        if minimal > 0, jenis != .pengeluaran || nominal < minimal { throw GalatCatat.dibawahRefund(minimal: minimal) }
+    }
+
+    /// Menghapus Transaksi beserta Refund-nya dalam satu simpan. Hasilnya id yang terhapus, untuk menarik
+    /// notifikasinya.
+    public static func hapusTransaksi(_ t: Transaksi, _ context: ModelContext) throws -> [UUID] {
+        let semua = t.refund + [t]
+        let id = semua.map(\.id)
+        semua.forEach(context.delete)
+        try context.simpanAtauBatal()
+        return id
+    }
+
     /// "Sama, lewati" di kartu Mirip transaksi, atau hapus dari Perlu dicek.
     public static func lewati(_ perluDicek: PerluDicek, _ context: ModelContext) throws {
         context.delete(perluDicek)
@@ -531,8 +564,10 @@ public enum Pencatat {
         return nil
     }
 
-    /// Tercatat otomatis lalu diubah pemiliknya: tidak boleh dihapus oleh notifikasi lain.
-    private static func diedit(_ t: Transaksi) -> Bool { t.jejakOtomatis.map { $0 != jejak(t) } == true }
+    /// Punya Refund, atau tercatat otomatis lalu diubah pemiliknya: tidak boleh dihapus oleh notifikasi lain.
+    private static func dilindungi(_ t: Transaksi) -> Bool {
+        !t.refund.isEmpty || t.jejakOtomatis.map { $0 != jejak(t) } == true
+    }
 
     private static func jejak(_ t: Transaksi) -> String {
         [
@@ -622,7 +657,7 @@ public enum Pencatat {
             return cocok(p.jenis, p.nominal, p.pocket)
         }
         let t = try context.fetch(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == id })).first
-        return t.map { !diedit($0) && cocok($0.jenis, $0.nominal, $0.pocket) } ?? false
+        return t.map { !dilindungi($0) && cocok($0.jenis, $0.nominal, $0.pocket) } ?? false
     }
 
     // MARK: Transfer antar rekening sendiri

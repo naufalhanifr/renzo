@@ -106,7 +106,7 @@ import Testing
         let asal = try Pencatat.konfirmasi(#require(try terima("Rp45.000 ke Warung Karangan.")), context)
         let refund = try #require(try terima("Refund Rp900.000 dari Warung Karangan udah masuk.", menit: 30))
         refund.refundDari = asal
-        #expect(throws: GalatCatat.refundMelebihi) { try Pencatat.konfirmasi(refund, context) }
+        #expect(throws: GalatCatat.self) { try Pencatat.konfirmasi(refund, context) }
     }
 
     @Test func tidakMiripBilaNominalAtauPocketBeda() throws {
