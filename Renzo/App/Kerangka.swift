@@ -96,7 +96,7 @@ private struct HalamanTab<Isi: View>: View {
         isi
             .environment(\.geserTab, tampil || diam ? 0 : arah * Gerak.geserHalaman)
             .opacity(tampil ? 1 : 0)
-            .animation(diam ? Gerak.pudar : Gerak.pindah, value: tampil)
+            .animation(diam ? Gerak.pudar : tampil ? Gerak.halamanMasuk : Gerak.halamanKeluar, value: tampil)
             .allowsHitTesting(aktif)
             .accessibilityElement(children: .contain)
             .accessibilityHidden(!aktif)

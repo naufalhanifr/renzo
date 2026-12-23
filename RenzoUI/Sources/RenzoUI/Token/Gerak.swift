@@ -8,6 +8,9 @@ public enum Gerak {
     public static let pudar = Animation.easeOut(duration: 0.2)
     /// Jarak geser isi saat pindah menu atau segmen.
     public static let geserHalaman: CGFloat = 28
+    /// Pindah menu: isi lama hilang dulu, baru yang baru muncul, supaya teksnya tidak bertumpuk. Total ±0,35 dtk.
+    public static let halamanKeluar = Animation.easeOut(duration: 0.1)
+    public static let halamanMasuk = Animation.smooth(duration: 0.25).delay(0.1)
 }
 
 /// Meredup (dan mengecil) selama ditekan: masuk langsung, lepas pakai `Gerak.tekan`. Tidak memakai gesture,
