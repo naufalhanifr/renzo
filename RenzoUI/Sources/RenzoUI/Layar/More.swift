@@ -148,18 +148,36 @@ private struct AturPeriode: View {
 private struct PanduanShortcuts: View {
     @Environment(\.dismiss) private var tutup
     @State private var pesan: PesanToast?
+    @State private var ditolak = false
+    @Environment(\.openURL) private var buka
+    @Environment(\.scenePhase) private var fase
 
     var body: some View {
         HalamanIsian("Setup Shortcuts", kembali: { tutup() }) {
+            if ditolak {
+                Banner("Notifikasi Belum Diizinkan", pesan: "Hasil pencatatan tidak bisa dikabarkan.", nada: .peringatan)
+                Button("Buka Settings") { buka(URL(string: UIApplication.openSettingsURLString)!) }
+                    .buttonStyle(.kedua)
+            }
             LangkahShortcuts()
         } aksi: {
             Button("Selesai") { tutup() }.buttonStyle(.kedua)
             Button("Tambah Shortcut") {
-                if !PasangShortcut.buka("Catat Renzo") { pesan = .shortcutGagal }
+                Task {
+                    await KabarDiketuk.mintaIzin()
+                    await periksaIzin()
+                    if !PasangShortcut.buka("Catat Renzo") { pesan = .shortcutGagal }
+                }
             }
             .buttonStyle(.utama)
         }
+        // Diperiksa lagi sepulang dari Settings.
+        .task(id: fase) { await periksaIzin() }
         .toast($pesan)
+    }
+
+    private func periksaIzin() async {
+        ditolak = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
     }
 }
 

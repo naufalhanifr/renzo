@@ -1,6 +1,7 @@
 import RenzoCore
 import SwiftData
 import SwiftUI
+import UserNotifications
 import UniformTypeIdentifiers
 
 /// File cadangan dan CSV sementara untuk lembar bagikan. Isinya tidak terenkripsi, jadi tidak boleh tertinggal.
@@ -126,6 +127,7 @@ struct CadanganData: View {
             try? await Task.sleep(for: .milliseconds(100))
             do {
                 try Cadangan.impor(data, context)
+                UNUserNotificationCenter.current().removeAllDeliveredNotifications()
                 billsBerubah()
                 pesan = PesanToast("Data berhasil diimpor")
             } catch {

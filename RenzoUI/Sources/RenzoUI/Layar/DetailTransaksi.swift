@@ -1,6 +1,7 @@
 import RenzoCore
 import SwiftData
 import SwiftUI
+import UserNotifications
 
 extension View {
     /// Membuka "Detail transaksi". Penghapusan dilakukan setelah layarnya tertutup.
@@ -31,18 +32,25 @@ private struct AlurDetail: ViewModifier {
     private func hapus() {
         guard let t = dibuang else { return }
         dibuang = nil
-        context.delete(t)
-        do {
-            try context.save()
-            pesan = PesanToast("Transaksi dihapus", nada: .info)
-        } catch {
-            context.rollback()
-            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
-        }
+        pesan = hapusTransaksi(t, context)
     }
 }
 
-private struct DetailTransaksi: View {
+/// Dipanggil setelah Detail tertutup.
+@MainActor func hapusTransaksi(_ t: Transaksi, _ context: ModelContext) -> PesanToast {
+    let id = t.id.uuidString
+    context.delete(t)
+    do {
+        try context.save()
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [id])
+        return PesanToast("Transaksi dihapus", nada: .info)
+    } catch {
+        context.rollback()
+        return PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+    }
+}
+
+struct DetailTransaksi: View {
     @Environment(\.dismiss) private var tutup
     @State private var edit = false
     @State private var dialog = false

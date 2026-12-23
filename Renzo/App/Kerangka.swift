@@ -19,6 +19,8 @@ struct Kerangka: View {
         NavigationStack {
             tabUtama.toolbarVisibility(.hidden, for: .navigationBar)
         }
+        // Di luar tumpukan: tetap bekerja saat akarnya tertutup layar turunan.
+        .bukaKabar()
         .environment(\.hariIni, hariIni)
         // Tengah malam, ganti jam, atau ganti zona waktu; kembali dari latar lewat `fase`.
         .onChange(of: fase) { if fase == .active { hariIni = Jam.sekarang() } }

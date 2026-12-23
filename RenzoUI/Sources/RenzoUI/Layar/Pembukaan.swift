@@ -149,7 +149,12 @@ public struct Pembukaan: View {
                 // Tetap di sini sesudah Shortcuts dipilih, supaya langkah "Enabled" masih terbaca saat kembali.
                 if shortcutTerkirim {
                     Button("Tambah Shortcut", action: tambahShortcut).buttonStyle(.kedua)
-                    Button("Lanjut") { langkah = .aplikasi }.buttonStyle(.utama)
+                    Button("Lanjut") {
+                        Task {
+                            await KabarDiketuk.mintaIzin()
+                            langkah = .aplikasi
+                        }
+                    }.buttonStyle(.utama)
                 } else {
                     Button("Lewati") { langkah = .aplikasi }.buttonStyle(.ketiga)
                     Button("Tambah Shortcut", action: tambahShortcut).buttonStyle(.utama)
@@ -182,7 +187,11 @@ public struct Pembukaan: View {
     }
 
     private func tambahShortcut() {
-        if !PasangShortcut.buka("Catat Renzo", terkirim: { shortcutTerkirim = true }) { pesanToast = .shortcutGagal }
+        Task {
+            // Ditanya dulu, supaya dialog izin tidak menimpa menu "Buka di…".
+            await KabarDiketuk.mintaIzin()
+            if !PasangShortcut.buka("Catat Renzo", terkirim: { shortcutTerkirim = true }) { pesanToast = .shortcutGagal }
+        }
     }
 
     private func tambahBackTap() {

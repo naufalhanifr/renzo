@@ -7,7 +7,10 @@ import SwiftUI
 struct RenzoApp: App {
     @State private var wadah = try? Penyimpanan.wadah()
 
-    init() { BerkasSementara.bersihkan() }
+    init() {
+        BerkasSementara.bersihkan()
+        KabarDiketuk.bersama.pasang()
+    }
 
     var body: some Scene {
         WindowGroup {
