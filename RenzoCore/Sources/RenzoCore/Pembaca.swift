@@ -324,10 +324,20 @@ public enum Pembaca {
         let lunak: Saringan = adaKejadian(kalimat) ? .ragu : .buang
         var kabur = false
         if teks.memuat(#"\bkode aktivasi\b[^.\n]{0,40}(?<![\d.,])\d{4,8}(?![\d.,]*\d)"#) { return .buang }
+        // Kata transaksi dan kata selesai: kata ringkasan atau iklan di sekitarnya tidak boleh menghilangkan bukti ini.
+        let bukti =
+            (kalimat.memuat(transaksiTegas)
+                || kalimat.memuat(kataKeluar + #"|\bsetor(an)?\b|\btop ?up\b"#)
+                    && kalimat.memuat(
+                        #"\b(berhasil|sukses|successful|didebet|didebit|terpotong)\b|\b(sudah|telah|udah) (di)?(potong|bayar)"#))
+            && !kalimat.memuat(#"\btotal\b[^.!?\n]{0,20}\b(minggu|bulan|tahun) ini\b"#)
+        let membayar = bukti && teks.memuat(#"\b(pembayaran|bayar|dibayar|autodebet|didebet|didebit)\b"#)
         // Persetujuan, rekening koran, batas kartu, pengumuman biaya, dan tawaran pinjaman.
-        if teks.memuat(#"\b(menyetujui|setujui) (transaksi|pembayaran|transfer)\b|\b(e-?statement|rekening koran)\b|\batur (batas|limit)\b|\b(akan|bakal) (naik|berubah)\b|\bsiapkan (uang|dana)\b|\bpinjaman\b[^\n]*\b(cair|ajukan)\b"#) {
+        if teks.memuat(#"\b(menyetujui|setujui) (transaksi|pembayaran|transfer)\b"#) { return .buang }
+        if !bukti, teks.memuat(#"\b(e-?statement|rekening koran)\b|\batur (batas|limit)\b|\b(akan|bakal) (naik|berubah)\b|\bsiapkan (uang|dana)\b"#) {
             return .buang
         }
+        if !membayar, teks.memuat(#"\bpinjaman\b[^\n]*\b(cair|ajukan)\b"#) { return .buang }
         // Pesan yang benar-benar mengirim kode.
         if teks.memuat(#"\b(otp|kode (verifikasi|rahasia|keamanan|akses|pembayaran)|verification code|security code)\b"#),
             teks.memuat(#"\b(otp|kode|code)\b[^.\n]{0,40}(?<![\d.,])\d{4,8}(?![\d.,]*\d)"#)
@@ -365,13 +375,15 @@ public enum Pembaca {
         // Pengingat, ringkasan, dan target menabung.
         if teks.memuat(#"\bjangan lupa\b|\bbesok ada\b"#), !tegas, !mantap { return .buang }
         if teks.memuat(
-            #"\b(pengeluaran|pemasukan)(mu| kamu)?\b[^\n]{0,20}\b(minggu|bulan|tahun) ini\b|\btarget\b[^\n]{0,30}\b(tercapai|terkumpul)\b|\bkantong\b[^\n]{0,30}\b(sudah|udah) (rp|idr)"#), !mantap
+            #"\b(pengeluaran|pemasukan)(mu| kamu)?\b[^\n]{0,20}\b(minggu|bulan|tahun) ini\b|\btarget\b[^\n]{0,30}\b(tercapai|terkumpul)\b|\bkantong\b[^\n]{0,30}\b(sudah|udah) (rp|idr)"#), !mantap, !bukti
         {
             return .buang
         }
         // Gagal, tertunda, atau belum terjadi.
         // "Jika gagal, hubungi kami" bukan kabar gagal.
         let tanpaSyarat = teks.ganti(#"\b(jika|kalau|apabila|bila)\b[^.!?\n]*"#, "")
+            // Poin atau voucher yang hangus bukan pembayaran yang gagal.
+            .ganti(#"\b(poin|voucher|kupon|koin)\b[^.!?\n]*\b(kedaluwarsa|kadaluarsa|expired)\b"#, "")
             .ganti(#"\bgagal (di)?(kirim|antar)(?=[^\n]*\bkembalikan\b)"#, "")
         if tanpaSyarat.memuat(
             #"\b(gagal|ditolak|failed|declined|kedaluwarsa|kadaluarsa|expired|tertunda|terjadwal|lewat batas waktu)\b|\b(tidak|belum|nggak|ngga|gak|ga|tak) (ber?hasil|sukses)\b|\bbelum (di)?bayar\b"#)
@@ -397,7 +409,7 @@ public enum Pembaca {
         }
         if teks.memuat(#"\b(patungan|split bill)\b"#), !mantap, !teks.memuat(dibayarKeKamu) { return .buang }
         // Belanja memakai kredit dan pencairan pinjaman di luar lingkup. Membayar tagihannya tetap dicatat.
-        if teks.memuat(#"\b(pinjaman (online|tunai)|pencairan pinjaman)\b"#) { return .buang }
+        if !membayar, teks.memuat(#"\b(pinjaman (online|tunai)|pencairan pinjaman)\b"#) { return .buang }
         if teks.memuat(polaKredit), !teks.memuat(bayarTagihan), teks.memuat(pakaiKredit) || !mantap { return .buang }
         // Promo. Yang kuat selalu ditolak, yang lemah kalah oleh tanda transaksi sudah jalan.
         if teks.memuat(
@@ -412,7 +424,7 @@ public enum Pembaca {
             kabur = true
         }
         // Info, bukan transaksi.
-        if teks.memuat(#"\b(bulan ini|dari target|konfirmasi untuk)\b|\blimit\b[^\n]*\b(diubah|menjadi)\b"#), !mantap { return .buang }
+        if teks.memuat(#"\b(bulan ini|dari target|konfirmasi untuk)\b|\blimit\b[^\n]*\b(diubah|menjadi)\b"#), !mantap, !bukti { return .buang }
         // Kabar pengiriman barang dari Shopee atau Gojek juga memakai kata "dikirim" dan "diterima".
         if !mantap && teks.memuat(#"\b(pesanan|paket|kurir|resi|kiriman kamu)\b"#)
             && !teks.memuat(

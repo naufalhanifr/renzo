@@ -257,6 +257,28 @@ import Testing
     }
 
     @Test(arguments: [
+        "Pembayaran tagihan listrik bulan ini Rp77.000 berhasil", "Autodebet Rp77.000 bulan ini berhasil",
+        "Rp77.000 sudah dipotong untuk langganan bulan ini", "Kamu berhasil bayar listrik bulan ini Rp77.000",
+        "Pembayaran Rp77.000 berhasil. Poin akan kedaluwarsa bulan depan",
+        "Pembayaran Rp77.000 berhasil. Pinjaman online kini tersedia", "Pembayaran pinjaman online Rp77.000 berhasil",
+        "Pembayaran e-statement Rp77.000 berhasil", "Pembelian pulsa Rp77.000 berhasil. Siapkan dana untuk bulan depan",
+        "Setoran Rp77.000 ke target tabungan berhasil, 50% dari target",
+    ])
+    func buktiBayarTidakHilang(isi: String) {
+        #expect(Pembaca.baca(judul: "Info", isi: isi, app: "Jenius", diterima: jam)?.nominal == 77_000)
+    }
+
+    @Test(arguments: [
+        "Kredit Rp5.000.000 siap cair untuk Anda", "Dana Rp5.000.000 bisa cair hari ini",
+        "Saldo Rp50.000 segera masuk", "Kamu dapat terima Rp50.000", "Bunga cicilan Rp77.000 sudah termasuk",
+        "Pengeluaran kamu Rp770.000 sudah dipakai sejak Senin", "Pembayaran Rp77.000 berhasil, cek karangan.shop/abc",
+        "Total pengeluaran bulan ini Rp770.000",
+    ])
+    func tawaranDanRingkasanTidakOtomatis(isi: String) {
+        #expect(!Pencatat.bolehOtomatis(isi, app: "myBCA"))
+    }
+
+    @Test(arguments: [
         "Transaksi debit Rp45.000 di Toko Uji", "Kredit Rp45.000 di rekening kamu", "Dana Rp45.000 kembali ke kamu",
         "Kamu baru aja transfer Rp45.000 ke Budi Uji", "Incoming transfer IDR 45,000 from Budi Uji",
         "Kamu terima Rp45.000 dari Budi Uji",

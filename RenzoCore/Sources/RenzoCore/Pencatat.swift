@@ -189,8 +189,10 @@ public enum Pencatat {
         let utuh = Pembaca.rapikan(teks)
         // Ringkasan, pinjaman, dan ajakan membuka tautan tidak pernah otomatis.
         let tahan =
-            #"\b(ringkasan|rekap|laporan|pinjaman|limit|plafon|pengajuan|persetujuan|approval|blokir|diblokir|percobaan)\b|\buntuk membayar\b|\btotal (pengeluaran|pemasukan)\b|\b(minggu|bulan|tahun) (ini|lalu)\b"#
-            + #"|https?://|www\.|\b[a-z0-9-]+\.(com|id|co|ly|me|link|net|io|app|xyz)\b|\b(klik|click|tautan|klaim)\b|\btap (di sini|here|link)\b"#
+            #"\b(ringkasan|rekap|laporan|pinjaman|limit|plafon|pengajuan|persetujuan|approval|blokir|diblokir|percobaan)\b|\buntuk membayar\b|\btotal (pengeluaran|pemasukan)\b|\b(minggu|bulan|tahun) (ini|lalu)\b|\bpengeluaran (kamu|mu|anda)\b|\bbunga cicilan\b"#
+            // Tawaran: belum terjadi.
+            + #"|\b(siap|bisa|dapat|segera) (di|untuk |langsung )?(cair(kan)?|masuk|diterima|terima|disetujui)\b"#
+            + #"|https?://|www\.|\b[a-z0-9-]+\.(com|id|co|ly|me|link|net|io|app|xyz|shop)\b|\b[a-z0-9-]+\.[a-z]{2,}/|\b(klik|click|tautan|klaim)\b|\btap (di sini|here|link)\b"#
         guard !utuh.memuat(tahan) else { return false }
         // Kata selesai di dalam janji, permintaan, atau tawaran tidak dihitung.
         let teks = utuh.ganti(
