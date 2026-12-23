@@ -174,7 +174,9 @@ public enum Pencatat {
         return try [baca.utama, baca.biaya].compactMap { $0 }.map { p in
             guard hasil.pasti, p.nominal != nil else { return .perluDicek(p) }
             // Gojek dan Shopee punya chat: menghapus Transaksi yang sudah tercatat harus lewat kartu.
-            guard otomatis, try mirip(p, context) == nil, try !(punyaChat(app) && akanDiganti(p, context) != nil)
+            // Kartu yang belum dikonfirmasi tidak pernah digabung otomatis.
+            guard otomatis, try mirip(p, context) == nil, try !(punyaChat(app) && akanDiganti(p, context) != nil),
+                try !menunggu(p.gantikan, context)
             else { return .butuhKartu(p) }
             do {
                 let (transaksi, diganti) = try konfirmasiGabung(p, context)
@@ -187,6 +189,11 @@ public enum Pencatat {
                 return .perluDicek(p)
             }
         }
+    }
+
+    private static func menunggu(_ id: UUID?, _ context: ModelContext) throws -> Bool {
+        guard let id else { return false }
+        return try context.fetchCount(FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.id == id })) > 0
     }
 
     private static func punyaChat(_ app: String) -> Bool {

@@ -266,4 +266,21 @@ extension GabungSepihakTests {
     }
 }
 
+extension GabungSepihakTests {
+    /// Kartu yang belum dikonfirmasi tidak ikut digabung otomatis, dari app mana pun.
+    @Test(arguments: [("Gojek", "kak, transfer masuk"), ("WhatsApp", "Transfer masuk")])
+    func kartuMenungguTidakDigabungOtomatis(app: String, awal: String) throws {
+        context.insert(AplikasiNotifikasi(namaApp: app, pocket: ojek))
+        _ = try kirim("\(awal) Rp150.000 dari TOKO UJI berhasil", app: app)
+        #expect(try transaksi().isEmpty)
+        let hasil = try kirim("Transfer Rp150.000 ke TOKO UJI berhasil", menit: 1)
+        guard case .butuhKartu(let p) = hasil.first else { return #expect(Bool(false)) }
+        #expect(p.jenis == .transfer && p.pocket === bank && p.pocketTujuan === ojek)
+        #expect(try transaksi().isEmpty)
+        try Pencatat.konfirmasi(p, context)
+        #expect(try transaksi().map(\.jenis) == [.transfer])
+        #expect(try context.fetchCount(FetchDescriptor<PerluDicek>()) == 0)
+    }
+}
+
 private let isiSaldoGoPay = "Isi saldo GoPay Rp150.000 berhasil."
