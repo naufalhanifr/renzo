@@ -19,6 +19,5 @@ Config/Local.xcconfig
 *.store-wal
 # Kecuali yang disertakan di app (mode "anyone", tanpa data pemakai).
 !Renzo/Shortcuts/Catat Renzo.shortcut
-!Renzo/Shortcuts/Catat Renzo Lain.shortcut
 !Renzo/Shortcuts/Baca Layar Renzo.shortcut
 *.renzocadangan
