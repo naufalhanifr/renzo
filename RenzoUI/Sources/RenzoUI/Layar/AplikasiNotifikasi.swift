@@ -90,7 +90,8 @@ struct AplikasiLangsung: View {
         let daftar = pocket.filter { $0.jenis != .tunai }
         let sembunyi = pengaturan.first?.saldoDisembunyikan ?? false
         return VStack(spacing: Spasi.s12) {
-            LembarDaftar(judul: "Pocket untuk \(app)") {
+            // Lebih rendah dari biasa: ada dua tombol di bawahnya, dan lembarnya harus muat di layar 667 pt.
+            LembarDaftar(judul: "Pocket untuk \(app)", batas: 360) {
                 Text("Centang lebih dari satu, dan Renzo menanyakan Pocket di setiap notifikasi.")
                     .gaya(.label, Warna.teksSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -104,13 +105,8 @@ struct AplikasiLangsung: View {
                         if centang.remove(p.id) == nil { centang.insert(p.id) }
                     }
                 }
-                BarisLembar(terakhir: true) { tambahPocket = true } isi: {
-                    HStack {
-                        Text("Tambah Pocket").gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
-                        Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary).accessibilityHidden(true)
-                    }
-                }
             }
+            Button("Tambah Pocket") { tambahPocket = true }.buttonStyle(.kedua)
             Button("Simpan") { simpan(app) }.buttonStyle(.utama)
         }
         // Pocket yang baru dibuat dari lembar ini langsung tercentang.
@@ -155,6 +151,7 @@ struct PilihAplikasi: View {
             } ketuk: { app in
                 if pilihan.remove(app) == nil { pilihan.insert(app) }
             }
+        } aksi: {
             Button("Simpan") {
                 simpan(pilihan)
                 tutup()

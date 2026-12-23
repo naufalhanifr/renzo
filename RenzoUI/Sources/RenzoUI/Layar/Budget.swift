@@ -237,8 +237,10 @@ private struct NominalBudget: View {
                 NominalBesar(nilai: nominal, galat: galat).padding(.vertical, Spasi.s12)
             }
             .scrollBounceBehavior(.basedOnSize)
-            VStack(spacing: Spasi.s12) {
-                Keypad(nilai: $nominal)
+            Keypad(nilai: $nominal)
+                .padding(.horizontal, Spasi.s16)
+                .padding(.bottom, Spasi.s12)
+            AreaBawah {
                 Button("Simpan") {
                     guard let nominal, nominal > 0 else { return galat = "Isi nominal dulu." }
                     simpan(nominal)
@@ -247,9 +249,8 @@ private struct NominalBudget: View {
                 .buttonStyle(.utama)
                 .tunggu((nominal ?? 0) == 0 ? "Isi Nominal dulu." : nil)
             }
-            .padding(.horizontal, Spasi.s16)
-            .padding(.bottom, Spasi.s12)
         }
+        .sampaiDasar()
         .background(Warna.page)
         .onChange(of: nominal) { galat = nil }
         .onChange(of: galat) { if galat != nil { Getar.galat() } }

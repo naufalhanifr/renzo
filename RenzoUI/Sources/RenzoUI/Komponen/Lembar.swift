@@ -30,11 +30,10 @@ struct BarisLembar<Isi: View>: View {
 struct LembarDaftar<Isi: View>: View {
     let judul: String
     var sasaran: AnyHashable?
+    /// shortcut: batas tetap (lembar ±70% layar 844); hitung dari tinggi layar bila ada layar yang lebih pendek.
+    var batas: CGFloat = 480
     @ViewBuilder let isi: Isi
     @State private var tinggi: CGFloat = 0
-
-    /// shortcut: batas tetap (lembar ±70% layar 844); hitung dari tinggi layar bila ada layar yang lebih pendek.
-    private let batas: CGFloat = 480
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spasi.s12) {
