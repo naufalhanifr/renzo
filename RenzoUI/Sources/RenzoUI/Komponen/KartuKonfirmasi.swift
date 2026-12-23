@@ -168,33 +168,29 @@ public struct KartuKonfirmasi<Tombol: View>: View {
             BarisIsian("Menggantikan", nilai: menggantikan, pemisah: true, panah: false, ringkas: barisRingkas)
                 .lineLimit(1)
         }
-        // Hanya satu baris yang menonjol, supaya tinggi kartu iOS tidak bertambah: isian wajib pertama yang
-        // masih kosong, atau baris utamanya bila semua sudah terisi.
         switch jenis {
         case _ where belumPasti:
-            baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", menonjol: false)
+            baris(.pocket, "Pocket", pocket ?? "Pilih Pocket")
         case .transfer:
-            let keKosong = pocket != nil && pocketTujuan == nil
-            baris(.pocket, "Dari", pocket ?? "Pilih Pocket", menonjol: !keKosong)
-            baris(.pocketTujuan, "Ke", pocketTujuan ?? "Pilih Pocket", menonjol: keKosong)
+            baris(.pocket, "Dari", pocket ?? "Pilih Pocket")
+            baris(.pocketTujuan, "Ke", pocketTujuan ?? "Pilih Pocket")
         case .refund:
-            let pocketKosong = pengeluaranAsal != nil && pocket == nil
-            // Di kartu sistem baris ini tidak bisa diketuk, jadi tidak menonjol dan tanpa panah.
+            // Di kartu sistem baris ini tidak bisa diketuk, jadi tanpa panah.
             baris(
                 .pengeluaranAsal, "Pengeluaran Asal", asal ?? (tombolSistem ? "–" : "Pilih Pengeluaran"),
-                menonjol: !tombolSistem && !pocketKosong, panah: !tombolSistem)
-            baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", menonjol: pocketKosong)
+                panah: !tombolSistem)
+            baris(.pocket, "Pocket", pocket ?? "Pilih Pocket")
         case .pengeluaran, .pemasukan, .penyesuaian:
-            baris(.kategori, "Kategori", kategori ?? "Pilih Kategori", menonjol: pocket != nil)
+            baris(.kategori, "Kategori", kategori ?? "Pilih Kategori")
             if adaSub {
                 if kategori == nil {
                     // Belum bisa diketuk sebelum Kategori dipilih.
                     BarisIsian("Sub Kategori", nilai: "Pilih Sub Kategori", pemisah: true, panah: false, ringkas: barisRingkas)
                 } else {
-                    baris(.subKategori, "Sub Kategori", subKategori ?? "Pilih Sub Kategori", menonjol: false)
+                    baris(.subKategori, "Sub Kategori", subKategori ?? "Pilih Sub Kategori")
                 }
             }
-            baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", menonjol: pocket == nil)
+            baris(.pocket, "Pocket", pocket ?? "Pilih Pocket")
         }
         // Kartu iOS tanpa Tanggal: tidak bisa diubah dari sana.
         if !tombolSistem {
@@ -228,13 +224,9 @@ public struct KartuKonfirmasi<Tombol: View>: View {
 
     private var kepala: String { jenis.kepalaKonfirmasi }
 
-    private func baris(
-        _ aksi: AksiKartu, _ label: String, _ nilai: String, menonjol: Bool, panah: Bool = true
-    ) -> some View {
-        // Kartu iOS tidak punya baris yang menonjol.
-        let menonjol = menonjol && !tombolSistem
-        return isian(aksi) {
-            BarisIsian(label, nilai: nilai, menonjol: menonjol, pemisah: !menonjol, panah: panah, ringkas: barisRingkas)
+    private func baris(_ aksi: AksiKartu, _ label: String, _ nilai: String, panah: Bool = true) -> some View {
+        isian(aksi) {
+            BarisIsian(label, nilai: nilai, pemisah: true, panah: panah, ringkas: barisRingkas)
         }
     }
 
