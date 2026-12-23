@@ -3,12 +3,16 @@ import SwiftData
 
 public enum GalatCadangan: Error, Equatable {
     case terlaluBesar, rusak, versiTidakDikenal
+    /// Ekspor: file-nya tidak akan bisa diimpor lagi. Selesaikan atau hapus sebagian dulu.
+    case perluDicekPenuh
 }
 
 /// Cadangan data: satu file JSON berisi semua data, tidak terenkripsi. Layar yang membagikannya harus
 /// memberi tahu pemilik, dan menghapus file sementaranya setelah dibagikan atau dibatalkan.
 public enum Cadangan {
     static let versi = 4
+    /// Jauh di atas pemakaian wajar; lebih dari ini tiap notifikasi jadi lambat. Ekspor tidak pernah melewatinya.
+    static let batasPerluDicek = 5_000, batasPemberitahuan = 10_000
     /// Versi terendah yang memuat isinya, supaya build lama hanya menolak yang tidak bisa dibacanya utuh:
     /// 4 bila ada isian versi 4, 3 bila ada app yang tersambung ke lebih dari satu Pocket.
     private static func versiIsi(_ isi: Isi) -> Int {
@@ -83,6 +87,9 @@ public enum Cadangan {
     // MARK: Ekspor
 
     public static func ekspor(_ context: ModelContext) throws -> Data {
+        guard try context.fetchCount(FetchDescriptor<PerluDicek>()) <= batasPerluDicek else {
+            throw GalatCadangan.perluDicekPenuh
+        }
         let s = try RenzoStore.pengaturan(context)
         let aplikasi = try semua(AplikasiNotifikasi.self, context).compactMap { a in
             a.pocket.map { Isi.A(namaApp: a.app, pocket: $0.id) }
@@ -132,7 +139,8 @@ public enum Cadangan {
             budget: try semua(Budget.self, context).compactMap { b in
                 b.kategori.map { .init(kategori: $0.id, nominal: b.nominal) }
             },
-            pemberitahuan: try semua(Pemberitahuan.self, context).map {
+            pemberitahuan: try semua(Pemberitahuan.self, context).sorted { $0.tanggal > $1.tanggal }
+                .prefix(batasPemberitahuan).map {
                 .init(
                     id: $0.id, jenis: $0.jenis, judul: $0.judul, isi: $0.isi, tanggal: $0.tanggal, dibaca: $0.dibaca,
                     sasaran: $0.sasaran)
@@ -220,6 +228,8 @@ public enum Cadangan {
         let pocket = Set(isi.pocket.map(\.id))
         let kategori = Set(isi.kategori.map(\.id))
         let transaksi = Set(isi.transaksi.map(\.id))
+        // Refund hanya menunjuk Pengeluaran lain; selain itu total bisa jadi minus.
+        let pengeluaran = Set(isi.transaksi.filter { $0.jenis == .pengeluaran }.map(\.id))
         let bills = Set(isi.bills.map(\.id))
         func ada(_ id: UUID?, _ di: Set<UUID>) -> Bool { id.map(di.contains) ?? true }
         // Dua tingkat saja: induk harus Kategori dengan Jenis yang sama.
@@ -232,6 +242,8 @@ public enum Cadangan {
             + isi.transaksi.reduce(0) { $0 + abs(Double($1.nominal)) }
 
         return jumlah <= 4e18 && isi.pocket.count <= 1_000 && isi.kategori.count <= 1_000 && isi.bills.count <= 1_000
+            // Jauh di atas pemakaian wajar; file yang lebih besar membuat tiap notifikasi lambat.
+            && isi.perluDicek.count <= batasPerluDicek && isi.ingatan.count <= 50_000
             && isi.transaksi.allSatisfy { $0.tanggal >= Pencatat.tanggalAwal } && unik(isi.pocket.map(\.id)) && unik(isi.kategori.map(\.id)) && unik(isi.transaksi.map(\.id))
             && unik(isi.perluDicek.map(\.id)) && unik(isi.bills.map(\.id)) && unik(isi.pemberitahuan.map(\.id))
             && unik(isi.ingatan.map(\.sidik)) && isi.ingatan.allSatisfy { pendek($0.sidik) }
@@ -241,7 +253,7 @@ public enum Cadangan {
             && JenisKategori.allCases.allSatisfy { jenis in isi.kategori.contains { $0.jenis == jenis && $0.bawaan } }
             && isi.pocket.allSatisfy { saldo($0.saldoAwal) && urut($0.urutan) && pendek($0.nama) }
             && isi.kategori.allSatisfy { k in
-                urut(k.urutan) && pendek(k.nama, k.ikon) && [nil, "lainnya", "admin"].contains(k.tanda)
+                urut(k.urutan) && !(k.bawaan && k.dihapus == true) && pendek(k.nama, k.ikon) && [nil, "lainnya", "admin"].contains(k.tanda)
                     && (k.induk.map { tingkatSatu.contains("\($0) \(k.jenis.rawValue)") } ?? true)
             }
             && isi.aplikasi.allSatisfy {
@@ -250,12 +262,13 @@ public enum Cadangan {
             && isi.transaksi.allSatisfy {
                 ($0.jenis == .penyesuaian ? saldo($0.nominal) : wajar($0.nominal))
                     && pocket.contains($0.pocket) && ada($0.pocketTujuan, pocket) && ada($0.kategori, kategori)
-                    && ada($0.bills, bills) && ada($0.refundDari, transaksi) && pendek($0.judul, $0.namaTerbaca, $0.sidikGambar)
+                    && ada($0.bills, bills) && ada($0.refundDari, pengeluaran) && $0.refundDari != $0.id
+                    && pendek($0.judul, $0.namaTerbaca, $0.sidikGambar)
                     && ($0.nominalBillsSebelum.map(wajar) ?? true)
             }
             && isi.perluDicek.allSatisfy {
                 $0.nominal.map(wajar) ?? true && ada($0.pocket, pocket) && ada($0.pocketTujuan, pocket)
-                    && ada($0.kategori, kategori) && ada($0.refundDari, transaksi)
+                    && ada($0.kategori, kategori) && ada($0.refundDari, pengeluaran)
                     && pendek($0.judul, $0.namaTerbaca, $0.namaApp, $0.sidik, $0.sidikGambar)
             }
             && isi.bills.allSatisfy {
@@ -343,7 +356,8 @@ public enum Cadangan {
             let baru = Budget(kategori: kategori[g.kategori]!, nominal: g.nominal)
             context.insert(baru)
         }
-        for n in isi.pemberitahuan {
+        // Kabar lama dipotong, bukan ditolak: daftarnya tumbuh terus di cadangan milik sendiri.
+        for n in isi.pemberitahuan.sorted(by: { $0.tanggal > $1.tanggal }).prefix(batasPemberitahuan) {
             let baru = Pemberitahuan(jenis: n.jenis, judul: n.judul, isi: n.isi, tanggal: n.tanggal)
             (baru.id, baru.dibaca, baru.sasaran) = (n.id, n.dibaca, n.sasaran)
             context.insert(baru)
@@ -352,7 +366,8 @@ public enum Cadangan {
         let s = try RenzoStore.pengaturan(context)
         (s.tanggalMulaiPeriode, s.faceID, s.saldoDisembunyikan, s.pocketTerakhir, s.pembukaanSelesai) =
             (isi.pengaturan.tanggalMulaiPeriode, faceID, isi.pengaturan.saldoDisembunyikan,
-             isi.pengaturan.pocketTerakhir, isi.pengaturan.pembukaanSelesai)
+             // Selalu selesai: kunci Face ID baru berlaku sesudah pembukaan.
+             isi.pengaturan.pocketTerakhir, true)
     }
 
     // MARK: CSV
@@ -360,8 +375,13 @@ public enum Cadangan {
     public static func csv(_ context: ModelContext) throws -> Data {
         /// Teks yang diawali tanda rumus diberi petik supaya spreadsheet tidak menjalankannya.
         func sel(_ teks: String) -> String {
-            let aman = teks.unicodeScalars.first.map { "=+-@\t\r".unicodeScalars.contains($0) } == true
-                ? "'" + teks : teks
+            // Spasi dan huruf tak terlihat di depan tidak menyembunyikan rumus.
+            let awal = teks.unicodeScalars.first { s in
+                !s.properties.isWhitespace && s.properties.generalCategory != .format
+                    && s.properties.generalCategory != .control
+            }
+            let rumus = awal.map { "=+-@＝＋－＠".unicodeScalars.contains($0) } == true
+            let aman = rumus || teks.hasPrefix("\t") || teks.hasPrefix("\r") ? "'" + teks : teks
             return "\"" + aman.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }
         let format = DateFormatter()
