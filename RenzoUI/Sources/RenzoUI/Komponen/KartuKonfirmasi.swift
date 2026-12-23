@@ -110,23 +110,25 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                 }
                 .buttonStyle(.plain)
             }
+            // Hanya satu baris yang menonjol, supaya tinggi kartu iOS tidak bertambah: isian wajib pertama yang
+            // masih kosong, atau baris utamanya bila semua sudah terisi.
             switch jenis {
             case _ where belumPasti:
-                isian(.pocket) { BarisIsian("Pocket", nilai: pocket ?? "Pilih Pocket", pemisah: true, ringkas: ringkas) }
+                baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", menonjol: false)
             case .transfer:
-                isian(.pocket) { BarisIsian("Dari", nilai: pocket ?? "Pilih Pocket", menonjol: true, ringkas: ringkas) }
-                isian(.pocketTujuan) { BarisIsian("Ke", nilai: pocketTujuan ?? "Pilih Pocket", pemisah: true, ringkas: ringkas) }
+                let keKosong = pocket != nil && pocketTujuan == nil
+                baris(.pocket, "Dari", pocket ?? "Pilih Pocket", menonjol: !keKosong)
+                baris(.pocketTujuan, "Ke", pocketTujuan ?? "Pilih Pocket", menonjol: keKosong)
             case .refund:
-                isian(.pengeluaranAsal) {
-                    // Di kartu sistem baris ini tidak bisa diketuk, jadi tidak menonjol dan tanpa panah.
-                    BarisIsian(
-                        "Pengeluaran asal", nilai: asal ?? (tombolSistem ? "–" : "Pilih Pengeluaran"),
-                        menonjol: !tombolSistem, panah: !tombolSistem, ringkas: ringkas)
-                }
-                isian(.pocket) { BarisIsian("Pocket", nilai: pocket ?? "Pilih Pocket", pemisah: true, ringkas: ringkas) }
+                let pocketKosong = pengeluaranAsal != nil && pocket == nil
+                // Di kartu sistem baris ini tidak bisa diketuk, jadi tidak menonjol dan tanpa panah.
+                baris(
+                    .pengeluaranAsal, "Pengeluaran asal", asal ?? (tombolSistem ? "–" : "Pilih Pengeluaran"),
+                    menonjol: !tombolSistem && !pocketKosong, panah: !tombolSistem)
+                baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", menonjol: pocketKosong)
             case .pengeluaran, .pemasukan, .penyesuaian:
-                isian(.kategori) { BarisIsian("Kategori", nilai: kategori ?? "–", menonjol: true, ringkas: ringkas) }
-                isian(.pocket) { BarisIsian("Pocket", nilai: pocket ?? "Pilih Pocket", pemisah: true, ringkas: ringkas) }
+                baris(.kategori, "Kategori", kategori ?? "–", menonjol: pocket != nil)
+                baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", menonjol: pocket == nil)
             }
             isian(.tanggal) { BarisIsian("Tanggal", nilai: Tanggal.lengkap(tanggal), panah: !tombolSistem, ringkas: ringkas) }
             if !tombolSistem {
@@ -166,6 +168,14 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         case .pemasukan: "Konfirmasi Pemasukan"
         case .transfer: "Konfirmasi Transfer"
         case .refund: "Konfirmasi Refund"
+        }
+    }
+
+    private func baris(
+        _ aksi: AksiKartu, _ label: String, _ nilai: String, menonjol: Bool, panah: Bool = true
+    ) -> some View {
+        isian(aksi) {
+            BarisIsian(label, nilai: nilai, menonjol: menonjol, pemisah: !menonjol, panah: panah, ringkas: ringkas)
         }
     }
 
