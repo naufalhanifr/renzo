@@ -14,6 +14,7 @@ struct DaftarKategori: View {
     @State private var jenis = Jenis.pengeluaran
     @State private var dibuka: Kategori?
     @State private var tambah = false
+    @State private var pesan: PesanToast?
 
     var body: some View {
         let daftar = semua.filter { $0.jenis == jenis.kategori }.urutPilihan
@@ -41,7 +42,8 @@ struct DaftarKategori: View {
         } aksi: {
             Button("Tambah Kategori") { tambah = true }.buttonStyle(.utama)
         }
-        .navigationDestination(item: $dibuka) { FormKategori($0, jenis: $0.jenis) }
+        .toast($pesan)
+        .navigationDestination(item: $dibuka) { k in FormKategori(k, jenis: k.jenis) { pesan = $0 } }
         .navigationDestination(isPresented: $tambah) { FormKategori(nil, jenis: jenis.kategori) }
     }
 }
@@ -60,9 +62,12 @@ private struct FormKategori: View {
     @Query private var bills: [Bills]
     @Query private var perluDicek: [PerluDicek]
     let milik: Kategori?
+    /// Dipanggil setelah formnya tertutup dan Kategori-nya dihapus.
+    let dihapus: (PesanToast) -> Void
 
-    init(_ milik: Kategori?, jenis: JenisKategori) {
+    init(_ milik: Kategori?, jenis: JenisKategori, dihapus: @escaping (PesanToast) -> Void = { _ in }) {
         self.milik = milik
+        self.dihapus = dihapus
         _nama = State(initialValue: milik?.nama ?? "")
         _jenis = State(initialValue: jenis)
         _ikon = State(initialValue: milik?.ikon ?? "katLainnya")
@@ -161,7 +166,12 @@ private struct FormKategori: View {
         let context = context
         Task {
             try? await Task.sleep(for: .seconds(0.5))
-            try? KelolaKategori.hapus(kategori, context)
+            do {
+                try KelolaKategori.hapus(kategori, context)
+                dihapus(PesanToast("Kategori dihapus", nada: .info))
+            } catch {
+                dihapus(PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya))
+            }
         }
     }
 

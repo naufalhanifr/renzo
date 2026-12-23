@@ -3,19 +3,29 @@ import SwiftUI
 public struct Toast: View {
     let pesan: String
     let nada: Nada
+    let aksi: AksiToast?
 
-    public init(_ pesan: String, nada: Nada) {
+    public init(_ pesan: String, nada: Nada, aksi: AksiToast? = nil) {
         self.pesan = pesan
         self.nada = nada
+        self.aksi = aksi
     }
 
     public var body: some View {
         HStack(spacing: Spasi.s12) {
             Image(ikon: "\(nada.ikon)20").foregroundStyle(nada.warna)
             Text(pesan).gaya(.label).frame(maxWidth: .infinity, alignment: .leading)
+            if let aksi {
+                Button(action: aksi.jalankan) {
+                    Text(aksi.label).gaya(.labelMedium).frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
         }
         .padding(.horizontal, Spasi.s16)
-        .padding(.vertical, Spasi.s12)
+        // Tombol aksi setinggi 44 sudah memberi jaraknya sendiri.
+        .padding(.vertical, aksi == nil ? Spasi.s12 : Spasi.s2)
         .frame(minHeight: 48)
         .permukaan(Warna.card, elevasi: .tiga)
         .accessibilityElement(children: .combine)
@@ -79,36 +89,67 @@ public struct EmptyState: View {
     }
 }
 
+/// Tombol di ujung kanan Toast.
+public struct AksiToast: Equatable, Sendable {
+    let label: String
+    let jalankan: @MainActor @Sendable () -> Void
+    private let id = UUID()
+
+    public init(_ label: String, jalankan: @escaping @MainActor @Sendable () -> Void) {
+        self.label = label
+        self.jalankan = jalankan
+    }
+
+    public static func == (a: Self, b: Self) -> Bool { a.id == b.id }
+}
+
 /// Isi Toast yang sedang tampil.
 public struct PesanToast: Equatable, Sendable {
     let teks: String
     let nada: Nada
+    let aksi: AksiToast?
 
-    public init(_ teks: String, nada: Nada = .sukses) {
+    public init(_ teks: String, nada: Nada = .sukses, aksi: AksiToast? = nil) {
         self.teks = teks
         self.nada = nada
+        self.aksi = aksi
     }
 }
 
 extension View {
-    /// Toast di atas layar, hilang sendiri.
+    /// Toast di atas layar, hilang sendiri atau diusap ke atas.
     public func toast(_ pesan: Binding<PesanToast?>) -> some View {
-        overlay(alignment: .top) {
-            if let isi = pesan.wrappedValue {
-                Toast(isi.teks, nada: isi.nada)
+        modifier(TampilanToast(pesan: pesan))
+    }
+}
+
+private struct TampilanToast: ViewModifier {
+    @Binding var pesan: PesanToast?
+    @GestureState private var geser: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .top) {
+            if let isi = pesan {
+                Toast(isi.teks, nada: isi.nada, aksi: isi.aksi)
+                    .accessibilityAction(named: "Tutup") { pesan = nil }
+                    .offset(y: geser)
+                    .gesture(
+                        DragGesture()
+                            .updating($geser) { nilai, geser, _ in geser = min(0, nilai.translation.height) }
+                            .onEnded { if $0.translation.height < -Spasi.s16 { pesan = nil } })
                     .padding(.horizontal, Spasi.s16)
                     .padding(.top, Spasi.s4)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .task(id: isi) {
                         if isi.nada == .sukses { Getar.tersimpan() }
                         AccessibilityNotification.Announcement(isi.teks).post()
-                        // 2,5 detik, dicicil: waktu selagi utas utama sibuk (mis. sesudah impor besar) tidak
+                        // 2,5 detik (5 detik bila ada aksinya), dicicil: waktu selagi utas utama sibuk (mis. sesudah impor besar) tidak
                         // ikut terhitung, supaya Toast tidak habis sebelum sempat tergambar.
-                        for _ in 0..<25 { try? await Task.sleep(for: .milliseconds(100)) }
-                        if !Task.isCancelled { pesan.wrappedValue = nil }
+                        for _ in 0..<(isi.aksi == nil ? 25 : 50) { try? await Task.sleep(for: .milliseconds(100)) }
+                        if !Task.isCancelled { pesan = nil }
                     }
             }
         }
-        .animation(.default, value: pesan.wrappedValue)
+        .animation(.default, value: pesan)
     }
 }

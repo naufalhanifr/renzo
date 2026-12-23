@@ -112,7 +112,11 @@ private struct AlurPocket: ViewModifier {
         guard let p = dibuang else { return }
         dibuang = nil
         do {
-            if try !KelolaPocket.hapus(p, context) { try KelolaPocket.sembunyikan(p, context) }
+            if try KelolaPocket.hapus(p, context) {
+                pesan = PesanToast("Pocket dihapus", nada: .info)
+            } else {
+                try KelolaPocket.sembunyikan(p, context)
+            }
         } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
         }

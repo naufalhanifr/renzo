@@ -25,7 +25,7 @@ struct SesuaikanSaldo: View {
             HeaderHalaman("Sesuaikan Saldo", kembali: { tutup() }) { EmptyView() }
             ScrollView {
                 VStack(spacing: Spasi.s12) {
-                    NominalBesar("Saldo sebenarnya", nilai: sebenarnya, galat: galat)
+                    NominalBesar("Saldo Sebenarnya", nilai: sebenarnya, galat: galat)
                     KartuBaris {
                         Button { pilih = true } label: { BarisIsian("Pocket", nilai: pocket.nama, pemisah: true) }
                             .buttonStyle(.baris)
