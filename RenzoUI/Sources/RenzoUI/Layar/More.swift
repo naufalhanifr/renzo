@@ -165,13 +165,14 @@ func waktuNotifikasi(_ terakhir: Date, hariIni: Date) -> String {
     return "\(kapan), \(Tanggal.jam(terakhir))"
 }
 
-private struct PanduanShortcuts: View {
+struct PanduanShortcuts: View {
     @Environment(\.dismiss) private var tutup
     @Query private var aplikasi: [AplikasiNotifikasi]
     @State private var pesan: PesanToast?
     @State private var ditolak = false
     @State private var terakhir: [String: Date] = [:]
     @State private var pilihApp = false
+    @State private var belumMasuk = false
     @Environment(\.openURL) private var buka
     @Environment(\.scenePhase) private var fase
 
@@ -199,7 +200,7 @@ private struct PanduanShortcuts: View {
                     }
                 }
                 if daftar.contains(where: { terakhir[$0] == nil }) {
-                    Text("Belum ada notifikasi? Cek app itu di Catat Renzo dan Automation-nya, lalu tunggu notifikasi berikutnya.")
+                    Text("Cek app itu di Catat Renzo dan Automation-nya, lalu tunggu notifikasi berikutnya.")
                         .gaya(.body, Warna.teksSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -208,6 +209,9 @@ private struct PanduanShortcuts: View {
                 buka(.catatRenzo) { if !$0 { pesan = .catatRenzoGagal } }
             }
             .buttonStyle(.kedua)
+            if !daftar.isEmpty {
+                Button("Notifikasi Belum Masuk?") { belumMasuk = true }.buttonStyle(.ketiga)
+            }
             JudulBagian("Cara Menyambungkan")
             LangkahShortcuts(adaDaftar: !daftar.isEmpty)
         } aksi: {
@@ -233,6 +237,7 @@ private struct PanduanShortcuts: View {
         }
         .onChange(of: daftar) { baca() }
         .navigationDestination(isPresented: $pilihApp) { HalamanAplikasi() }
+        .navigationDestination(isPresented: $belumMasuk) { NotifikasiBelumMasuk() }
         .toast($pesan)
     }
 
@@ -259,6 +264,28 @@ private struct PanduanBackTap: View {
             Button("Selesai") { tutup() }.buttonStyle(.kedua)
             Button("Tambah Shortcut") {
                 if !PasangShortcut.buka("Baca Layar Renzo") { pesan = .shortcutGagal }
+            }
+            .buttonStyle(.utama)
+        }
+        .toast($pesan)
+    }
+}
+
+private struct NotifikasiBelumMasuk: View {
+    @Environment(\.dismiss) private var tutup
+    @Environment(\.openURL) private var buka
+    @State private var pesan: PesanToast?
+
+    var body: some View {
+        HalamanIsian("Notifikasi Belum Masuk?", kembali: { tutup() }) {
+            JudulBagian("Nyalakan Automation")
+            LangkahAutomation()
+            Text("Sesudah itu tunggu notifikasi bank berikutnya.")
+                .gaya(.body, Warna.teksSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } aksi: {
+            Button("Buka Catat Renzo") {
+                buka(.catatRenzo) { if !$0 { pesan = .catatRenzoGagal } }
             }
             .buttonStyle(.utama)
         }

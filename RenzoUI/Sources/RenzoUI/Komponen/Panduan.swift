@@ -133,6 +133,20 @@ private struct GambarShortcuts: View {
     }
 }
 
+/// Langkah menyalakan Automation di halaman "Notifikasi Belum Masuk?".
+struct LangkahAutomation: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            LangkahTimeline(1, Text("Buka Catat Renzo, ketuk Edit, ketuk App, lalu centang app bank kamu.")) {
+                GambarIOS(nama: "panduanShortcutApp")
+            }
+            LangkahTimeline(2, Text("Ketuk panahnya, lalu nyalakan Enabled atau Automation."), terakhir: true) {
+                GambarIOS(nama: "panduanShortcutAktif")
+            }
+        }
+    }
+}
+
 /// Langkah menambah app ke "Catat Renzo" yang sudah terpasang.
 struct LangkahAppLain: View {
     var body: some View {
