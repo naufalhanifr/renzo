@@ -7,13 +7,24 @@ import UserNotifications
 @MainActor @Observable public final class KabarDiketuk: NSObject, @MainActor UNUserNotificationCenterDelegate {
     public static let bersama = KabarDiketuk()
 
-    enum Tujuan: Equatable { case transaksi(UUID), perluDicek }
+    enum Tujuan: Equatable { case transaksi(UUID), perluDicek, bills(UUID, tempo: Date, lanjut: String?) }
+
+    /// Diisi app dari Intents, yang tidak bisa diimpor di sini: tombol "Sudah"/"Belum" dan sasaran Pengingat Bills.
+    private var tanggapi: (@MainActor (String, [AnyHashable: Any]) async -> Bool)?
+    private var sasaran: (([AnyHashable: Any]) -> (id: UUID, tempo: Date)?)?
 
     /// Disimpan sampai app terbuka kuncinya.
     fileprivate(set) var tujuan: Tujuan?
 
     /// Harus dipanggil sebelum app selesai diluncurkan, supaya ketukan yang membuka app ikut diterima.
-    public func pasang() { UNUserNotificationCenter.current().delegate = self }
+    public func pasang(
+        tanggapi: @escaping @MainActor (String, [AnyHashable: Any]) async -> Bool,
+        sasaran: @escaping ([AnyHashable: Any]) -> (id: UUID, tempo: Date)?
+    ) {
+        self.tanggapi = tanggapi
+        self.sasaran = sasaran
+        UNUserNotificationCenter.current().delegate = self
+    }
 
     public func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
@@ -23,7 +34,11 @@ import UserNotifications
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
     ) async {
         let info = response.notification.request.content.userInfo
-        if let id = (info["transaksi"] as? String).flatMap(UUID.init) {
+        // Ditunggu sampai selesai: app bisa hanya dibangunkan sebentar di latar belakang.
+        if await tanggapi?(response.actionIdentifier, info) == true { return }
+        if let bills = sasaran?(info) {
+            tujuan = .bills(bills.id, tempo: bills.tempo, lanjut: info["lanjut"] as? String)
+        } else if let id = (info["transaksi"] as? String).flatMap(UUID.init) {
             tujuan = .transaksi(id)
         } else if info["perluDicek"] != nil {
             tujuan = .perluDicek
@@ -60,12 +75,13 @@ private struct BukaKabar: ViewModifier {
     }
 
     private enum Layar: Identifiable {
-        case transaksi(Transaksi), perluDicek
+        case transaksi(Transaksi), perluDicek, bills(TempoBills, lanjut: String?)
 
         var id: String {
             switch self {
             case .transaksi(let t): t.id.uuidString
             case .perluDicek: "perluDicek"
+            case .bills(let item, let lanjut): item.id + (lanjut ?? "")
             }
         }
     }
@@ -73,8 +89,11 @@ private struct BukaKabar: ViewModifier {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var fase
     @Environment(\.menungguKunci) private var menungguKunci
+    @Environment(\.hariIni) private var hariIni
     @State private var layar: Layar?
+    @Environment(\.billsBerubah) private var billsBerubah
     @State private var dibuang: Transaksi?
+    @State private var billsDibuang: Bills?
     @State private var pesan: PesanToast?
 
     func body(content: Content) -> some View {
@@ -90,6 +109,13 @@ private struct BukaKabar: ViewModifier {
                         tutup()
                     }
                 case .perluDicek: DaftarPerluDicek()
+                case .bills(let item, let lanjut):
+                    DetailBills(
+                        bills: item.bills, tempoDibuka: item.tempo, hariIni: hariIni,
+                        hapus: {
+                            billsDibuang = item.bills
+                            tutup()
+                        }, lanjut: lanjut)
                 case nil: EmptyView()
                 }
             }
@@ -102,6 +128,11 @@ private struct BukaKabar: ViewModifier {
                     let cari = FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == id })
                     if let t = try? context.fetch(cari).first { layar = .transaksi(t) }
                 case .perluDicek: layar = .perluDicek
+                // Sudah dihapus atau lunas: tetap di Home, tanpa dialog.
+                case .bills(let id, let tempo, let lanjut):
+                    if let b = try? Kabar.masihDitanya(id, tempo: tempo, context) {
+                        layar = .bills(TempoBills(bills: b, tempo: tempo), lanjut: lanjut)
+                    }
                 case nil: break
                 }
                 KabarDiketuk.bersama.tujuan = nil
@@ -114,6 +145,10 @@ private struct BukaKabar: ViewModifier {
     }
 
     private func hapus() {
+        if let b = billsDibuang {
+            billsDibuang = nil
+            pesan = hapusBills(b, context, billsBerubah)
+        }
         guard let t = dibuang else { return }
         dibuang = nil
         pesan = hapusTransaksi(t, context)

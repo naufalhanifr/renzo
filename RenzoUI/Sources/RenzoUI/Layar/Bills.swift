@@ -216,17 +216,21 @@ private struct AlurBills: ViewModifier {
     private func hapus() {
         guard let b = dibuang else { return }
         dibuang = nil
-        do {
-            try KelolaBills.hapus(b, context)
-            billsBerubah()
-            pesan = PesanToast("Bills dihapus", nada: .info)
-        } catch {
-            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
-        }
+        pesan = hapusBills(b, context, billsBerubah)
     }
 }
 
-private struct DetailBills: View {
+@MainActor func hapusBills(_ bills: Bills, _ context: ModelContext, _ billsBerubah: () -> Void) -> PesanToast {
+    do {
+        try KelolaBills.hapus(bills, context)
+        billsBerubah()
+        return PesanToast("Bills dihapus", nada: .info)
+    } catch {
+        return PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+    }
+}
+
+struct DetailBills: View {
     @Environment(\.dismiss) private var tutup
     @Environment(\.modelContext) private var context
     @Environment(\.billsBerubah) private var billsBerubah
@@ -244,6 +248,9 @@ private struct DetailBills: View {
     let tempoDibuka: Date
     let hariIni: Date
     let hapus: () -> Void
+    /// Dari notifikasi susulan "Sudah": "mirip" atau "saldo" langsung membuka pertanyaannya.
+    var lanjut: String?
+    @State private var dilanjutkan = false
 
     var body: some View {
         let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
@@ -341,12 +348,13 @@ private struct DetailBills: View {
                 }.buttonStyle(.utama)
             }
         }
+        .onAppear(perform: lanjutkan)
         .navigationDestination(isPresented: $edit) {
             FormBills(ubah: bills, tempo: tempo, hariIni: hariIni) { pesan = $0 }
         }
         .detailTransaksi($dilihat)
         .lembar(item: $tanya) { t in
-            LembarSudahTercatat(calon: t.calon) {
+            LembarSudahTercatat(calon: t.calon, dariKabar: t.dariKabar) {
                 tanya = nil
                 // Lembarnya ditutup dulu; dialog saldo tampil di layar ini.
                 bayarkan(t.tempo)
@@ -420,6 +428,21 @@ private struct DetailBills: View {
         }
     }
 
+    /// Sekali saja, dan tidak pernah mencatat tanpa pertanyaan: kalau pertanyaannya sudah tidak berlaku, cukup Detail.
+    private func lanjutkan() {
+        guard !dilanjutkan else { return }
+        dilanjutkan = true
+        if lanjut == "mirip",
+            let calon = try? KelolaBills.calonPembayaran(bills, jatuhTempo: tempoDibuka, context), !calon.isEmpty
+        {
+            tanya = TanyaLunas(tempo: tempoDibuka, calon: calon, dariKabar: true)
+        } else if lanjut == "saldo",
+            (try? KelolaBills.perluTanyaSaldo(bills, jatuhTempo: tempoDibuka, context)) == true
+        {
+            bayarkan(tempoDibuka)
+        }
+    }
+
     /// Saldo yang disesuaikan sesudah jatuh tempo mungkin sudah memuat pembayaran ini.
     private func bayarkan(_ tempo: Date) {
         do {
@@ -475,11 +498,13 @@ private struct TanyaSaldo {
 private struct TanyaLunas: Equatable {
     let tempo: Date
     let calon: [Transaksi]
+    var dariKabar = false
 }
 
 /// "Sudah Tercatat?": satu calon tanpa radio; beberapa calon harus dipilih dulu.
 private struct LembarSudahTercatat: View {
     let calon: [Transaksi]
+    var dariKabar = false
     let baru: () -> Void
     let pakai: (Transaksi) -> Void
     @State private var dipilih: Transaksi?
@@ -489,7 +514,7 @@ private struct LembarSudahTercatat: View {
         let terpilih = calon.count == 1 ? calon.first : dipilih
         VStack(spacing: Spasi.s12) {
             LembarDaftar(judul: "Sudah Tercatat?", batas: ukuranHuruf.isAccessibilitySize ? 300 : 400) {
-                Text("\"Pakai yang ini\" menandai lunas tanpa mencatat pengeluaran baru.")
+                Text((dariKabar ? "Belum ada yang dicatat. " : "") + "\"Pakai yang ini\" menandai lunas tanpa mencatat pengeluaran baru.")
                     .gaya(.label, Warna.teksSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, Spasi.s12)

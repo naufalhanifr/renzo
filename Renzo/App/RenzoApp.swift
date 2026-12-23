@@ -9,7 +9,13 @@ struct RenzoApp: App {
 
     init() {
         BerkasSementara.bersihkan()
-        KabarDiketuk.bersama.pasang()
+        // Juga saat dibangunkan di latar belakang oleh tombol notifikasi, sebelum ada layar.
+        KabarCatat.daftarkanKategori()
+        KabarDiketuk.bersama.pasang(
+            tanggapi: { aksi, info in
+                guard let context = try? Penyimpanan.wadah().mainContext else { return false }
+                return await PengingatBills.tanggapi(aksi: aksi, info: info, context)
+            }, sasaran: PengingatBills.sasaran)
     }
 
     var body: some Scene {
