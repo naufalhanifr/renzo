@@ -52,7 +52,7 @@ struct CatatNotifikasiIntent: AppIntent {
             switch satu {
             case .tercatat(let transaksi, let lama):
                 bayarBills = bayarBills || transaksi.bills != nil
-                await KabarCatat.tercatat(transaksi, menggantikan: lama)
+                await KabarCatat.tercatat(transaksi, menggantikan: lama, context)
             case .perluDicek(let perluDicek): await KabarCatat.perluDicek(perluDicek)
             case .butuhKartu(let perluDicek): kartu.append(perluDicek)
             }

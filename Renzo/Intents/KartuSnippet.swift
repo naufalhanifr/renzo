@@ -30,14 +30,24 @@ struct KartuSnippet: SnippetIntent {
         if let isian = BukaPilihanIntent.terbuka[id] {
             return .result(view: try daftarPilihan(isian, hasil, context))
         }
-        let mirip = try Pencatat.mirip(hasil, context)
+        let mirip = try Pencatat.mirip(hasil, context).map { ($0.judul, $0.nominal, $0.tanggal) }
+            ?? Pencatat.miripMenunggu(hasil, context).flatMap { p in p.nominal.map { (p.judul, $0, p.tanggal) } }
+        let kategori = hasil.kategori
+        // Baris "Sub Kategori" ada bila Kategorinya (atau, selagi kosong, ada Kategori yang) bersub.
+        let adaSub =
+            try kategori.map { $0.induk != nil || !$0.subAktif.isEmpty }
+            ?? context.fetch(FetchDescriptor<Kategori>()).contains { $0.induk != nil && !$0.dihapus }
         return .result(
             view: KartuKonfirmasi(
-                nominal: hasil.nominal, jenis: hasil.jenis, judul: hasil.judul, kategori: hasil.kategori?.namaTampil,
+                nominal: hasil.nominal, jenis: hasil.jenis, judul: hasil.judul,
+                kategori: kategori.map { ($0.induk ?? $0).nama },
                 pocket: hasil.pocket?.nama, tanggal: hasil.tanggal, pocketTujuan: hasil.pocketTujuan?.nama,
                 pengeluaranAsal: hasil.refundDari.map { ($0.tanggal, $0.nominal) },
-                mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) },
-                menggantikan: try Pencatat.akanDiganti(hasil, context)?.judul, ringkas: true, tombolSistem: true
+                mirip: mirip,
+                menggantikan: try Pencatat.akanDiganti(hasil, context)?.judul, ringkas: true, tombolSistem: true,
+                subKategori: kategori.flatMap { $0.induk == nil ? nil : $0.nama }, adaSub: adaSub,
+                dariApp: hasil.sumber == .notifikasi ? hasil.namaApp : nil,
+                biaya: try Pencatat.biaya(hasil, context)?.nominal
             ) { aksi, label in
                 switch aksi {
                 case .kategori: Button(intent: BukaPilihanIntent(id: id, isian: .kategori)) { label }
@@ -46,7 +56,8 @@ struct KartuSnippet: SnippetIntent {
                 case .samaLewati: Button(intent: LewatiIntent(id: id)) { label }
                 // Tombol disediakan sistem di bawah kartu. Nominal, Judul, Tanggal, dan Pengeluaran asal tidak bisa
                 // diisi di snippet, dan kartu sistem tidak bisa ditutup dari kode: ubahnya lewat Nanti, Perlu dicek.
-                case .nominal, .judul, .tanggal, .pengeluaranAsal, .subKategori: Button(intent: DiamIntent()) { label }
+                case .nominal, .judul, .tanggal, .pengeluaranAsal: Button(intent: DiamIntent()) { label }
+                case .subKategori: Button(intent: BukaPilihanIntent(id: id, isian: .subKategori)) { label }
                 case .nanti, .konfirmasi, .bedaSimpan: label
                 }
             })
@@ -55,22 +66,31 @@ struct KartuSnippet: SnippetIntent {
     @MainActor private func daftarPilihan(_ isian: IsianPilihan, _ hasil: PerluDicek, _ context: ModelContext) throws
         -> some View
     {
-        if isian != .kategori { return AnyView(try daftarPocket(tujuan: isian == .pocketTujuan, hasil, context)) }
+        if isian == .pocket || isian == .pocketTujuan {
+            return AnyView(try daftarPocket(tujuan: isian == .pocketTujuan, hasil, context))
+        }
         let jenis: JenisKategori = hasil.jenis == .pemasukan ? .pemasukan : .pengeluaran
-        let terpilih = hasil.kategori?.id
-        let semua = try context.fetch(FetchDescriptor<Kategori>()).filter { $0.jenis == jenis }
-        let dipilih = DaftarPilihan.kategori(semua, terpilih: terpilih)
-        // Nominal dan judul tetap terlihat di atas daftar.
-        let ringkasan = [hasil.nominal.map(Rupiah.teks), hasil.judul].compactMap { $0 }.filter { !$0.isEmpty }
-            .joined(separator: " · ")
-        let catatan = [ringkasan, dipilih.adaLain ? "Kategori lain ada di Renzo, lewat Nanti." : ""].filter { !$0.isEmpty }
+        let induk = isian == .subKategori ? hasil.kategori.map { $0.induk ?? $0 } : nil
+        let semua = try induk?.subAktif
+            ?? context.fetch(FetchDescriptor<Kategori>()).filter { $0.jenis == jenis && $0.induk == nil && !$0.dihapus }
+        let halaman = DaftarPilihan.halaman(DaftarPilihan.urutPemakaian(semua), ke: BukaPilihanIntent.halaman[id] ?? 0)
+        let kurang = isian == .subKategori && BukaPilihanIntent.diminta.contains(id)
         return AnyView(
             KartuPilihan(
-                judul: "Pilih Kategori", pilihan: dipilih.isi.map { ($0.id, $0.namaTampil, $0.ikon) }, terpilih: terpilih,
-                catatan: catatan.isEmpty ? nil : catatan.joined(separator: "\n")
+                judul: kurang ? "Pilih Sub Kategori dulu" : induk?.nama ?? "Pilih Kategori",
+                pilihan: halaman.isi.map { ($0.id, $0.nama, $0.ikon) },
+                terpilih: induk == nil ? hasil.kategori.map { ($0.induk ?? $0).id } : hasil.kategori?.id,
+                ringkasan: [hasil.judul, hasil.nominal.map(Rupiah.teks) ?? ""].filter { !$0.isEmpty }
+                    .joined(separator: " · "),
+                peringatan: kurang, lain: halaman.adaLain ? lain(induk == nil ? "Kategori Lain" : "Sub Lain") : nil
             ) { dipilih, label in
                 Button(intent: PilihIntent(id: id, pilihan: dipilih)) { label }
             })
+    }
+
+    private func lain(_ label: String) -> (label: String, tombol: (AnyView) -> AnyView) {
+        let id = id
+        return (label, { isi in AnyView(Button(intent: LainIntent(id: id)) { isi }) })
     }
 
     @MainActor private func daftarPocket(tujuan: Bool, _ hasil: PerluDicek, _ context: ModelContext) throws -> some View {
@@ -79,14 +99,14 @@ struct KartuSnippet: SnippetIntent {
         let boleh = try Pencatat.pocketBoleh(untuk: hasil, tujuan: tujuan, context)
         let semua = try (boleh ?? context.fetch(FetchDescriptor<Pocket>()))
             .filter { !$0.disembunyikan && $0.id != kecuali }
-        let dipilih = DaftarPilihan.pocket(semua, terpilih: terpilih)
+        let halaman = DaftarPilihan.halaman(DaftarPilihan.urutPocket(semua), ke: BukaPilihanIntent.halaman[id] ?? 0)
         return KartuPilihPocket(
             nominal: hasil.nominal, jenis: hasil.jenis, judul: hasil.judul,
-            pilihan: dipilih.isi.map { ($0.id, $0.nama) },
+            pilihan: halaman.isi.map { ($0.id, $0.nama) },
             terpilih: terpilih,
-            catatan: dipilih.adaLain ? "Pocket lain ada di Renzo, lewat Nanti." : nil,
             // Sama dengan syarat pembuka otomatis di `perform`: selama sisi ini kosong, "Kembali" membukanya lagi.
-            kembali: boleh == nil || (tujuan ? hasil.pocketTujuan : hasil.pocket) != nil, tujuan: tujuan
+            kembali: boleh == nil || (tujuan ? hasil.pocketTujuan : hasil.pocket) != nil, tujuan: tujuan,
+            lain: halaman.adaLain ? lain("Pocket Lain") : nil
         ) { dipilih, label in
             Button(intent: PilihIntent(id: id, pilihan: dipilih)) { label }
         }

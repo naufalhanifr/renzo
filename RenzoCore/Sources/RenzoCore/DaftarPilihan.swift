@@ -21,8 +21,32 @@ public enum DaftarPilihan {
         return (isi, hasil.adaLain)
     }
 
+    /// Untuk popup: paling sering dipakai 90 hari terakhir dulu, seri memakai urutan bawaan. Sub dihitung ke
+    /// Kategorinya.
+    public static func urutPemakaian(_ daftar: [Kategori], sekarang: Date = .now) -> [Kategori] {
+        let awal = sekarang.addingTimeInterval(-90 * 86_400)
+        let berkunci = daftar.map { k in
+            (isi: k, kali: ([k] + k.sub).reduce(0) { $0 + $1.transaksi.count { $0.tanggal >= awal } })
+        }
+        return berkunci.sorted { a, b in a.kali != b.kali ? a.kali > b.kali : a.isi.urutan < b.isi.urutan }.map(\.isi)
+    }
+
+    /// Pocket yang paling baru dipakai dulu.
+    public static func urutPocket(_ daftar: [Pocket]) -> [Pocket] {
+        susun(daftar, batas: .max, wajib: { _ in false }) {
+            (($0.transaksi + $0.transferMasuk).map(\.tanggal).max() ?? .distantPast, $0.urutan)
+        }.isi
+    }
+
+    /// Kartu iOS tidak bisa digulir: sampai enam tampil semua, selain itu lima per halaman lalu "Lain", berputar.
+    public static func halaman<T>(_ daftar: [T], ke: Int) -> (isi: [T], adaLain: Bool) {
+        guard daftar.count > 6 else { return (daftar, false) }
+        let jumlah = (daftar.count + 4) / 5
+        return (Array(daftar.dropFirst(ke % jumlah * 5).prefix(5)), true)
+    }
+
     private static func susun<T: AnyObject>(
-        _ daftar: [T], wajib: (T) -> Bool, kunci: (T) -> (dipakai: Date, urutan: Int)
+        _ daftar: [T], batas: Int = DaftarPilihan.batas, wajib: (T) -> Bool, kunci: (T) -> (dipakai: Date, urutan: Int)
     ) -> (isi: [T], adaLain: Bool) {
         let berkunci: [(isi: T, dipakai: Date, urutan: Int)] = daftar.map {
             let k = kunci($0)

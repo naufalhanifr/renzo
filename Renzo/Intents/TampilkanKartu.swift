@@ -2,6 +2,7 @@ import AppIntents
 import Foundation
 import RenzoCore
 import SwiftData
+import UIKit
 
 @MainActor private var kartuTampil = false
 /// Diisi selagi kartu tampil.
@@ -9,32 +10,77 @@ import SwiftData
 /// Shortcuts memutus sekitar 4 menit.
 private let batasKartu = Duration.seconds(180)
 
+/// HP terkunci: tidak ada popup, konfirmasi, maupun nominal di notifikasi.
+@MainActor var hpTerkunci: Bool { !UIApplication.shared.isProtectedDataAvailable }
+
 extension AppIntent {
     /// Kartu konfirmasi sistem untuk satu hasil baca, lalu mencatatnya bila pemilik setuju.
     @MainActor func tampilkanKartu(_ perluDicek: PerluDicek, _ context: ModelContext) async throws {
         guard !perluDicek.belumPasti else { return }
         let id = perluDicek.id.uuidString
         let dariNotifikasi = perluDicek.sumber == .notifikasi
+        let app = perluDicek.namaApp
+        // App chat yang popup-nya baru saja ditutup: tanpa popup, satu notifikasi yang diperbarui jumlahnya.
+        if dariNotifikasi, let ke = RemPopup.tahan(app: app) {
+            return await KabarCatat.direm(perluDicek, ke: ke)
+        }
         // Kartu dari notifikasi yang berakhir tanpa tercatat (juga "Nanti", diusap, diputus iOS, atau tidak sempat
         // tampil) dikabarkan satu kali. "Sama, lewati" sudah menghapus hasil bacanya.
-        func kabari() async {
-            if dariNotifikasi, let sisa = try? cariHasilBaca(id, context) { await KabarCatat.perluDicek(sisa) }
+        func kabari(tampil: Bool) async {
+            guard dariNotifikasi, let sisa = try? cariHasilBaca(id, context) else { return }
+            if tampil { RemPopup.tutup(app: app) }
+            await KabarCatat.perluDicek(sisa)
         }
-        do { try await kartu(perluDicek, context) } catch {
-            await kabari()
+        let tampil: Bool
+        do { tampil = try await kartu(perluDicek, context) } catch {
+            await kabari(tampil: true)
             throw error
         }
-        await kabari()
+        await kabari(tampil: tampil)
     }
 
-    @MainActor private func kartu(_ perluDicek: PerluDicek, _ context: ModelContext) async throws {
+    /// `false` bila popup-nya tidak sempat ditampilkan.
+    @MainActor private func kartu(_ perluDicek: PerluDicek, _ context: ModelContext) async throws -> Bool {
         // iOS menolak kartu kedua selagi yang pertama tampil; yang menyusul cukup menunggu di Perlu dicek.
         // Jenis yang belum pasti hanya bisa dipilih di Renzo, jadi tanpa kartu.
-        guard !kartuTampil else { return }
+        guard !kartuTampil, !hpTerkunci else { return false }
         kartuTampil = true
-        defer { kartuTampil = false }
         let id = perluDicek.id
-        let mirip = try Pencatat.mirip(perluDicek, context) != nil
+        defer {
+            kartuTampil = false
+            BukaPilihanIntent.tutup(id.uuidString)
+        }
+        // Satu batas untuk semua kemunculan, supaya intent selesai sebelum Shortcuts memutusnya.
+        let selesai = ContinuousClock.now + batasKartu
+        while true {
+            guard let hasil = try cariHasilBaca(id.uuidString, context) else { return true }
+            let mirip = try Pencatat.mirip(hasil, context) != nil || Pencatat.miripMenunggu(hasil, context) != nil
+            guard try await tanya(id, mirip: mirip, sampai: selesai), !hpTerkunci else { return true }
+            // Dibaca ulang: isinya bisa sudah diubah atau dilewati lewat kartu.
+            guard let akhir = try cariHasilBaca(id.uuidString, context) else { return true }
+            do {
+                let (transaksi, lama) = try Pencatat.konfirmasiGabung(akhir, context)
+                await KabarCatat.tercatat(transaksi, menggantikan: lama, context)
+                return true
+            } catch let galat as GalatCatat {
+                // Tombol iOS tidak bisa dinonaktifkan: yang belum lengkap tidak dicatat, popup muncul lagi di
+                // daftar isian yang kosong.
+                switch galat {
+                case .kategoriKosong:
+                    BukaPilihanIntent.minta(akhir.kategori == nil ? .kategori : .subKategori, id.uuidString)
+                case .pocketKosong: BukaPilihanIntent.minta(.pocket, id.uuidString)
+                case .pocketTujuanKosong: BukaPilihanIntent.minta(.pocketTujuan, id.uuidString)
+                // Popup muncul lagi dengan "Mirip".
+                case .pasanganBerubah: break
+                case .pasanganTerikat: throw GalatKartu.pasanganTerikat
+                default: throw GalatKartu.belumLengkap
+                }
+            }
+        }
+    }
+
+    /// Satu kemunculan popup. `true` bila "Konfirmasi" ditekan.
+    @MainActor private func tanya(_ id: UUID, mirip: Bool, sampai: ContinuousClock.Instant) async throws -> Bool {
         // "Nanti", kartu yang diusap, dan waktu habis melempar galat yang sama, jadi penolakan tidak boleh
         // menghapus apa pun: hasil bacanya tetap di Perlu dicek.
         // Kartu yang dibiarkan membuat Shortcuts melapor "Timed Out"; intent selesai sendiri sebelum itu.
@@ -50,7 +96,7 @@ extension AppIntent {
             } catch { kirim.yield(.failure(error)) }
         }
         let batas = Task {
-            try await Task.sleep(for: batasKartu)
+            try await Task.sleep(until: sampai, clock: .continuous)
             kirim.yield(.success(false))
         }
         defer { batas.cancel() }
@@ -63,22 +109,20 @@ extension AppIntent {
         }
         defer { tutupKartu = nil }
         var pertama = jawaban.makeAsyncIterator()
-        guard try await pertama.next()?.get() == true else { return tanya.cancel() }
-        // Dibaca ulang: isinya bisa sudah diubah atau dilewati lewat kartu.
-        guard let akhir = try cariHasilBaca(id.uuidString, context) else { return }
-        do {
-            let (transaksi, lama) = try Pencatat.konfirmasiGabung(akhir, context)
-            if let lama { await KabarCatat.tercatat(transaksi, menggantikan: lama) }
-        } catch is GalatCatat { throw GalatKartu.belumLengkap }
+        let setuju = try await pertama.next()?.get() == true
+        if !setuju { tanya.cancel() }
+        return setuju
     }
 }
 
 enum GalatKartu: Error, CustomLocalizedStringResourceConvertible {
-    case belumLengkap, tidakTerbaca, sudahTercatat
+    case belumLengkap, pasanganTerikat, tidakTerbaca, sudahTercatat
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .belumLengkap: "Isinya belum lengkap. Buka Perlu dicek di Renzo untuk melengkapi."
+        case .pasanganTerikat:
+            "Catatan pertama punya Refund atau Bills, jadi tidak bisa digabung. Di Perlu dicek, ubah Jenisnya jadi Pemasukan atau Pengeluaran."
         case .tidakTerbaca: "Tidak ada transaksi yang terbaca di gambar ini."
         case .sudahTercatat: "Transaksi ini sudah tercatat."
         }

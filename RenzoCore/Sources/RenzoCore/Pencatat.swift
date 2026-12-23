@@ -498,6 +498,18 @@ public enum Pencatat {
 
     /// Jenis dipilih atau dibetulkan pemilik. Isian yang tidak berlaku untuk jenis baru dikosongkan.
     /// Pocket yang sudah ada jadi sisi asal; untuk Transfer yang uangnya masuk, tukar lewat baris Dari dan Ke.
+    /// Kategori yang dipilih di popup. Kategori dengan satu sub langsung terisi sub-nya, dan Judul buatan Renzo ikut.
+    public static func pilihKategori(_ kategori: Kategori, untuk perluDicek: PerluDicek, _ context: ModelContext) throws {
+        let dipilih = kategori.subAktif.count == 1 ? kategori.subAktif[0] : kategori
+        if perluDicek.jenis == .pengeluaran, perluDicek.namaTerbaca == nil,
+            try judulKategori(perluDicek.judul, context)
+        {
+            perluDicek.judul = "Bayar " + dipilih.namaTampil
+        }
+        perluDicek.kategori = dipilih
+        try context.simpanAtauBatal()
+    }
+
     public static func ubahJenis(_ perluDicek: PerluDicek, menjadi jenis: JenisTransaksi, _ context: ModelContext) throws {
         // Judul yang sudah diubah pemilik tidak ditimpa.
         let nama = perluDicek.namaTerbaca
