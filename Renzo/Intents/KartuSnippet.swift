@@ -34,7 +34,7 @@ struct KartuSnippet: SnippetIntent {
         }
         let mirip = try Pencatat.mirip(hasil, context).map { ($0.judul, $0.nominal, $0.tanggal) }
             ?? Pencatat.miripMenunggu(hasil, context).flatMap { p in p.nominal.map { (p.judul, $0, p.tanggal) } }
-        // Catatan "Sudah"/"Tandai lunas" yang nominalnya berubah: tombol sistem "Sama, ganti nominal".
+        // Catatan "Sudah"/"Tandai lunas" yang nominalnya berubah: tombol sistem "Sama, ganti".
         let ganti = try Pencatat.nominalDiganti(hasil, context)
         let kategori = hasil.kategori
         // Baris "Sub Kategori" ada bila Kategorinya (atau, selagi kosong, ada Kategori yang) bersub.
@@ -64,7 +64,7 @@ struct KartuSnippet: SnippetIntent {
                 case .nominal, .judul, .tanggal, .pengeluaranAsal: Button(intent: DiamIntent()) { label }
                 case .subKategori: Button(intent: BukaPilihanIntent(id: id, isian: .subKategori)) { label }
                 case .bedaSimpan: Button(intent: BedaSimpanIntent(id: id)) { label }
-                case .nanti, .konfirmasi: label
+                case .nanti, .konfirmasi, .samaGanti: label
                 }
             })
     }

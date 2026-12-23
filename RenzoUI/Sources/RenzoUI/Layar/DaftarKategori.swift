@@ -265,7 +265,7 @@ private struct FormKategori: View {
     {
         akibat.append("\(jumlah) Bills pindah ke \(tujuan.jalur).")
     }
-    let dicek = perluDicek.filter { p in dibuang.contains { p.kategori === $0 } }.count
+    let dicek = Pencatat.tampil(perluDicek).filter { p in dibuang.contains { p.kategori === $0 } }.count
     if dicek > 0 { akibat.append("\(dicek) Perlu Dicek perlu dipilih Kategorinya lagi.") }
     return akibat
 }

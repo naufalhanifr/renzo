@@ -212,6 +212,7 @@ struct CatatManual: View, @MainActor Equatable {
             milik.pocketTujuan = ke
             milik.kategori = golongan
             for refund in milik.refund { refund.kategori = golongan }
+            Pencatat.samakanPenyeimbang(milik)
         } else {
             context.insert(
                 Transaksi(

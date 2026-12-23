@@ -15,7 +15,7 @@ public struct Home: View {
     @State private var kategori = false
     @State private var budget = false
     @State private var cek = false
-    @State private var bills: JenisBills?
+    @State private var bills = false
     @State private var cari = false
     @State private var pilihPeriode = false
     /// Awal Periode yang dipilih; `nil` berarti Periode berjalan.
@@ -116,7 +116,7 @@ public struct Home: View {
         .navigationDestination(isPresented: $budget) { LayarBudget(hariIni: hariIni) }
         .navigationDestination(isPresented: $cek) { DaftarPerluDicek() }
         .navigationDestination(isPresented: $cari) { Cari() }
-        .navigationDestination(item: $bills) { DaftarBills(jenis: $0, hariIni: hariIni) }
+        .navigationDestination(isPresented: $bills) { DaftarBills(hariIni: hariIni) }
         .bottomSheet(tampil: $pilihPeriode) {
             LembarPeriode(daftar: semuaPeriode, terpilih: periode) {
                 dipilih = $0.mulai
@@ -139,9 +139,8 @@ public struct Home: View {
 
     private var pintasan: some View {
         HStack(alignment: .top, spacing: 0) {
-            TilePintasan(ikon: "bills", label: "Bills") { bills = .bills }
+            TilePintasan(ikon: "bills", label: "Bills") { bills = true }
             Spacer(minLength: 0)
-            TilePintasan(ikon: "subs", label: "Subs") { bills = .subs }
             Spacer(minLength: 0)
             TilePintasan(ikon: "budget", label: "Budget") { budget = true }
             Spacer(minLength: 0)

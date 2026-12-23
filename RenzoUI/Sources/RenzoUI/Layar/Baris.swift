@@ -8,7 +8,8 @@ extension BarisTransaksi {
         case .pengeluaran: t.kategori?.namaTampil
         case .pemasukan: "Pemasukan"
         case .transfer: "Transfer"
-        case .penyesuaian: nil
+        // Penyeimbang menyebut Bills pembayarannya.
+        case .penyesuaian: t.modelContext.flatMap { KelolaBills.pembayaran(penyeimbang: t, $0)?.bills?.nama }
         case .refund: "Refund"
         }
         let pocket = t.jenis == .transfer ? nil : t.pocket?.nama

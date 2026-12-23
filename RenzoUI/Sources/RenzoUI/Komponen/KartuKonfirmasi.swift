@@ -4,7 +4,7 @@ import SwiftUI
 public enum AksiKartu {
     case nominal, judul, kategori, subKategori, pocket, pocketTujuan, pengeluaranAsal, tanggal
     case nanti, konfirmasi
-    case samaLewati, bedaSimpan
+    case samaLewati, bedaSimpan, samaGanti
 }
 
 /// Kartu yang sama dipakai di dalam app dan sebagai snippet App Intents.
@@ -160,7 +160,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         if let biaya, !biayaSebaris {
             Text("Biaya admin \(Rupiah.teks(biaya))").gaya(.bodyMedium)
         }
-        if let nominalLama, let nominal, tombolSistem {
+        if let nominalLama, let nominal {
             Banner("", pesan: "Mirip: \(Rupiah.teks(nominalLama)) jadi \(Rupiah.teks(nominal))", nada: .peringatan, radius: Radius.isi, jarak: Spasi.s8)
         } else if let mirip, tombolSistem {
             Banner("", pesan: "Mirip: sudah tercatat jam \(Tanggal.jam(mirip.tanggal))", nada: .peringatan, radius: Radius.isi, jarak: Spasi.s8)
@@ -175,8 +175,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         if let ubahJenis {
             Button(action: ubahJenis) {
                 BarisIsian(
-                    "Jenis", nilai: belumPasti ? "Pilih Jenis" : jenis.nama, menonjol: belumPasti,
-                    pemisah: !belumPasti, ringkas: barisRingkas)
+                    "Jenis", nilai: belumPasti ? "Pilih Jenis" : jenis.nama, pemisah: true, ringkas: barisRingkas)
             }
             .buttonStyle(.plain)
         }
@@ -218,6 +217,15 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     private var barisRingkas: Bool { ringkas && !tombolSistem }
 
     @ViewBuilder private var pasanganTombol: some View {
+        if nominalLama != nil {
+            tombol(.bedaSimpan, AnyView(Text("Beda, simpan"))).buttonStyle(.kedua).disabled(!lengkap)
+            tombol(.samaGanti, AnyView(Text("Sama, ganti"))).buttonStyle(.utama)
+        } else {
+            pasanganBiasa
+        }
+    }
+
+    @ViewBuilder private var pasanganBiasa: some View {
         tombol(mirip == nil ? .nanti : .samaLewati, AnyView(Text(mirip == nil ? "Nanti" : "Sama, lewati")))
             .buttonStyle(.kedua)
         tombol(mirip == nil ? .konfirmasi : .bedaSimpan, AnyView(Text(mirip == nil ? "Konfirmasi" : "Beda, simpan")))

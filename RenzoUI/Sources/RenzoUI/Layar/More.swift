@@ -334,7 +334,7 @@ private struct PengaturanPengingat: View {
                             let d = b.item
                             Toggle(isOn: Binding(get: { d.bills.pengingat }, set: { atur(d.bills, $0) })) {
                                 HStack(spacing: Spasi.s12) {
-                                    Ubin(ikon: d.bills.jenis == .bills ? "calendar" : "subs", ukuran: .baris)
+                                    Ubin(ikon: d.bills.ikon, ukuran: .baris)
                                     VStack(alignment: .leading, spacing: Spasi.s2) {
                                         Text(d.bills.nama).gaya(.body)
                                         Text("\(Tanggal.tanpaHari(d.tempo)) · \(Rupiah.teks(d.bills.nominal))")

@@ -49,15 +49,17 @@ private struct KartuAlur: ViewModifier {
     private func tampilan(_ p: PerluDicek) -> some View {
         let mirip = (try? Pencatat.mirip(p, context)) ?? nil
         let diganti = (try? Pencatat.akanDiganti(p, context)) ?? nil
+        // Sudah dicatat lewat "Sudah"/"Tandai lunas" dengan nominal lain: notifikasinya menawarkan penggantian.
+        let lama = (try? Pencatat.nominalDiganti(p, context)) ?? nil
         return KartuKonfirmasi(
-            nominal: p.nominal, jenis: p.jenis, judul: p.judul, kategori: p.kategori?.utama.nama, pocket: p.pocket?.nama,
+            nominal: p.nominal, jenis: p.jenis, judul: lama?.bills.map { "Bills: \($0.nama)" } ?? p.judul, kategori: p.kategori?.utama.nama, pocket: p.pocket?.nama,
             tanggal: p.tanggal, pocketTujuan: p.pocketTujuan?.nama,
             pengeluaranAsal: p.refundDari.map { ($0.tanggal, $0.nominal) },
             mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) }, menggantikan: diganti?.judul, belumPasti: p.belumPasti,
             ubahJenis: { ubah = .jenis },
             hapus: { mauHapus = true }, menempel: true,
             subKategori: p.kategori?.induk == nil ? nil : p.kategori?.nama,
-            adaSub: p.kategori.map { !$0.utama.subAktif.isEmpty } ?? false
+            adaSub: p.kategori.map { !$0.utama.subAktif.isEmpty } ?? false, nominalLama: lama?.nominal
         ) { aksi, label in
             Button {
                 switch aksi {
@@ -72,6 +74,7 @@ private struct KartuAlur: ViewModifier {
                 case .nanti: kartu = nil
                 case .konfirmasi, .bedaSimpan: konfirmasi(p)
                 case .samaLewati: lewati(p)
+                case .samaGanti: ganti(p)
                 }
             } label: {
                 label
@@ -104,11 +107,17 @@ private struct KartuAlur: ViewModifier {
                 jenis: p.jenis == .pemasukan ? .pemasukan : .pengeluaran, terpilih: p.kategori, saran: p.kategori,
                 induk: bagian == .subKategori ? p.kategori?.utama : nil
             ) {
-                p.kategori = $0
+                do { try Pencatat.pilihKategori($0, untuk: p, context) } catch {
+                    pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+                }
                 tersimpan()
             }
         case .pocket:
-            LembarPocket(terpilih: p.pocket, kecuali: p.jenis == .transfer ? p.pocketTujuan : nil, boleh: boleh(p, tujuan: false)) { p.pocket = $0; tersimpan() }
+            LembarPocket(terpilih: p.pocket, kecuali: p.jenis == .transfer ? p.pocketTujuan : nil, boleh: boleh(p, tujuan: false)) {
+                p.pocket = $0
+                try? Pencatat.isiDariBills(p, context)
+                tersimpan()
+            }
         case .pocketTujuan:
             LembarPocket(terpilih: p.pocketTujuan, kecuali: p.pocket, boleh: boleh(p, tujuan: true)) { p.pocketTujuan = $0; tersimpan() }
         case .pengeluaranAsal:
@@ -142,8 +151,21 @@ private struct KartuAlur: ViewModifier {
             pesan = PesanToast("Catatan pasangannya sudah berubah. Periksa dulu, lalu Konfirmasi lagi.", nada: .bahaya)
         } catch GalatCatat.pasanganTerikat {
             pesan = PesanToast("Catatan pertama punya Refund atau Bills. Ubah Jenisnya jadi Pemasukan atau Pengeluaran.", nada: .bahaya)
+        } catch GalatCatat.miripBills {
+            pesan = PesanToast("Bills ini sudah dicatat. Periksa dulu, lalu Konfirmasi lagi.", nada: .bahaya)
         } catch GalatCatat.kategoriKosong {
             pesan = PesanToast("Pilih Kategori dulu.", nada: .bahaya)
+        } catch {
+            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+        }
+    }
+
+    private func ganti(_ p: PerluDicek) {
+        do {
+            // `nil`: keadaannya sudah berubah, kartunya digambar ulang.
+            guard try Pencatat.gantiNominal(p, context) != nil else { return }
+            kartu = nil
+            pesan = PesanToast("Transaksi tersimpan")
         } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
         }
