@@ -41,8 +41,8 @@ public struct KartuRingkasan: View {
             .accessibilityElement(children: .combine)
             if let pemasukan, let pengeluaran {
                 rincian {
-                    kotak("Pemasukan", pemasukan, Warna.pemasukan)
-                    kotak("Pengeluaran", pengeluaran, Warna.pengeluaran)
+                    kotak("Pemasukan", pemasukan, Warna.pemasukanOnInverse)
+                    kotak("Pengeluaran", pengeluaran, Warna.pengeluaranOnInverse)
                 }
             }
         }
@@ -55,12 +55,21 @@ public struct KartuRingkasan: View {
 
     private func kotak(_ judul: String, _ nilai: String, _ warna: Color) -> some View {
         VStack(alignment: .leading, spacing: Spasi.s2) {
-            Text(judul).gaya(.label, Warna.teksSecondary)
-            Text(nilai).gaya(.body, warna).lineLimit(1).minimumScaleFactor(0.5).angkaBergerak(nilai)
+            Text(judul).gaya(.label, Warna.teksOnInverseMuted)
+            Text(nilai).gaya(.bodyMedium, warna).lineLimit(1).minimumScaleFactor(0.5).angkaBergerak(nilai)
         }
         .padding(Spasi.s12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Warna.card, in: .rect(cornerRadius: Radius.isi))
+        .background(Warna.kacaGelapIsi, in: .rect(cornerRadius: Radius.isi))
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.isi).strokeBorder(Warna.kacaGelapGaris)
+        }
+        .overlay {
+            // Kilau 1 di tepi atas, di dalam garis.
+            RoundedRectangle(cornerRadius: Radius.isi - 1).inset(by: 0.5)
+                .stroke(LinearGradient(colors: [Warna.kacaGelapKilau, .clear], startPoint: .top, endPoint: .center))
+                .padding(1)
+        }
         .accessibilityElement(children: .combine)
     }
 

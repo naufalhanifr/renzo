@@ -38,6 +38,13 @@ public enum Warna {
 
     public static let kacaIsi = Color.white.opacity(0.65)
     public static let kacaGaris = Color.white.opacity(0.60)
+    // Kaca di atas permukaan gelap.
+    public static let kacaGelapIsi = Color.white.opacity(0.12)
+    public static let kacaGelapGaris = Color.white.opacity(0.20)
+    public static let kacaGelapKilau = Color.white.opacity(0.18)
+    public static let teksOnInverseMuted = Color.white.opacity(0.80)
+    public static let pemasukanOnInverse = Color(hex: 0xC4D8FF)
+    public static let pengeluaranOnInverse = Color(hex: 0xFFC9C9)
     public static let tirai = Color(hex: 0x17181C).opacity(0.40)
 
     static let bayanganAmbient = Color(hex: 0x17181C).opacity(0.06)
