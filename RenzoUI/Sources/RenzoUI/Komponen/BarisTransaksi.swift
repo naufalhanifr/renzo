@@ -38,7 +38,8 @@ public struct BarisTransaksi: View {
             Ubin(ikon: ikon, ukuran: .baris)
             susunan {
                 VStack(alignment: .leading, spacing: Spasi.s2) {
-                    Text(judul).gaya(.bodyMedium)
+                    // Tanpa ini judul kadang dipotong padahal tinggi dua barisnya sudah disediakan.
+                    Text(judul).gaya(.bodyMedium).fixedSize(horizontal: false, vertical: true)
                     let bagian = [subjudul, jam ?? ""].filter { !$0.isEmpty }
                     // Tidak muat sebaris: jam turun utuh, tanpa titik pemisah menggantung di ujung baris.
                     ViewThatFits(in: .horizontal) {
