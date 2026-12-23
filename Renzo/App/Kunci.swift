@@ -30,8 +30,9 @@ import SwiftUI
 @MainActor @Observable final class Kunci {
     static let bersama = Kunci()
     private var jendela: UIWindow?
-    var sedangMengunci: Bool { jendela != nil }
     private var penutup: UIWindow?
+    /// Selama layar kunci atau penutup masih ada, isi app belum terlihat.
+    var sedangMengunci: Bool { jendela != nil || penutup != nil }
 
     func kunci() {
         // Papan ketik milik jendela di bawahnya tetap menerima ketikan di atas layar kunci.
@@ -47,7 +48,13 @@ import SwiftUI
     /// Tidak meminta Face ID: dialog Face ID sendiri juga membuat app tidak aktif.
     func tutup() {
         guard penutup == nil, jendela == nil else { return }
-        penutup = jendelaBaru(.alert + 2, Warna.page.ignoresSafeArea())
+        // Penutup melepas dirinya juga, supaya tidak tertinggal polos bila `scenePhase` tidak berubah.
+        penutup = jendelaBaru(
+            .alert + 2,
+            Warna.page.ignoresSafeArea()
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) {
+                    [weak self] _ in self?.lepasTutup()
+                })
     }
 
     func lepasTutup() {
@@ -68,8 +75,13 @@ import SwiftUI
     }
 
     private func buka() {
-        jendela?.isHidden = true
+        // Jawaban yang tiba sesudah app pindah ke belakang tidak membuka apa pun; tombol Face ID tetap ada.
+        guard UIApplication.shared.applicationState != .background else { return }
+        let lama = jendela
         jendela = nil
+        // Dialog Face ID bisa masih tampil. Bila app ditinggalkan sebelum aktif lagi, isinya tidak boleh ikut terfoto.
+        if UIApplication.shared.applicationState != .active { tutup() }
+        lama?.isHidden = true
     }
 }
 
