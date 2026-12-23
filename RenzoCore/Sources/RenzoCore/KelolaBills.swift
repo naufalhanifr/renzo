@@ -18,7 +18,7 @@ public struct IsianBills {
     public var pocket: Pocket?
     public var kategori: Kategori?
     public var pengingat: Bool
-    /// Cara Bayar. Kosong: Bills baru "Bayar Sendiri", Bills lama tidak berubah.
+    /// Tidak dipakai layar. Kosong: Bills baru `false`, Bills lama tidak berubah.
     public var otomatis: Bool?
     /// `nil`: "Ga Ada".
     public var berakhirSetelah: Int?

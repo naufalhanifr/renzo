@@ -94,7 +94,7 @@ public enum Kabar {
         public let judul: String
         /// Nama Bills saja, tanpa nominal dan Pocket.
         public let isi: String
-        /// Hanya pertanyaan "udah kepotong/dibayar?": sasaran tombol "Sudah" dan "Belum".
+        /// Hanya pertanyaan "udah dibayar?": sasaran tombol "Sudah" dan "Belum".
         public let bills: UUID?
         public let tempo: Date?
     }
@@ -142,7 +142,7 @@ public enum Kabar {
                         Pengingat(
                             id: "tanya-\(b.id.uuidString)-\(Int(tempo.timeIntervalSince1970))-\(Int(w.timeIntervalSince1970))",
                             waktu: w, judul: "Bills",
-                            isi: "\(b.nama) udah \(b.bayarOtomatis ? "kepotong" : "dibayar")?", bills: b.id, tempo: tempo))
+                            isi: "\(b.nama) udah dibayar?", bills: b.id, tempo: tempo))
                 }
             }
         }
@@ -151,8 +151,7 @@ public enum Kabar {
             let teks =
                 isi.count > 1
                 ? "Besok \(satu.nama) dan \(isi.count - 1) lainnya jatuh tempo."
-                : satu.bayarOtomatis
-                    ? "Besok \(satu.nama) kepotong. Pastiin saldonya cukup." : "Besok \(satu.nama) jatuh tempo."
+                : "Besok \(satu.nama) jatuh tempo. Pastiin saldonya cukup."
             daftar.append(
                 Pengingat(
                     id: "bills-\(Int(waktu.timeIntervalSince1970))", waktu: waktu, judul: "Bills Jatuh Tempo Besok",

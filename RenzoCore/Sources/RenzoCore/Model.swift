@@ -219,7 +219,7 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     public var pocket: Pocket?
     public var kategori: Kategori?
     public var pengingat: Bool
-    /// Cara Bayar. `nil` hanya data lama: ikut `jenis`.
+    /// Dulu Cara Bayar; tidak dipakai layar. Tetap disimpan supaya store dan cadangan lama tidak berubah.
     public var otomatis: Bool? = nil
     /// `nil`: tidak berakhir.
     public var berakhirSetelah: Int? = nil
@@ -228,9 +228,6 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     public var namaDiingat: String? = nil
 
     @Relationship(inverse: \Transaksi.bills) public var pembayaran: [Transaksi] = []
-
-    /// Cara Bayar "Otomatis" (kepotong sendiri); `false` "Bayar Sendiri". Layar tidak membaca `jenis`.
-    public var bayarOtomatis: Bool { otomatis ?? (jenis == .subs) }
 
     public init(
         jenis: JenisBills, nama: String, nominal: Int, jatuhTempoPertama: Date, ulang: Ulang = .bulanan,

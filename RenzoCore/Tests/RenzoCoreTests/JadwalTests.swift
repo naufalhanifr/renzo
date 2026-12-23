@@ -38,7 +38,7 @@ import Testing
         let b = try bills(tempo: 10)
         let jadwal = Kabar.$suite.withValue(suite) { Kabar.jadwal([b]) }
         #expect(Array(jadwal.prefix(3).map(\.waktu)) == [pukul9(9), pukul9(11), pukul9(14)])
-        #expect(jadwal[0].isi == "Besok Cicilan Uji jatuh tempo." && jadwal[1].isi == "Cicilan Uji udah dibayar?")
+        #expect(jadwal[0].isi == "Besok Cicilan Uji jatuh tempo. Pastiin saldonya cukup." && jadwal[1].isi == "Cicilan Uji udah dibayar?")
         #expect(jadwal[0].bills == nil && jadwal[1].bills == b.id)
         // Dua tempo saja.
         #expect(jadwal.count == 6)

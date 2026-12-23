@@ -9,7 +9,6 @@ extension EnvironmentValues {
 
 extension Bills {
     var ikon: String { kategori?.ikon ?? "bills" }
-    var caraBayar: String { namaCaraBayar(bayarOtomatis) }
     var pembayaranTerakhir: Date? { pembayaran.map(\.tanggal).max() }
 
     /// Jatuh tempo yang ditampilkan: milik Periode berjalan, atau yang berikutnya bila Periode ini tidak punya.
@@ -37,8 +36,6 @@ extension StatusBills {
 
     fileprivate var urutan: Int { self == .terlewat ? 0 : self == .akanDatang ? 1 : 2 }
 }
-
-private func namaCaraBayar(_ otomatis: Bool) -> String { otomatis ? "Otomatis" : "Bayar Sendiri" }
 
 /// "12 dari 36"; `nil` bila Bills tidak berakhir.
 private func hitungan(_ bills: Bills) -> String? {
@@ -89,15 +86,15 @@ func urutBills(_ semua: [Bills], periode: Periode, hariIni: Date) -> [BarisTempo
     })
 }
 
-/// "15 Des · Otomatis", dengan baris kedua "12 dari 36", "3 kali terlewat", "+12 lagi", atau "Tiap 2 minggu".
+/// "15 Des", dengan baris kedua "12 dari 36", "+12 lagi", atau "Tiap 2 minggu"; atau hanya "3 kali terlewat".
 private func keteranganTempo(_ b: BarisTempo) -> String {
     let bills = b.item.bills
-    let tanggal = "\(Tanggal.pendek(b.item.tempo)) · \(bills.caraBayar)"
+    let tanggal = Tanggal.pendek(b.item.tempo)
     if b.jumlah > 1 {
         switch b.status {
-        case .terlewat: return "\(bills.caraBayar)\n\(b.jumlah) kali terlewat"
+        case .terlewat: return "\(b.jumlah) kali terlewat"
         case .akanDatang: return "\(tanggal)\n+\(b.jumlah - 1) lagi"
-        case .lunas: return "\(bills.caraBayar)\n\(b.jumlah) lunas"
+        case .lunas: return "\(b.jumlah) lunas"
         }
     }
     if let hitungan = hitungan(bills) { return "\(tanggal)\n\(hitungan)" }
@@ -167,7 +164,7 @@ struct DaftarBills: View {
                     let terakhir = b.pembayaranTerakhir ?? b.jatuhTempoPertama
                     Button { dibuka = TempoBills(bills: b, tempo: terakhir) } label: {
                         baris(
-                            b, "\(Tanggal.pendek(terakhir)) · \(b.caraBayar)\n\(hitungan(b) ?? "")",
+                            b, [Tanggal.pendek(terakhir), hitungan(b)].compactMap(\.self).joined(separator: "\n"),
                             nominal: b.nominal, status: .lunas, pemisah: b !== selesai.last)
                     }
                     .buttonStyle(.baris)
@@ -301,7 +298,6 @@ struct DetailBills: View {
                     baris("Jatuh Tempo", Tanggal.tanpaHari(tempo))
                 }
                 baris("Ulang", bills.ulang.nama(bills.setiap))
-                baris("Cara Bayar", bills.caraBayar)
                 if let hitungan = hitungan(bills) { baris("Sudah Dibayar", hitungan) }
                 baris("Pocket Pembayar", bills.pocket?.nama)
                 baris("Kategori", bills.kategori?.utama.nama)
@@ -616,7 +612,6 @@ struct FormBills: View {
     @State private var lembar: Lembar?
     @State private var galat: GalatBills?
     @State private var pesan: PesanToast?
-    @State private var otomatis: Bool
     @State private var berakhir: Bool
     @State private var jumlahBayar: String
     @State private var sudahDibayar: String
@@ -631,7 +626,6 @@ struct FormBills: View {
         tersimpan: @escaping (PesanToast) -> Void
     ) {
         self.ubah = ubah
-        _otomatis = State(initialValue: ubah?.bayarOtomatis ?? false)
         _berakhir = State(initialValue: ubah?.berakhirSetelah != nil)
         _jumlahBayar = State(initialValue: ubah?.berakhirSetelah.map(String.init) ?? "")
         _sudahDibayar = State(initialValue: ubah.map { String($0.sudahDibayarAwal) } ?? "0")
@@ -657,8 +651,6 @@ struct FormBills: View {
                 BarisTeks("Nama", contoh: "Nama", teks: $nama, pemisah: true, galat: galat == .namaKosong)
                 BarisNominal("Nominal", nilai: $nominal, pemisah: true)
                 tombol("Kategori", kategori?.jalur ?? "Pilih Kategori", .kategori)
-                BarisPilih(
-                    "Cara Bayar", pilihan: [true, false], nilai: $otomatis, pemisah: true, nama: namaCaraBayar)
                 tombol("Pocket Pembayar", pocket?.nama ?? "Pilih Pocket", .pocket, pemisah: false)
             }
             JudulBagian("Jadwal")
@@ -776,7 +768,7 @@ struct FormBills: View {
     private func simpan() {
         let isian = IsianBills(
             jenis: ubah?.jenis ?? .bills, nama: nama, nominal: nominal ?? 0, jatuhTempoPertama: tempo, ulang: ulang,
-            setiap: jarak ?? 0, pocket: pocket, kategori: kategori, pengingat: pengingat, otomatis: otomatis,
+            setiap: jarak ?? 0, pocket: pocket, kategori: kategori, pengingat: pengingat,
             berakhirSetelah: berakhir ? Int(jumlahBayar) : nil, sudahDibayarAwal: berakhir ? Int(sudahDibayar) ?? 0 : 0)
         do {
             try KelolaBills.simpan(isian, ke: ubah, tempoDiedit: tempoAwal, context)
