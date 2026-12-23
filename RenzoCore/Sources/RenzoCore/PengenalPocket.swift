@@ -1,0 +1,82 @@
+import Foundation
+import SwiftData
+
+/// Ingatan nama kantong atau 4 angka terakhir rekening per app, dari pilihan pemilik di popup. Di `UserDefaults`,
+/// jadi tidak ikut cadangan. Hanya pengenal itu yang disimpan; teks dan nomor rekening lengkap tidak.
+public enum PengenalPocket {
+    /// Diisi hanya oleh tes.
+    @TaskLocal public static var suite: String?
+    private static var simpan: UserDefaults { suite.flatMap { UserDefaults(suiteName: $0) } ?? .standard }
+
+    private static let kunciIngatan = "pengenalPocket"
+    private static let kunciMenunggu = "pengenalMenunggu"
+
+    /// app: pengenal: id Pocket.
+    private static var ingatan: [String: [String: [String]]] {
+        get { simpan.dictionary(forKey: kunciIngatan) as? [String: [String: [String]]] ?? [:] }
+        set { simpan.set(newValue, forKey: kunciIngatan) }
+    }
+
+    /// id Perlu dicek: app, pengenal, dan apakah uangnya masuk.
+    private static var menunggu: [String: [String]] {
+        get { simpan.dictionary(forKey: kunciMenunggu) as? [String: [String]] ?? [:] }
+        set { simpan.set(newValue, forKey: kunciMenunggu) }
+    }
+
+    /// Untuk Detail Pocket.
+    public static func daftar(_ pocket: Pocket) -> [(app: String, pengenal: String)] {
+        let id = pocket.id.uuidString
+        return ingatan.flatMap { app, isi in isi.filter { $0.value.contains(id) }.map { (app, $0.key) } }
+            .sorted { ($0.app, $0.pengenal) < ($1.app, $1.pengenal) }
+    }
+
+    public static func ingat(_ pengenal: String, app: String, _ pocket: Pocket) {
+        let id = pocket.id.uuidString
+        var semua = ingatan
+        if semua[app]?[pengenal]?.contains(id) != true { semua[app, default: [:]][pengenal, default: []].append(id) }
+        ingatan = semua
+    }
+
+    public static func hapus(_ pengenal: String, app: String, _ pocket: Pocket) {
+        var semua = ingatan
+        semua[app]?[pengenal]?.removeAll { $0 == pocket.id.uuidString }
+        ingatan = rapikan(semua)
+    }
+
+    static func lupakan(_ pocket: UUID) {
+        ingatan = rapikan(ingatan.mapValues { $0.mapValues { $0.filter { $0 != pocket.uuidString } } })
+    }
+
+    static func bersihkan() {
+        simpan.removeObject(forKey: kunciIngatan)
+        simpan.removeObject(forKey: kunciMenunggu)
+    }
+
+    /// Pocket yang masih ada dan tampil untuk pengenal ini. Lebih dari satu berarti ditanya lagi.
+    static func cocok(_ pengenal: String, app: String, _ context: ModelContext) throws -> [Pocket] {
+        let id = Set(ingatan[app]?[pengenal] ?? [])
+        guard !id.isEmpty else { return [] }
+        return try context.fetch(FetchDescriptor<Pocket>()).filter { id.contains($0.id.uuidString) && !$0.disembunyikan }
+    }
+
+    static func tunggu(_ hasil: UUID, app: String, pengenal: String, masuk: Bool, _ context: ModelContext) throws {
+        // Baris yang sudah dilebur atau dibuang tidak perlu diingat lagi.
+        let ada = Set(try context.fetch(FetchDescriptor<PerluDicek>()).map(\.id.uuidString))
+        var semua = menunggu.filter { ada.contains($0.key) }
+        semua[hasil.uuidString] = [app, pengenal, masuk ? "masuk" : "keluar"]
+        menunggu = semua
+    }
+
+    /// Mengambil dan membuang catatan tunggu milik satu hasil baca.
+    @discardableResult
+    static func selesai(_ hasil: UUID) -> (app: String, pengenal: String, masuk: Bool)? {
+        var semua = menunggu
+        guard let isi = semua.removeValue(forKey: hasil.uuidString), isi.count == 3 else { return nil }
+        menunggu = semua
+        return (isi[0], isi[1], isi[2] == "masuk")
+    }
+
+    private static func rapikan(_ semua: [String: [String: [String]]]) -> [String: [String: [String]]] {
+        semua.mapValues { $0.filter { !$0.value.isEmpty } }.filter { !$0.value.isEmpty }
+    }
+}

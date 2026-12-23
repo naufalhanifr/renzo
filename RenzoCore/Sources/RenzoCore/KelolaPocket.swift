@@ -126,8 +126,10 @@ public enum KelolaPocket {
     @discardableResult
     public static func hapus(_ pocket: Pocket, _ context: ModelContext) throws -> Bool {
         guard bisaDihapus(pocket) else { return false }
+        let id = pocket.id
         context.delete(pocket)
         try context.simpanAtauBatal()
+        PengenalPocket.lupakan(id)
         return true
     }
 

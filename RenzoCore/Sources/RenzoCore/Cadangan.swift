@@ -193,6 +193,7 @@ public enum Cadangan {
             context.rollback()
             throw error
         }
+        PengenalPocket.bersihkan()
     }
 
     /// Satu app satu ejaan, supaya sambungannya terbaca sebagai app yang sama.

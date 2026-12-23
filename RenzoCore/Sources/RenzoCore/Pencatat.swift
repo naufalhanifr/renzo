@@ -42,7 +42,15 @@ public enum Pencatat {
             tiapKali
             && (AplikasiDidukung.daftar(.ewallet).contains(tersambung[0].app)
                 || tersambung.allSatisfy { $0.pocket?.jenis == .ewallet })
-        let pocket = try pocket(app: app, context) ?? (tiapKali ? nil : pocketCadangan)
+        var pocket = try pocket(app: app, context) ?? (tiapKali ? nil : pocketCadangan)
+        // Ingatan dari pilihan pemilik mendahului sambungan app. Cocok ke dua Pocket: ditanya lagi.
+        var ditanya = false
+        if sumber == .notifikasi, let pengenal = hasil.pengenal {
+            let cocok = try PengenalPocket.cocok(pengenal, app: app, context)
+                .filter { p in !tiapKali || tersambung.contains { $0.pocket === p } }
+            if cocok.count == 1 { pocket = cocok[0] }
+            if cocok.count > 1 { (pocket, ditanya) = (nil, true) }
+        }
         // Screenshot dan struk diminta pemilik sendiri, jadi selalu disimpan walau app-nya tidak dikenali.
         if pocket == nil, sumber == .notifikasi, app.isEmpty { return (nil, nil, false) }
 
@@ -111,7 +119,7 @@ public enum Pencatat {
                 sumber: sumber, nominal: biaya, jenis: .pengeluaran, judul: Pembaca.judulBiaya,
                 tanggal: tanggal, pocket: pocket, kategori: admin)
             simpan(baris, app: app, pocket, context)
-            if tiapKali, pocket == nil { baris.pengirim = dipilihKeluar }
+            if tiapKali || ditanya, pocket == nil { baris.pengirim = dipilihKeluar }
             barisBiaya = baris
         }
         // Notifikasi app lain untuk Transfer yang sama sering tidak menyebut nama apa pun.
@@ -147,7 +155,10 @@ public enum Pencatat {
         simpan(perluDicek, app: app, pocket, context)
         perluDicek.gantikan = gantikan
         // Sisi pengirim baru diketahui setelah Pocket dipilih di kartu.
-        if tiapKali, pocket == nil { perluDicek.pengirim = masuk ? dipilihMasuk : dipilihKeluar }
+        if tiapKali || ditanya, pocket == nil { perluDicek.pengirim = masuk ? dipilihMasuk : dipilihKeluar }
+        if sumber == .notifikasi, let pengenal = hasil.pengenal {
+            try PengenalPocket.tunggu(perluDicek.id, app: app, pengenal: pengenal, masuk: masuk, context)
+        }
         perluDicek.belumPasti = !hasil.pasti && jenis == .pengeluaran
         perluDicek.sidik = hasil.sidik
         perluDicek.sidikGambar = sidikSumber
@@ -221,7 +232,7 @@ public enum Pencatat {
                 try !menunggu(p.gantikan, context)
             else { return .butuhKartu(p) }
             do {
-                let (transaksi, diganti) = try konfirmasiGabung(p, context)
+                let (transaksi, diganti) = try konfirmasiGabung(p, ingatPengenal: false, context)
                 transaksi.jejakOtomatis = jejak(transaksi)
                 try context.simpanAtauBatal()
                 return .tercatat(transaksi, menggantikan: diganti)
@@ -569,8 +580,9 @@ public enum Pencatat {
     }
 
     /// `menggantikan`: id catatan yang dilebur ke Transfer ini; notifikasi "Pencatatan … Berhasil"-nya perlu ditarik.
-    public static func konfirmasiGabung(_ perluDicek: PerluDicek, _ context: ModelContext) throws
-        -> (transaksi: Transaksi, menggantikan: UUID?)
+    /// `ingatPengenal`: `false` bila tidak dikonfirmasi pemilik, supaya tebakan tidak jadi ingatan.
+    public static func konfirmasiGabung(_ perluDicek: PerluDicek, ingatPengenal: Bool = true, _ context: ModelContext)
+        throws -> (transaksi: Transaksi, menggantikan: UUID?)
     {
         // Kartu yang sama bisa tampil di dua tempat; konfirmasi kedua tidak mencatat lagi.
         let id = perluDicek.id
@@ -657,6 +669,11 @@ public enum Pencatat {
         // Tercatat lewat kartu: ditandai juga, supaya editan pemilik sesudahnya dikenali.
         transaksi.jejakOtomatis = tandaKartu + jejak(transaksi)
         try context.simpanAtauBatal()
+        if let tunggu = PengenalPocket.selesai(id), ingatPengenal,
+            let milik = tunggu.masuk && jenis == .transfer ? tujuan : pocket
+        {
+            PengenalPocket.ingat(tunggu.pengenal, app: tunggu.app, milik)
+        }
         return (transaksi, digantikan)
     }
 
@@ -698,8 +715,10 @@ public enum Pencatat {
         if let mirip, lunasBelumDicocokkan(mirip) { mirip.jejakOtomatis = dicocokkan }
         // Dihapus pemilik: biayanya ikut. Pada "Sama, lewati" biayanya dibiarkan, karena belum tentu sudah tercatat.
         if mirip == nil, let anak = try biaya(perluDicek, context) { context.delete(anak) }
+        let id = perluDicek.id
         context.delete(perluDicek)
         try context.simpanAtauBatal()
+        PengenalPocket.selesai(id)
     }
 
     // MARK: Pasangan Transfer

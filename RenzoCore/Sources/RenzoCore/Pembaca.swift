@@ -19,6 +19,8 @@ public struct HasilBaca: Equatable, Sendable {
     public var pasti = true
     /// Sidik bentuk kalimat notifikasi; dipakai mengingat jenis yang dipilih pemilik. Bukan teksnya.
     public var sidik: String? = nil
+    /// "Kantong Jajan" atau "•••• 1234" milik pemilik, untuk menebak Pocket.
+    public var pengenal: String? = nil
 }
 
 /// Pembaca umum teks notifikasi, bukan template per bank. Teks masuk tidak disimpan dan tidak ditulis ke log.
@@ -48,16 +50,21 @@ public enum Pembaca {
             uraikan(t, app: app, diterima: diterima, ragu: ragu, ingat: ingat)
         }
         let inti = tanpaEkor(teks)
+        func lengkapi(_ h: HasilBaca?) -> HasilBaca? {
+            guard var h else { return nil }
+            h.pengenal = pengenal(inti, masuk: h.masuk)
+            return h
+        }
         // Jenis, arah, dan nama diambil dari judul dan kalimat yang memuat nominal. Kalimat lain baru dipakai
         // bila kalimat itu tidak menentukan arah, atau hanya untuk melengkapi nama.
         let fokus = kalimatBernominal(inti)
-        guard fokus != inti, let dekat = urai(fokus), dekat.pasti else { return urai(inti) }
+        guard fokus != inti, let dekat = urai(fokus), dekat.pasti else { return lengkapi(urai(inti)) }
         if dekat.namaTerbaca == nil, let utuh = urai(inti), utuh.namaTerbaca != nil,
             (utuh.jenis, utuh.masuk) == (dekat.jenis, dekat.masuk)
         {
-            return utuh
+            return lengkapi(utuh)
         }
-        return dekat
+        return lengkapi(dekat)
     }
 
     private static func kalimatBernominal(_ teks: String) -> String {
@@ -155,6 +162,34 @@ public enum Pembaca {
     }
 
     static let judulBiaya = "Bayar Admin"
+
+    /// Nama kantong atau 4 angka terakhir di sisi pemilik. Sisi lawan tidak diambil; lebih dari satu calon berarti
+    /// tidak ditebak.
+    static func pengenal(_ teks: String, masuk: Bool) -> String? {
+        let kataNama = #"(?!(?:kamu|anda|mu|ke|dari|berhasil|sukses|sudah|telah|udah|rp|idr|sebesar|senilai)\b)(?-i:\p{Lu})[\p{L}\p{N}]*"#
+        let pola = [
+            #"(?:[*•●]|x{2})[*•●x]*[ -]?(\d{4})(?![\d*•●x])"#,
+            #"\b(?:kantong|kantung|pocket|saku) ("# + kataNama + #"(?: "# + kataNama + #"){0,3})"#,
+        ]
+        var calon: Set<String> = []
+        for (urutan, p) in pola.enumerated() {
+            for cocok in teks.semua(p) {
+                // Arah terakhir di kalimat yang sama menentukan itu rekening siapa.
+                let depan = String(teks[..<cocok.range.lowerBound]).ganti(#"(?s)^.*[.!?;](?=\s)"#, "")
+                // "di rekening" hanya penanda sisi penerima bila uangnya masuk.
+                let kata = #"\b(dari|from|sumber|asal|pengirim|ke|kepada|to|penerima|tujuan"# + (masuk ? #"|di(?= rek)"# : "") + #")\b"#
+                let arah = depan.semua(kata).last?.grup[0]?.lowercased()
+                if let arah, ["ke", "kepada", "to", "penerima", "tujuan", "di"].contains(arah) != masuk { continue }
+                let isi = cocok.grup[0]!
+                if urutan == 0 {
+                    calon.insert("•••• " + isi)
+                } else if !isi.memuat(#"\d{5}"#) {
+                    calon.insert("Kantong " + isi.capitalized)
+                }
+            }
+        }
+        return calon.count == 1 ? calon.first : nil
+    }
 
     /// Notifikasi yang isinya hanya biaya: satu nominal, dan kata biaya, admin, atau fee menerangkannya langsung.
     /// Kecilnya nominal tidak dipakai menebak. "fee" sendirian bisa berarti honor, jadi hanya bila jelas keluar.
