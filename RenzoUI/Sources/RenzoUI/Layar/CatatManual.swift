@@ -80,7 +80,9 @@ struct CatatManual: View, @MainActor Equatable {
         _tanggalDipilih = State(initialValue: isi.tanggal)
     }
 
-    var body: some View {
+    var body: some View { SelamaAda(data: milik) { formulir } }
+
+    private var formulir: some View {
         VStack(spacing: 0) {
             HeaderHalaman(milik != nil ? "Edit Transaksi" : transferDari == nil ? "Catat Manual" : "Transfer", kembali: { tutup() }) { EmptyView() }
             ScrollView {
@@ -175,6 +177,8 @@ struct CatatManual: View, @MainActor Equatable {
     }
 
     private func simpan() {
+        // Ketukan yang sudah jalan saat popup menghapusnya: tidak menulis ke catatan yang hilang.
+        if milik?.terhapus == true { return }
         guard let nominal, nominal > 0 else {
             galat = "Isi nominal dulu."
             return

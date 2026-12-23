@@ -44,3 +44,15 @@ extension PersistentModel {
     /// isiannya saat itu menutup app. Periksa ini sebelum menyentuh apa pun selain `persistentModelID`.
     var terhapus: Bool { isDeleted || modelContext == nil }
 }
+
+/// Untuk layar yang memegang satu data yang bisa dihapus dari luar (popup, notifikasi): begitu hilang, `isi` tidak
+/// dibaca lagi dan layarnya menutup sendiri. `nil`: tidak memegang apa pun.
+struct SelamaAda<Isi: View>: View {
+    let data: (any PersistentModel)?
+    @ViewBuilder let isi: () -> Isi
+    @Environment(\.dismiss) private var tutup
+
+    var body: some View {
+        if data?.terhapus == true { Warna.page.onAppear { tutup() } } else { isi() }
+    }
+}

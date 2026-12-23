@@ -49,7 +49,12 @@ private func hitungan(_ bills: Bills) -> String? {
 struct TempoBills: Identifiable, Hashable {
     let bills: Bills
     let tempo: Date
-    var id: String { "\(bills.id) \(tempo.timeIntervalSince1970)" }
+    /// Disimpan: SwiftUI masih membandingkannya sesudah Bills-nya dihapus.
+    let id: String
+
+    init(bills: Bills, tempo: Date) {
+        (self.bills, self.tempo, id) = (bills, tempo, "\(bills.id) \(tempo.timeIntervalSince1970)")
+    }
 
     static func == (a: Self, b: Self) -> Bool { a.id == b.id }
     func hash(into h: inout Hasher) { h.combine(id) }
@@ -257,7 +262,9 @@ struct DetailBills: View {
     var lanjut: String?
     @State private var dilanjutkan = false
 
-    var body: some View {
+    var body: some View { SelamaAda(data: bills) { rincian } }
+
+    @ViewBuilder private var rincian: some View {
         let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
         // Tetap di tempo yang diketuk; tanggalnya mengikuti bila Bills-nya diubah.
         let tempo = Hitung.jatuhTempo(bills, sepadan: tempoDibuka) ?? bills.tempoTampil(periode, hariIni: hariIni)
@@ -516,7 +523,9 @@ private struct LembarSudahTercatat: View {
     @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
     var body: some View {
-        let terpilih = calon.count == 1 ? calon.first : dipilih
+        // Popup bisa menghapus salah satu calon selagi lembar ini terbuka.
+        let calon = calon.filter { !$0.terhapus }
+        let terpilih = calon.count == 1 ? calon.first : dipilih.flatMap { $0.terhapus ? nil : $0 }
         VStack(spacing: Spasi.s12) {
             LembarDaftar(judul: "Sudah Tercatat?", batas: ukuranHuruf.isAccessibilitySize ? 300 : 400) {
                 Text((dariKabar ? "Belum ada yang dicatat. " : "") + "\"Pakai yang ini\" menandai lunas tanpa mencatat pengeluaran baru.")
@@ -639,7 +648,9 @@ struct FormBills: View {
         _pengingat = State(initialValue: ubah?.pengingat ?? true)
     }
 
-    var body: some View {
+    var body: some View { SelamaAda(data: ubah) { formulir } }
+
+    private var formulir: some View {
         HalamanIsian(ubah == nil ? "Tambah Bills" : "Edit Bills", kembali: { tutup() }) {
             KartuBaris {
                 BarisTeks("Nama", contoh: "Nama", teks: $nama, pemisah: true, galat: galat == .namaKosong)

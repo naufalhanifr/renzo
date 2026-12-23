@@ -75,7 +75,9 @@ struct DetailTransaksi: View {
         return "Saldo Pocket dihitung ulang. \(ikut)".rpUtuh
     }
 
-    var body: some View {
+    var body: some View { SelamaAda(data: transaksi) { rincian } }
+
+    @ViewBuilder private var rincian: some View {
         let t = transaksi
         // Penyeimbang "udah termasuk di Saldo" hanya berubah lewat pembayarannya.
         let pembayaran = t.jenis == .penyesuaian ? KelolaBills.pembayaran(penyeimbang: t, context) : nil

@@ -25,6 +25,10 @@ struct DetailPocket: View {
     let buang: () -> Void
 
     var body: some View {
+        SelamaAda(data: pocket) { rincian }
+    }
+
+    @ViewBuilder private var rincian: some View {
         let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
         let sembunyi = pengaturan.first?.saldoDisembunyikan ?? false
         let milik = semua.filter { $0.pocket === pocket || $0.pocketTujuan === pocket }

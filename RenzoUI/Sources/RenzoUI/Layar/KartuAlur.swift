@@ -21,7 +21,10 @@ private struct KartuAlur: ViewModifier {
             .lapisan(kartu != nil, letak: .bottom) {
                 if let kartu, !kartu.terhapus {
                     tampilan(kartu)
-                        .lembar(item: $ubah) { lembar($0, kartu) }
+                        .lembar(item: $ubah) { bagian in
+                            // Dikonfirmasi lewat popup selagi lembarnya terbuka.
+                            if !kartu.terhapus { lembar(bagian, kartu) }
+                        }
                 }
             }
             // Di atas kartu; Batal kembali ke kartu dengan isian tetap.
@@ -147,6 +150,7 @@ private struct KartuAlur: ViewModifier {
     }
 
     private func konfirmasi(_ p: PerluDicek) {
+        if p.terhapus { return }
         do {
             try Pencatat.konfirmasi(p, context)
             kartu = nil
@@ -171,6 +175,7 @@ private struct KartuAlur: ViewModifier {
     }
 
     private func ganti(_ p: PerluDicek) {
+        if p.terhapus { return }
         do {
             // `nil`: keadaannya sudah berubah, kartunya digambar ulang.
             guard try Pencatat.gantiNominal(p, context) != nil else { return }
@@ -182,6 +187,7 @@ private struct KartuAlur: ViewModifier {
     }
 
     private func lewati(_ p: PerluDicek, dihapus: Bool = false) {
+        if p.terhapus { return }
         kartu = nil
         do {
             try Pencatat.lewati(p, context)
