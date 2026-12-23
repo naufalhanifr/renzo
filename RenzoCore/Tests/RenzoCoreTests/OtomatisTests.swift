@@ -78,13 +78,30 @@ import Testing
     @Test(arguments: [
         ("Shopee", "Halo kak, pembayaran Rp500.000 ke Toko Uji berhasil ya", true),
         ("Gojek", "tolong bayar Rp20.000 tunai ya", true),
+        ("Gojek", "mas transfer Rp50.000 ke Budi Uji berhasil", true),
+        ("Shopee", "om bayar Rp20.000 tunai aja", true),
+        ("Gojek", "ongkirnya Rp20.000 dibayar tunai ya \u{1F64F}", true),
+        ("Shopee", "sy sdh terima transfer Rp20.000 dari anda", true),
+        ("Tokopedia", "Halo kak, pembayaran Rp900.000 ke Toko Uji berhasil ya?", true),
         ("Gojek", "Pembayaran Rp20.000 ke Toko Uji berhasil kak", true),
         ("Gojek", "Pembayaran Rp20.000 ke Toko Uji berhasil.", false),
         ("GoPay", "Rp20.000 udah dikirim ke BNI RATNA KARANGAN. Yuk cek riwayatmu ya", false),
     ])
     func kalimatSepertiChatLewatKartu(app: String, isi: String, chat: Bool) throws {
-        context.insert(AplikasiNotifikasi(namaApp: "Shopee", pocket: ojek))
+        for nama in ["Shopee", "Tokopedia"] { context.insert(AplikasiNotifikasi(namaApp: nama, pocket: ojek)) }
         #expect(nama(try kirim(isi, app: app)) == [chat ? "kartu" : "tercatat"])
+    }
+
+    @Test(arguments: [
+        "Your code is 000000 for payment of Rp50.000 to Toko Uji",
+        "000000 is your one-time password for payment of Rp50.000 to Toko Uji",
+        "Passcode 000000 for payment of Rp50.000 to Toko Uji", "Approve payment of Rp50.000 to Toko Uji",
+        "Konfirmasi pembayaran Rp50.000 ke Toko Uji di aplikasi",
+    ])
+    func kodeDanPermintaanPersetujuanTidakTercatatSendiri(isi: String) throws {
+        let hasil = try kirim(isi)
+        #expect(!nama(hasil).contains("tercatat"))
+        #expect(try transaksi().isEmpty)
     }
 
     @Test func arahBelumPastiMasukPerluDicek() throws {

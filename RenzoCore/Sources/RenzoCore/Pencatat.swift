@@ -147,7 +147,7 @@ public enum Pencatat {
     public enum HasilCatat {
         /// `menggantikan`: id catatan app lain yang dilebur ke Transfer ini; notifikasinya perlu ditarik.
         case tercatat(Transaksi, menggantikan: UUID?)
-        /// Pocket tidak dikenali, Mirip transaksi, atau kalimat seperti chat: pemilik memutuskan di kartu.
+        /// Pocket tidak dikenali, Mirip transaksi, kalimat seperti chat, atau minta persetujuan: pemilik memutuskan.
         case butuhKartu(PerluDicek)
         /// Nominal kosong, arah belum pasti, atau Refund tanpa asal: tanpa kartu.
         case perluDicek(PerluDicek)
@@ -165,10 +165,11 @@ public enum Pencatat {
             + context.fetchCount(FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.sidikGambar == sidik }))
         guard sudahAda == 0 else { return [] }
         let baca = try simpanBaca(hasil, app: app, sumber: .notifikasi, sidikSumber: sidik, context)
-        let chat = bergayaChat(judul + "\n" + isi, app: app)
+        let teks = judul + "\n" + isi
+        let ditanya = bergayaChat(teks, app: app) || mintaPersetujuan(teks)
         return try [baca.utama, baca.biaya].compactMap { $0 }.map { p in
             guard hasil.pasti, p.nominal != nil else { return .perluDicek(p) }
-            guard !chat, try mirip(p, context) == nil else { return .butuhKartu(p) }
+            guard !ditanya, try mirip(p, context) == nil else { return .butuhKartu(p) }
             let diganti = p.gantikan
             do {
                 let transaksi = try konfirmasi(p, context)
@@ -181,12 +182,18 @@ public enum Pencatat {
         }
     }
 
-    /// App yang punya chat: kalimat bergaya obrolan bisa ditulis orang lain. Gaya santai app sendiri
-    /// ("udah dikirim", "yuk") bukan penanda.
+    /// Di app yang punya chat, atau yang tidak dikenal, kalimat bergaya obrolan bisa ditulis orang lain. Gaya santai
+    /// app sendiri ("udah dikirim", "yuk") bukan penanda.
     private static func bergayaChat(_ teks: String, app: String) -> Bool {
-        guard ["Gojek", "Shopee"].contains(AplikasiDidukung.cocokkan(app) ?? app) else { return false }
+        if let nama = AplikasiDidukung.cocokkan(app), !["Gojek", "Shopee"].contains(nama) { return false }
         return teks.memuat(
-            #"(^|[.!?] )(halo|hallo|hai|hi|min|pak|bu)\b|\b(kak|kakak|gan|sis|bang|saya|aku)\b|\b(ya+|dong|kok)\b *([.!,]|$)|\?"#)
+            #"(^|[.!?] )(halo|hallo|hai|hi|min|pak|bu)\b|\b(kak|kakak|gan|sis|bang|mas|mbak|bro|om|tolong|aja|saya|sy|sdh|aku)\b|\b(ya+|dong|kok)\b *([^\p{L}\p{N} ]|$)|\?"#)
+    }
+
+    /// Kode sekali pakai dan permintaan persetujuan menyebut pembayaran yang belum terjadi.
+    private static func mintaPersetujuan(_ teks: String) -> Bool {
+        teks.memuat(
+            #"\b(your code|passcode|one[- ]time password)\b|(^|[.!?] )(approve|konfirmasi|setujui)\b[^.!?\n]{0,20}\b(payment|pembayaran)\b"#)
     }
 
     private static func sidikNotifikasi(_ judul: String, _ isi: String, _ app: String, _ tanggal: Date) -> String {
