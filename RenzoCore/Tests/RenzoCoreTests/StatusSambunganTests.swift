@@ -51,6 +51,34 @@ import Testing
         #expect(tersimpan["Bank Karangan 1"] != nil && tersimpan["Bank Karangan 50"] != nil)
     }
 
+    private func terima(_ id: String?, _ nama: String?) -> String? {
+        StatusSambungan.terima(idApp: id, namaApp: nama, waktu: jam, idSendiri: "id.karangan.renzo", simpan)
+    }
+
+    /// `nil` membuat intent berhenti sebelum membaca: tanpa hasil baca, kartu, atau notifikasi baru.
+    @Test(arguments: [("id.karangan.renzo", "Renzo"), ("id.karangan.renzo", ""), ("", "Renzo")] as [(String, String)])
+    func notifikasiRenzoSendiriTidakDibaca(id: String, nama: String) {
+        #expect(terima(id, nama) == nil)
+        #expect(isi() == ["Renzo": jam])
+    }
+
+    @Test func notifikasiRenzoTanpaIdDikenaliDariNama() {
+        #expect(terima(nil, "Renzo") == nil)
+        #expect(isi() == ["Renzo": jam])
+    }
+
+    @Test func appLainTetapDibaca() {
+        #expect(terima("id.karangan.lain", "Renzo") == "Renzo")
+        #expect(terima(nil, "Renzo Bank") == "Renzo Bank")
+        let app = terima(nil, "GoPay")
+        #expect(app == "GoPay")
+        #expect(
+            Pembaca.baca(
+                judul: "Pembayaran berhasil", isi: "Kamu bayar Rp45.000 ke Toko Renzo.", app: "GoPay", diterima: jam)
+                != nil)
+        _ = isi()
+    }
+
     /// Promo dibuang pembaca, tetapi sambungannya tetap terbukti: intent mencatat sebelum membaca.
     @Test func promoTetapTersambung() {
         let promo = "Yuk klaim voucher diskon hingga 50% hari ini!"

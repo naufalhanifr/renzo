@@ -5,6 +5,17 @@ import Foundation
 @MainActor public enum StatusSambungan {
     private static let kunci = "notifikasiTerakhir"
 
+    /// Menandai sambungan, lalu memberi nama app yang notifikasinya perlu dibaca. `nil`: dari Renzo sendiri,
+    /// yang bila dibaca memicu notifikasi baru tanpa henti.
+    public static func terima(
+        idApp: String?, namaApp: String?, waktu: Date, idSendiri: String?, _ simpan: UserDefaults = .standard
+    ) -> String? {
+        let sendiri = idApp.flatMap { $0.isEmpty ? nil : $0 }.map { $0 == idSendiri } ?? (namaApp == "Renzo")
+        let app = sendiri ? "Renzo" : AplikasiDidukung.nama(idApp: idApp) ?? namaApp ?? ""
+        catat(app: app, waktu: waktu, simpan)
+        return sendiri ? nil : app
+    }
+
     public static func catat(app: String, waktu: Date, _ simpan: UserDefaults = .standard) {
         let nama = NamaTeks.rapikan(app)
         guard !nama.isEmpty else { return }
