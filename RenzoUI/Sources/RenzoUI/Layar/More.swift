@@ -148,6 +148,11 @@ private struct AturPeriode: View {
 /// Baris status app: "Tersambung · Terakhir …" bila notifikasinya sudah pernah sampai.
 func tulisanSambungan(_ terakhir: Date?, hariIni: Date) -> (status: String, kapan: String?) {
     guard let terakhir else { return ("Belum ada notifikasi masuk", nil) }
+    return ("Tersambung", "Terakhir \(waktuNotifikasi(terakhir, hariIni: hariIni))")
+}
+
+/// "hari ini, 14.05", "kemarin, 19.40", "20 Des, 12.30", atau "23 Des 2025, 12.30".
+func waktuNotifikasi(_ terakhir: Date, hariIni: Date) -> String {
     let kalender = Calendar.renzo
     let selisih = kalender.dateComponents(
         [.day], from: kalender.startOfDay(for: terakhir), to: kalender.startOfDay(for: hariIni)).day ?? 0
@@ -157,7 +162,7 @@ func tulisanSambungan(_ terakhir: Date?, hariIni: Date) -> (status: String, kapa
     default: kalender.isDate(terakhir, equalTo: hariIni, toGranularity: .year)
         ? Tanggal.pendek(terakhir) : Tanggal.tanpaHari(terakhir)
     }
-    return ("Tersambung", "Terakhir \(kapan)")
+    return "\(kapan), \(Tanggal.jam(terakhir))"
 }
 
 private struct PanduanShortcuts: View {
@@ -194,7 +199,7 @@ private struct PanduanShortcuts: View {
                     }
                 }
                 if daftar.contains(where: { terakhir[$0] == nil }) {
-                    Text("Belum ada notifikasi? Cek app itu di Catat Renzo dan Automation-nya, lalu tunggu transaksi berikutnya.")
+                    Text("Belum ada notifikasi? Cek app itu di Catat Renzo dan Automation-nya, lalu tunggu notifikasi berikutnya.")
                         .gaya(.body, Warna.teksSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }

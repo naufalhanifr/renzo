@@ -15,6 +15,8 @@ struct DetailPocket: View {
     @State private var dialog = false
     @State private var dilihat: Transaksi?
     @State private var pesan: PesanToast?
+    @State private var notifikasi: Date?
+    @Environment(\.scenePhase) private var fase
     @Environment(\.hariIni) private var hariIni
     let pocket: Pocket
     /// Disembunyikan atau dihapus dilakukan setelah layar ini tertutup.
@@ -39,9 +41,13 @@ struct DetailPocket: View {
                     Button { pilihApp = true } label: {
                         BarisIsian(
                             "Aplikasi Notifikasi",
-                            nilai: pocket.aplikasi.isEmpty ? "Pilih app" : "\(pocket.aplikasi.count) terhubung")
+                            nilai: pocket.aplikasi.isEmpty ? "Pilih app" : "\(pocket.aplikasi.count) terhubung",
+                            pemisah: !pocket.aplikasi.isEmpty)
                     }
                     .buttonStyle(.baris)
+                    if !pocket.aplikasi.isEmpty {
+                        BarisIsian("Notifikasi Terakhir", nilai: tulisanNotifikasi, panah: false)
+                    }
                 }
             }
             if !milik.isEmpty { JudulBagian("Riwayat Pocket Ini") }
@@ -67,6 +73,20 @@ struct DetailPocket: View {
             }
         }
         .toast($pesan)
+        // `StatusSambungan` tidak observable: dibaca lagi saat app kembali aktif dan saat app-nya diganti.
+        .task(id: fase) { bacaNotifikasi() }
+        .onChange(of: pocket.aplikasi.map(\.app)) { bacaNotifikasi() }
+    }
+
+    /// Waktunya per app, jadi yang terbaru dari semua app Pocket ini.
+    private var tulisanNotifikasi: String {
+        guard let notifikasi else { return tulisanSambungan(nil, hariIni: .now).status }
+        let waktu = waktuNotifikasi(notifikasi, hariIni: .now)
+        return waktu.prefix(1).uppercased() + waktu.dropFirst()
+    }
+
+    private func bacaNotifikasi() {
+        notifikasi = pocket.aplikasi.compactMap { StatusSambungan.terakhir(app: $0.app) }.max()
     }
 
     private var konfirmasi: some View {

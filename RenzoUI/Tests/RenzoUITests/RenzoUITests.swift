@@ -71,9 +71,9 @@ import UIKit
     let kini = tanggal(2026, 12, 23, 1)
     func kapan(_ d: Date) -> String? { tulisanSambungan(d, hariIni: kini).kapan }
     #expect(tulisanSambungan(nil, hariIni: kini).status == "Belum ada notifikasi masuk")
-    #expect(kapan(tanggal(2026, 12, 23)) == "Terakhir hari ini")
+    #expect(kapan(tanggal(2026, 12, 23)) == "Terakhir hari ini, 12.00")
     // Lewat tengah malam tetap "kemarin", walau belum 24 jam.
-    #expect(kapan(tanggal(2026, 12, 22, 23)) == "Terakhir kemarin")
-    #expect(kapan(tanggal(2026, 12, 20)) == "Terakhir 20 Des")
-    #expect(kapan(tanggal(2025, 12, 23)) == "Terakhir 23 Des 2025")
+    #expect(kapan(tanggal(2026, 12, 22, 23)) == "Terakhir kemarin, 23.00")
+    #expect(kapan(tanggal(2026, 12, 20)) == "Terakhir 20 Des, 12.00")
+    #expect(kapan(tanggal(2025, 12, 23)) == "Terakhir 23 Des 2025, 12.00")
 }
