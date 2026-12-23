@@ -47,14 +47,25 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// Baris ada berarti app dicentang. Satu app hanya milik satu Pocket; `pocket` nil berarti "Pilih tiap kali".
+/// Baris ada berarti app tersambung ke satu Pocket. Satu app boleh punya beberapa baris.
 @Model public final class AplikasiNotifikasi {
     @Attribute(.unique) public var namaApp: String
     public var pocket: Pocket?
 
-    public var pilihTiapKali: Bool { pocket == nil }
+    /// Nama app. `namaApp` unik di store, jadi sambungan kedua dan seterusnya diberi akhiran Pocket.
+    public var app: String { String(namaApp.prefix { $0 != Self.pemisah }) }
+    static let pemisah: Character = "\u{1F}"
 
-    public init(namaApp: String, pocket: Pocket?) {
+    static func baris(_ app: String, _ pocket: Pocket, terpakai: inout Set<String>) -> AplikasiNotifikasi {
+        let kunci = terpakai.contains(app) ? "\(app)\(pemisah)\(pocket.id.uuidString)" : app
+        terpakai.insert(kunci)
+        return AplikasiNotifikasi(namaApp: kunci, pocket: pocket)
+    }
+
+    // shortcut: tinggal untuk layar FE yang lama; hapus setelah FE tidak memakainya.
+    public var pilihTiapKali: Bool { false }
+
+    public init(namaApp: String, pocket: Pocket) {
         self.namaApp = namaApp
         self.pocket = pocket
     }

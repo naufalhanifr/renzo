@@ -34,8 +34,9 @@ public enum Pencatat {
         _ context: ModelContext
     ) throws -> (utama: PerluDicek?, biaya: PerluDicek?) {
         var barisBiaya: PerluDicek?
-        let tiapKali = try aplikasi(app, context)?.pilihTiapKali == true
-        let pocket = try pocket(app: app, context) ?? pocketCadangan
+        // Dua Pocket atau lebih: pemilik yang memilih di kartu.
+        let tiapKali = try sambungan(app, context).count > 1
+        let pocket = try pocket(app: app, context) ?? (tiapKali ? nil : pocketCadangan)
         // Screenshot dan struk diminta pemilik sendiri, jadi selalu disimpan walau app-nya tidak dikenali.
         if pocket == nil, sumber == .notifikasi, app.isEmpty { return (nil, nil) }
 
@@ -334,7 +335,7 @@ public enum Pencatat {
         }
         let aktif = try pocketAktif(context)
         // Nama app yang dicentang lebih pasti daripada nama Pocket.
-        let lewatApp = try context.fetch(FetchDescriptor<AplikasiNotifikasi>()).filter { disebut($0.namaApp) }
+        let lewatApp = try context.fetch(FetchDescriptor<AplikasiNotifikasi>()).filter { disebut($0.app) }
             .compactMap(\.pocket)
         let calon = lewatApp.isEmpty ? aktif.filter { $0.jenis != .tunai && disebut($0.nama) } : lewatApp
         return Set(calon.map(\.id)).count == 1 ? calon.first : nil
@@ -364,7 +365,7 @@ public enum Pencatat {
 
     /// Shortcuts kadang gagal mengambil isi notifikasi. Satu kabar per app per 5 menit, hanya untuk app tercentang.
     public static func tandaiTidakTerbaca(app: String, tanggal: Date, _ context: ModelContext) throws {
-        guard try aplikasi(app, context) != nil else { return }
+        guard try !sambungan(app, context).isEmpty else { return }
         let isi = "Notifikasi \(app) tidak terbaca. Cek app-nya, lalu catat manual bila perlu."
         let sejak = tanggal - selangMirip
         let ada = try context.fetch(
@@ -408,10 +409,15 @@ public enum Pencatat {
         }
         guard jenis != perluDicek.jenis else { return try context.simpanAtauBatal() }
         // Transfer yang uangnya masuk menyimpan Pocket pengirim notifikasi di tujuan.
-        let milik = perluDicek.pocket ?? perluDicek.pocketTujuan
+        // App dengan beberapa Pocket: hanya pilihan sisi app yang dibawa, ke sisi app pada Jenis barunya.
+        let masuk = perluDicek.pengirim == dipilihMasuk
+        let milik =
+            masuk || perluDicek.pengirim == dipilihKeluar
+            ? (masuk && perluDicek.jenis == .transfer ? perluDicek.pocketTujuan : perluDicek.pocket)
+            : perluDicek.pocket ?? perluDicek.pocketTujuan
         perluDicek.jenis = jenis
-        perluDicek.pocket = milik
-        perluDicek.pocketTujuan = nil
+        perluDicek.pocket = masuk && jenis == .transfer ? nil : milik
+        perluDicek.pocketTujuan = masuk && jenis == .transfer ? milik : nil
         perluDicek.refundDari = nil
         perluDicek.gantikan = nil
         // Transfer dan Refund tidak memakai Kategori: dibiarkan, supaya masih ada bila Jenisnya dikembalikan.
@@ -509,7 +515,7 @@ public enum Pencatat {
         context.insert(transaksi)
         transaksi.pengirim = pengirim(perluDicek)
         if perluDicek.pengirim == nil, perluDicek.sumber == .notifikasi, let app = perluDicek.namaApp, !app.isEmpty,
-            try self.aplikasi(app, context) == nil
+            try self.sambungan(app, context).isEmpty
         {
             // Pada Transfer belum tentu sisi "Dari": diingat hanya Pocket yang namanya cocok dengan app.
             let kata = Set(NamaTeks.kata(app))
@@ -745,11 +751,11 @@ public enum Pencatat {
         let dicari = " " + kata.joined(separator: " ") + " "
         func memuat(_ app: String) -> Bool { (" " + NamaTeks.kata(app).joined(separator: " ") + " ").contains(dicari) }
         let apps = try context.fetch(FetchDescriptor<AplikasiNotifikasi>())
-        var tersambung = Set(apps.filter { memuat($0.namaApp) }.compactMap { $0.pocket?.id })
+        var tersambung = Set(apps.filter { memuat($0.app) }.compactMap { $0.pocket?.id })
         // Dompet GoPay sering hanya tersambung ke app Gojek, ShopeePay ke app Shopee.
         if tersambung.isEmpty, let induk = ["gopay": "Gojek", "shopeepay": "Shopee"][kata.joined()] {
             tersambung = Set(
-                apps.filter { NamaTeks.sama($0.namaApp, induk) && $0.pocket?.jenis == .ewallet }.compactMap { $0.pocket?.id })
+                apps.filter { NamaTeks.sama($0.app, induk) && $0.pocket?.jenis == .ewallet }.compactMap { $0.pocket?.id })
         }
         let awalan = lain.filter { NamaTeks.kata($0.nama).starts(with: kata) }
         let merek = AplikasiDidukung.semua.contains(where: memuat)
@@ -783,17 +789,32 @@ public enum Pencatat {
         try context.fetch(FetchDescriptor<Pocket>(sortBy: [SortDescriptor(\.urutan)])).filter { !$0.disembunyikan }
     }
 
-    private static func aplikasi(_ app: String, _ context: ModelContext) throws -> AplikasiNotifikasi? {
+    private static func sambungan(_ app: String, _ context: ModelContext) throws -> [AplikasiNotifikasi] {
         let tercentang = try context.fetch(FetchDescriptor<AplikasiNotifikasi>())
-        let nama = AplikasiDidukung.cocokkan(app, tambahan: tercentang.map(\.namaApp))
-        return tercentang.first { $0.namaApp == nama }
+        let nama = AplikasiDidukung.cocokkan(app, tambahan: tercentang.map(\.app))
+        return tercentang.filter { $0.app == nama }
     }
 
+    /// `nil` bila app-nya tidak tersambung atau tersambung ke lebih dari satu Pocket.
     private static func pocket(app: String, _ context: ModelContext) throws -> Pocket? {
-        try aplikasi(app, context)?.pocket
+        let baris = try sambungan(app, context)
+        return baris.count == 1 ? baris[0].pocket : nil
     }
 
-    /// Penanda `pengirim` untuk app "Pilih tiap kali": sisi yang dipilih pemilik, uang keluar atau masuk.
+    /// Pilihan Pocket untuk satu sisi kartu; `nil` berarti semua Pocket. Hanya sisi app yang tersambung ke
+    /// beberapa Pocket yang dibatasi. `tujuan` untuk baris "Ke".
+    public static func pocketBoleh(untuk perluDicek: PerluDicek, tujuan: Bool, _ context: ModelContext) throws
+        -> [Pocket]?
+    {
+        let masuk = perluDicek.pengirim == dipilihMasuk
+        guard masuk || perluDicek.pengirim == dipilihKeluar, let app = perluDicek.namaApp,
+            tujuan == (masuk && perluDicek.jenis == .transfer)
+        else { return nil }
+        let boleh = try sambungan(app, context).compactMap(\.pocket).sorted { $0.urutan < $1.urutan }
+        return boleh.isEmpty ? nil : boleh
+    }
+
+    /// Penanda `pengirim` untuk app dengan beberapa Pocket: sisi yang dipilih pemilik, uang keluar atau masuk.
     private static let dipilihKeluar = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
     private static let dipilihMasuk = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2))
 

@@ -436,28 +436,32 @@ extension GabungSepihakTests {
 }
 
 extension GabungSepihakTests {
+    /// App-nya tersambung ke dua rekening, jadi selalu lewat kartu.
     private func tiapKali(_ app: String = "Livin' by Mandiri") throws {
-        try KelolaPocket.setelAplikasi(app, ke: .pilihTiapKali, context)
+        for p in [bank, tabungan] {
+            try KelolaPocket.aturAplikasi(Set(p.aplikasi.map(\.app)).union([app]), untuk: p, context)
+        }
     }
 
-    @Test func selaluKartuDanTidakPernahMenyambungkan() throws {
+    @Test func selaluKartuDanSambunganTidakBerubah() throws {
         try tiapKali()
         for menit in [0.0, 30] {
             let p = try kartuDari(try kirim("Pembayaran Rp150.000 berhasil.", menit: menit))
             #expect(p.pocket == nil && p.pocketTujuan == nil)
+            let boleh = try Pencatat.pocketBoleh(untuk: p, tujuan: false, context)
+            #expect(boleh?.map(\.id) == [bank.id, tabungan.id])
+            #expect(try Pencatat.pocketBoleh(untuk: p, tujuan: true, context) == nil)
             #expect(throws: GalatCatat.pocketKosong) { try Pencatat.konfirmasi(p, context) }
-            p.pocket = bank
+            p.pocket = tabungan
             try Pencatat.konfirmasi(p, context)
         }
-        let baris = try context.fetch(FetchDescriptor<AplikasiNotifikasi>())
-            .filter { $0.namaApp == "Livin' by Mandiri" }
-        #expect(baris.count == 1 && baris[0].pilihTiapKali)
+        let baris = try context.fetch(FetchDescriptor<AplikasiNotifikasi>()).filter { $0.app == "Livin' by Mandiri" }
+        #expect(Set(baris.compactMap { $0.pocket?.id }) == [bank.id, tabungan.id] && baris.count == 2)
     }
 
     /// Top up dari app "Pilih tiap kali" dan kabar Gojek, dua urutan, kartu mana pun dikonfirmasi dulu.
     @Test(arguments: [true, false], [true, false])
     func topUpTiapKaliSatuTransfer(bankDulu: Bool, konfirmasiBank: Bool) throws {
-        context.delete(tabungan)
         try tiapKali()
         try KelolaPocket.setelAplikasi("Gojek", ke: .pocket(ojek), context)
         let dariBank = "Top up GoPay Rp150.000 berhasil."
@@ -501,25 +505,53 @@ extension GabungSepihakTests {
         #expect(Hitung.saldo(bank) == 850_000 && Hitung.saldo(tabungan) == 1_150_000)
     }
 
-    @Test func setelanDanCadangan() throws {
-        try tiapKali()
-        let data = try Cadangan.ekspor(context)
-        try KelolaPocket.setelAplikasi("Livin' by Mandiri", ke: .lepas, context)
-        try Cadangan.impor(data, context)
-        func baris() throws -> [AplikasiNotifikasi] {
-            try context.fetch(FetchDescriptor<AplikasiNotifikasi>()).filter { $0.namaApp == "Livin' by Mandiri" }
+    @Test func satuKeDuaKeSatuDanCadangan() throws {
+        func pockets() throws -> [UUID] {
+            try context.fetch(FetchDescriptor<AplikasiNotifikasi>()).filter { $0.app == "Livin' by Mandiri" }
+                .compactMap { $0.pocket?.id }
         }
-        #expect(try baris().map(\.pilihTiapKali) == [true])
-        let p = try #require(try context.fetch(FetchDescriptor<Pocket>()).first { $0.nama == "Mandiri Harian" })
-        try KelolaPocket.aturAplikasi(["Livin' by Mandiri"], untuk: p, context)
-        #expect(try baris().map { $0.pocket?.id } == [p.id])
-        try KelolaPocket.aturAplikasi([], untuk: p, context)
-        #expect(try baris().isEmpty)
+        func versi(_ data: Data) throws -> Int {
+            try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])["versi"] as? Int ?? 0
+        }
+        let satu = try Cadangan.ekspor(context)
+        #expect(try versi(satu) == 2)
         try tiapKali()
-        let baru = try KelolaPocket.buat(
-            nama: "Kantong Uji", jenis: .bank, saldoAwal: 0, aplikasi: ["Livin' by Mandiri"], context)
-        #expect(try baris().map { $0.pocket?.id } == [baru.id])
+        #expect(try Set(pockets()) == [bank.id, tabungan.id])
+        let dua = try Cadangan.ekspor(context)
+        #expect(try versi(dua) == 3)
+        try Cadangan.impor(satu, context)
+        #expect(try pockets() == [bank.id])
+        try Cadangan.impor(dua, context)
+        #expect(try Set(pockets()) == [bank.id, tabungan.id])
+
+        // Disembunyikan melepas sambungannya; tersisa satu, kembali otomatis.
+        let simpanan = try #require(
+            try context.fetch(FetchDescriptor<Pocket>()).first { $0.nama == "Mandiri Tabungan" })
+        try KelolaPocket.sembunyikan(simpanan, context)
+        #expect(try pockets() == [bank.id])
+        let hasil = try kirim("Pembayaran ke Warung Uji Rp150.000 berhasil.")
+        guard case .tercatat(let t, _) = hasil.first else { return #expect(Bool(false), "harus otomatis") }
+        #expect(t.pocket?.id == bank.id)
     }
+
+    @Test func pasanganKembarDitolak() throws {
+        let data = try Cadangan.ekspor(context)
+        var isi = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var aplikasi = try #require(isi["aplikasi"] as? [[String: Any]])
+        aplikasi.append(aplikasi[0])
+        isi["aplikasi"] = aplikasi
+        isi["versi"] = 3
+        let rusak = try JSONSerialization.data(withJSONObject: isi)
+        #expect(throws: GalatCadangan.rusak) { try Cadangan.impor(rusak, context) }
+    }
+
+    /// Nama bank yang cocok ke dua Pocket tidak ditebak.
+    @Test func namaBankCocokDuaPocketTidakDitebak() throws {
+        try tiapKali()
+        let p = try kartuDari(try kirim("Top up Rp150.000 dari Mandiri berhasil.", app: "GoPay"))
+        #expect(p.pocket == nil && p.pocketTujuan === ojek)
+    }
+
 }
 
 extension GabungSepihakTests {

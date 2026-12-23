@@ -40,9 +40,6 @@ import Testing
         #expect(throws: GalatPocket.tunaiTanpaAplikasi) {
             try KelolaPocket.buat(nama: "Tunai", jenis: .tunai, saldoAwal: 0, aplikasi: ["Jago"], context)
         }
-        #expect(throws: GalatPocket.aplikasiDipakai(namaApp: "GoPay", pocket: "GoPay")) {
-            try KelolaPocket.buat(nama: "Jago", jenis: .bank, saldoAwal: 0, aplikasi: ["Jago", "GoPay"], context)
-        }
         #expect(try context.fetchCount(FetchDescriptor<Pocket>()) == 1)
         #expect(try context.fetchCount(FetchDescriptor<AplikasiNotifikasi>()) == 1)
     }
@@ -51,13 +48,14 @@ import Testing
         let gopay = try KelolaPocket.buat(
             nama: "GoPay", jenis: .ewallet, saldoAwal: 0, aplikasi: ["GoPay", "Gojek"], context)
         let ovo = try KelolaPocket.buat(nama: "OVO", jenis: .ewallet, saldoAwal: 0, aplikasi: ["OVO"], context)
-        #expect(throws: GalatPocket.aplikasiDipakai(namaApp: "Gojek", pocket: "GoPay")) {
-            try KelolaPocket.aturAplikasi(["OVO", "Gojek"], untuk: ovo, context)
-        }
-        try KelolaPocket.aturAplikasi(["GoPay"], untuk: gopay, context)
+        // Satu app boleh tersambung ke lebih dari satu Pocket; melepas di satu Pocket tidak menyentuh yang lain.
         try KelolaPocket.aturAplikasi(["OVO", "Gojek"], untuk: ovo, context)
-        #expect(Set(ovo.aplikasi.map(\.namaApp)) == ["OVO", "Gojek"])
-        #expect(gopay.aplikasi.map(\.namaApp) == ["GoPay"])
+        #expect(Set(ovo.aplikasi.map(\.app)) == ["OVO", "Gojek"])
+        #expect(Set(gopay.aplikasi.map(\.app)) == ["GoPay", "Gojek"])
+        try KelolaPocket.aturAplikasi(["GoPay"], untuk: gopay, context)
+        #expect(Set(ovo.aplikasi.map(\.app)) == ["OVO", "Gojek"])
+        #expect(gopay.aplikasi.map(\.app) == ["GoPay"])
+        #expect(try context.fetchCount(FetchDescriptor<AplikasiNotifikasi>()) == 3)
     }
 
     @Test(arguments: [

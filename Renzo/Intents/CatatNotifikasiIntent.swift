@@ -54,7 +54,13 @@ struct CatatNotifikasiIntent: AppIntent {
             }
         }
         if bayarBills { try? await PengingatBills.jadwalkan(context, mintaIzin: false) }
-        for perluDicek in kartu { try await tampilkanKartu(perluDicek, context) }
+        for (urutan, perluDicek) in kartu.enumerated() {
+            do { try await tampilkanKartu(perluDicek, context) } catch {
+                // "Nanti" menghentikan intent; kartu sisanya tidak akan tampil.
+                for sisa in kartu.dropFirst(urutan + 1) { await KabarCatat.perluDicek(sisa) }
+                throw error
+            }
+        }
         return .result()
     }
 }

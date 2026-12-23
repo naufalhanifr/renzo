@@ -14,7 +14,8 @@ extension AppIntent {
     @MainActor func tampilkanKartu(_ perluDicek: PerluDicek, _ context: ModelContext) async throws {
         // iOS menolak kartu kedua selagi yang pertama tampil; yang menyusul cukup menunggu di Perlu dicek.
         // Jenis yang belum pasti hanya bisa dipilih di Renzo, jadi tanpa kartu.
-        guard !kartuTampil, !perluDicek.belumPasti else { return }
+        guard !perluDicek.belumPasti else { return }
+        guard !kartuTampil else { return await KabarCatat.perluDicek(perluDicek) }
         kartuTampil = true
         defer { kartuTampil = false }
         let id = perluDicek.id
@@ -47,7 +48,12 @@ extension AppIntent {
         }
         defer { tutupKartu = nil }
         var pertama = jawaban.makeAsyncIterator()
-        guard try await pertama.next()?.get() == true else { return tanya.cancel() }
+        guard try await pertama.next()?.get() == true else {
+            tanya.cancel()
+            // Waktu habis: hasil bacanya masih menunggu. "Sama, lewati" sudah menghapusnya.
+            if let sisa = try cariHasilBaca(id.uuidString, context) { await KabarCatat.perluDicek(sisa) }
+            return
+        }
         // Dibaca ulang: isinya bisa sudah diubah atau dilewati lewat kartu.
         guard let akhir = try cariHasilBaca(id.uuidString, context) else { return }
         do {
