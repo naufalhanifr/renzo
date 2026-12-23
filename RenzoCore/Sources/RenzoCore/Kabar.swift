@@ -5,21 +5,22 @@ import SwiftData
 public enum Kabar {
     /// Dipanggil saat app dibuka. Aman dipanggil berulang: satu kabar per jenis, sasaran, dan waktu kejadian.
     public static func perbarui(_ context: ModelContext, hariIni: Date = .now, kalender: Calendar = .renzo) throws {
-        var ada = try context.fetch(FetchDescriptor<Pemberitahuan>())
+        // Dikelompokkan per sasaran: menelusuri seluruh daftar untuk tiap Bills melambat kuadratis.
+        var ada = Dictionary(grouping: try context.fetch(FetchDescriptor<Pemberitahuan>()), by: \.sasaran)
         func tambah(_ jenis: JenisPemberitahuan, _ judul: String, _ isi: String, sasaran: UUID, tanggal: Date) {
-            guard !ada.contains(where: {
-                $0.jenis == jenis && $0.sasaran == sasaran && kalender.isDate($0.tanggal, inSameDayAs: tanggal)
-            }) else { return }
+            guard ada[sasaran]?.contains(where: {
+                $0.jenis == jenis && kalender.isDate($0.tanggal, inSameDayAs: tanggal)
+            }) != true else { return }
             let kabar = Pemberitahuan(jenis: jenis, judul: judul, isi: isi, tanggal: tanggal)
             kabar.sasaran = sasaran
             context.insert(kabar)
-            ada.append(kabar)
+            ada[sasaran, default: []].append(kabar)
         }
         /// Satu baris per jenis dan sasaran: yang lama diganti isinya.
         func perbaruiSatu(
             _ jenis: JenisPemberitahuan, _ judul: String, _ isi: String, sasaran: UUID, tanggal: Date, belumDibaca: Bool
         ) {
-            let lama = ada.filter { $0.jenis == jenis && $0.sasaran == sasaran }.max { $0.tanggal < $1.tanggal }
+            let lama = ada[sasaran]?.filter { $0.jenis == jenis }.max { $0.tanggal < $1.tanggal }
             guard let lama else { return tambah(jenis, judul, isi, sasaran: sasaran, tanggal: tanggal) }
             guard tanggal > lama.tanggal else { return }
             (lama.isi, lama.tanggal) = (isi, tanggal)

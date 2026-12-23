@@ -184,7 +184,7 @@ public enum Cadangan {
             isi.pocket.reduce(0) { $0 + abs(Double($1.saldoAwal)) }
             + isi.transaksi.reduce(0) { $0 + abs(Double($1.nominal)) }
 
-        return jumlah <= 4e18 && isi.pocket.count <= 1_000 && isi.kategori.count <= 1_000
+        return jumlah <= 4e18 && isi.pocket.count <= 1_000 && isi.kategori.count <= 1_000 && isi.bills.count <= 1_000
             && isi.transaksi.allSatisfy { $0.tanggal >= Pencatat.tanggalAwal } && unik(isi.pocket.map(\.id)) && unik(isi.kategori.map(\.id)) && unik(isi.transaksi.map(\.id))
             && unik(isi.perluDicek.map(\.id)) && unik(isi.bills.map(\.id)) && unik(isi.pemberitahuan.map(\.id))
             && unik(isi.ingatan.map(\.sidik)) && isi.ingatan.allSatisfy { pendek($0.sidik) }

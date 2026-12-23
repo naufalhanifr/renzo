@@ -252,6 +252,15 @@ import Testing
         #expect(try context.fetch(FetchDescriptor<Bills>()).map(\.setiap) == [1])
     }
 
+    @Test func cadanganDenganTerlaluBanyakBillsDitolak() throws {
+        _ = try bills(tgl(12, 1), .harian)
+        var isi = try #require(try JSONSerialization.jsonObject(with: Cadangan.ekspor(context)) as? [String: Any])
+        let satu = try #require((isi["bills"] as? [[String: Any]])?.first)
+        isi["bills"] = (0...1_000).map { _ in satu.merging(["id": UUID().uuidString]) { $1 } }
+        let jahat = try JSONSerialization.data(withJSONObject: isi)
+        #expect(throws: GalatCadangan.rusak) { try Cadangan.impor(jahat, context) }
+    }
+
     @Test func storeVersiLamaTerbukaUtuh() throws {
         // Dibuat oleh kode c36e32c (versi yang terpasang), data karangan.
         let asal = try #require(
