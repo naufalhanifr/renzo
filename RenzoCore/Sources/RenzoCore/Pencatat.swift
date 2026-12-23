@@ -614,7 +614,7 @@ public enum Pencatat {
             let n = anak.nominal, n > 0, n <= Rupiah.maksimum
         {
             anak.pocket = pocket
-            if try mirip(anak, context) == nil { try catatBiaya(anak, n, pocket, context) }
+            if try !biayaSudahTercatat(n, pocket, anak.tanggal, context) { try catatBiaya(anak, n, pocket, context) }
         }
         let transaksi = Transaksi(
             jenis: jenis, nominal: nominal,
@@ -677,12 +677,23 @@ public enum Pencatat {
         return (transaksi, digantikan)
     }
 
+    /// Biaya yang ikut transaksi lain bukan kembarannya: nominal biaya admin selalu sama. Yang ditahan hanya
+    /// bila sudah ada catatan senominal yang berdiri sendiri, misalnya notifikasi biaya yang terpisah.
+    private static func biayaSudahTercatat(_ nominal: Int, _ pocket: Pocket, _ tanggal: Date, _ context: ModelContext)
+        throws -> Bool
+    {
+        try transaksi(nominal, dekat: tanggal, context).contains {
+            $0.jenis == .pengeluaran && $0.pocket === pocket && $0.sidikGambar?.hasPrefix(tandaBiaya) != true
+        }
+    }
+
     private static func catatBiaya(_ anak: PerluDicek, _ nominal: Int, _ pocket: Pocket, _ context: ModelContext) throws {
         let kategori = try anak.kategori ?? KelolaKategori.penampung(.pengeluaran, context)
         let t = Transaksi(
             jenis: .pengeluaran, nominal: nominal, judul: anak.judul, tanggal: tanggalSah(anak.tanggal),
             pocket: pocket, kategori: kategori, sumber: anak.sumber)
         t.id = anak.id
+        t.sidikGambar = tandaBiaya + (anak.indukBiaya?.uuidString ?? "")
         context.insert(t)
         t.jejakOtomatis = tandaKartu + jejak(t)
         context.delete(anak)
@@ -748,6 +759,8 @@ public enum Pencatat {
 
     /// Awalan jejak Transaksi yang dikonfirmasi pemilik: tidak pernah dihapus tanpa kartu.
     private static let tandaKartu = "kartu\n"
+    /// Di `sidikGambar` biaya admin yang tercatat bersama induknya.
+    private static let tandaBiaya = "biaya\n"
     /// Di depan `sidikGambar`: teks notifikasinya menyebut autodebet atau tagihan.
     private static let tandaAutodebet = "autodebet\n"
     /// Di depan `sidikGambar`: belanja, tagihan, atau uang masuk yang bukan pindahan; tidak dipasangkan jadi Transfer.

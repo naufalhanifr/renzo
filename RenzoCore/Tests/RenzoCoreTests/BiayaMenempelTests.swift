@@ -53,6 +53,19 @@ import Testing
         #expect(try semua(PerluDicek.self).isEmpty)
     }
 
+    /// QA No 145: biaya admin selalu senominal.
+    @Test func duaTransferBerturutTurutMencatatDuaBiaya() throws {
+        for menit in [0.0, 2] {
+            let p = try pasang()
+            p.utama.pocket = pocket
+            p.utama.tanggal += menit * 60
+            p.biaya.tanggal += menit * 60
+            try Pencatat.konfirmasi(p.utama, context)
+        }
+        #expect(try semua(Transaksi.self).filter { $0.nominal == 2_500 }.count == 2)
+        #expect(try semua(PerluDicek.self).isEmpty)
+    }
+
     @Test func biayaYangMiripTetapMenunggu() throws {
         context.insert(
             Transaksi(jenis: .pengeluaran, nominal: 2_500, judul: "Bayar Admin", tanggal: tgl(2026, 12, 19), pocket: pocket))
