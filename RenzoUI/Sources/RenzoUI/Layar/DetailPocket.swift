@@ -16,6 +16,8 @@ struct DetailPocket: View {
     @State private var dilihat: Transaksi?
     @State private var pesan: PesanToast?
     @State private var notifikasi: Date?
+    @State private var pengenal: [Pengenal] = []
+    @State private var lupakan: Pengenal?
     @Environment(\.scenePhase) private var fase
     @Environment(\.hariIni) private var hariIni
     let pocket: Pocket
@@ -50,6 +52,7 @@ struct DetailPocket: View {
                     }
                 }
             }
+            if !pengenal.isEmpty { dikenali }
             if !milik.isEmpty { JudulBagian("Riwayat Pocket Ini") }
             if !milik.isEmpty, riwayat.isEmpty {
                 EmptyState(
@@ -61,6 +64,22 @@ struct DetailPocket: View {
             TombolIkon(ikon: "trash", label: "Hapus Pocket") { dialog = true }
         }
         .lapisan(dialog) { konfirmasi }
+        .lapisan(lupakan != nil) {
+            if let item = lupakan {
+                Dialog(
+                    "Hapus \(item.teks)?", isi: "Notifikasi berikutnya yang menyebutnya akan menanyakan Pocket lagi.",
+                    bahaya: true
+                ) {
+                    Button("Batal") { lupakan = nil }.buttonStyle(.kedua)
+                    Button("Hapus") {
+                        Getar.hapus()
+                        PengenalPocket.hapus(item.teks, app: item.app, pocket)
+                        lupakan = nil
+                        bacaPengenal()
+                    }.buttonStyle(.utama)
+                }
+            }
+        }
         .detailTransaksi($dilihat)
         .navigationDestination(isPresented: $edit) { TambahPocket(ubah: pocket) {} }
         .navigationDestination(isPresented: $sesuaikan) { SesuaikanSaldo(pocket) { pesan = $0 } }
@@ -74,7 +93,10 @@ struct DetailPocket: View {
         }
         .toast($pesan)
         // `StatusSambungan` tidak observable: dibaca lagi saat app kembali aktif dan saat app-nya diganti.
-        .task(id: fase) { bacaNotifikasi() }
+        .task(id: fase) {
+            bacaNotifikasi()
+            bacaPengenal()
+        }
         .onChange(of: pocket.aplikasi.map(\.app)) { bacaNotifikasi() }
     }
 
@@ -87,6 +109,43 @@ struct DetailPocket: View {
 
     private func bacaNotifikasi() {
         notifikasi = pocket.aplikasi.compactMap { StatusSambungan.terakhir(app: $0.app) }.max()
+    }
+
+    private struct Pengenal: Equatable {
+        let app, teks: String
+    }
+
+    /// Disimpan di `UserDefaults`, jadi dibaca ulang sendiri.
+    private func bacaPengenal() {
+        pengenal = PengenalPocket.daftar(pocket).map { Pengenal(app: $0.app, teks: $0.pengenal) }
+    }
+
+    private var dikenali: some View {
+        VStack(spacing: 0) {
+            Text("Dikenali dari Notifikasi").gaya(.bodyMedium).accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            ForEach(Array(pengenal.enumerated()), id: \.offset) { i, item in
+                HStack(spacing: Spasi.s12) {
+                    Tumpuk {
+                        Text(item.teks).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(item.teks.hasPrefix("••") ? "4 angka terakhir" : "Nama kantong").gaya(.body, Warna.teksSecondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                    Button { lupakan = item } label: {
+                        Image(ikon: "trash").foregroundStyle(Warna.ikonSecondary)
+                            .frame(width: 44, height: 44, alignment: .trailing)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Hapus \(item.teks)")
+                }
+                .frame(minHeight: 44)
+                .overlay(alignment: .bottom) { if i < pengenal.count - 1 { Warna.pemisah.frame(height: 1) } }
+            }
+        }
+        .padding(.horizontal, Spasi.s12)
+        .padding(.vertical, Spasi.s8)
+        .permukaan(Warna.card, elevasi: .satu)
     }
 
     private var konfirmasi: some View {

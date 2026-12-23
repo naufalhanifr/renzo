@@ -147,7 +147,7 @@ public struct Home: View {
             Spacer(minLength: 0)
             TilePintasan(ikon: "kategori", label: "Kategori") { kategori = true }
             Spacer(minLength: 0)
-            TilePintasan(ikon: "warning", label: "Cek", jumlah: perluDicek.count) { cek = true }
+            TilePintasan(ikon: "warning", label: "Cek", jumlah: Pencatat.tampil(perluDicek).count) { cek = true }
         }
     }
 

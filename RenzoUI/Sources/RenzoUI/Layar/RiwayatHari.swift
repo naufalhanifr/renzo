@@ -29,7 +29,7 @@ struct RiwayatHari: Identifiable {
 
     /// Hari terbaru di atas. Perlu dicek ikut tampil tetapi tidak dihitung; Refund mengurangi Pengeluaran asalnya.
     static func susun(_ transaksi: [Transaksi], _ perluDicek: [PerluDicek], di periode: Periode) -> [RiwayatHari] {
-        let semua = (transaksi.map(Baris.transaksi) + perluDicek.map(Baris.perluDicek))
+        let semua = (transaksi.map(Baris.transaksi) + Pencatat.tampil(perluDicek).map(Baris.perluDicek))
             .filter { periode.memuat($0.tanggal) }
         return Dictionary(grouping: semua) { Calendar.renzo.startOfDay(for: $0.tanggal) }
             .map { hari, baris in
