@@ -190,6 +190,7 @@ private struct PanduanShortcuts: View {
                             ikon: terakhir[app] == nil ? "kat-clock" : "success20", judul: app,
                             subjudul: tulisan.status, nominal: "", warna: Warna.teksPrimary,
                             pemisah: app != daftar.last, jam: tulisan.kapan)
+                        .utuh()
                     }
                 }
                 if daftar.contains(where: { terakhir[$0] == nil }) {

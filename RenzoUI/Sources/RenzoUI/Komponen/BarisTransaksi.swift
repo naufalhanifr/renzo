@@ -8,8 +8,9 @@ public struct BarisTransaksi: View {
     let warna: Color
     var perluDicek = false
     var pemisah = true
-    /// Ujung subjudul; subjudul panjang turun baris, tidak dipotong.
+    /// Ujung subjudul; tidak pernah dipotong.
     var jam: String?
+    var ringkas = true
     /// Status Bills di bawah nominal.
     var lencana: Lencana?
 
@@ -29,26 +30,27 @@ public struct BarisTransaksi: View {
         self.jam = jam
     }
 
+    /// Untuk baris yang tidak membuka halaman berisi Judul lengkap: teksnya turun baris, tidak dipotong.
+    func utuh() -> Self {
+        var baris = self
+        baris.ringkas = false
+        return baris
+    }
+
     public var body: some View {
         let bertumpuk = ukuranHuruf.isAccessibilitySize
         let susunan = bertumpuk
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spasi.s4))
             : AnyLayout(HStackLayout(spacing: Spasi.s12))
+        let satuBaris = ringkas && !bertumpuk
         HStack(spacing: Spasi.s12) {
             Ubin(ikon: ikon, ukuran: .baris)
             susunan {
                 VStack(alignment: .leading, spacing: Spasi.s2) {
-                    // Tanpa ini judul kadang dipotong padahal tinggi dua barisnya sudah disediakan.
-                    Text(judul).gaya(.bodyMedium).fixedSize(horizontal: false, vertical: true)
-                    let bagian = [subjudul, jam ?? ""].filter { !$0.isEmpty }
-                    // Tidak muat sebaris: jam turun utuh, tanpa titik pemisah menggantung di ujung baris.
-                    ViewThatFits(in: .horizontal) {
-                        Text(bagian.joined(separator: " · ")).lineLimit(1)
-                        VStack(alignment: .leading, spacing: 0) {
-                            ForEach(bagian, id: \.self) { Text($0) }
-                        }
-                    }
-                    .gaya(.label, Warna.teksSecondary)
+                    // Tanpa fixedSize judul kadang dipotong padahal tinggi dua barisnya sudah disediakan.
+                    Text(judul).gaya(.bodyMedium).lineLimit(satuBaris ? 1 : nil)
+                        .fixedSize(horizontal: false, vertical: true)
+                    keterangan(satuBaris).gaya(.label, Warna.teksSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: bertumpuk ? .leading : .trailing, spacing: Spasi.s4) {
@@ -65,6 +67,25 @@ public struct BarisTransaksi: View {
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func keterangan(_ satuBaris: Bool) -> some View {
+        let jam = jam ?? ""
+        if satuBaris {
+            HStack(spacing: 0) {
+                Text(subjudul).lineLimit(1)
+                if !jam.isEmpty { Text(subjudul.isEmpty ? jam : " · \(jam)").lineLimit(1).fixedSize() }
+            }
+        } else {
+            let bagian = [subjudul, jam].filter { !$0.isEmpty }
+            // Tidak muat sebaris: jam turun utuh, tanpa titik pemisah menggantung di ujung baris.
+            ViewThatFits(in: .horizontal) {
+                Text(bagian.joined(separator: " · ")).lineLimit(1)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(bagian, id: \.self) { Text($0) }
+                }
+            }
+        }
     }
 }
 

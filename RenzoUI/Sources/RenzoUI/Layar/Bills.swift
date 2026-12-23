@@ -459,6 +459,8 @@ private struct LembarSudahTercatat: View {
         BarisTransaksi(
             ikon: t.kategori?.ikon ?? "katLainnya", judul: t.judul, subjudul: Tanggal.pendek(t.tanggal),
             nominal: t.jenis.teks(t.nominal), warna: t.jenis.warna, pemisah: t !== calon.last, jam: t.pocket?.nama)
+        // Diketuk untuk memilih, bukan untuk melihat Judul lengkapnya.
+        .utuh()
     }
 }
 
