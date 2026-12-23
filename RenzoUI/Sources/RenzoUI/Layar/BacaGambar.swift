@@ -54,6 +54,7 @@ struct BacaGambar: View {
                 kembali: { tutup() }) { EmptyView() }
             isi.frame(maxHeight: .infinity)
         }
+        .sampaiDasar()
         .background(Warna.page)
         .photosPicker(isPresented: $galeri, selection: $item, matching: .images)
         .onChange(of: item) { if item != nil { tahap = .membaca } }
@@ -123,17 +124,7 @@ struct BacaGambar: View {
     }
 
     private var menunggu: some View {
-        VStack(spacing: Spasi.s12) {
-            VStack(alignment: .leading, spacing: Spasi.s12) {
-                Capsule().frame(width: 120, height: 12)
-                RoundedRectangle(cornerRadius: Radius.isi).frame(width: 200, height: 32)
-                Capsule().frame(height: 12)
-            }
-            .foregroundStyle(Warna.subtle)
-            .padding(Spasi.s16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .permukaan(Warna.card, elevasi: .satu)
-            .accessibilityHidden(true)
+        VStack(spacing: 0) {
             Text(
                 struk
                     ? "Berjalan di HP-mu, tanpa internet. Foto struk dibuang setelah dibaca."
@@ -141,8 +132,33 @@ struct BacaGambar: View {
             )
             .gaya(.body, Warna.teksSecondary)
             .multilineTextAlignment(.center)
+            .padding(.horizontal, Spasi.s24)
+            .frame(maxHeight: .infinity)
+            // Bentuk Kartu Konfirmasi yang akan muncul.
+            Skeleton {
+                VStack(alignment: .leading, spacing: Spasi.s12) {
+                    Balok(lebar: 110)
+                    Balok(lebar: 190, tinggi: 36)
+                    Balok(lebar: 150, tinggi: 16)
+                    ForEach(0..<3, id: \.self) { _ in
+                        HStack {
+                            Balok(lebar: 80)
+                            Spacer()
+                            Balok(lebar: 100)
+                        }
+                        .padding(.horizontal, Spasi.s12)
+                        .frame(minHeight: 40)
+                    }
+                    Balok(tinggi: 48).padding(.top, Spasi.s24)
+                }
+                .padding(Spasi.s16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .background {
+                UnevenRoundedRectangle(topLeadingRadius: Radius.lembar, topTrailingRadius: Radius.lembar)
+                    .fill(Warna.card).ignoresSafeArea()
+            }
         }
-        .padding(.horizontal, Spasi.s16)
     }
 
     private func kosong(

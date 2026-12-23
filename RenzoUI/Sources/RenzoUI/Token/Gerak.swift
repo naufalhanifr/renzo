@@ -5,6 +5,8 @@ public enum Gerak {
     public static let tekan = Animation.spring(duration: 0.25, bounce: 0.3)
     public static let pindah = Animation.smooth(duration: 0.35)
     /// Juga pengganti gerak saat Reduce Motion.
+    /// Denyut skeleton, hanya selama memuat.
+    public static let denyut = Animation.easeInOut(duration: 1).repeatForever(autoreverses: true)
     public static let pudar = Animation.easeOut(duration: 0.2)
     /// Jarak geser isi saat pindah menu atau segmen.
     public static let geserHalaman: CGFloat = 28
