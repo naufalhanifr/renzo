@@ -19,8 +19,9 @@ public struct BarisIsian: View {
 
     public init(
         _ label: String, nilai: String, menonjol: Bool = false, pemisah: Bool = false, panah: Bool = true,
-        galat: Bool = false, ringkas: Bool = false, redup: Bool = false
+        galat: Bool = false, ringkas: Bool = false, redup: Bool = false, terbuka: Bool? = nil
     ) {
+        self.terbuka = terbuka
         self.redup = redup
         self.ringkas = ringkas
         self.panah = panah
@@ -92,9 +93,20 @@ public struct BarisPilih<Nilai: Hashable>: View {
 
     public var body: some View {
         Button { pasang(true) } label: {
-            var isi = BarisIsian(label, nilai: nama(nilai), pemisah: pemisah)
-            isi.terbuka = buka
-            return isi
+            if label.isEmpty {
+                // Tanpa label: hanya nilai dan panahnya, di ujung baris milik pemanggil.
+                HStack(spacing: Spasi.s12) {
+                    Text(nama(nilai)).gaya(.body)
+                    Image(ikon: "chevronDown").foregroundStyle(buka ? Warna.ikonPrimary : Warna.ikonSecondary)
+                        .rotationEffect(.degrees(buka ? 180 : 0))
+                        .animation(Gerak.pudar, value: buka)
+                }
+                .padding(.horizontal, Spasi.s12)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+            } else {
+                BarisIsian(label, nilai: nama(nilai), pemisah: pemisah, terbuka: buka)
+            }
         }
         .buttonStyle(.baris)
         .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { baris = $0 }
