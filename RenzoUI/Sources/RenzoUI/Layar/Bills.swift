@@ -211,6 +211,7 @@ private struct DetailBills: View {
     @State private var dialog = false
     @State private var dilihat: Transaksi?
     @State private var pesan: PesanToast?
+    @State private var terakhirLunas = Date.distantPast
     let bills: Bills
     let tempoDibuka: Date
     let hariIni: Date
@@ -343,8 +344,11 @@ private struct DetailBills: View {
     }
 
     private func lunas(_ tempo: Date) {
+        // Sesudah berhasil, tombolnya langsung berganti ke tempo berikutnya; ketukan ganda tidak boleh ikut membayarnya.
+        guard Date.now.timeIntervalSince(terakhirLunas) > 1 else { return }
         do {
             try KelolaBills.tandaiLunas(bills, jatuhTempo: tempo, tanggal: Jam.sekarang(), context)
+            terakhirLunas = .now
             billsBerubah()
             pesan = PesanToast("\(bills.jenis.nama) ditandai lunas")
         } catch {

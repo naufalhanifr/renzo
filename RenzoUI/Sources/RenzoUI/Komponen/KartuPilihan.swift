@@ -42,6 +42,7 @@ public struct KartuPilihan<Tombol: View>: View {
             }
         }
         .padding(Spasi.s8)
-        .permukaan(Warna.card, garis: Warna.garisSubtle, elevasi: .tiga)
+        // Tanpa bayangan: di kartu iOS sistem memotongnya jadi sudut abu-abu tajam.
+        .permukaan(Warna.card, garis: Warna.garisSubtle)
     }
 }

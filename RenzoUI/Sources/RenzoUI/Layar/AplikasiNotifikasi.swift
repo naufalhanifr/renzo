@@ -15,7 +15,9 @@ private struct DaftarAplikasi: View {
 
     var body: some View {
         let semua =
-            AplikasiDidukung.Kelompok.allCases.map { ($0.rawValue, AplikasiDidukung.daftar($0)) }
+            AplikasiDidukung.Kelompok.allCases.map {
+                ($0 == .bankDigital ? "Bank Digital" : $0.rawValue, AplikasiDidukung.daftar($0))
+            }
             + [("Lainnya", lain.filter { !AplikasiDidukung.semua.contains($0) }.sorted())]
         let kelompok = semua.compactMap { judul, daftar in
             let app = daftar.filter { cari.isEmpty || $0.localizedCaseInsensitiveContains(cari) }

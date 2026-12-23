@@ -144,7 +144,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         }
         .padding([.horizontal, .top], tepi)
         .padding(.bottom, menempel && !tombolSistem ? 0 : tepi)
-        .modifier(AlasKartu(menempel: menempel))
+        .modifier(AlasKartu(menempel: menempel, bayangan: tombolSistem ? nil : .tiga))
     }
 
     private var tepi: CGFloat { ringkas ? Spasi.s8 : 13 }
@@ -207,6 +207,8 @@ extension JenisTransaksi {
 
 private struct AlasKartu: ViewModifier {
     let menempel: Bool
+    /// `nil` di kartu iOS: sistem memotong bayangannya jadi sudut abu-abu tajam di bawah kartu.
+    let bayangan: Elevasi?
 
     @ViewBuilder func body(content: Content) -> some View {
         if menempel {
@@ -217,7 +219,7 @@ private struct AlasKartu: ViewModifier {
                 }
                 .sampaiDasar()
         } else {
-            content.permukaan(Warna.card, garis: Warna.garisSubtle, elevasi: .tiga)
+            content.permukaan(Warna.card, garis: Warna.garisSubtle, elevasi: bayangan)
         }
     }
 }
