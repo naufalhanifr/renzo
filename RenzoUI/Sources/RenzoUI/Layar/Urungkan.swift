@@ -25,7 +25,7 @@ import SwiftData
                     sesudah()
                     tampil(nil)
                 } catch GalatUrungan.berubah {
-                    tampil(PesanToast("Tidak bisa dikembalikan, datanya sudah berubah.", nada: .bahaya))
+                    tampil(PesanToast("Tidak bisa dikembalikan, datanya sudah berubah sejak dihapus.", nada: .bahaya))
                 } catch {
                     tampil(PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya))
                 }

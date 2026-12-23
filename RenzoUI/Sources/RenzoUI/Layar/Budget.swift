@@ -160,7 +160,7 @@ private struct AturBudget: View {
     @State private var dipilih: Kategori?
     @State private var diubah: Kategori?
     @State private var pesan: PesanToast?
-    let tersimpan: (PesanToast) -> Void
+    let tersimpan: @MainActor (PesanToast?) -> Void
 
     var body: some View {
         let pengeluaran = semua.filter { $0.jenis == .pengeluaran && !$0.dihapus }
@@ -208,8 +208,12 @@ private struct AturBudget: View {
 
     private func simpan() {
         do {
+            let dihapus = semua.contains { draf[$0.id] == 0 && $0.budget != nil }
             for k in semua where draf[k.id] != nil { try KelolaBudget.atur(k, nominal: nilai(k), context) }
-            tersimpan(PesanToast("Budget tersimpan"))
+            // Undo hanya untuk penghapusan terakhir, seperti di layar lain.
+            tersimpan(
+                dihapus
+                    ? toastHapus("Budget dihapus", context, tampil: tersimpan) : PesanToast("Budget tersimpan"))
             tutup()
         } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)

@@ -27,6 +27,8 @@ public struct Toast: View {
         // Tombol aksi setinggi 44 sudah memberi jaraknya sendiri.
         .padding(.vertical, aksi == nil ? Spasi.s12 : Spasi.s2)
         .frame(minHeight: 48)
+        // Setinggi teksnya, juga bila induknya sempit: teks panjang tidak keluar dari kartunya.
+        .fixedSize(horizontal: false, vertical: true)
         .permukaan(Warna.card, elevasi: .tiga)
         .accessibilityElement(children: .combine)
     }
@@ -125,7 +127,10 @@ extension View {
 
 private struct TampilanToast: ViewModifier {
     @Binding var pesan: PesanToast?
-    @GestureState private var geser: CGFloat = 0
+    /// Usapan yang kurang jauh: kembali ke tempatnya dengan beranimasi.
+    @GestureState(resetTransaction: Transaction(animation: .default)) private var geser: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var diam
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .top) {
@@ -139,13 +144,13 @@ private struct TampilanToast: ViewModifier {
                             .onEnded { if $0.translation.height < -Spasi.s16 { pesan = nil } })
                     .padding(.horizontal, Spasi.s16)
                     .padding(.top, Spasi.s4)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(diam ? .opacity : .move(edge: .top).combined(with: .opacity))
                     .task(id: isi) {
                         if isi.nada == .sukses { Getar.tersimpan() }
                         AccessibilityNotification.Announcement(isi.teks).post()
-                        // 2,5 detik (5 detik bila ada aksinya), dicicil: waktu selagi utas utama sibuk (mis. sesudah impor besar) tidak
+                        // 2,5 detik; dengan aksi 5 detik, atau 10 dengan VoiceOver. Dicicil: waktu selagi utas utama sibuk (mis. sesudah impor besar) tidak
                         // ikut terhitung, supaya Toast tidak habis sebelum sempat tergambar.
-                        for _ in 0..<(isi.aksi == nil ? 25 : 50) { try? await Task.sleep(for: .milliseconds(100)) }
+                        for _ in 0..<(isi.aksi == nil ? 25 : voiceOver ? 100 : 50) { try? await Task.sleep(for: .milliseconds(100)) }
                         if !Task.isCancelled { pesan = nil }
                     }
             }

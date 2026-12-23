@@ -152,6 +152,8 @@ public struct Katalog: View {
             Toast("Transaksi tersimpan", nada: .sukses)
             Toast("Saldo disembunyikan", nada: .info)
             Toast("Gagal menyimpan", nada: .bahaya)
+            Toast("Bills dihapus", nada: .info, aksi: AksiToast("Undo") {})
+            Toast("Tidak bisa dikembalikan, datanya sudah berubah sejak dihapus.", nada: .info, aksi: AksiToast("Undo") {})
             Banner("Sukses", pesan: "Pesan satu baris.", nada: .sukses)
             Banner("Mirip transaksi lain", pesan: "Pesan yang panjang sampai turun ke baris kedua di dalam banner.", nada: .peringatan)
             Banner("Bahaya", pesan: "Pesan satu baris.", nada: .bahaya)
