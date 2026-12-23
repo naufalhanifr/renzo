@@ -43,7 +43,7 @@ public enum KelolaBills {
     public static func simpan(
         _ isian: IsianBills, ke bills: Bills? = nil, tempoDiedit: Date? = nil, _ context: ModelContext
     ) throws -> Bills {
-        let nama = NamaTeks.rapikan(isian.nama)
+        let nama = JudulOtomatis.ketikan(NamaTeks.rapikan(isian.nama), lama: bills?.nama)
         guard !nama.isEmpty else { throw GalatBills.namaKosong }
         guard (1...Rupiah.maksimum).contains(isian.nominal) else { throw GalatBills.nominalKosong }
         guard isian.pocket != nil else { throw GalatBills.pocketKosong }

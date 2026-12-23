@@ -1,4 +1,4 @@
-/// Title Case untuk Judul yang dibuat Renzo. Teks yang diketik pemilik tidak dilewatkan ke sini.
+/// Title Case untuk Judul, yang dibuat Renzo maupun diketik pemilik. Nama Pocket, Kategori, dan sub tidak.
 public enum JudulOtomatis {
     private static let kecil: Set = ["di", "ke", "dari", "dan", "atau", "yang", "untuk", "dengan"]
     /// Merek dan singkatan dengan ejaannya sendiri.
@@ -8,6 +8,11 @@ public enum JudulOtomatis {
             "DANA", "BCA", "BRI", "BNI", "BSI", "BTN", "SMBC", "BTPN", "OCTO", "GoPay", "ShopeePay", "LinkAja",
             "AstraPay", "myBCA", "blu", "wondr", "neobank",
         ].map { ($0.lowercased(), $0) })
+
+    /// Judul yang diketik, saat Simpan. Yang tidak diubah dari `lama` dibiarkan.
+    public static func ketikan(_ teks: String, lama: String? = nil) -> String {
+        teks == lama ? teks : rapikan(teks)
+    }
 
     /// "WARUNG SEDERHANA" dan "warung sederhana" menjadi "Warung Sederhana"; "GoPay" dan "iPhone" tetap.
     public static func rapikan(_ teks: String) -> String {
