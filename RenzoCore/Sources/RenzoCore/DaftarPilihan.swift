@@ -10,13 +10,14 @@ public enum DaftarPilihan {
         }
     }
 
-    /// Saran di urutan pertama, sama seperti di app. "Lainnya" selalu ikut.
+    /// Saran di urutan pertama. "Lainnya" selalu ikut dan selalu paling bawah, juga saat terpilih.
     public static func kategori(_ daftar: [Kategori], terpilih: UUID?) -> (isi: [Kategori], adaLain: Bool) {
         let hasil = susun(daftar, wajib: { $0.id == terpilih || $0.bawaan }) {
             ($0.transaksi.map(\.tanggal).max() ?? .distantPast, $0.urutan)
         }
         var isi = hasil.isi
         if let i = isi.firstIndex(where: { $0.id == terpilih }) { isi.insert(isi.remove(at: i), at: 0) }
+        if let i = isi.firstIndex(where: \.bawaan) { isi.append(isi.remove(at: i)) }
         return (isi, hasil.adaLain)
     }
 
