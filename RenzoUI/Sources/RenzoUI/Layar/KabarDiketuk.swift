@@ -131,7 +131,10 @@ private struct BukaKabar: ViewModifier {
                 // Sudah dihapus atau lunas: tetap di Home, tanpa dialog.
                 case .bills(let id, let tempo, let lanjut):
                     if let b = try? Kabar.masihDitanya(id, tempo: tempo, context) {
-                        layar = .bills(TempoBills(bills: b, tempo: tempo), lanjut: lanjut)
+                        // Yang mirip bisa masih di Perlu Dicek: belum ada catatan yang bisa dipilih di Detail Bills.
+                        let calon = try? KelolaBills.calonPembayaran(b, jatuhTempo: tempo, context)
+                        layar = lanjut == "mirip" && calon?.isEmpty == true
+                            ? .perluDicek : .bills(TempoBills(bills: b, tempo: tempo), lanjut: lanjut)
                     }
                 case nil: break
                 }
@@ -147,10 +150,10 @@ private struct BukaKabar: ViewModifier {
     private func hapus() {
         if let b = billsDibuang {
             billsDibuang = nil
-            pesan = hapusBills(b, context, billsBerubah)
+            pesan = hapusBills(b, context, billsBerubah) { pesan = $0 }
         }
         guard let t = dibuang else { return }
         dibuang = nil
-        pesan = hapusTransaksi(t, context)
+        pesan = hapusTransaksi(t, context, billsBerubah) { pesan = $0 }
     }
 }

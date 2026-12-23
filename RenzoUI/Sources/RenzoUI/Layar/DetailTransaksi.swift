@@ -12,6 +12,7 @@ extension View {
 
 private struct AlurDetail: ViewModifier {
     @Environment(\.modelContext) private var context
+    @Environment(\.billsBerubah) private var billsBerubah
     @Binding var dibuka: Transaksi?
     @State private var dibuang: Transaksi?
     @State private var pesan: PesanToast?
@@ -32,16 +33,22 @@ private struct AlurDetail: ViewModifier {
     private func hapus() {
         guard let t = dibuang else { return }
         dibuang = nil
-        pesan = hapusTransaksi(t, context)
+        pesan = hapusTransaksi(t, context, billsBerubah) { pesan = $0 }
     }
 }
 
 /// Dipanggil setelah Detail tertutup.
-@MainActor func hapusTransaksi(_ t: Transaksi, _ context: ModelContext) -> PesanToast {
+@MainActor func hapusTransaksi(
+    _ t: Transaksi, _ context: ModelContext, _ billsBerubah: @escaping @MainActor () -> Void,
+    tampil: @escaping @MainActor (PesanToast?) -> Void
+) -> PesanToast {
     do {
         let id = try Pencatat.hapusTransaksi(t, context).map(\.uuidString)
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: id)
-        return PesanToast("Transaksi dihapus", nada: .info)
+        let pesan = toastHapus("Transaksi dihapus", context, tampil: tampil, sesudah: billsBerubah)
+        // Yang dihapus bisa pembayaran Bills: tempo itu belum lunas lagi.
+        billsBerubah()
+        return pesan
     } catch GalatCatat.penyeimbang {
         return PesanToast(teksPenyeimbang, nada: .bahaya)
     } catch {
@@ -65,7 +72,7 @@ struct DetailTransaksi: View {
     private var akibatHapus: String {
         let refund = Pencatat.totalRefund(transaksi)
         let ikut = refund > 0 ? "Refund \(Rupiah.teks(refund)) ikut terhapus. " : ""
-        return "Saldo Pocket dihitung ulang. \(ikut)Tidak bisa dibatalkan.".rpUtuh
+        return "Saldo Pocket dihitung ulang. \(ikut)".rpUtuh
     }
 
     var body: some View {

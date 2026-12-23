@@ -91,6 +91,7 @@ extension View {
 
 private struct AlurPocket: ViewModifier {
     @Environment(\.modelContext) private var context
+    @Environment(\.billsBerubah) private var billsBerubah
     @Binding var dibuka: Pocket?
     @State private var dibuang: Pocket?
     @State private var pesan: PesanToast?
@@ -112,11 +113,11 @@ private struct AlurPocket: ViewModifier {
         guard let p = dibuang else { return }
         dibuang = nil
         do {
-            if try KelolaPocket.hapus(p, context) {
-                pesan = PesanToast("Pocket dihapus", nada: .info)
-            } else {
-                try KelolaPocket.sembunyikan(p, context)
-            }
+            let terhapus = try KelolaPocket.hapus(p, context)
+            if !terhapus { try KelolaPocket.sembunyikan(p, context) }
+            pesan = toastHapus(
+                terhapus ? "Pocket dihapus" : "Pocket disembunyikan", context, tampil: { pesan = $0 },
+                sesudah: billsBerubah)
         } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
         }

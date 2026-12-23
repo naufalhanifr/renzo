@@ -74,6 +74,11 @@ struct DetailPocket: View {
                     Button("Hapus") {
                         Getar.hapus()
                         PengenalPocket.hapus(item.teks, app: item.app, pocket)
+                        // Daftarnya tidak observable: dibaca lagi sesudah Undo.
+                        pesan = toastHapus("Pengenal Pocket dihapus", context, tampil: {
+                            pesan = $0
+                            bacaPengenal()
+                        })
                         lupakan = nil
                         bacaPengenal()
                     }.buttonStyle(.utama)

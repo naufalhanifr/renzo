@@ -26,12 +26,12 @@ private struct KartuAlur: ViewModifier {
             }
             // Di atas kartu; Batal kembali ke kartu dengan isian tetap.
             .lapisan(mauHapus && kartu != nil) {
-                Dialog("Hapus Transaksi?", isi: "Transaksi ini belum tercatat. Tidak bisa dibatalkan.", bahaya: true) {
+                Dialog("Hapus Transaksi?", isi: "Transaksi ini belum tercatat.", bahaya: true) {
                     Button("Batal") { mauHapus = false }.buttonStyle(.kedua)
                     Button("Hapus") {
                         Getar.hapus()
                         mauHapus = false
-                        if let kartu { lewati(kartu, pesan: PesanToast("Transaksi dihapus", nada: .info)) }
+                        if let kartu { lewati(kartu, dihapus: true) }
                     }
                     .buttonStyle(.utama)
                 }
@@ -171,11 +171,11 @@ private struct KartuAlur: ViewModifier {
         }
     }
 
-    private func lewati(_ p: PerluDicek, pesan berhasil: PesanToast? = nil) {
+    private func lewati(_ p: PerluDicek, dihapus: Bool = false) {
         kartu = nil
         do {
             try Pencatat.lewati(p, context)
-            pesan = berhasil
+            pesan = dihapus ? toastHapus("Transaksi dihapus", context, tampil: { pesan = $0 }) : nil
         } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
         }

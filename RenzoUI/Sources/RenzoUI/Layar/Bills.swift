@@ -216,15 +216,18 @@ private struct AlurBills: ViewModifier {
     private func hapus() {
         guard let b = dibuang else { return }
         dibuang = nil
-        pesan = hapusBills(b, context, billsBerubah)
+        pesan = hapusBills(b, context, billsBerubah) { pesan = $0 }
     }
 }
 
-@MainActor func hapusBills(_ bills: Bills, _ context: ModelContext, _ billsBerubah: () -> Void) -> PesanToast {
+@MainActor func hapusBills(
+    _ bills: Bills, _ context: ModelContext, _ billsBerubah: @escaping @MainActor () -> Void,
+    tampil: @escaping @MainActor (PesanToast?) -> Void
+) -> PesanToast {
     do {
         try KelolaBills.hapus(bills, context)
         billsBerubah()
-        return PesanToast("Bills dihapus", nada: .info)
+        return toastHapus("Bills dihapus", context, tampil: tampil, sesudah: billsBerubah)
     } catch {
         return PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
     }

@@ -102,6 +102,7 @@ private func teksGalat(_ galat: GalatKategori, sebutan: String) -> String? {
 /// "Tambah Kategori" dan "Edit Kategori".
 private struct FormKategori: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.billsBerubah) private var billsBerubah
     @Environment(\.dismiss) private var tutup
     @State private var nama: String
     @State private var jenis: JenisKategori
@@ -119,9 +120,9 @@ private struct FormKategori: View {
     @Query private var semua: [Kategori]
     let milik: Kategori?
     /// Dipanggil setelah formnya tertutup dan Kategori-nya dihapus.
-    let dihapus: (PesanToast) -> Void
+    let dihapus: @MainActor (PesanToast?) -> Void
 
-    init(_ milik: Kategori?, jenis: JenisKategori, dihapus: @escaping (PesanToast) -> Void = { _ in }) {
+    init(_ milik: Kategori?, jenis: JenisKategori, dihapus: @escaping @MainActor (PesanToast?) -> Void = { _ in }) {
         self.milik = milik
         self.dihapus = dihapus
         _nama = State(initialValue: milik?.nama ?? "")
@@ -228,11 +229,12 @@ private struct FormKategori: View {
         // Ditutup dulu, supaya layar ini tidak membaca Kategori yang sudah dihapus.
         tutup()
         let context = context
+        let billsBerubah = billsBerubah
         Task {
             try? await Task.sleep(for: .seconds(0.5))
             do {
                 try KelolaKategori.hapus(kategori, context)
-                dihapus(PesanToast("Kategori dihapus", nada: .info))
+                dihapus(toastHapus("Kategori dihapus", context, tampil: dihapus, sesudah: billsBerubah))
             } catch {
                 dihapus(PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya))
             }
@@ -273,6 +275,7 @@ private struct FormKategori: View {
 /// "Tambah Sub" dan "Edit Sub".
 private struct FormSub: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.billsBerubah) private var billsBerubah
     @Environment(\.dismiss) private var tutup
     @State private var nama: String
     @State private var induk: Kategori
@@ -286,9 +289,9 @@ private struct FormSub: View {
     @Query private var perluDicek: [PerluDicek]
     @Query private var semua: [Kategori]
     let milik: Kategori?
-    let dihapus: (PesanToast) -> Void
+    let dihapus: @MainActor (PesanToast?) -> Void
 
-    init(_ milik: Kategori?, di induk: Kategori, dihapus: @escaping (PesanToast) -> Void = { _ in }) {
+    init(_ milik: Kategori?, di induk: Kategori, dihapus: @escaping @MainActor (PesanToast?) -> Void = { _ in }) {
         self.milik = milik
         self.dihapus = dihapus
         _induk = State(initialValue: induk)
@@ -379,11 +382,12 @@ private struct FormSub: View {
         // Ditutup dulu, supaya layar ini tidak membaca sub yang sudah dihapus.
         tutup()
         let context = context
+        let billsBerubah = billsBerubah
         Task {
             try? await Task.sleep(for: .seconds(0.5))
             do {
                 try KelolaKategori.hapus(sub, context)
-                dihapus(PesanToast("Sub Kategori dihapus", nada: .info))
+                dihapus(toastHapus("Sub Kategori dihapus", context, tampil: dihapus, sesudah: billsBerubah))
             } catch {
                 dihapus(PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya))
             }

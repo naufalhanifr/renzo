@@ -65,7 +65,12 @@ public struct Home: View {
                             buatPocket: { buatPocket = true }, sambungkan: { sambungkan = true },
                             hilangkan: {
                                 mulaiSelesai = true
-                                pesan = PesanToast("Mulai di Sini dihilangkan", nada: .info)
+                                pesan = PesanToast(
+                                    "Mulai di Sini dihilangkan", nada: .info,
+                                    aksi: AksiToast("Undo") {
+                                        mulaiSelesai = false
+                                        pesan = nil
+                                    })
                             })
                     }
                     SegmentedControl(Tampilan.allCases, terpilih: $tampilan.berarah($arah))
