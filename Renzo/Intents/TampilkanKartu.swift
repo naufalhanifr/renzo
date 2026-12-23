@@ -12,10 +12,25 @@ private let batasKartu = Duration.seconds(180)
 extension AppIntent {
     /// Kartu konfirmasi sistem untuk satu hasil baca, lalu mencatatnya bila pemilik setuju.
     @MainActor func tampilkanKartu(_ perluDicek: PerluDicek, _ context: ModelContext) async throws {
+        guard !perluDicek.belumPasti else { return }
+        let id = perluDicek.id.uuidString
+        let dariNotifikasi = perluDicek.sumber == .notifikasi
+        // Kartu dari notifikasi yang berakhir tanpa tercatat (juga "Nanti", diusap, diputus iOS, atau tidak sempat
+        // tampil) dikabarkan satu kali. "Sama, lewati" sudah menghapus hasil bacanya.
+        func kabari() async {
+            if dariNotifikasi, let sisa = try? cariHasilBaca(id, context) { await KabarCatat.perluDicek(sisa) }
+        }
+        do { try await kartu(perluDicek, context) } catch {
+            await kabari()
+            throw error
+        }
+        await kabari()
+    }
+
+    @MainActor private func kartu(_ perluDicek: PerluDicek, _ context: ModelContext) async throws {
         // iOS menolak kartu kedua selagi yang pertama tampil; yang menyusul cukup menunggu di Perlu dicek.
         // Jenis yang belum pasti hanya bisa dipilih di Renzo, jadi tanpa kartu.
-        guard !perluDicek.belumPasti else { return }
-        guard !kartuTampil else { return await KabarCatat.perluDicek(perluDicek) }
+        guard !kartuTampil else { return }
         kartuTampil = true
         defer { kartuTampil = false }
         let id = perluDicek.id
@@ -48,12 +63,7 @@ extension AppIntent {
         }
         defer { tutupKartu = nil }
         var pertama = jawaban.makeAsyncIterator()
-        guard try await pertama.next()?.get() == true else {
-            tanya.cancel()
-            // Waktu habis: hasil bacanya masih menunggu. "Sama, lewati" sudah menghapusnya.
-            if let sisa = try cariHasilBaca(id.uuidString, context) { await KabarCatat.perluDicek(sisa) }
-            return
-        }
+        guard try await pertama.next()?.get() == true else { return tanya.cancel() }
         // Dibaca ulang: isinya bisa sudah diubah atau dilewati lewat kartu.
         guard let akhir = try cariHasilBaca(id.uuidString, context) else { return }
         do {
