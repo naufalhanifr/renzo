@@ -244,7 +244,7 @@ public struct Urungan {
     static func pocket(_ p: Pocket, disembunyikan: Bool) -> Urungan {
         let s = Pocket(nama: p.nama, jenis: p.jenis, saldoAwal: p.saldoAwal, urutan: p.urutan)
         (s.id, s.dibuat, s.disembunyikan) = (p.id, p.dibuat, p.disembunyikan)
-        let apps = p.aplikasi.map(\.namaApp)
+        let apps = p.aplikasi.map(\.app)
         let pengenal = disembunyikan ? [] : PengenalPocket.daftar(p)
         let bills = disembunyikan ? [] : p.bills.map(\.id)
         let dicek = disembunyikan ? [] : p.perluDicek.map(\.id)
@@ -254,13 +254,8 @@ public struct Urungan {
             let petaBills = try peta(Bills.self, \.id, context)
             let petaDicek = try peta(PerluDicek.self, \.id, context)
             let sambungan = try semua(AplikasiNotifikasi.self, context)
-            let lain = sambungan.filter { $0.pocket?.id != s.id }
             guard disembunyikan ? pocket[s.id]?.disembunyikan == true : pocket[s.id] == nil,
                 !pocket.values.contains(where: { $0.id != s.id && NamaTeks.sama($0.nama, s.nama) }),
-                apps.allSatisfy({ kunci in
-                    let app = kunci.prefix { $0 != AplikasiNotifikasi.pemisah }
-                    return !lain.contains { $0.namaApp == kunci || $0.app == app }
-                }),
                 bills.allSatisfy({ petaBills[$0].map { $0.pocket == nil } == true }),
                 dicek.allSatisfy({ petaDicek[$0].map { $0.pocket == nil } == true }),
                 tujuan.allSatisfy({ petaDicek[$0].map { $0.pocketTujuan == nil } == true })
@@ -268,7 +263,11 @@ public struct Urungan {
             return {
                 let milik = pocket[s.id] ?? s
                 if disembunyikan { milik.disembunyikan = false } else { context.insert(s) }
-                for kunci in apps { context.insert(AplikasiNotifikasi(namaApp: kunci, pocket: milik)) }
+                // Satu app boleh punya beberapa Pocket, dan kunci polosnya bisa sudah dipakai Pocket lain.
+                var terpakai = Set(sambungan.map(\.namaApp))
+                for app in apps where !sambungan.contains(where: { $0.pocket?.id == s.id && $0.app == app }) {
+                    context.insert(AplikasiNotifikasi.baris(app, milik, terpakai: &terpakai))
+                }
                 for id in bills { petaBills[id]!.pocket = milik }
                 for id in dicek { petaDicek[id]!.pocket = milik }
                 for id in tujuan { petaDicek[id]!.pocketTujuan = milik }

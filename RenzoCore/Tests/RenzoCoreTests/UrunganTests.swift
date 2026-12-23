@@ -154,6 +154,35 @@ import Testing
         #expect(throws: GalatUrungan.berubah) { try urungan.kembalikan(context) }
     }
 
+    /// Satu app untuk dua Pocket (Mandiri dan Jago).
+    @Test(arguments: [(0, false), (1, false), (0, true), (1, true)])
+    func appYangJugaDipakaiPocketLain(ke: Int, sembunyikan: Bool) throws {
+        let dua = try ["Uji Satu", "Uji Dua"].map {
+            try KelolaPocket.buat(nama: $0, jenis: .ewallet, saldoAwal: 0, context)
+        }
+        for p in dua { try KelolaPocket.aturAplikasi(["DANA"], untuk: p, context) }
+        try bulatBalik {
+            if sembunyikan {
+                try KelolaPocket.sembunyikan(dua[ke], context)
+            } else {
+                _ = try KelolaPocket.hapus(dua[ke], context)
+            }
+        }
+    }
+
+    @Test func appDisambungkanKePocketLainSesudahDihapus() throws {
+        let lama = try KelolaPocket.buat(nama: "Uji Lama", jenis: .ewallet, saldoAwal: 0, context)
+        try KelolaPocket.aturAplikasi(["DANA"], untuk: lama, context)
+        _ = try KelolaPocket.hapus(lama, context)
+        let urungan = try #require(Urungan.terakhir)
+        let baru = try KelolaPocket.buat(nama: "Uji Baru", jenis: .ewallet, saldoAwal: 0, context)
+        try KelolaPocket.aturAplikasi(["DANA"], untuk: baru, context)
+        try urungan.kembalikan(context)
+        let apps = try context.fetch(FetchDescriptor<AplikasiNotifikasi>())
+        #expect(apps.map(\.app) == ["DANA", "DANA"])
+        #expect(Set(apps.compactMap { $0.pocket?.nama }) == ["Uji Lama", "Uji Baru"])
+    }
+
     @Test func pengenalPocket() throws {
         try PengenalPocket.$suite.withValue("uji-urungan-pengenal-\(UUID().uuidString)") {
             PengenalPocket.ingat("Kantong Uji", app: "Jago", bank)
