@@ -53,8 +53,8 @@ private struct KartuAlur: ViewModifier {
             nominal: p.nominal, jenis: p.jenis, judul: p.judul, kategori: p.kategori?.nama, pocket: p.pocket?.nama,
             tanggal: p.tanggal, pocketTujuan: p.pocketTujuan?.nama,
             pengeluaranAsal: p.refundDari.map { ($0.tanggal, $0.nominal) },
-            mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) }, belumPasti: p.belumPasti,
-            menggantikan: diganti?.judul, ubahJenis: { ubah = .jenis },
+            mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) }, menggantikan: diganti?.judul, belumPasti: p.belumPasti,
+            ubahJenis: { ubah = .jenis },
             hapus: { mauHapus = true }, menempel: true
         ) { aksi, label in
             Button {
