@@ -62,75 +62,17 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     }
 
     public var body: some View {
-        VStack(spacing: ringkas ? Spasi.s4 : Spasi.s8) {
-            Text(kepala).gaya(.label, Warna.teksSecondary).accessibilityAddTraits(.isHeader)
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.5)
-                // Selebar ikon hapus di kedua sisi, supaya judul tidak menimpanya.
-                .padding(.horizontal, hapus == nil ? 0 : 48)
-                .frame(maxWidth: .infinity, minHeight: hapus == nil ? nil : 44)
-                .overlay(alignment: .trailing) {
-                    if let hapus {
-                        Button(action: hapus) {
-                            Image(ikon: "trash").foregroundStyle(Warna.ikonPrimary)
-                                .frame(width: 44, height: 44)
-                                .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Hapus")
-                    }
-                }
-            isian(.nominal) {
-                Text(nominal.map(belumPasti ? Rupiah.teks : jenis.teks) ?? "Rp –")
-                    .gaya(.display, nominal == nil ? Warna.teksTertiary : belumPasti ? Warna.teksPrimary : jenis.warna)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.4)
-            }
-            if jenis != .transfer, !judul.isEmpty {
-                isian(.judul) { Text(judul).gaya(.body).multilineTextAlignment(.center) }
-            }
-            if nominal == nil {
-                isian(.nominal) {
-                    Text("Isi nominal").gaya(.body, tombolSistem ? Warna.teksSecondary : Warna.info).underline(!tombolSistem)
+        VStack(spacing: jarak) {
+            if tombolSistem {
+                rincian
+            } else {
+                // Huruf sangat besar: isian digulir, tidak dipadatkan sampai saling menimpa. Tombolnya tetap.
+                ViewThatFits(in: .vertical) {
+                    VStack(spacing: jarak) { rincian }
+                    ScrollView { VStack(spacing: jarak) { rincian }.fixedSize(horizontal: false, vertical: true) }
+                        .preference(key: DaftarTergulir.self, value: true)
                 }
             }
-            if let mirip {
-                Banner(
-                    "Mirip Transaksi Lain",
-                    pesan: ringkas
-                        ? "\(Rupiah.teks(mirip.nominal)) sudah tercatat jam \(Tanggal.jam(mirip.tanggal))."
-                        : "\(mirip.judul) \(Rupiah.teks(mirip.nominal)) sudah tercatat jam \(Tanggal.jam(mirip.tanggal)).",
-                    nada: .peringatan, radius: Radius.isi, jarak: ringkas ? Spasi.s8 : 13)
-            }
-            if let ubahJenis {
-                Button(action: ubahJenis) {
-                    BarisIsian(
-                        "Jenis", nilai: belumPasti ? "Pilih Jenis" : jenis.nama, menonjol: belumPasti,
-                        pemisah: !belumPasti, ringkas: ringkas)
-                }
-                .buttonStyle(.plain)
-            }
-            // Hanya satu baris yang menonjol, supaya tinggi kartu iOS tidak bertambah: isian wajib pertama yang
-            // masih kosong, atau baris utamanya bila semua sudah terisi.
-            switch jenis {
-            case _ where belumPasti:
-                baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", menonjol: false)
-            case .transfer:
-                let keKosong = pocket != nil && pocketTujuan == nil
-                baris(.pocket, "Dari", pocket ?? "Pilih Pocket", menonjol: !keKosong)
-                baris(.pocketTujuan, "Ke", pocketTujuan ?? "Pilih Pocket", menonjol: keKosong)
-            case .refund:
-                let pocketKosong = pengeluaranAsal != nil && pocket == nil
-                // Di kartu sistem baris ini tidak bisa diketuk, jadi tidak menonjol dan tanpa panah.
-                baris(
-                    .pengeluaranAsal, "Pengeluaran asal", asal ?? (tombolSistem ? "–" : "Pilih Pengeluaran"),
-                    menonjol: !tombolSistem && !pocketKosong, panah: !tombolSistem)
-                baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", menonjol: pocketKosong)
-            case .pengeluaran, .pemasukan, .penyesuaian:
-                baris(.kategori, "Kategori", kategori ?? "–", menonjol: pocket != nil)
-                baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", menonjol: pocket == nil)
-            }
-            isian(.tanggal) { BarisIsian("Tanggal", nilai: Tanggal.lengkap(tanggal), panah: !tombolSistem, ringkas: ringkas) }
             if !tombolSistem {
                 if menempel {
                     AreaBawah(luber: tepi) { pasanganTombol }
@@ -145,6 +87,79 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         .padding([.horizontal, .top], tepi)
         .padding(.bottom, menempel && !tombolSistem ? 0 : tepi)
         .modifier(AlasKartu(menempel: menempel, bayangan: tombolSistem ? nil : .tiga))
+    }
+
+    private var jarak: CGFloat { ringkas ? Spasi.s4 : Spasi.s8 }
+
+    @ViewBuilder private var rincian: some View {
+        Text(kepala).gaya(.label, Warna.teksSecondary).accessibilityAddTraits(.isHeader)
+            .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.5)
+            // Selebar ikon hapus di kedua sisi, supaya judul tidak menimpanya.
+            .padding(.horizontal, hapus == nil ? 0 : 48)
+            .frame(maxWidth: .infinity, minHeight: hapus == nil ? nil : 44)
+            .overlay(alignment: .trailing) {
+                if let hapus {
+                    Button(action: hapus) {
+                        Image(ikon: "trash").foregroundStyle(Warna.ikonPrimary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Hapus")
+                }
+            }
+        isian(.nominal) {
+            Text(nominal.map(belumPasti ? Rupiah.teks : jenis.teks) ?? "Rp –")
+                .gaya(.display, nominal == nil ? Warna.teksTertiary : belumPasti ? Warna.teksPrimary : jenis.warna)
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+        }
+        if jenis != .transfer, !judul.isEmpty {
+            isian(.judul) { Text(judul).gaya(.body).multilineTextAlignment(.center) }
+        }
+        if nominal == nil {
+            isian(.nominal) {
+                Text("Isi nominal").gaya(.body, tombolSistem ? Warna.teksSecondary : Warna.info).underline(!tombolSistem)
+            }
+        }
+        if let mirip {
+            Banner(
+                "Mirip Transaksi Lain",
+                pesan: ringkas
+                    ? "\(Rupiah.teks(mirip.nominal)) sudah tercatat jam \(Tanggal.jam(mirip.tanggal))."
+                    : "\(mirip.judul) \(Rupiah.teks(mirip.nominal)) sudah tercatat jam \(Tanggal.jam(mirip.tanggal)).",
+                nada: .peringatan, radius: Radius.isi, jarak: ringkas ? Spasi.s8 : 13)
+        }
+        if let ubahJenis {
+            Button(action: ubahJenis) {
+                BarisIsian(
+                    "Jenis", nilai: belumPasti ? "Pilih Jenis" : jenis.nama, menonjol: belumPasti,
+                    pemisah: !belumPasti, ringkas: ringkas)
+            }
+            .buttonStyle(.plain)
+        }
+        // Hanya satu baris yang menonjol, supaya tinggi kartu iOS tidak bertambah: isian wajib pertama yang
+        // masih kosong, atau baris utamanya bila semua sudah terisi.
+        switch jenis {
+        case _ where belumPasti:
+            baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", menonjol: false)
+        case .transfer:
+            let keKosong = pocket != nil && pocketTujuan == nil
+            baris(.pocket, "Dari", pocket ?? "Pilih Pocket", menonjol: !keKosong)
+            baris(.pocketTujuan, "Ke", pocketTujuan ?? "Pilih Pocket", menonjol: keKosong)
+        case .refund:
+            let pocketKosong = pengeluaranAsal != nil && pocket == nil
+            // Di kartu sistem baris ini tidak bisa diketuk, jadi tidak menonjol dan tanpa panah.
+            baris(
+                .pengeluaranAsal, "Pengeluaran asal", asal ?? (tombolSistem ? "–" : "Pilih Pengeluaran"),
+                menonjol: !tombolSistem && !pocketKosong, panah: !tombolSistem)
+            baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", menonjol: pocketKosong)
+        case .pengeluaran, .pemasukan, .penyesuaian:
+            baris(.kategori, "Kategori", kategori ?? "–", menonjol: pocket != nil)
+            baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", menonjol: pocket == nil)
+        }
+        isian(.tanggal) { BarisIsian("Tanggal", nilai: Tanggal.lengkap(tanggal), panah: !tombolSistem, ringkas: ringkas) }
     }
 
     private var tepi: CGFloat { ringkas ? Spasi.s8 : 13 }

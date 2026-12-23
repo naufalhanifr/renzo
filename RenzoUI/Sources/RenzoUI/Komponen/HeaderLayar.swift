@@ -8,6 +8,7 @@ public struct HeaderLayar<Kanan: View>: View {
     let kanan: Kanan
     /// Pemilih yang dibuka judul sedang tampil: panahnya berputar.
     var terbuka = false
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
     @Environment(\.accessibilityReduceMotion) private var diam
 
     public init(
@@ -40,7 +41,7 @@ public struct HeaderLayar<Kanan: View>: View {
         VStack(alignment: .leading, spacing: Spasi.s2) {
             if let sub { Text(sub).gaya(.label, Warna.teksSecondary) }
             HStack(spacing: Spasi.s4) {
-                Text(judul).gaya(.title).lineLimit(1).minimumScaleFactor(0.5)
+                Text(judul).gaya(.title).lineLimit(ukuranHuruf.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.5)
                 if ketukJudul != nil {
                     Image(ikon: "chevronDown").foregroundStyle(Warna.ikonPrimary)
                         .rotationEffect(.degrees(terbuka ? 180 : 0))

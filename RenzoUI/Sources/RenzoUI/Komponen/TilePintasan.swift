@@ -29,8 +29,11 @@ public struct TilePintasan: View {
                         .offset(x: 35, y: -8)
                     }
                 Text(label).gaya(.label).lineLimit(1).minimumScaleFactor(0.5)
+                    // Lima tile sebaris: huruf dibatasi seperti TabBar, tekan lama untuk melihatnya besar.
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
             }
             .frame(minWidth: 44, maxWidth: 62)
+            .accessibilityShowsLargeContentViewer()
             .contentShape(.rect)
         }
         .buttonStyle(.kartu)

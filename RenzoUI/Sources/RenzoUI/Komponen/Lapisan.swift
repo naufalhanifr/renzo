@@ -156,6 +156,10 @@ private struct PanelLembar<Isi: View>: View {
                     .overlay(alignment: .top) {
                         Capsule().fill(Warna.garisStrong).frame(width: 40, height: 4).padding(.top, Spasi.s8)
                             .frame(maxWidth: .infinity, minHeight: Spasi.s24, alignment: .top)
+                            // Isi yang digulir lewat di belakang garis, tidak menimpanya.
+                            .background(
+                                abu ? Warna.page : Warna.card,
+                                in: UnevenRoundedRectangle(topLeadingRadius: Radius.lembar, topTrailingRadius: Radius.lembar))
                             .contentShape(.rect)
                             .gesture(geser)
                             .accessibilityHidden(true)
