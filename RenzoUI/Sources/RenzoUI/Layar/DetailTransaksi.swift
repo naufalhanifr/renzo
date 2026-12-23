@@ -64,13 +64,10 @@ struct DetailTransaksi: View {
     var body: some View {
         let t = transaksi
         HalamanIsian("Detail Transaksi", kembali: { tutup() }) {
-            VStack(alignment: .leading, spacing: Spasi.s2) {
-                Text(t.judul).gaya(.label, Warna.teksSecondary)
-                Text(t.jenis.teks(t.nominal)).gaya(.display, t.jenis.warna).lineLimit(1).minimumScaleFactor(0.4)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
+            Text(t.jenis.teks(t.nominal)).gaya(.display, t.jenis.warna).lineLimit(1).minimumScaleFactor(0.4)
+                .frame(maxWidth: .infinity, alignment: .leading)
             KartuBaris {
+                baris("Judul", t.judul)
                 if t.jenis == .transfer {
                     baris("Dari", t.pocket?.nama)
                     baris("Ke", t.pocketTujuan?.nama)
@@ -78,8 +75,8 @@ struct DetailTransaksi: View {
                     if t.jenis != .penyesuaian { baris("Kategori", t.kategori?.nama) }
                     baris("Pocket", t.pocket?.nama)
                 }
-                baris("Tanggal", Tanggal.lengkap(t.tanggal))
-                baris("Cara catat", caraCatat, pemisah: false)
+                baris("Cara Catat", caraCatat)
+                baris("Tanggal", Tanggal.lengkap(t.tanggal), pemisah: false)
             }
         } kanan: {
             // Refund dan Penyesuaian dibuat ulang, bukan diubah.
