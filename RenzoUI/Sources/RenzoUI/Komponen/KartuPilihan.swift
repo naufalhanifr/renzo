@@ -82,20 +82,33 @@ public struct KartuPilihPocket<Tombol: View>: View {
         self.tombol = tombol
     }
 
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
+    // Sistem memilih baris saat daftar diseret untuk menggulir, jadi daftar panjang dipadatkan agar tidak perlu digulir.
+    // shortcut: muat tanpa gulir hanya sampai 12 Pocket di ukuran huruf biasa; ubah bila sistem mengizinkan gestur.
+    private var padat: Bool { pilihan.count > 6 && !ukuranHuruf.isAccessibilitySize }
+
     public var body: some View {
-        let kolom = pilihan.count > 3 ? 2 : 1
-        VStack(spacing: Spasi.s4) {
+        let kolom = ukuranHuruf.isAccessibilitySize || pilihan.count <= 3 ? 1 : padat ? 3 : 2
+        VStack(spacing: padat ? 0 : Spasi.s4) {
             Text(jenis.kepalaKonfirmasi).gaya(.label, Warna.teksSecondary).accessibilityAddTraits(.isHeader)
             Text(nominal.map(jenis.teks) ?? "Rp –")
                 .gaya(.display, nominal == nil ? Warna.teksTertiary : jenis.warna)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
             if jenis != .transfer, !judul.isEmpty {
-                Text(judul).gaya(.bodyMedium).lineLimit(2).multilineTextAlignment(.center)
+                Text(judul).gaya(.bodyMedium).lineLimit(padat ? 1 : 2).multilineTextAlignment(.center)
             }
-            Text(jenis != .transfer ? "Pilih Pocket" : tujuan ? "Ke" : "Dari").gaya(.bodyMedium, Warna.teksSecondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, Spasi.s4)
+            HStack {
+                Text(jenis != .transfer ? "Pilih Pocket" : tujuan ? "Ke" : "Dari").gaya(.bodyMedium, Warna.teksSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                // Di daftar padat "Kembali" naik ke baris judul supaya kartu tidak perlu digulir.
+                if kembali, padat {
+                    tombol(nil, AnyView(Text("Kembali").gaya(.bodyMedium).frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(.rect)))
+                        .buttonStyle(.plain)
+                        .padding(.vertical, -6) // area ketuk tetap 44 pt, baris judulnya tidak setinggi itu
+                }
+            }
+            .padding(.top, padat ? 0 : Spasi.s4)
             if let catatan {
                 Text(catatan).gaya(.label, Warna.teksSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -104,15 +117,16 @@ public struct KartuPilihPocket<Tombol: View>: View {
             LazyVGrid(columns: Array(repeating: GridItem(spacing: Spasi.s12), count: kolom), spacing: 0) {
                 ForEach(pilihan, id: \.id) { baris($0) }
             }
-            if kembali { tombol(nil, AnyView(Text("Kembali"))).buttonStyle(.kedua) }
+            if kembali, !padat { tombol(nil, AnyView(Text("Kembali"))).buttonStyle(.kedua) }
         }
-        .padding(Spasi.s12)
+        .padding(padat ? Spasi.s8 : Spasi.s12)
         .permukaan(Warna.card, garis: Warna.garisSubtle)
     }
 
     private func baris(_ item: Pilihan) -> some View {
         let dipilih = item.id == terpilih
-        let isi = Text(item.nama).gaya(dipilih ? .bodyMedium : .body).lineLimit(1)
+        let isi = Text(item.nama).gaya(dipilih ? .bodyMedium : .body).lineLimit(padat || ukuranHuruf.isAccessibilitySize ? 2 : 1)
+            .truncationMode(.middle) // nama yang awalannya sama tetap terbedakan dari akhirnya
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .padding(.horizontal, Spasi.s8)
             .background(dipilih ? Warna.subtle : .clear, in: .rect(cornerRadius: Radius.isi))
