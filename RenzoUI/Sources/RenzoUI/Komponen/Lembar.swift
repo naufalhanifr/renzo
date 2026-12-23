@@ -32,15 +32,22 @@ struct LembarDaftar<Isi: View>: View {
     var sasaran: AnyHashable?
     /// shortcut: batas tetap (lembar ±70% layar 844); hitung dari tinggi layar bila ada layar yang lebih pendek.
     var batas: CGFloat = 480
+    /// Judul panjang di huruf sangat besar menghabiskan lembar bila diam; digulir bersama daftarnya.
+    var judulIkutGulir = false
     @ViewBuilder let isi: Isi
     @State private var tinggi: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spasi.s12) {
-            Text(judul).gaya(.subtitle).accessibilityAddTraits(.isHeader)
+            if !judulIkutGulir { kepala }
             ScrollViewReader { gulir in
                 ScrollView {
-                    VStack(spacing: 0) { isi }
+                    VStack(spacing: 0) {
+                        if judulIkutGulir {
+                            kepala.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, Spasi.s12)
+                        }
+                        isi
+                    }
                         .onGeometryChange(for: CGFloat.self, of: \.size.height) { tinggi = $0 }
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -53,6 +60,8 @@ struct LembarDaftar<Isi: View>: View {
         // Daftar yang digulir tidak boleh berebut geseran dengan tutup-lembar.
         .preference(key: DaftarTergulir.self, value: tinggi > batas)
     }
+
+    private var kepala: some View { Text(judul).gaya(.subtitle).accessibilityAddTraits(.isHeader) }
 }
 
 struct DaftarTergulir: PreferenceKey {

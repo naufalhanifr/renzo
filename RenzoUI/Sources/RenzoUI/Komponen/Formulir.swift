@@ -93,10 +93,12 @@ public struct BarisCentang: View {
                     }
                     .animation(Gerak.pudar, value: terpilih)
                     .frame(width: 24, height: 24)
-                Text(judul)
-                    .gaya(.body, aktif ? Warna.teksPrimary : Warna.teksDisabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if let keterangan { Text(keterangan).gaya(.body, Warna.teksSecondary).nominalUtuh() }
+                Tumpuk(jarak: Spasi.s12) {
+                    Text(judul)
+                        .gaya(.body, aktif ? Warna.teksPrimary : Warna.teksDisabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let keterangan { Text(keterangan).gaya(.body, Warna.teksSecondary).nominalUtuh() }
+                }
             }
             .frame(minHeight: 48)
             .contentShape(.rect)

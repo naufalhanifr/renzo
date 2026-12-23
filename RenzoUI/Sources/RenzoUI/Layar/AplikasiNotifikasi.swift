@@ -93,7 +93,10 @@ struct AplikasiLangsung: View {
         let sembunyi = pengaturan.first?.saldoDisembunyikan ?? false
         return VStack(spacing: Spasi.s12) {
             // Lebih rendah dari biasa: ada tombol di bawahnya, dan lembarnya harus muat di layar 667 pt.
-            LembarDaftar(judul: "Pocket untuk \(app)", batas: ukuranHuruf.isAccessibilitySize ? 200 : 400) {
+            LembarDaftar(
+                judul: "Pocket untuk \(app)", batas: ukuranHuruf.isAccessibilitySize ? 260 : 400,
+                judulIkutGulir: ukuranHuruf.isAccessibilitySize
+            ) {
                 Text("Centang lebih dari satu, dan Renzo menanyakan Pocket di setiap notifikasi.")
                     .gaya(.label, Warna.teksSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)

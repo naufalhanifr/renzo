@@ -41,7 +41,7 @@ struct BarisPocket: View {
         let sembunyi = pengaturan.first?.saldoDisembunyikan ?? false
         let saldo = sembunyi ? "Rp ••••••" : Rupiah.teks(Hitung.saldo(pocket))
         BarisLembar(terpilih: terpilih, terakhir: terakhir, aksi: aksi) {
-            HStack(spacing: Spasi.s12) {
+            Tumpuk(jarak: Spasi.s12) {
                 Text(pocket.nama).gaya(terpilih ? .bodyMedium : .body).frame(maxWidth: .infinity, alignment: .leading)
                 Text(saldo).gaya(.bodyMedium).nominalUtuh()
             }
