@@ -87,7 +87,7 @@ private struct GambarTambahShortcut: View {
     }
 }
 
-private func tebal(_ teks: String) -> Text { Text(teks).font(GayaTeks.bodyMedium.font) }
+private func tebal(_ teks: String) -> Text { Text(teks).font(GayaTeks.labelMedium.font) }
 
 /// Langkah memasang shortcut utama. Dipakai pembukaan dan More.
 struct LangkahShortcuts: View {
