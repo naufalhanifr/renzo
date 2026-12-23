@@ -17,21 +17,11 @@ public struct Dialog<Aksi: View>: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: Spasi.s12) {
-                if bahaya {
-                    Image(ikon: "danger")
-                        .foregroundStyle(Warna.bahaya)
-                        .frame(width: 48, height: 48)
-                        .background(Warna.latarBahaya, in: .circle)
-                        .accessibilityHidden(true)
-                }
-                VStack(spacing: Spasi.s8) {
-                    Text(judul).gaya(.subtitle).accessibilityAddTraits(.isHeader)
-                    Text(isi).gaya(.body, Warna.teksSecondary)
-                }
-                .multilineTextAlignment(.center)
+            // Huruf sangat besar di layar kecil: penjelasannya digulir, tombolnya tetap terlihat.
+            ViewThatFits(in: .vertical) {
+                penjelasan
+                ScrollView { penjelasan }
             }
-            .padding(Spasi.s16)
             Warna.garisSubtle.frame(height: 1)
             BarisTombol { aksi }
                 .padding([.horizontal, .bottom], Spasi.s16)
@@ -39,6 +29,26 @@ public struct Dialog<Aksi: View>: View {
         }
         .frame(maxWidth: 320)
         .permukaan(Warna.card, radius: Radius.lembar, elevasi: .tiga)
+        .padding(.vertical, Spasi.s16)
+    }
+
+    private var penjelasan: some View {
+        VStack(spacing: Spasi.s12) {
+            if bahaya {
+                Image(ikon: "danger")
+                    .foregroundStyle(Warna.bahaya)
+                    .frame(width: 48, height: 48)
+                    .background(Warna.latarBahaya, in: .circle)
+                    .accessibilityHidden(true)
+            }
+            VStack(spacing: Spasi.s8) {
+                Text(judul).gaya(.subtitle).accessibilityAddTraits(.isHeader)
+                Text(isi).gaya(.body, Warna.teksSecondary)
+            }
+            .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(Spasi.s16)
     }
 }
 
