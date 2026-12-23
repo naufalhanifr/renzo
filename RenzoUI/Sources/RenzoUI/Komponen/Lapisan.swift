@@ -6,9 +6,15 @@ public struct Dialog<Aksi: View>: View {
     let isi: String
     let aksi: Aksi
     var bahaya = false
+    /// Tombol teks di bawah penjelasan; tidak menutup Dialog sendiri.
+    var tautan: (label: String, aksi: () -> Void)?
 
     /// `aksi`: paling banyak dua tombol, tombol utama di kanan.
-    public init(_ judul: String, isi: String, bahaya: Bool = false, @ViewBuilder aksi: () -> Aksi) {
+    public init(
+        _ judul: String, isi: String, bahaya: Bool = false, tautan: (label: String, aksi: () -> Void)? = nil,
+        @ViewBuilder aksi: () -> Aksi
+    ) {
+        self.tautan = tautan
         self.bahaya = bahaya
         self.judul = judul
         self.isi = isi
@@ -46,6 +52,9 @@ public struct Dialog<Aksi: View>: View {
                 Text(isi).gaya(.body, Warna.teksSecondary)
             }
             .multilineTextAlignment(.center)
+            if let tautan {
+                Button(tautan.label, action: tautan.aksi).buttonStyle(.ketiga)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(Spasi.s16)

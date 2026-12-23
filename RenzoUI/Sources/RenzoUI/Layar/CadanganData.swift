@@ -57,28 +57,19 @@ struct CadanganData: View {
                 .buttonStyle(.kedua)
                 .accessibilityLabel("Impor cadangan")
                 .accessibilityValue(berjalan ? "Sedang berjalan" : "")
-                Button("Ekspor cadangan") {
-                    bagikan(Cadangan.ekstensi, berhasil: "File cadangan tersimpan") { try Cadangan.ekspor(context) }
-                }
+                Button("Ekspor cadangan", action: ekspor)
                 .buttonStyle(.utama)
             }
             KartuBaris {
-                Button { bagikan("csv", berhasil: nil) { try Cadangan.csv(context) } } label: {
-                    HStack(spacing: Spasi.s12) {
-                        Ubin(ikon: "export", ukuran: .baris)
-                        VStack(alignment: .leading, spacing: Spasi.s2) {
-                            Text("Ekspor CSV").gaya(.body)
-                            Text("Untuk dibuka di spreadsheet").gaya(.label, Warna.teksSecondary)
-                        }
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
-                    }
-                    .padding(Spasi.s12)
-                    .contentShape(.rect)
-                    .accessibilityElement(children: .combine)
+                baris("Ekspor CSV", "Untuk dibuka di spreadsheet") {
+                    bagikan("csv", berhasil: nil) { try Cadangan.csv(context) }
                 }
-                .buttonStyle(.baris)
+                if let berkas = RenzoStore.cadanganSebelumPembaruan(context.container) {
+                    Warna.garisSubtle.frame(height: 1)
+                    baris("Cadangan Sebelum Pembaruan", "Dihapus otomatis sesudah 30 hari") {
+                        bagikan(Cadangan.ekstensi, berhasil: "File cadangan tersimpan") { try Data(contentsOf: berkas) }
+                    }
+                }
             }
         }
         .disabled(berjalan)
@@ -87,7 +78,11 @@ struct CadanganData: View {
             if case .success(let url) = hasil { baca(url) }
         }
         .lapisan(isiFile != nil) {
-            Dialog("Impor Cadangan?", isi: "Semua data di Renzo sekarang akan diganti isi file cadangan.") {
+            Dialog(
+                "Impor Cadangan?",
+                isi: "Semua data di Renzo sekarang diganti dan tidak bisa dibatalkan. Impor hanya file yang kamu buat sendiri.",
+                tautan: ("Ekspor dulu", ekspor)
+            ) {
                 Button("Batal") { isiFile = nil }.buttonStyle(.kedua)
                 Button("Impor", action: impor).buttonStyle(.utama)
             }
@@ -97,11 +92,37 @@ struct CadanganData: View {
 
     private var gagal: PesanToast { PesanToast("Impor gagal. Data lama tidak berubah.", nada: .bahaya) }
 
+    private func ekspor() {
+        bagikan(Cadangan.ekstensi, berhasil: "File cadangan tersimpan") { try Cadangan.ekspor(context) }
+    }
+
+    private func baris(_ judul: String, _ keterangan: String, aksi: @escaping () -> Void) -> some View {
+        Button(action: aksi) {
+            HStack(spacing: Spasi.s12) {
+                Ubin(ikon: "export", ukuran: .baris)
+                VStack(alignment: .leading, spacing: Spasi.s2) {
+                    Text(judul).gaya(.body)
+                    Text(keterangan).gaya(.label, Warna.teksSecondary)
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
+            }
+            .padding(Spasi.s12)
+            .contentShape(.rect)
+            .accessibilityElement(children: .combine)
+        }
+        .buttonStyle(.baris)
+    }
+
     private func bagikan(_ ekstensi: String, berhasil: String?, _ isi: () throws -> Data) {
         do {
             try BerkasSementara.bagikan(isi(), ekstensi: ekstensi) { terkirim in
                 if terkirim, let berhasil { pesan = PesanToast(berhasil) }
             }
+        } catch GalatCadangan.perluDicekPenuh {
+            pesan = PesanToast(
+                "Perlu Dicek terlalu banyak untuk diekspor. Selesaikan atau hapus sebagian dulu.", nada: .bahaya)
         } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
         }

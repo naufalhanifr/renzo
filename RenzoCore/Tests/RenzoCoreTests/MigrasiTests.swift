@@ -104,6 +104,27 @@ import Testing
         try samaDenganAsal(lagi)
     }
 
+    /// Selama migrasi belum bisa jalan, Kategori tanpa sub tetap bisa dipilih, dicatat, dan dipakai Bills.
+    @Test func tanpaMigrasiTetapBisaDipakai() throws {
+        try FileManager.default.createDirectory(at: cadangan.appending(path: "isi"), withIntermediateDirectories: true)
+        let context = ModelContext(try wadahUji(url: store))
+        try RenzoStore.isiAwal(context, penanda: UserDefaults(suiteName: "uji-migrasi-\(UUID().uuidString)")!)
+        #expect(try Migrasi.perlu(context))
+        let kategori = try semua(Kategori.self, context).filter { $0.jenis == .pengeluaran }
+        #expect(DaftarPilihan.kategori(kategori, terpilih: nil).isi.isEmpty == false)
+        let makan = try #require(kategori.first { $0.nama == "Makan" })
+        let pocket = try #require(try semua(Pocket.self, context).first)
+        let p = PerluDicek(
+            sumber: .notifikasi, nominal: 1_000, jenis: .pengeluaran, judul: "Uji", tanggal: .now, pocket: pocket,
+            kategori: makan)
+        context.insert(p)
+        #expect(try Pencatat.konfirmasi(p, context).kategori === makan)
+        try KelolaBills.simpan(
+            IsianBills(
+                jenis: .bills, nama: "Iuran Uji", nominal: 1_000, jatuhTempoPertama: .now, pocket: pocket,
+                kategori: makan), context)
+    }
+
     @Test func terputusSebelumSimpanDiulangDariDataLama() throws {
         try Migrasi.ubah(try mentah())
         let lama = try mentah()
