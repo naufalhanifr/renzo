@@ -592,4 +592,33 @@ extension GabungSepihakTests {
     }
 }
 
+extension GabungSepihakTests {
+    @Test(arguments: [
+        ("GoPay", "Isi saldo GoPay Rp45.000 berhasil."), ("GoPay", "Top up Rp46.000 berhasil."),
+        ("OVO", "Top Up OVO Cash Rp55.000 berhasil."), ("Gojek", "Isi saldo GoPay Rp48.000 berhasil."),
+    ])
+    func topUpDiEwalletDuaPocketTetapUangMasuk(app: String, isi: String) throws {
+        let kedua = Pocket(nama: "Dompet Uji", jenis: .ewallet, saldoAwal: 0, urutan: 3)
+        context.insert(kedua)
+        for p in [ojek, kedua] {
+            try KelolaPocket.aturAplikasi(Set(p.aplikasi.map(\.app)).union([app]), untuk: p, context)
+        }
+        try kirim(isi, app: app)
+        let p = try #require(try context.fetch(FetchDescriptor<PerluDicek>()).first)
+        #expect(p.jenis == .transfer && p.pocket == nil && p.pocketTujuan == nil)
+        #expect(try Pencatat.pocketBoleh(untuk: p, tujuan: true, context)?.map(\.id) == [ojek.id, kedua.id])
+        #expect(try Pencatat.pocketBoleh(untuk: p, tujuan: false, context) == nil)
+    }
+
+    @Test func biayaAdminAppDuaPocketDibatasi() throws {
+        try tiapKali()
+        let hasil = try kirim("Transfer ke Pihak Uji Rp27.000 berhasil. Biaya admin Rp2.500.")
+        #expect(hasil.count == 2)
+        for satu in hasil {
+            let p = try kartuDari([satu])
+            #expect(try Pencatat.pocketBoleh(untuk: p, tujuan: false, context)?.count == 2)
+        }
+    }
+}
+
 private let isiSaldoGoPay = "Isi saldo GoPay Rp150.000 berhasil."

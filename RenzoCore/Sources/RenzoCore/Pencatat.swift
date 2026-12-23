@@ -35,7 +35,10 @@ public enum Pencatat {
     ) throws -> (utama: PerluDicek?, biaya: PerluDicek?) {
         var barisBiaya: PerluDicek?
         // Dua Pocket atau lebih: pemilik yang memilih di kartu.
-        let tiapKali = try sambungan(app, context).count > 1
+        let tersambung = try sambungan(app, context)
+        let tiapKali = tersambung.count > 1
+        // Beberapa Pocket yang semuanya e-wallet: app-nya e-wallet, walau Pocket-nya belum dipilih.
+        let appEwallet = tiapKali && tersambung.allSatisfy { $0.pocket?.jenis == .ewallet }
         let pocket = try pocket(app: app, context) ?? (tiapKali ? nil : pocketCadangan)
         // Screenshot dan struk diminta pemilik sendiri, jadi selalu disimpan walau app-nya tidak dikenali.
         if pocket == nil, sumber == .notifikasi, app.isEmpty { return (nil, nil) }
@@ -49,6 +52,11 @@ public enum Pencatat {
         // "Top Up OVO Cash" di app OVO menyebut dirinya sendiri, bukan lawan transfer.
         if jenis == .transfer, let pocket, let n = nama, !NamaTeks.kata(pocket.nama).isEmpty,
             NamaTeks.kata(n).starts(with: NamaTeks.kata(pocket.nama))
+        {
+            nama = nil
+        }
+        if jenis == .transfer, appEwallet, let n = nama, let sendiri = tersambung.first?.app,
+            try menyebutDiri(n, sendiri, context)
         {
             nama = nil
         }
@@ -66,7 +74,7 @@ public enum Pencatat {
             }
         }
         // Top up tanpa asal yang dikirim e-wallet berarti uangnya masuk ke e-wallet itu.
-        if jenis == .transfer, nama == nil, pocket?.jenis == .ewallet { masuk = true }
+        if jenis == .transfer, nama == nil, pocket?.jenis == .ewallet || appEwallet { masuk = true }
         if lawan != nil {
             jenis = .transfer
         } else if jenis == .transfer, nama != nil, !lawanRagu {
@@ -93,6 +101,7 @@ public enum Pencatat {
                 sumber: sumber, nominal: biaya, jenis: .pengeluaran, judul: Pembaca.judulBiaya,
                 tanggal: tanggal, pocket: pocket, kategori: admin)
             simpan(baris, app: app, pocket, context)
+            if tiapKali, pocket == nil { baris.pengirim = dipilihKeluar }
             barisBiaya = baris
         }
         // Notifikasi app lain untuk Transfer yang sama sering tidak menyebut nama apa pun.
@@ -787,6 +796,15 @@ public enum Pencatat {
 
     private static func pocketAktif(_ context: ModelContext) throws -> [Pocket] {
         try context.fetch(FetchDescriptor<Pocket>(sortBy: [SortDescriptor(\.urutan)])).filter { !$0.disembunyikan }
+    }
+
+    /// "GoPay" atau "OVO Cash" di app-nya sendiri (juga GoPay di Gojek) bukan lawan transfer, kecuali ada
+    /// Pocket lain yang namanya persis begitu.
+    private static func menyebutDiri(_ nama: String, _ app: String, _ context: ModelContext) throws -> Bool {
+        let diri = [app] + (["Gojek": "GoPay", "Shopee": "ShopeePay"][app].map { [$0] } ?? [])
+        guard diri.contains(where: { NamaTeks.kata(nama).starts(with: NamaTeks.kata($0)) }) else { return false }
+        return try diri.contains { NamaTeks.sama($0, nama) }
+            || !pocketAktif(context).contains { NamaTeks.sama($0.nama, nama) }
     }
 
     private static func sambungan(_ app: String, _ context: ModelContext) throws -> [AplikasiNotifikasi] {
