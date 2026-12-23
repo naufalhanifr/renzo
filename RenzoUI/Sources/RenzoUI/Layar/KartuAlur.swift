@@ -125,11 +125,19 @@ private struct KartuAlur: ViewModifier {
         do {
             try Pencatat.konfirmasi(p, context)
             kartu = nil
-            pesan = PesanToast("Transaksi tersimpan")
+            // Biaya yang tidak ikut tercatat menunggu di Perlu dicek.
+            pesan = (try? Pencatat.biaya(p, context)) != nil
+                ? PesanToast("Biaya admin perlu dicek", nada: .info) : PesanToast("Transaksi tersimpan")
         } catch GalatCatat.refundMelebihi(let sisa) {
             pesan = PesanToast("Refund melebihi sisa Pengeluaran \(Rupiah.teks(sisa)).".rpUtuh, nada: .bahaya)
         } catch GalatCatat.pocketTujuanKosong {
             pesan = PesanToast("Pilih Pocket tujuan yang berbeda.", nada: .bahaya)
+        } catch GalatCatat.pasanganBerubah {
+            pesan = PesanToast("Catatan pasangannya sudah berubah. Periksa dulu, lalu Konfirmasi lagi.", nada: .bahaya)
+        } catch GalatCatat.pasanganTerikat {
+            pesan = PesanToast("Catatan pertama punya Refund atau Bills. Ubah Jenisnya jadi Pemasukan atau Pengeluaran.", nada: .bahaya)
+        } catch GalatCatat.kategoriKosong {
+            pesan = PesanToast("Pilih Kategori dulu.", nada: .bahaya)
         } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
         }
