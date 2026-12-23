@@ -196,16 +196,16 @@ public enum Pencatat {
         let teks = utuh.ganti(
             #"\b(nanti|silakan|silahkan|agar|supaya|biar|akan|jika|bila|setelah|kalau|apabila|bisa|dapatkan|hingga|tinggal|harus|nunggu|menunggu)\b(?:[^.!?\n]|\.(?=\d))*"#,
             "")
+        // Gojek dan Shopee: "dibayar", "diterima", atau "terkirim" saja belum berarti selesai.
         let selesai =
-            Pembaca.sudahJalan
-            + #"|\b(berhasil|sukses|successful|diterima|terkirim)\b|\b(udah|sudah|telah) (di)?(bayar|kirim|terima|masuk|transfer|potong|debet|kembali)"#
+            #"\b(berhasil|sukses|successful)\b|\b(udah|sudah|telah) (kami |kamu )?(di|ter|me)?(bayar|kirim|terima|masuk|transfer|potong|debet|kembali)"#
         guard ["Gojek", "Shopee"].contains(nama) else {
             // Kata yang juga dipakai iklan hanya sah sekalimat dengan kata transaksi.
             let transaksi = #"\b(pembayaran|transfer|transaksi|dana|refund)\b"#
             let lemah = #"\b(disetujui|dipakai|kembali|terima(?! kasih)|cair)\b"#
             let sekalimat = #"(?:[^.!?\n]|\.(?=\d))*"#
             return teks.memuat(
-                selesai
+                selesai + "|" + Pembaca.sudahJalan + #"|\b(diterima|terkirim)\b|\b(kamu|anda) terima (rp|idr) ?[\d.,]+ dari\b"#
                     + #"|\b(telah|sudah|udah|didebet|didebit|dikredit|dipotong|terpotong|received|sent|paid|debited|credited|succeeded)\b"#
                     + #"|\b(masuk|keluar|berkurang|bertambah|nambah|terisi|terpakai|mendarat|lunas|menerima|mengirim|dikirimi|nransfer|kembalikan)\b"#
                     + #"|\bincoming transfer\b|\bbaru (saja|aja) (bayar|membayar|transfer|mentransfer|kirim|mengirim|terima|menerima|beli|membeli|belanja|tarik|setor|isi)\b"#

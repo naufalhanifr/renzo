@@ -245,7 +245,8 @@ import Testing
         ("Shopee", "Hadiah Rp5.000.000 berhasil dikirim, klik tautan ini"),
         ("Jenius", "Saldo Rp100.000 sudah masuk, cek di bit.ly/uji"),
         ("GoPay", "Flash sale! Diskon Rp30.000 buat kamu"),
-        ("Gojek", "tinggal dibayar Rp25.000 di tempat"), ("Gojek", "harus dibayar Rp25.000 dulu"),
+        ("Gojek", "tinggal dibayar Rp25.000 di tempat"), ("Gojek", "Rp25.000 dibayar dulu baru diantar"),
+        ("Gojek", "Rp25.000 diterima"), ("Shopee", "Rp25.000 terkirim"), ("Jenius", "Terima Rp10.000 tiap ajak teman"), ("Gojek", "harus dibayar Rp25.000 dulu"),
         ("Gojek", "biar dibayar Rp25.000 sama satpam"), ("Gojek", "lagi nunggu Rp25.000 terkirim"),
         ("Jenius", "Pembayaran Rp77.000 sudah siap, geser untuk membayar"),
         ("Jenius", "Percobaan pembayaran Rp77.000 sudah kami blokir"),
@@ -258,6 +259,7 @@ import Testing
     @Test(arguments: [
         "Transaksi debit Rp45.000 di Toko Uji", "Kredit Rp45.000 di rekening kamu", "Dana Rp45.000 kembali ke kamu",
         "Kamu baru aja transfer Rp45.000 ke Budi Uji", "Incoming transfer IDR 45,000 from Budi Uji",
+        "Kamu terima Rp45.000 dari Budi Uji",
     ])
     func kalimatTransaksiOtomatis(isi: String) {
         #expect(Pencatat.bolehOtomatis(isi, app: "Jenius"))
