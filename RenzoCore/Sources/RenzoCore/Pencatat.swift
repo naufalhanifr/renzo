@@ -183,8 +183,10 @@ public enum Pencatat {
             guard hasil.pasti, p.nominal != nil else { return .perluDicek(p) }
             // Gojek dan Shopee punya chat: menghapus Transaksi yang sudah tercatat harus lewat kartu.
             // Kartu yang belum dikonfirmasi tidak pernah digabung otomatis.
-            guard otomatis, try mirip(p, context) == nil, try !(punyaChat(app) && akanDiganti(p, context) != nil),
-                try !menunggu(p.gantikan, context)
+            let diganti = try akanDiganti(p, context)
+            // Menghapus yang pernah dikonfirmasi pemilik selalu lewat kartu.
+            guard otomatis, try mirip(p, context) == nil, !(punyaChat(app) && diganti != nil),
+                diganti?.jejakOtomatis?.hasPrefix(tandaKartu) != true, try !menunggu(p.gantikan, context)
             else { return .butuhKartu(p) }
             do {
                 let (transaksi, diganti) = try konfirmasiGabung(p, context)
@@ -587,7 +589,9 @@ public enum Pencatat {
         for (sisi, arah) in [(dari, JenisTransaksi.pengeluaran), (ke, .pemasukan)] where sisi.id != pengirim {
             let calon = dekat.filter { t in
                 t.jenis == arah && t.pocket === sisi && t.sumber == .notifikasi && t.namaTerbaca == nil
-                    && t.judul != Pembaca.judulBiaya && t.bills == nil && t.refund.isEmpty && t.jejakOtomatis == jejak(t)
+                    && t.judul != Pembaca.judulBiaya && t.bills == nil && t.refund.isEmpty
+                    // Yang dikonfirmasi lewat kartu juga boleh, tetapi penggantinya selalu lewat kartu.
+                    && (t.jejakOtomatis == jejak(t) || t.jejakOtomatis == tandaKartu + jejak(t))
             }
             if calon.count == 1 { return calon[0] }
         }
@@ -599,7 +603,7 @@ public enum Pencatat {
         !t.refund.isEmpty || t.jejakOtomatis.map { $0 != jejak(t) && $0 != tandaKartu + jejak(t) } == true
     }
 
-    /// Awalan jejak Transaksi yang dikonfirmasi pemilik: tidak pernah dianggap catatan sepihak.
+    /// Awalan jejak Transaksi yang dikonfirmasi pemilik: tidak pernah dihapus tanpa kartu.
     private static let tandaKartu = "kartu\n"
 
     private static func jejak(_ t: Transaksi) -> String {

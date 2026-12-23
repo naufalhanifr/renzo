@@ -334,8 +334,12 @@ extension GabungSepihakTests {
         let t = try Pencatat.konfirmasi(p, context)
         if diedit { t.judul = "Sewa Uji" }
         let hasil = try kirim("Top up Rp150.000 dari Mandiri berhasil.", app: "GoPay", menit: 1)
-        guard diedit else { return try satuTransfer() }
+        // Tidak pernah otomatis: yang akan diganti pernah dikonfirmasi pemilik.
         let k = try kartuDari(hasil)
+        guard diedit else {
+            try konfirmasiSesuaiJanji(k, menghapus: 1)
+            return try satuTransfer()
+        }
         #expect(try Pencatat.mirip(k, context)?.judul == "Sewa Uji")
         try konfirmasiSesuaiJanji(k, menghapus: 0)
         #expect(try transaksi().count == 2)
@@ -515,6 +519,44 @@ extension GabungSepihakTests {
         let baru = try KelolaPocket.buat(
             nama: "Kantong Uji", jenis: .bank, saldoAwal: 0, aplikasi: ["Livin' by Mandiri"], context)
         #expect(try baris().map { $0.pocket?.id } == [baru.id])
+    }
+}
+
+extension GabungSepihakTests {
+    /// Arah sebaliknya: kartu uang keluar dikonfirmasi dulu, Transfernya datang dari sisi penerima.
+    @Test func kartuUangKeluarDikonfirmasiDulu() throws {
+        tabungan.nama = "Celengan"
+        try tiapKali()
+        let keluar = try kartuDari(try kirim("Pembayaran Rp150.000 berhasil."))
+        keluar.pocket = tabungan
+        try Pencatat.konfirmasi(keluar, context)
+        let t = try kartuDari(try kirim("Dana masuk Rp150.000 dari Celengan.", menit: 1))
+        #expect(t.jenis == .transfer && t.pocket === tabungan && t.pocketTujuan == nil)
+        t.pocketTujuan = bank
+        #expect(try Pencatat.mirip(t, context) == nil)
+        try konfirmasiSesuaiJanji(t, menghapus: 1)
+        #expect(Hitung.saldo(tabungan) == 850_000 && Hitung.saldo(bank) == 1_150_000)
+    }
+
+    /// Kartu Pemasukan dikonfirmasi lebih dulu daripada kartu Transfernya.
+    @Test(arguments: [true, false], [true, false])
+    func duaRekeningPemasukanDikonfirmasiDulu(masukDulu: Bool, diedit: Bool) throws {
+        tabungan.nama = "Celengan"
+        try tiapKali()
+        let masuk = "Dana masuk Rp150.000."
+        let pindah = "Transfer ke Celengan Rp150.000 berhasil."
+        let pertama = try kartuDari(try kirim(masukDulu ? masuk : pindah))
+        let kedua = try kartuDari(try kirim(masukDulu ? pindah : masuk, menit: 1))
+        let (p, t) = masukDulu ? (pertama, kedua) : (kedua, pertama)
+        p.pocket = tabungan
+        let pemasukan = try Pencatat.konfirmasi(p, context)
+        if diedit { pemasukan.judul = "Hadiah Uji" }
+        t.pocket = bank
+        #expect((try Pencatat.mirip(t, context) != nil) == diedit)
+        try konfirmasiSesuaiJanji(t, menghapus: diedit ? 0 : 1)
+        guard !diedit else { return #expect(try transaksi().count == 2) }
+        #expect(try transaksi().map(\.jenis) == [.transfer])
+        #expect(Hitung.saldo(bank) == 850_000 && Hitung.saldo(tabungan) == 1_150_000)
     }
 }
 
