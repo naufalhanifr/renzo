@@ -73,6 +73,8 @@ func urutBills(_ semua: [Bills], periode: Periode, hariIni: Date) -> [BarisTempo
 struct DaftarBills: View {
     @Environment(\.dismiss) private var tutup
     @Query private var semua: [Bills]
+    /// Status Lunas dibaca `Hitung` lewat query sendiri; ini yang membuat layar digambar ulang.
+    @Query(Hitung.pembayaranTerbaru()) private var bayaran: [Transaksi]
     @Query private var pengaturan: [Pengaturan]
     @State private var dibuka: TempoBills?
     @State private var tambah = false
@@ -82,6 +84,7 @@ struct DaftarBills: View {
     var hariIni = Date.now
 
     var body: some View {
+        let _ = bayaran.count
         let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
         let daftar = semua.filter { $0.jenis == jenis }
         let baris = urutTagihan(daftar, periode: periode, hariIni: hariIni, berikutnya: true)
@@ -391,6 +394,8 @@ struct FormBills: View {
 /// Tab "Bills" di Stats.
 struct BillsStats: View {
     @Query private var semua: [Bills]
+    /// Status Lunas dibaca `Hitung` lewat query sendiri; ini yang membuat layar digambar ulang.
+    @Query(Hitung.pembayaranTerbaru()) private var bayaran: [Transaksi]
     @State private var tambah = false
     @Binding var dibuka: TempoBills?
     @Binding var pesan: PesanToast?
@@ -399,6 +404,7 @@ struct BillsStats: View {
     let hariIni: Date
 
     var body: some View {
+        let _ = bayaran.count
         let baris = urutTagihan(semua, periode: periode, hariIni: hariIni, berikutnya: false)
         VStack(spacing: Spasi.s8) {
             Text("Bills").gaya(.subtitle).frame(maxWidth: .infinity, alignment: .leading)

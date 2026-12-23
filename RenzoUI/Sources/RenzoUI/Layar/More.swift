@@ -196,12 +196,15 @@ private struct PengaturanPengingat: View {
     @Environment(\.scenePhase) private var fase
     @Environment(\.billsBerubah) private var billsBerubah
     @Query(sort: \Bills.nama) private var semua: [Bills]
+    /// Status Lunas dibaca `Hitung` lewat query sendiri; ini yang membuat layar digambar ulang.
+    @Query(Hitung.pembayaranTerbaru()) private var bayaran: [Transaksi]
     @Query private var pengaturan: [Pengaturan]
     @State private var ditolak = false
     @State private var pesan: PesanToast?
     let hariIni: Date
 
     var body: some View {
+        let _ = bayaran.count
         let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
         let daftar = urutBills(semua, periode: periode, hariIni: hariIni)
         HalamanIsian("Pengingat Bills", kembali: { tutup() }) {
