@@ -205,16 +205,19 @@ extension GabungSepihakTests {
         try satuTransfer()
     }
 
+    /// Kartunya menyebut catatan yang digantikan; dikonfirmasi, uangnya berpindah tepat sekali.
     @Test(arguments: ["GoPay", "Gojek"])
-    func yangDieditTampilSebagaiMiripDanTetapAda(app: String) throws {
+    func yangDieditDigantikanLewatKartu(app: String) throws {
         try gojek()
         try kirim("Pembayaran Rp150.000 berhasil.")
         try #require(try transaksi().first).judul = "Sewa Uji"
         let hasil = try kirim("Top up Rp150.000 dari Mandiri berhasil.", app: app, menit: 1)
         guard case .butuhKartu(let p) = hasil.first else { return #expect(Bool(false)) }
-        #expect(try Pencatat.mirip(p, context)?.judul == "Sewa Uji")
+        #expect(try Pencatat.akanDiganti(p, context)?.judul == "Sewa Uji")
+        #expect(try Pencatat.mirip(p, context) == nil)
+        #expect(try transaksi().count == 1)
         try Pencatat.konfirmasi(p, context)
-        #expect(try transaksi().count == 2)
+        #expect(try transaksi().map(\.jenis) == [.transfer])
     }
 }
 
@@ -241,13 +244,11 @@ extension GabungSepihakTests {
         if bankDulu { _ = try sisi("Livin' by Mandiri", masuk: false, menit: 0) }
         _ = try sisi(app, masuk: true, menit: 1)
         if !bankDulu { _ = try sisi("Livin' by Mandiri", masuk: false, menit: 2) }
-        // Hanya Gojek yang menyusul bank harus menunggu konfirmasi.
-        if app == "Gojek" && bankDulu {
-            #expect(try transaksi().map(\.jenis) == [.pengeluaran])
-            let p = try kartu()
-            #expect(p.pocket === bank && p.pocketTujuan === tujuan)
-            try Pencatat.konfirmasi(p, context)
-        }
+        // Pasangan dari dua notifikasi selalu menunggu konfirmasi.
+        #expect(try transaksi().count == 1 && transaksi().first?.jenis != .transfer)
+        let p = try kartu()
+        #expect(p.pocket === bank && p.pocketTujuan === tujuan)
+        try Pencatat.konfirmasi(p, context)
         #expect(try transaksi().map(\.jenis) == [.transfer])
         #expect(try context.fetchCount(FetchDescriptor<PerluDicek>()) == 0)
     }
@@ -259,10 +260,11 @@ extension GabungSepihakTests {
         try #require(try transaksi().first).judul = "Sewa Uji"
         let hasil = try bankDulu ? sisi(app, masuk: true, menit: 1) : sisi("Livin' by Mandiri", masuk: false, menit: 1)
         guard case .butuhKartu(let p) = hasil.first else { return #expect(Bool(false)) }
-        #expect(try Pencatat.mirip(p, context)?.judul == "Sewa Uji")
-        #expect(try transaksi().count == 1)
+        #expect(try Pencatat.akanDiganti(p, context)?.judul == "Sewa Uji")
+        #expect(try Pencatat.mirip(p, context) == nil)
+        #expect(try transaksi().map(\.judul) == ["Sewa Uji"])
         try Pencatat.konfirmasi(p, context)
-        #expect(try transaksi().contains { $0.judul == "Sewa Uji" })
+        #expect(try transaksi().map(\.jenis) == [.transfer])
     }
 }
 
@@ -334,15 +336,12 @@ extension GabungSepihakTests {
         let t = try Pencatat.konfirmasi(p, context)
         if diedit { t.judul = "Sewa Uji" }
         let hasil = try kirim("Top up Rp150.000 dari Mandiri berhasil.", app: "GoPay", menit: 1)
-        // Tidak pernah otomatis: yang akan diganti pernah dikonfirmasi pemilik.
+        // Tidak pernah otomatis: yang akan diganti pernah dikonfirmasi pemilik. Diedit atau tidak, kartunya
+        // menggantikan, supaya uang yang sama tidak tercatat dua kali.
         let k = try kartuDari(hasil)
-        guard diedit else {
-            try konfirmasiSesuaiJanji(k, menghapus: 1)
-            return try satuTransfer()
-        }
-        #expect(try Pencatat.mirip(k, context)?.judul == "Sewa Uji")
-        try konfirmasiSesuaiJanji(k, menghapus: 0)
-        #expect(try transaksi().count == 2)
+        #expect(try Pencatat.mirip(k, context) == nil)
+        try konfirmasiSesuaiJanji(k, menghapus: 1)
+        try satuTransfer()
     }
 }
 

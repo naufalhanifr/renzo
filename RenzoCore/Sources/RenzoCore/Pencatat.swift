@@ -32,7 +32,7 @@ public enum Pencatat {
     private static func simpanBaca(
         _ hasil: HasilBaca, app: String, sumber: Sumber, pocketCadangan: Pocket? = nil, sidikSumber: String? = nil,
         _ context: ModelContext
-    ) throws -> (utama: PerluDicek?, biaya: PerluDicek?, tanya: Bool) {
+    ) throws -> (utama: PerluDicek?, biaya: PerluDicek?, dipasangkan: Bool) {
         var barisBiaya: PerluDicek?
         // Dua Pocket atau lebih: pemilik yang memilih di kartu.
         let tersambung = try sambungan(app, context)
@@ -88,7 +88,7 @@ public enum Pencatat {
 
         // Transfer antar rekening sendiri: uang keluar dari satu Pocket, masuk ke Pocket lain.
         var gantikan: UUID?
-        var tanya = false
+        var dipasangkan = false
         if sumber == .notifikasi, lawan == nil, let pocket, let nominal = hasil.nominal, hasil.pasti,
             jenis == .pengeluaran || jenis == .pemasukan, hasil.judul != Pembaca.judulBiaya, bolehPasang(sidikSumber),
             try transferMenunggu(nominal, pocket, masuk: jenis == .pemasukan, tanggal, context) == nil,
@@ -102,7 +102,7 @@ public enum Pencatat {
             jenis = .transfer
             lawan = pasangan.pocket
             gantikan = pasangan.id
-            tanya = !pasangan.serupa
+            dipasangkan = true
         }
 
         if let biaya = hasil.biaya, jenis == .pengeluaran || jenis == .transfer {
@@ -171,7 +171,7 @@ public enum Pencatat {
             }
         }
         try context.simpanAtauBatal()
-        return (menumpang ? nil : perluDicek, barisBiaya, tanya)
+        return (menumpang ? nil : perluDicek, barisBiaya, dipasangkan)
     }
 
     // MARK: Catat otomatis
@@ -211,11 +211,12 @@ public enum Pencatat {
             // Gojek dan Shopee punya chat: menghapus Transaksi yang sudah tercatat harus lewat kartu.
             // Kartu yang belum dikonfirmasi tidak pernah digabung otomatis.
             let diganti = try akanDiganti(p, context)
-            // Menghapus yang pernah dikonfirmasi pemilik selalu lewat kartu.
-            // Transfer dengan dua nama yang jelas berbeda: pemilik yang memutuskan.
-            guard otomatis, !(baca.tanya && p === baca.utama), try mirip(p, context) == nil,
+            // Menghapus yang pernah dikonfirmasi atau diedit pemilik selalu lewat kartu.
+            // Pasangan dari dua notifikasi tidak pernah digabung diam-diam: pemilik yang memutuskan.
+            guard otomatis, !(baca.dipasangkan && p === baca.utama), try mirip(p, context) == nil,
                 !(punyaChat(app) && diganti != nil),
-                diganti?.jejakOtomatis?.hasPrefix(tandaKartu) != true, try !menunggu(p.gantikan, context)
+                diganti?.jejakOtomatis?.hasPrefix(tandaKartu) != true, diganti.map(dilindungi) != true,
+                try !menunggu(p.gantikan, context)
             else { return .butuhKartu(p) }
             do {
                 let (transaksi, diganti) = try konfirmasiGabung(p, context)
@@ -449,7 +450,6 @@ public enum Pencatat {
         perluDicek.pocket = masuk && jenis == .transfer ? nil : milik
         perluDicek.pocketTujuan = masuk && jenis == .transfer ? milik : nil
         perluDicek.refundDari = nil
-        perluDicek.gantikan = nil
         // Transfer dan Refund tidak memakai Kategori: dibiarkan, supaya masih ada bila Jenisnya dikembalikan.
         if jenis == .pengeluaran || jenis == .pemasukan {
             let golongan: JenisKategori = jenis == .pemasukan ? .pemasukan : .pengeluaran
@@ -740,7 +740,7 @@ public enum Pencatat {
         _ nominal: Int, _ pocket: Pocket, arah: JenisTransaksi, _ tanggal: Date, _ context: ModelContext
     ) throws -> UUID? {
         let menunggu = try context.fetch(FetchDescriptor<PerluDicek>(sortBy: [SortDescriptor(\.tanggal)]))
-        let terpakai = Set(menunggu.compactMap(\.gantikan))
+        let terpakai = Set(menunggu.filter { $0.jenis == .transfer }.compactMap(\.gantikan))
         if let p = menunggu.first(where: { p in
             p.jenis == arah && p.sumber == .notifikasi && p.namaTerbaca == nil && p.judul != Pembaca.judulBiaya && p.nominal == nominal
                 && abs(p.tanggal.timeIntervalSince(tanggal)) <= selangMirip && p.pocket === pocket
@@ -754,7 +754,8 @@ public enum Pencatat {
         }?.id
     }
 
-    /// Pemilik bisa mengubah salah satunya sesudah dipasangkan; yang tidak lagi cocok tidak dihapus.
+    /// Pemilik bisa mengubah salah satunya sesudah dipasangkan; yang tidak lagi cocok, ber-Refund, atau ber-Bills tidak
+    /// dihapus.
     private static func masihPasangan(
         _ id: UUID, _ nominalTransfer: Int, _ dari: Pocket, _ ke: Pocket, _ context: ModelContext
     ) throws -> Bool {
@@ -766,7 +767,8 @@ public enum Pencatat {
             return cocok(p.jenis, p.nominal, p.pocket)
         }
         let t = try context.fetch(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == id })).first
-        return t.map { !dilindungi($0) && cocok($0.jenis, $0.nominal, $0.pocket) } ?? false
+        // Yang diedit tetap digantikan: kalau tidak, uang yang sama tercatat dua kali.
+        return t.map { $0.refund.isEmpty && $0.bills == nil && cocok($0.jenis, $0.nominal, $0.pocket) } ?? false
     }
 
     // MARK: Transfer antar rekening sendiri
@@ -786,13 +788,13 @@ public enum Pencatat {
     }
 
     /// Catatan atau kartu notifikasi berlawanan arah di Pocket lain dengan nominal sama dalam 5 menit, hanya bila
-    /// calonnya tepat satu. `serupa`: namanya tidak bertentangan, jadi boleh digabung tanpa bertanya.
+    /// calonnya tepat satu.
     private static func pasanganAntarRekening(
         _ nominal: Int, _ nama: String?, _ pocket: Pocket, arah: JenisTransaksi, _ tanggal: Date,
         _ context: ModelContext
-    ) throws -> (id: UUID, pocket: Pocket, serupa: Bool)? {
+    ) throws -> (id: UUID, pocket: Pocket)? {
         let menunggu = try context.fetch(FetchDescriptor<PerluDicek>(sortBy: [SortDescriptor(\.tanggal)]))
-        let terpakai = Set(menunggu.compactMap(\.gantikan))
+        let terpakai = Set(menunggu.filter { $0.jenis == .transfer }.compactMap(\.gantikan))
         var calon: [(id: UUID, pocket: Pocket, nama: String?)] = []
         for p in menunggu
         where p.sumber == .notifikasi && p.jenis == arah && !p.belumPasti && p.nominal == nominal
@@ -814,33 +816,7 @@ public enum Pencatat {
         {
             return nil
         }
-        return (satu.id, satu.pocket, try serupa(nama, pocket, satu.nama, satu.pocket, context))
-    }
-
-    /// Nama sama, salah satunya kosong atau singkatan/potongan yang lain, atau menyebut bank, app, atau Pocket lawannya.
-    private static func serupa(
-        _ a: String?, _ pocketA: Pocket, _ b: String?, _ pocketB: Pocket, _ context: ModelContext
-    ) throws -> Bool {
-        guard let a, let b, !NamaTeks.sama(a, b) else { return true }
-        let (x, y) = (NamaTeks.kata(a), NamaTeks.kata(b))
-        // Tiap kata yang pendek adalah awal satu kata yang panjang, berurutan: "P Uji" untuk "Penguji Uji".
-        func potongan(_ pendek: [String], _ panjang: [String]) -> Bool {
-            var sisa = panjang[...]
-            return pendek.joined().count > 1
-                && pendek.allSatisfy { kata in
-                    guard let i = sisa.firstIndex(where: { $0.hasPrefix(kata) }) else { return false }
-                    sisa = sisa[(i + 1)...]
-                    return true
-                }
-        }
-        if potongan(x, y) || potongan(y, x) { return true }
-        let apps = try context.fetch(FetchDescriptor<AplikasiNotifikasi>())
-        func menyebut(_ kata: [String], _ pocket: Pocket) -> Bool {
-            let milik = [pocket.nama] + apps.filter { $0.pocket === pocket }.map(\.app)
-            let umum: Set<String> = ["by", "mobile", "bank", "my", "new", "super", "app", "id", "digital"]
-            return !Set(milik.flatMap(NamaTeks.kata)).subtracting(umum).isDisjoint(with: kata)
-        }
-        return menyebut(x, pocketB) || menyebut(y, pocketA)
+        return (satu.id, satu.pocket)
     }
 
     private static func hapus(_ id: UUID, _ context: ModelContext) throws {
