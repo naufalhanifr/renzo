@@ -60,12 +60,12 @@ struct AplikasiLangsung: View {
         VStack(spacing: Spasi.s12) {
             Input("Cari app", contoh: "Cari app", nilai: $cari, tanpaLabel: true)
             DaftarAplikasi(lain: aplikasi.map(\.namaApp), cari: cari) { app in
-                pemilik(app) != nil
+                baris(app) != nil
             } keadaan: { app in
-                (pemilik(app)?.nama, true)
+                (baris(app).map { $0.pocket?.nama ?? "Pilih tiap kali" }, true)
             } ketuk: { app in
-                if let p = pemilik(app) {
-                    atur(p) { $0.remove(app) }
+                if baris(app) != nil {
+                    setel(app, ke: .lepas)
                 } else {
                     dipilih = app
                 }
@@ -78,8 +78,14 @@ struct AplikasiLangsung: View {
         let app = dipilih ?? ""
         let daftar = pocket.filter { $0.jenis != .tunai }
         return LembarDaftar(judul: "Pocket untuk \(app)") {
+            BarisLembar { setel(app, ke: .pilihTiapKali) } isi: {
+                VStack(alignment: .leading, spacing: Spasi.s8) {
+                    Text("Pilih tiap kali").gaya(.body)
+                    Text("Renzo menanyakan Pocket di setiap notifikasi.").gaya(.label, Warna.teksSecondary)
+                }
+            }
             ForEach(daftar) { p in
-                BarisPocket(pocket: p) { pasang(app, ke: p) }
+                BarisPocket(pocket: p) { setel(app, ke: .pocket(p)) }
             }
             BarisLembar(terakhir: true) { tambahPocket = true } isi: { Text("Tambah Pocket").gaya(.body) }
         }
@@ -88,18 +94,12 @@ struct AplikasiLangsung: View {
         }
     }
 
-    private func pemilik(_ app: String) -> Pocket? { aplikasi.first { $0.namaApp == app }?.pocket }
+    private func baris(_ app: String) -> AplikasiNotifikasi? { aplikasi.first { $0.namaApp == app } }
 
-    private func pasang(_ app: String, ke p: Pocket) {
-        atur(p) { $0.insert(app) }
+    private func setel(_ app: String, ke setelan: SetelanApp) {
+        // Galat di sini hanya untuk Pocket tunai, yang tidak ditawarkan di lembar.
+        try? KelolaPocket.setelAplikasi(app, ke: setelan, context)
         dipilih = nil
-    }
-
-    private func atur(_ p: Pocket, _ ubah: (inout Set<String>) -> Void) {
-        var daftar = Set(p.aplikasi.map(\.namaApp))
-        ubah(&daftar)
-        // Galat di sini hanya bila app sudah dipakai Pocket lain, yang tidak bisa terjadi dari layar ini.
-        try? KelolaPocket.aturAplikasi(daftar, untuk: p, context)
     }
 }
 
@@ -122,9 +122,10 @@ struct PilihAplikasi: View {
         HalamanIsian("Aplikasi Notifikasi", kembali: { tutup() }) {
             Input("Cari app", contoh: "Cari app", nilai: $cari, tanpaLabel: true)
             DaftarAplikasi(lain: aplikasi.map(\.namaApp), cari: cari) { pilihan.contains($0) } keadaan: { app in
-                guard let p = aplikasi.first(where: { $0.namaApp == app })?.pocket, p !== milik else {
-                    return (nil, true)
-                }
+                let baris = aplikasi.first { $0.namaApp == app }
+                // Bisa dipilih: menyimpannya memindahkan app ke Pocket ini.
+                if baris?.pilihTiapKali == true { return ("Pilih tiap kali", true) }
+                guard let p = baris?.pocket, p !== milik else { return (nil, true) }
                 return ("dipakai \(p.nama)", false)
             } ketuk: { app in
                 if pilihan.remove(app) == nil { pilihan.insert(app) }
