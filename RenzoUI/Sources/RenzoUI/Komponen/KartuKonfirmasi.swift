@@ -159,7 +159,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
             let pocketKosong = pengeluaranAsal != nil && pocket == nil
             // Di kartu sistem baris ini tidak bisa diketuk, jadi tidak menonjol dan tanpa panah.
             baris(
-                .pengeluaranAsal, "Pengeluaran asal", asal ?? (tombolSistem ? "–" : "Pilih Pengeluaran"),
+                .pengeluaranAsal, "Pengeluaran Asal", asal ?? (tombolSistem ? "–" : "Pilih Pengeluaran"),
                 menonjol: !tombolSistem && !pocketKosong, panah: !tombolSistem)
             baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", menonjol: pocketKosong)
         case .pengeluaran, .pemasukan, .penyesuaian:

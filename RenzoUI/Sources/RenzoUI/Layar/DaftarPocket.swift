@@ -45,7 +45,7 @@ public struct DaftarPocket: View {
                     if !tersembunyi.isEmpty {
                         KartuBaris {
                             Button { lihatTersembunyi = true } label: {
-                                BarisIsian("Pocket disembunyikan", nilai: "\(tersembunyi.count)")
+                                BarisIsian("Pocket Disembunyikan", nilai: "\(tersembunyi.count)")
                             }
                             .buttonStyle(.baris)
                         }

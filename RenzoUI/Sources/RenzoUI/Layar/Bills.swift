@@ -249,12 +249,12 @@ private struct DetailBills: View {
             .accessibilityElement(children: .combine)
             KartuBaris {
                 if banyak {
-                    baris("Mulai tanggal", Tanggal.tanpaHari(bills.jatuhTempoPertama))
+                    baris("Mulai Tanggal", Tanggal.tanpaHari(bills.jatuhTempoPertama))
                 } else {
-                    baris("Jatuh tempo", Tanggal.tanpaHari(tempo))
+                    baris("Jatuh Tempo", Tanggal.tanpaHari(tempo))
                 }
                 baris("Ulang", bills.ulang.nama(bills.setiap))
-                baris("Pocket pembayar", bills.pocket?.nama)
+                baris("Pocket Pembayar", bills.pocket?.nama)
                 baris("Kategori", bills.kategori?.nama)
                 if !banyak { baris("Status", status.lencana.teks) }
                 BarisSakelar("Pengingat H-1", nyala: Binding(get: { bills.pengingat }, set: ingatkan))
@@ -534,7 +534,7 @@ struct FormBills: View {
             KartuBaris {
                 BarisTeks("Nama", contoh: "Nama", teks: $nama, pemisah: true, galat: galat == .namaKosong)
                 BarisNominal("Nominal", nilai: $nominal, pemisah: true)
-                tombol(custom ? "Mulai tanggal" : "Jatuh tempo", Tanggal.tanpaHari(tempo), .tanggal)
+                tombol(custom ? "Mulai Tanggal" : "Jatuh Tempo", Tanggal.tanpaHari(tempo), .tanggal)
                 // `nil` adalah "Custom".
                 BarisPilih(
                     "Ulang", pilihan: Ulang.allCases.map(Optional.some) + [nil],
@@ -547,7 +547,7 @@ struct FormBills: View {
                     pemisah: true
                 ) { $0?.nama(1) ?? "Custom" }
                 if custom { barisSetiap }
-                tombol("Pocket pembayar", pocket?.nama ?? "Pilih Pocket", .pocket)
+                tombol("Pocket Pembayar", pocket?.nama ?? "Pilih Pocket", .pocket)
                 tombol("Kategori", kategori?.nama ?? "Pilih Kategori", .kategori)
                 BarisSakelar(
                     "Ingatkan H-1",

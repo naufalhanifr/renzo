@@ -38,7 +38,7 @@ struct DetailPocket: View {
                 KartuBaris {
                     Button { pilihApp = true } label: {
                         BarisIsian(
-                            "Aplikasi notifikasi",
+                            "Aplikasi Notifikasi",
                             nilai: pocket.aplikasi.isEmpty ? "Pilih app" : "\(pocket.aplikasi.count) terhubung")
                     }
                     .buttonStyle(.baris)

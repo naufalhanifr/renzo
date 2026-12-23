@@ -27,7 +27,7 @@ private struct DaftarAplikasi: View {
         }
         if kelompok.isEmpty {
             EmptyState(
-                ikon: "search32", judul: "App Tidak Ditemukan", isi: "Tambahkan lewat \"App tidak ada di daftar\".")
+                ikon: "search32", judul: "App Tidak Ditemukan", isi: "Tambahkan lewat \"App Tidak Ada di Daftar\".")
         }
         ForEach(kelompok, id: \.0) { k, daftar in
             JudulBagian(k)
@@ -41,7 +41,7 @@ private struct DaftarAplikasi: View {
             .permukaan(Warna.card, elevasi: .satu)
         }
         KartuBaris {
-            Button { panduanLain = true } label: { BarisIsian("App tidak ada di daftar", nilai: "") }
+            Button { panduanLain = true } label: { BarisIsian("App Tidak Ada di Daftar", nilai: "") }
                 .buttonStyle(.baris)
         }
         .navigationDestination(isPresented: $panduanLain) { PanduanAppLain() }

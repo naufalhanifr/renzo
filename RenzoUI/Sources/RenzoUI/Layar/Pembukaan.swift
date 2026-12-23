@@ -109,8 +109,8 @@ public struct Pembukaan: View {
                 judul("Atur Periode",
                       "Periode dimulai di tanggal yang kamu pilih. Pilih tanggal gajianmu, atau biarkan tanggal 1.")
                 KartuBaris {
-                    BarisPilih("Mulai tanggal", pilihan: Array(1...31), nilai: $tanggalMulai, pemisah: true) { "\($0)" }
-                    BarisIsian("Periode ini", nilai: Periode(tanggalMulai: tanggalMulai, memuat: .now).label, panah: false)
+                    BarisPilih("Mulai Tanggal", pilihan: Array(1...31), nilai: $tanggalMulai, pemisah: true) { "\($0)" }
+                    BarisIsian("Periode Ini", nilai: Periode(tanggalMulai: tanggalMulai, memuat: .now).label, panah: false)
                 }
             } aksi: {
                 Button("Lanjut") {

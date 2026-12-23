@@ -286,7 +286,7 @@ private struct RingkasanStats: View {
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             Tumpuk(sejajar: .top) {
                 if titik.count > 1 { angkaKecil("Periode lalu", Rupiah.teks(titik[titik.count - 2].nilai)) }
-                angkaKecil("Periode ini", Rupiah.teks(titik.last!.nilai), tren.warna)
+                angkaKecil("Periode Ini", Rupiah.teks(titik.last!.nilai), tren.warna)
             }
         }
     }

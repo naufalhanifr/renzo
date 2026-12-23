@@ -119,8 +119,8 @@ private struct AturPeriode: View {
     var body: some View {
         HalamanIsian("Periode", kembali: { tutup() }) {
             KartuBaris {
-                BarisPilih("Mulai tanggal", pilihan: Array(1...31), nilai: $tanggalMulai, pemisah: true) { "\($0)" }
-                BarisIsian("Periode ini", nilai: Periode(tanggalMulai: tanggalMulai, memuat: hariIni).label, panah: false)
+                BarisPilih("Mulai Tanggal", pilihan: Array(1...31), nilai: $tanggalMulai, pemisah: true) { "\($0)" }
+                BarisIsian("Periode Ini", nilai: Periode(tanggalMulai: tanggalMulai, memuat: hariIni).label, panah: false)
             }
             Text("Berlaku untuk semua Pocket. Bila tanggalnya tidak ada di bulan itu, Periode mulai di hari terakhir.")
                 .gaya(.body, Warna.teksSecondary)
@@ -179,7 +179,7 @@ private struct PanduanShortcuts: View {
             JudulBagian("App Kamu")
             if daftar.isEmpty {
                 KartuBaris {
-                    Button { pilihApp = true } label: { BarisIsian("Pilih app notifikasi", nilai: "") }
+                    Button { pilihApp = true } label: { BarisIsian("Pilih App Notifikasi", nilai: "") }
                         .buttonStyle(.baris)
                 }
             } else {

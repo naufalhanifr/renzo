@@ -77,10 +77,10 @@ struct BarisPocketBaru: View {
             "Nama", contoh: "Isi nama", teks: $isian.nama, pemisah: true,
             galat: isian.galat == .namaKosong || isian.galat == .namaSudahDipakai)
         if !tanpaSaldo {
-            BarisNominal("Saldo awal", nilai: $isian.saldoAwal, pemisah: isian.jenis != .tunai)
+            BarisNominal("Saldo Awal", nilai: $isian.saldoAwal, pemisah: isian.jenis != .tunai)
         }
         if isian.jenis != .tunai {
-            Button(action: pilihApp) { BarisIsian("Aplikasi notifikasi", nilai: isian.keteranganAplikasi) }
+            Button(action: pilihApp) { BarisIsian("Aplikasi Notifikasi", nilai: isian.keteranganAplikasi) }
                 .buttonStyle(.baris)
         }
     }
