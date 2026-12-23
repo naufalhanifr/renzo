@@ -132,6 +132,7 @@ private struct PanelLembar<Isi: View>: View {
     @State private var tarik: CGFloat = 0
     @State private var tergulir = false
     @State private var berarea = false
+    @State private var abu = false
     @Environment(\.accessibilityReduceMotion) private var diam
 
     var body: some View {
@@ -161,12 +162,13 @@ private struct PanelLembar<Isi: View>: View {
                     }
                     .background {
                         UnevenRoundedRectangle(topLeadingRadius: Radius.lembar, topTrailingRadius: Radius.lembar)
-                            .fill(Warna.card).ignoresSafeArea()
+                            .fill(abu ? Warna.page : Warna.card).ignoresSafeArea()
                     }
                     // Isi yang muat bisa ditarik dari mana saja; isi yang digulir hanya dari garisnya.
                     .highPriorityGesture(geser, isEnabled: tinggi <= batas && !tergulir)
                     .onPreferenceChange(DaftarTergulir.self) { tergulir = $0 }
                     .onPreferenceChange(AdaAreaBawah.self) { berarea = $0 }
+                    .onPreferenceChange(LembarAbu.self) { abu = $0 }
                     .ignoresSafeArea(.container, edges: berarea ? .bottom : [])
                     .offset(y: tarik)
                     .transition(diam ? .opacity : .move(edge: .bottom))
@@ -188,4 +190,10 @@ private struct PanelLembar<Isi: View>: View {
                 }
             }
     }
+}
+
+/// Lembar berisi keypad berlatar abu, supaya tombol putihnya terlihat batasnya.
+struct LembarAbu: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }

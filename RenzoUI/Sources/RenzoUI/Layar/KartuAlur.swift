@@ -92,7 +92,7 @@ private struct KartuAlur: ViewModifier {
                 if let jenis, p.belumPasti || jenis != p.jenis { gantiJenis(p, jenis) } else { tersimpan() }
             }
         case .jenis:
-            LembarJenis { gantiJenis(p, $0) }
+            LembarJenis(terpilih: p.belumPasti ? nil : p.jenis) { gantiJenis(p, $0) }
         case .judul:
             UbahJudul(judul: p.judul) { p.judul = $0; tersimpan() }
         case .kategori:
@@ -164,6 +164,7 @@ private struct UbahNominal: View {
                     .tunggu((nominal ?? 0) == 0 ? "Isi Nominal dulu." : nil)
             }
         }
+        .preference(key: LembarAbu.self, value: true)
     }
 }
 
@@ -183,12 +184,13 @@ private struct DaftarJenis: View {
 }
 
 private struct LembarJenis: View {
+    var terpilih: JenisTransaksi?
     let pilih: (JenisTransaksi) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spasi.s12) {
             Text("Pilih Jenis").gaya(.subtitle).accessibilityAddTraits(.isHeader)
-            DaftarJenis(pilih: pilih)
+            DaftarJenis(terpilih: terpilih, pilih: pilih)
         }
     }
 }
