@@ -267,7 +267,7 @@ public enum Pembaca {
         transaksiTegas
         + #"|\b(udah|sudah|telah|berhasil) (dikirim|terkirim|diterima|dibayar|dibayarkan|masuk)\b|\bmenerima (transfer|dana|uang)\b"#
     /// Tanda bahwa pemilik sendiri yang sudah memindahkan uang.
-    private static let sudahJalan =
+    static let sudahJalan =
         transaksiSelesai
         + #"|\b(kamu|anda) (baru saja |udah |sudah )?(bayar|membayar|transfer|mentransfer|kirim|menggunakan)\b|\b(didebet|didebit|dikembalikan|trx)\b|\b(udah|sudah|telah) (masuk|mendarat)\b|\bdibayar\b"#
     private static let polaRefund =
@@ -341,6 +341,20 @@ public enum Pembaca {
             tanpaPeringatan.memuat(#"\b(otp|kode (verifikasi|rahasia|keamanan|akses|pembayaran)|verification code|security code)\b"#)
                 || teks.memuat(#"\b(masukkan|input|enter) (pin|kode|otp)\b|\b(kode|token)\s+\d{4,8}\b"#)
                 || teks.memuat(#"\bjangan (bagikan|beritahu|kasih tahu|berikan)\b[^\n]{0,30}(?<![\d.,])\d{4,8}(?![\d.,]*\d)"#)
+        {
+            return .buang
+        }
+        // Kode sekali pakai berbahasa Inggris. Peringatan "never share your passcode" di bukti bayar tidak ikut.
+        let tanpaLarangan = kalimat.ganti(#"\b(never|don't|do not|jangan)\b[^.!?\n]*"#, "")
+        if tanpaLarangan.memuat(#"\b(your code|passcode|one[- ]time (password|pin|code))\b"#),
+            tanpaLarangan.memuat(#"(?<![\d.,])\d{4,8}(?![\d.,]*\d)"#)
+        {
+            return .buang
+        }
+        // Permintaan persetujuan. "Konfirmasi pembayaran" bisa juga judul bukti yang sudah selesai.
+        if teks.memuat(
+            #"(^|[\n.!?] *)(approve|authorize|confirm|konfirmasi|setujui)\b[^.!?\n]{0,20}\b(payment|transaction|pembayaran|transaksi|transfer)\b"#),
+            !tegas, !kalimat.memuat(#"\b(berhasil|sukses|successful)\b"#)
         {
             return .buang
         }

@@ -98,10 +98,30 @@ import Testing
         "Passcode 000000 for payment of Rp50.000 to Toko Uji", "Approve payment of Rp50.000 to Toko Uji",
         "Konfirmasi pembayaran Rp50.000 ke Toko Uji di aplikasi",
     ])
-    func kodeDanPermintaanPersetujuanTidakTercatatSendiri(isi: String) throws {
-        let hasil = try kirim(isi)
-        #expect(!nama(hasil).contains("tercatat"))
-        #expect(try transaksi().isEmpty)
+    func kodeDanPermintaanPersetujuanDiabaikan(isi: String) {
+        #expect(Pembaca.baca(judul: "Info", isi: isi, app: "Jenius", diterima: jam) == nil)
+    }
+
+    @Test(arguments: [
+        "Pembayaran Rp50.000 ke Toko Uji berhasil. Kode referensi 000000.",
+        "Konfirmasi pembayaran: Pembayaran Rp50.000 ke Toko Uji berhasil.",
+        "Payment of Rp50.000 to Toko Uji successful. Never share your passcode with anyone, ref 000000.",
+    ])
+    func buktiYangMenyebutKodeTetapDibaca(isi: String) {
+        #expect(Pembaca.baca(judul: "Info", isi: isi, app: "Jenius", diterima: jam) != nil)
+    }
+
+    @Test func appDiLuarDaftarTetapKartuSesudahDiingat() throws {
+        let isi = "Pembayaran Rp45.000 ke Toko Uji berhasil."
+        guard case .butuhKartu(let p) = try kirim(isi, app: "Dompet Karangan").first else {
+            return #expect(Bool(false))
+        }
+        p.pocket = ojek
+        try Pencatat.konfirmasi(p, context)
+        let lagi = try kirim(isi, app: "Dompet Karangan", menit: 60)
+        #expect(nama(lagi) == ["kartu"])
+        guard case .butuhKartu(let q) = lagi.first else { return }
+        #expect(q.pocket === ojek)
     }
 
     @Test func arahBelumPastiMasukPerluDicek() throws {
