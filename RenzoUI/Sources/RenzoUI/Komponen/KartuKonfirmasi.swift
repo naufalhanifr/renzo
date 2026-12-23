@@ -32,13 +32,15 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     let belumPasti: Bool
     /// Hanya kartu di app: ikon hapus untuk yang ternyata bukan transaksi.
     let hapus: (() -> Void)?
+    /// Kartu di app: menempel ke tepi layar, hanya sudut atas yang membulat.
+    let menempel: Bool
     let tombol: (AksiKartu, AnyView) -> Tombol
 
     public init(
         nominal: Int?, jenis: JenisTransaksi, judul: String, kategori: String?, pocket: String?, tanggal: Date,
         pocketTujuan: String? = nil, pengeluaranAsal: PengeluaranAsal? = nil, mirip: Mirip? = nil,
         ringkas: Bool = false, tombolSistem: Bool = false, belumPasti: Bool = false, ubahJenis: (() -> Void)? = nil,
-        hapus: (() -> Void)? = nil,
+        hapus: (() -> Void)? = nil, menempel: Bool = false,
         @ViewBuilder tombol: @escaping (AksiKartu, AnyView) -> Tombol
     ) {
         self.nominal = nominal
@@ -55,6 +57,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         self.belumPasti = belumPasti
         self.ubahJenis = ubahJenis
         self.hapus = hapus
+        self.menempel = menempel
         self.tombol = tombol
     }
 
@@ -140,7 +143,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
             }
         }
         .padding(ringkas ? Spasi.s8 : 13)
-        .permukaan(Warna.card, garis: Warna.garisSubtle, elevasi: .tiga)
+        .modifier(AlasKartu(menempel: menempel))
     }
 
     private var lengkap: Bool {
@@ -179,6 +182,21 @@ extension JenisTransaksi {
         case .transfer: "Transfer"
         case .refund: "Refund"
         case .penyesuaian: "Penyesuaian"
+        }
+    }
+}
+
+private struct AlasKartu: ViewModifier {
+    let menempel: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if menempel {
+            content.background {
+                UnevenRoundedRectangle(topLeadingRadius: Radius.lembar, topTrailingRadius: Radius.lembar)
+                    .fill(Warna.card).ignoresSafeArea()
+            }
+        } else {
+            content.permukaan(Warna.card, garis: Warna.garisSubtle, elevasi: .tiga)
         }
     }
 }

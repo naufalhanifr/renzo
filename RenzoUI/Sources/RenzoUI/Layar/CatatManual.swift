@@ -123,7 +123,7 @@ struct CatatManual: View, @MainActor Equatable {
             // Judul otomatis Transfer tidak dipakai untuk jenis lain.
             if let milik, milik.jenis == .transfer, judul == milik.judul { judul = "" }
         }
-        .sheet(item: $lembar) { LembarUbah(isi: isiLembar($0)) }
+        .lembar(item: $lembar) { isiLembar($0) }
         .toast($pesan)
     }
 

@@ -21,10 +21,7 @@ private struct KartuAlur: ViewModifier {
             .lapisan(kartu != nil, letak: .bottom) {
                 if let kartu, !kartu.isDeleted {
                     tampilan(kartu)
-                        .padding(.bottom, Spasi.s8)
-                        .sheet(item: $ubah) { bagian in
-                            LembarUbah(isi: lembar(bagian, kartu))
-                        }
+                        .lembar(item: $ubah) { lembar($0, kartu) }
                 }
             }
             // Di atas kartu; Batal kembali ke kartu dengan isian tetap.
@@ -57,7 +54,7 @@ private struct KartuAlur: ViewModifier {
             pengeluaranAsal: p.refundDari.map { ($0.tanggal, $0.nominal) },
             mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) }, belumPasti: p.belumPasti,
             ubahJenis: { ubah = .jenis },
-            hapus: { mauHapus = true }
+            hapus: { mauHapus = true }, menempel: true
         ) { aksi, label in
             Button {
                 switch aksi {

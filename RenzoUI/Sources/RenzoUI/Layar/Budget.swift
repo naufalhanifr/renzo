@@ -182,9 +182,8 @@ private struct AturBudget: View {
             }
             Button("Simpan", action: simpan).buttonStyle(.utama)
         }
-        .sheet(isPresented: $pilih, onDismiss: { (diubah, dipilih) = (dipilih, nil) }) {
-            LembarUbah(
-                isi: VStack(alignment: .leading, spacing: Spasi.s12) {
+        .lembar(tampil: $pilih, selesai: { (diubah, dipilih) = (dipilih, nil) }) {
+                VStack(alignment: .leading, spacing: Spasi.s12) {
                     Text("Tambah Kategori ke Budget").gaya(.subtitle).accessibilityAddTraits(.isHeader)
                     Alir(jarak: Spasi.s8) {
                         ForEach(pengeluaran.filter { nilai($0) == 0 }) { k in
@@ -194,7 +193,7 @@ private struct AturBudget: View {
                             }
                         }
                     }
-                })
+                }
         }
         .navigationDestination(item: $diubah) { k in
             NominalBudget(kategori: k, awal: nilai(k) > 0 ? nilai(k) : nil) { draf[k.id] = $0 }

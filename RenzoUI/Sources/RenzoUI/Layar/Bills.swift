@@ -345,7 +345,7 @@ struct FormBills: View {
         } aksi: {
             Button("Simpan", action: simpan).buttonStyle(.utama)
         }
-        .sheet(item: $lembar) { LembarUbah(isi: isiLembar($0)) }
+        .lembar(item: $lembar) { isiLembar($0) }
         .onChange(of: nama) { galat = nil }
         .onChange(of: galat) { if galat != nil { Getar.galat() } }
         .toast($pesan)

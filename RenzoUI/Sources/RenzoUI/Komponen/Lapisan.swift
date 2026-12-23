@@ -48,7 +48,8 @@ extension View {
                     Warna.tirai.ignoresSafeArea().accessibilityHidden(true).transition(.opacity)
                         .onAppear { PenjagaGeser.bersama.tertutup += 1 }
                         .onDisappear { PenjagaGeser.bersama.tertutup -= 1 }
-                    isi().padding(.horizontal, Spasi.s16).transition(.muncul(dari: 0.97))
+                    // Kartu di bawah menempel penuh ke kiri, kanan, dan bawah.
+                    isi().padding(.horizontal, letak == .bottom ? 0 : Spasi.s16).transition(.muncul(dari: 0.97))
                 }
             }
             .accessibilityAddTraits(tampil ? .isModal : [])
@@ -58,45 +59,126 @@ extension View {
 
     /// Lembar bawah setinggi isinya, dengan garis di tengah atas. Digeser atau diketuk di luar untuk menutup.
     public func bottomSheet<Isi: View>(tampil: Binding<Bool>, @ViewBuilder isi: @escaping () -> Isi) -> some View {
-        sheet(isPresented: tampil) { LembarUbah(isi: isi()) }
+        lembar(tampil: tampil, isi: isi)
+    }
+
+    /// `selesai`: dipanggil sesudah lembarnya hilang dari layar.
+    public func lembar<Isi: View>(
+        tampil: Binding<Bool>, selesai: (() -> Void)? = nil, @ViewBuilder isi: @escaping () -> Isi
+    ) -> some View {
+        modifier(AlurLembar(nilai: Binding(get: { tampil.wrappedValue ? true : nil }, set: { tampil.wrappedValue = $0 != nil }), selesai: selesai) { _ in isi() })
+    }
+
+    public func lembar<Nilai: Equatable, Isi: View>(
+        item: Binding<Nilai?>, @ViewBuilder isi: @escaping (Nilai) -> Isi
+    ) -> some View {
+        modifier(AlurLembar(nilai: item, selesai: nil, isi: isi))
     }
 }
 
-/// Lembar bawah setinggi isinya.
-struct LembarUbah<Isi: View>: View {
-    let isi: Isi
+/// Lembar bawaan iOS 26 mengambang dengan celah di kiri, kanan, dan bawah, jadi lembar digambar sendiri di
+/// atas `fullScreenCover` bening. Cover-nya muncul dan hilang tanpa animasi; yang bergerak panelnya.
+private struct AlurLembar<Nilai: Equatable, Isi: View>: ViewModifier {
+    @Binding var nilai: Nilai?
+    let selesai: (() -> Void)?
+    @ViewBuilder let isi: (Nilai) -> Isi
+
+    @State private var terpasang = false
+    /// Disimpan selama panel meluncur turun, saat `nilai` sudah `nil`.
+    @State private var terakhir: Nilai?
+    @State private var naik = false
+    @Environment(\.accessibilityReduceMotion) private var diam
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: nilai, initial: true) {
+                if let nilai {
+                    terakhir = nilai
+                    if terpasang {
+                        withAnimation(diam ? Gerak.pudar : Gerak.pindah) { naik = true }
+                    } else {
+                        pasang(true)
+                    }
+                } else if terpasang {
+                    withAnimation(diam ? Gerak.pudar : Gerak.pindah) {
+                        naik = false
+                    } completion: {
+                        if nilai == nil { pasang(false) }
+                    }
+                }
+            }
+            .fullScreenCover(isPresented: $terpasang, onDismiss: selesai) {
+                PanelLembar(naik: naik, tutup: { nilai = nil }) {
+                    if let n = nilai ?? terakhir { isi(n) }
+                }
+                .onAppear { withAnimation(diam ? Gerak.pudar : Gerak.pindah) { naik = true } }
+                .presentationBackground(.clear)
+            }
+    }
+
+    private func pasang(_ ya: Bool) {
+        var tanpa = Transaction()
+        tanpa.disablesAnimations = true
+        withTransaction(tanpa) { terpasang = ya }
+    }
+}
+
+/// Lembar setinggi isinya, menempel ke kiri, kanan, dan bawah.
+private struct PanelLembar<Isi: View>: View {
+    let naik: Bool
+    let tutup: () -> Void
+    @ViewBuilder let isi: Isi
     @State private var tinggi: CGFloat = 0
+    @State private var tarik: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var diam
 
     var body: some View {
-        ScrollView {
-            isi
-                .padding([.horizontal, .bottom], Spasi.s16)
-                .padding(.top, Spasi.s24)
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { tinggi = $0 }
+        GeometryReader { layar in
+            let batas = layar.size.height * 0.85
+            ZStack(alignment: .bottom) {
+                Warna.tirai.opacity(naik ? 1 : 0).ignoresSafeArea()
+                    .onTapGesture(perform: tutup)
+                    .accessibilityHidden(true)
+                if naik {
+                    ScrollView {
+                        isi
+                            .padding([.horizontal, .bottom], Spasi.s16)
+                            .padding(.top, Spasi.s24)
+                            .onGeometryChange(for: CGFloat.self, of: \.size.height) { tinggi = $0 }
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(height: min(tinggi, batas))
+                    .overlay(alignment: .top) {
+                        Capsule().fill(Warna.garisStrong).frame(width: 40, height: 4).padding(.top, Spasi.s8)
+                            .frame(maxWidth: .infinity, minHeight: Spasi.s24, alignment: .top)
+                            .contentShape(.rect)
+                            .gesture(geser)
+                            .accessibilityHidden(true)
+                    }
+                    .background {
+                        UnevenRoundedRectangle(topLeadingRadius: Radius.lembar, topTrailingRadius: Radius.lembar)
+                            .fill(Warna.card).ignoresSafeArea()
+                    }
+                    // Isi yang muat bisa ditarik dari mana saja; isi yang digulir hanya dari garisnya.
+                    .highPriorityGesture(geser, isEnabled: tinggi <= batas)
+                    .offset(y: tarik)
+                    .transition(diam ? .opacity : .move(edge: .bottom))
+                }
+            }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .overlay(alignment: .top) {
-            Capsule().fill(Warna.garisStrong).frame(width: 40, height: 4).padding(.top, Spasi.s8)
-                .accessibilityHidden(true)
-        }
-        .presentationDetents([.height(max(tinggi, 1))])
-        .background(TinggiLembar(tinggi: tinggi))
-        .presentationCornerRadius(Radius.lembar)
-        .presentationBackground(Warna.card)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, tutup)
     }
-}
 
-/// Di atas dua layar penuh, SwiftUI tidak meneruskan tinggi baru ke lembar, jadi dipasang lewat UIKit juga.
-private struct TinggiLembar: UIViewControllerRepresentable {
-    let tinggi: CGFloat
-
-    func makeUIViewController(context: Context) -> UIViewController { UIViewController() }
-
-    func updateUIViewController(_ layar: UIViewController, context: Context) {
-        guard tinggi > 0 else { return }
-        Task {
-            guard let lembar = layar.sheetPresentationController else { return }
-            lembar.animateChanges { lembar.detents = [.custom { _ in tinggi }] }
-        }
+    private var geser: some Gesture {
+        DragGesture(minimumDistance: 12, coordinateSpace: .global)
+            .onChanged { tarik = max(0, $0.translation.height) }
+            .onEnded {
+                if $0.translation.height > 80 || $0.predictedEndTranslation.height > 160 {
+                    tutup()
+                } else {
+                    withAnimation(diam ? Gerak.pudar : Gerak.pindah) { tarik = 0 }
+                }
+            }
     }
 }

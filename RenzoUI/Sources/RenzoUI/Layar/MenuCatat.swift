@@ -42,7 +42,7 @@ private struct AlurCatat: ViewModifier {
     func body(content: Content) -> some View {
         content
             // Layar berikutnya baru dibuka setelah lembarnya selesai menutup.
-            .sheet(isPresented: $tampil, onDismiss: lanjut) { LembarUbah(isi: menu) }
+            .lembar(tampil: $tampil, selesai: lanjut) { menu }
             .navigationDestination(item: $manual) { m in CatatManual(isi: m.isi) { pesan = $0 } }
             .photosPicker(isPresented: $galeri, selection: $item, matching: .images)
             .onChange(of: item) {
