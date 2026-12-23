@@ -27,7 +27,10 @@ extension BarisTransaksi {
         case .manual: "Manual"
         }
         self.init(
-            ikon: p.kategori?.ikon ?? "katLainnya", judul: p.judul.isEmpty ? "Pilih Jenis" : p.judul,
+            // Transfer dan Refund masih menyimpan Kategori lamanya; yang dipakai milik jenisnya sekarang.
+            ikon: p.jenis == .transfer
+                ? "transfer" : (p.jenis == .refund ? p.refundDari?.kategori : p.kategori)?.ikon ?? "katLainnya",
+            judul: p.judul.isEmpty ? "Pilih Jenis" : p.judul,
             subjudul: "\(sumber) · \(denganTanggal ? Tanggal.lengkap(p.tanggal) : Tanggal.jam(p.tanggal))",
             nominal: p.nominal.map(Rupiah.teks) ?? "Rp –", warna: Warna.teksSecondary,
             perluDicek: !denganTanggal, pemisah: pemisah)

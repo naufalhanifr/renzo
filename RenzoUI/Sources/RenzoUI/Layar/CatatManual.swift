@@ -198,7 +198,10 @@ struct CatatManual: View, @MainActor Equatable {
             do {
                 try Pencatat.periksaUbah(milik, jenis: jenis.transaksi, nominal: nominal)
             } catch {
-                galat = "Minimal \(Rupiah.teks(Pencatat.totalRefund(milik))) karena sudah ada Refund."
+                galat =
+                    jenis.transaksi == .pengeluaran
+                    ? "Minimal \(Rupiah.teks(Pencatat.totalRefund(milik))) karena sudah ada Refund."
+                    : "Jenis tidak bisa diubah karena sudah ada Refund."
                 return
             }
             milik.jenis = jenis.transaksi
