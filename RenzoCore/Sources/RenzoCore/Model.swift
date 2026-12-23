@@ -82,6 +82,13 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     @Relationship(deleteRule: .cascade, inverse: \Budget.kategori) public var budget: Budget?
     @Relationship(inverse: \PerluDicek.kategori) var perluDicek: [PerluDicek] = []
     @Relationship(inverse: \Bills.kategori) var bills: [Bills] = []
+    /// `nil`: Kategori; selain itu sub dari Kategori itu.
+    public var induk: Kategori?
+    @Relationship(inverse: \Kategori.induk) public var sub: [Kategori] = []
+    /// Tidak bisa dipilih lagi; Transaksinya tetap di sini.
+    public var dihapus: Bool = false
+    /// "lainnya" atau "admin": penampung dan biaya admin tidak bergantung nama.
+    public var tanda: String? = nil
 
     public init(nama: String, jenis: JenisKategori, ikon: String, bawaan: Bool = false, urutan: Int = 0) {
         id = UUID()
@@ -120,6 +127,10 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     public var jejakOtomatis: String? = nil
     /// Transfer ini sudah membuang satu notifikasi pasangannya.
     public var notifikasiDibuang: Bool
+    /// Nominal Bills sebelum pembayaran ini mengubahnya, untuk "Lepas dari Bills".
+    public var nominalBillsSebelum: Int? = nil
+    /// Penyesuaian penyeimbang pembayaran yang sudah termasuk di Saldo.
+    public var kompensasi: UUID? = nil
     /// Pocket dari app pengirim notifikasinya; pasangan Transfer harus datang dari Pocket yang lain.
     public var pengirim: UUID?
     public var dibuat: Date
@@ -169,6 +180,8 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     public var gantikan: UUID?
     /// Arah uangnya tidak jelas: belum bisa dikonfirmasi sebelum pemilik memilih jenis.
     public var belumPasti: Bool = false
+    /// Baris biaya admin: `PerluDicek.id` Transaksi utamanya.
+    public var indukBiaya: UUID? = nil
     /// `HasilBaca.sidik`, dan apakah pemilik memilih atau membetulkan jenisnya.
     public var sidik: String? = nil
     public var jenisDipilih: Bool = false
@@ -206,6 +219,13 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     public var pocket: Pocket?
     public var kategori: Kategori?
     public var pengingat: Bool
+    /// Cara Bayar. `nil` hanya data lama: ikut `jenis`.
+    public var otomatis: Bool? = nil
+    /// `nil`: tidak berakhir.
+    public var berakhirSetelah: Int? = nil
+    public var sudahDibayarAwal: Int = 0
+    /// Nama terbaca yang pernah dipilih pemilik, satu per baris.
+    public var namaDiingat: String? = nil
 
     @Relationship(inverse: \Transaksi.bills) public var pembayaran: [Transaksi] = []
 
