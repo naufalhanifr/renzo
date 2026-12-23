@@ -8,6 +8,8 @@ public struct KartuRingkasan: View {
     /// Tanpa keduanya, kartu hanya berisi satu angka.
     var pemasukan: String?
     var pengeluaran: String?
+    /// Satuan kecil di kanan angka, misalnya "per hari".
+    var satuan: String?
 
     @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
@@ -18,7 +20,8 @@ public struct KartuRingkasan: View {
     }
 
     /// Satu angka saja: Saldo total dan saldo satu Pocket.
-    public init(label: String, nilai: String, keterangan: String) {
+    public init(label: String, nilai: String, satuan: String? = nil, keterangan: String) {
+        self.satuan = satuan
         self.label = label
         total = nilai
         self.keterangan = keterangan
@@ -31,11 +34,23 @@ public struct KartuRingkasan: View {
         VStack(alignment: .leading, spacing: Spasi.s12) {
             VStack(alignment: .leading, spacing: Spasi.s4) {
                 Text(label).gaya(.label, Warna.teksOnPrimary)
-                Text(total)
-                    .gaya(.display, Warna.teksOnPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.4)
-                    .angkaBergerak(total)
+                if let satuan {
+                    // Tidak muat sebaris: satuannya turun, angkanya tidak ikut mengecil.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: Spasi.s4) {
+                            angka.fixedSize()
+                            Text(satuan).gaya(.label, Warna.teksOnPrimary).fixedSize()
+                        }
+                        VStack(alignment: .leading, spacing: 0) {
+                            angka
+                            Text(satuan).gaya(.label, Warna.teksOnPrimary)
+                        }
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(total) \(satuan)")
+                } else {
+                    angka
+                }
                 Text(keterangan).gaya(.label, Warna.teksOnPrimary)
             }
             .accessibilityElement(children: .combine)
@@ -51,6 +66,14 @@ public struct KartuRingkasan: View {
         .background(alignment: .topTrailing) { ornamen }
         .clipShape(.rect(cornerRadius: Radius.kartu))
         .permukaan(Warna.inverse, elevasi: .duaGelap)
+    }
+
+    private var angka: some View {
+        Text(total)
+            .gaya(.display, Warna.teksOnPrimary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.4)
+            .angkaBergerak(total)
     }
 
     private func kotak(_ judul: String, _ nilai: String, _ warna: Color) -> some View {

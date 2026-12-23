@@ -198,8 +198,8 @@ private struct RingkasanStats: View {
         let terpakai = RiwayatHari.susun(transaksi, [], di: periode)
             .first { $0.id == Calendar.renzo.startOfDay(for: hariIni) }?.keluar ?? 0
         KartuRingkasan(
-            label: "Aman Dibelanjakan Hari Ini", nilai: Rupiah.teks(angka.perHari),
-            keterangan: "per hari · \(angka.sisaHari) hari lagi · \(Rupiah.teks(terpakai)) terpakai")
+            label: "Aman Dibelanjakan Hari Ini", nilai: Rupiah.teks(angka.perHari), satuan: "per hari",
+            keterangan: "\(angka.sisaHari) hari lagi · \(Rupiah.teks(terpakai).rpUtuh) terpakai")
         Tumpuk(sejajar: .top, jarak: Spasi.s12) {
             angkaKecil("Bebas Periode", Rupiah.teks(angka.bebasPeriode))
             angkaKecil("Bills", Rupiah.teks(belum))
