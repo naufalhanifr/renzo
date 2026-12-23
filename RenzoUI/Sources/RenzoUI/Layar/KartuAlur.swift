@@ -121,6 +121,8 @@ private struct KartuAlur: ViewModifier {
             try Pencatat.konfirmasi(p, context)
             kartu = nil
             pesan = PesanToast("Transaksi tersimpan")
+        } catch GalatCatat.refundMelebihi(let sisa) {
+            pesan = PesanToast("Refund melebihi sisa Pengeluaran \(Rupiah.teks(sisa)).".rpUtuh, nada: .bahaya)
         } catch GalatCatat.pocketTujuanKosong {
             pesan = PesanToast("Pilih Pocket tujuan yang berbeda.", nada: .bahaya)
         } catch {

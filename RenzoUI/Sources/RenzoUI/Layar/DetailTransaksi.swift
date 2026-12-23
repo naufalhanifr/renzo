@@ -38,14 +38,11 @@ private struct AlurDetail: ViewModifier {
 
 /// Dipanggil setelah Detail tertutup.
 @MainActor func hapusTransaksi(_ t: Transaksi, _ context: ModelContext) -> PesanToast {
-    let id = t.id.uuidString
-    context.delete(t)
     do {
-        try context.save()
-        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [id])
+        let id = try Pencatat.hapusTransaksi(t, context).map(\.uuidString)
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: id)
         return PesanToast("Transaksi dihapus", nada: .info)
     } catch {
-        context.rollback()
         return PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
     }
 }
@@ -57,6 +54,12 @@ struct DetailTransaksi: View {
     @State private var pesan: PesanToast?
     let transaksi: Transaksi
     let hapus: () -> Void
+
+    private var akibatHapus: String {
+        let refund = Pencatat.totalRefund(transaksi)
+        let ikut = refund > 0 ? "Refund \(Rupiah.teks(refund)) ikut terhapus. " : ""
+        return "Saldo Pocket dihitung ulang. \(ikut)Tidak bisa dibatalkan.".rpUtuh
+    }
 
     var body: some View {
         let t = transaksi
@@ -86,7 +89,7 @@ struct DetailTransaksi: View {
             TombolIkon(ikon: "trash", label: "Hapus transaksi") { dialog = true }
         }
         .lapisan(dialog) {
-            Dialog("Hapus Transaksi?", isi: "Saldo Pocket dihitung ulang. Tidak bisa dibatalkan.", bahaya: true) {
+            Dialog("Hapus Transaksi?", isi: akibatHapus, bahaya: true) {
                 Button("Batal") { dialog = false }.buttonStyle(.kedua)
                 Button("Hapus") {
                     Getar.hapus()

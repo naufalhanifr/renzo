@@ -104,7 +104,9 @@ struct LayarBudget: View {
                         .accessibilityElement(children: .combine)
                     }
                     .buttonStyle(.baris)
-                    .overlay(alignment: .bottom) { Warna.pemisah.frame(height: 1) }
+                    .overlay(alignment: .bottom) {
+                        if b.kategori.id != baris.last?.kategori.id { Warna.pemisah.frame(height: 1) }
+                    }
                 }
             }
         }

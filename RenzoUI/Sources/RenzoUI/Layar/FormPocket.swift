@@ -102,7 +102,8 @@ struct TambahPocket: View {
     var milik: Pocket?
 
     init(aplikasiAwal: Set<String> = [], tersimpan: @escaping () -> Void = {}) {
-        _isian = State(initialValue: IsianPocket(aplikasi: aplikasiAwal))
+        let ewallet = !aplikasiAwal.isDisjoint(with: AplikasiDidukung.daftar(.ewallet))
+        _isian = State(initialValue: IsianPocket(jenis: ewallet ? .ewallet : .bank, aplikasi: aplikasiAwal))
         self.tersimpan = tersimpan
     }
 

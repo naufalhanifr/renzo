@@ -41,6 +41,8 @@ public struct BarisIsian: View {
         HStack(spacing: Spasi.s12) {
             susunan {
                 Text(label).gaya(.body, galat ? Warna.bahaya : Warna.teksSecondary)
+                    // Label mengambil lebarnya dulu; tanpa ini lebar dibagi dua dan label panjang patah.
+                    .layoutPriority(1)
                 Text(nilai)
                     .gaya(menonjol ? .bodyMedium : .body, redup ? Warna.teksSecondary : Warna.teksPrimary)
                     .multilineTextAlignment(bertumpuk ? .leading : .trailing)

@@ -46,6 +46,7 @@ private struct DaftarNotifikasi: View {
                         }
                         .buttonStyle(.baris)
                         .padding(.vertical, -Spasi.s12)
+                        .layoutPriority(1)
                     }
                 }
                 VStack(spacing: 0) {
@@ -62,10 +63,11 @@ private struct DaftarNotifikasi: View {
         .detailBills($detail, hariIni: hariIni)
     }
 
-    /// Sasaran yang sudah tidak ada tidak membuka apa-apa.
+    /// Sasaran yang sudah tidak ada tidak membuka apa-apa; untuk Perlu dicek diberi tahu sebabnya.
     private func buka(_ p: Pemberitahuan) {
         tandai([p])
         kartu = perluDicek.first { $0.id == p.sasaran }
+        if p.jenis == .perluDicek, kartu == nil { pesan = PesanToast("Transaksi ini sudah diurus.", nada: .info) }
         detail = Kabar.jatuhTempo(p).flatMap { tempo in
             bills.first { $0.id == p.sasaran }.map { TempoBills(bills: $0, tempo: tempo) }
         }

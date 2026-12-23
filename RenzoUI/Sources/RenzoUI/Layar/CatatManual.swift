@@ -195,6 +195,12 @@ struct CatatManual: View, @MainActor Equatable {
         let ke = jenis == .transfer ? tujuan : nil
         let golongan = jenis == .transfer ? nil : kategori
         if let milik {
+            do {
+                try Pencatat.periksaUbah(milik, jenis: jenis.transaksi, nominal: nominal)
+            } catch {
+                galat = "Minimal \(Rupiah.teks(Pencatat.totalRefund(milik))) karena sudah ada Refund."
+                return
+            }
             milik.jenis = jenis.transaksi
             milik.nominal = nominal
             milik.judul = judulAkhir
