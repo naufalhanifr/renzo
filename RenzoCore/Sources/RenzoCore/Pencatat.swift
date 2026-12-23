@@ -333,7 +333,7 @@ public enum Pencatat {
         return KelolaBills.tanpaJanji(utuh).memuat(
             #"\b(berhasil|sukses|successful|terbayar|didebet|didebit|dipotong|terpotong)\b|\b(telah|sudah|udah) (kami |kamu )?(di)?(bayar|debet|debit|potong)"#)
             && !utuh.memuat(
-                #"\b(siap|segera|perlu|wajib|mohon|harap|menunggu|jatuh tempo|sebelum|jangan lupa|gagal)\b|\b(belum|tidak) (\w+ )?(di|ter)?(bayar|debet|debit|potong|berhasil|sukses)"#)
+                #"\b(siap|segera|perlu|wajib|mohon|harap|menunggu|jatuh tempo|sebelum|jangan lupa|gagal|dijadwalkan|penjadwalan|terjadwal)\b|\b(berhasil|sukses) di(?!bayar|debet|debit|potong|lakukan|proses)|\b(belum|tidak) (\w+ )?(di|ter)?(bayar|debet|debit|potong|berhasil|sukses)"#)
     }
 
     // MARK: Biaya admin

@@ -107,6 +107,8 @@ import Testing
         "Pembayaran ke Listrik Uji Rp150.000 belum berhasil.",
         "Pembayaran ke Listrik Uji Rp150.000 akan didebet besok.",
         "Pembayaran ke Listrik Uji Rp150.000 berhasil dibuat, mohon dibayar.",
+        "Pembayaran ke Listrik Uji Rp150.000 berhasil dijadwalkan.",
+        "Pembayaran ke Listrik Uji Rp150.000 berhasil dibuat.",
     ])
     func pengingatTagihanTidakMelunasi(isi: String) throws {
         try bills()
