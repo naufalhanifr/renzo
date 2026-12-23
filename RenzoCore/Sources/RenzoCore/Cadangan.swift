@@ -202,6 +202,7 @@ public enum Cadangan {
             throw error
         }
         PengenalPocket.bersihkan()
+        Kabar.lupakanBelum()
     }
 
     /// Satu app satu ejaan, supaya sambungannya terbaca sebagai app yang sama.

@@ -174,12 +174,12 @@ import Testing
     @Test func pengingatDibagiMenurutWaktuTerdekat() throws {
         let harian = try bills(tgl(12, 1), .harian, nama: "Harian", pengingat: true)
         let tahunan = try bills(tgl(6, 1, 2027), .tahunan, nama: "Tahunan")
-        let jadwal = Kabar.pengingat([harian, tahunan], sekarang: tgl(12, 1))
-        #expect(jadwal.filter { $0.isi.contains("Harian") }.count == 3)
-        #expect(jadwal.filter { $0.isi.contains("Tahunan") }.count == 3)
-        let banyak = try (1...45).map { try bills(tgl(12, 3), .harian, setiap: $0, nama: "Bills \($0)", pengingat: true) }
-        let penuh = Kabar.pengingat(banyak, sekarang: tgl(12, 1))
-        #expect(penuh.count == 64)
+        let jadwal = Kabar.jadwal([harian, tahunan], sekarang: tgl(12, 1)).filter { $0.bills == nil }
+        #expect(jadwal.filter { $0.isi.contains("Harian") }.count == 2)
+        #expect(jadwal.filter { $0.isi.contains("Tahunan") }.count == 2)
+        let banyak = try (1...70).map { try bills(tgl(12, 3), .harian, setiap: $0, nama: "Bills \($0)", pengingat: true) }
+        let penuh = Kabar.jadwal(banyak, sekarang: tgl(12, 1))
+        #expect(penuh.count == 60)
         #expect(penuh.map(\.waktu) == penuh.map(\.waktu).sorted())
     }
 
@@ -210,7 +210,7 @@ import Testing
         for b in semua { _ = Hitung.ringkasBills(b, di: periode(hariIni), hariIni: hariIni) }
         let belum = Hitung.billsBelumLunas(semua, di: periode(hariIni), hariIni: hariIni)
         _ = Hitung.amanDibelanjakan(total: 0, billsBelumLunas: belum, periode: periode(hariIni), hariIni: hariIni)
-        _ = Kabar.pengingat(semua, sekarang: hariIni)
+        _ = Kabar.jadwal(semua, sekarang: hariIni)
         let lama = ContinuousClock.now - mulai
         print("UKUR total", lama)
         #expect(lama < .seconds(1))

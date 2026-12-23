@@ -85,36 +85,147 @@ public enum Kabar {
         return kalender.date(byAdding: .day, value: geser, to: kalender.startOfDay(for: kabar.tanggal))
     }
 
+    // MARK: Jadwal notifikasi Bills
+
     public struct Pengingat: Equatable, Sendable {
         public let id: String
-        /// Jam 09.00, sehari sebelum jatuh tempo.
+        /// Jam 09.00.
         public let waktu: Date
-        /// Nama Bills saja, tanpa nominal dan Pocket: "Iuran RT" atau "Iuran RT dan 2 lainnya".
+        public let judul: String
+        /// Nama Bills saja, tanpa nominal dan Pocket.
         public let isi: String
+        /// Hanya pertanyaan "udah kepotong/dibayar?": sasaran tombol "Sudah" dan "Belum".
+        public let bills: UUID?
+        public let tempo: Date?
     }
 
-    /// Batas notifikasi terjadwal iOS.
-    static let pengingatMaksimum = 64
+    /// iOS menampung 64 notifikasi terjadwal; sisanya dipakai notifikasi hasil catat.
+    static let pengingatMaksimum = 60
+    /// Pertanyaan tambahan sesudah "Belum" pertama.
+    static let hariBelum = 7
 
-    /// Satu pengingat per hari, paling banyak 64 yang terdekat, dari tiga jatuh tempo belum Lunas berikutnya tiap Bills yang Pengingatnya menyala.
-    public static func pengingat(_ bills: [Bills], sekarang: Date = .now, kalender: Calendar = .renzo) -> [Pengingat] {
-        var perWaktu: [Date: [String]] = [:]
-        for b in bills.filter(\.pengingat).sorted(by: { $0.nama < $1.nama }) {
-            var sisa = 3
-            for tempo in Hitung.belumDibayar(b, sejak: sekarang, kalender) {
-                let kemarin = kalender.date(byAdding: .day, value: -1, to: tempo)!
-                let waktu = kalender.date(bySettingHour: 9, minute: 0, second: 0, of: kemarin)!
-                if waktu > sekarang {
-                    perWaktu[waktu, default: []].append(b.nama)
-                    sisa -= 1
-                    if sisa == 0 { break }
+    /// Seluruh jadwal, yang terdekat dulu: pengingat H-1 (digabung per hari) dan pertanyaan H+1 dan H+4 per Bills, dari
+    /// dua jatuh tempo belum Lunas berikutnya dan yang baru lewat. Bills harian tidak ditanya.
+    public static func jadwal(_ bills: [Bills], sekarang: Date = .now, kalender: Calendar = .renzo) -> [Pengingat] {
+        let hariIni = kalender.startOfDay(for: sekarang)
+        // Cukup jauh untuk "Belum" yang dijawab di H+4 lalu ditanya seminggu lagi.
+        let sejak = kalender.date(byAdding: .day, value: -12, to: hariIni)!
+        let belum = jawabanBelum()
+        func pukul(_ hari: Int, dari tanggal: Date) -> Date {
+            let geser = kalender.date(byAdding: .day, value: hari, to: tanggal)!
+            return kalender.date(bySettingHour: 9, minute: 0, second: 0, of: geser)!
+        }
+        var besok: [Date: [Bills]] = [:]
+        var daftar: [Pengingat] = []
+        for b in bills.sorted(by: { $0.nama < $1.nama }) {
+            var ingat = b.pengingat ? 2 : 0
+            var tanya = b.ulang == .harian ? 0 : 2
+            for tempo in Hitung.belumDibayar(b, sejak: b.ulang == .harian ? hariIni : sejak, kalender) {
+                if ingat > 0, pukul(-1, dari: tempo) > sekarang {
+                    besok[pukul(-1, dari: tempo), default: []].append(b)
+                    ingat -= 1
+                }
+                if tempo >= hariIni {
+                    if tanya == 0 {
+                        if ingat == 0 { break }
+                        continue
+                    }
+                    tanya -= 1
+                }
+                guard b.ulang != .harian else { continue }
+                let waktu =
+                    belum[kunciBelum(b.id, tempo, kalender)].map { pertama in
+                        (1...hariBelum).map { pukul($0, dari: pertama) }
+                    } ?? [pukul(1, dari: tempo), pukul(4, dari: tempo)]
+                for w in waktu where w > sekarang {
+                    daftar.append(
+                        Pengingat(
+                            id: "tanya-\(b.id.uuidString)-\(Int(tempo.timeIntervalSince1970))-\(Int(w.timeIntervalSince1970))",
+                            waktu: w, judul: "Bills",
+                            isi: "\(b.nama) udah \(b.bayarOtomatis ? "kepotong" : "dibayar")?", bills: b.id, tempo: tempo))
                 }
             }
         }
-        return perWaktu.sorted { $0.key < $1.key }.prefix(pengingatMaksimum).map { waktu, nama in
-            Pengingat(
-                id: "bills-\(Int(waktu.timeIntervalSince1970))", waktu: waktu,
-                isi: nama.count == 1 ? nama[0] : "\(nama[0]) dan \(nama.count - 1) lainnya")
+        for (waktu, isi) in besok {
+            let satu = isi[0]
+            let teks =
+                isi.count > 1
+                ? "Besok \(satu.nama) dan \(isi.count - 1) lainnya jatuh tempo."
+                : satu.bayarOtomatis
+                    ? "Besok \(satu.nama) kepotong. Pastiin saldonya cukup." : "Besok \(satu.nama) jatuh tempo."
+            daftar.append(
+                Pengingat(
+                    id: "bills-\(Int(waktu.timeIntervalSince1970))", waktu: waktu, judul: "Bills Jatuh Tempo Besok",
+                    isi: teks, bills: nil, tempo: nil))
         }
+        return Array(daftar.sorted { ($0.waktu, $0.id) < ($1.waktu, $1.id) }.prefix(pengingatMaksimum))
+    }
+
+    // MARK: "Sudah" dan "Belum"
+
+    public enum HasilSudah {
+        case tercatat(Transaksi)
+        /// Ada catatan atau hasil baca mirip yang belum terhubung: pemilik yang memilih.
+        case adaMirip(Bills)
+        /// Saldo Pocket sudah disesuaikan sesudah jatuh tempo: tanyakan dulu.
+        case tanyaSaldo(Bills)
+        /// Tombol dari notifikasi lama: Bills atau jatuh temponya sudah tidak ada, atau sudah Lunas.
+        case basi
+    }
+
+    /// Bills yang jatuh temponya masih pantas ditanyakan.
+    public static func masihDitanya(_ id: UUID, tempo: Date, _ context: ModelContext) throws -> Bills? {
+        guard let bills = try context.fetch(FetchDescriptor<Bills>(predicate: #Predicate { $0.id == id })).first,
+            Hitung.jatuhTempo(bills, sepadan: tempo).map({ Calendar.renzo.isDate($0, inSameDayAs: tempo) }) == true,
+            Hitung.statusBills(bills, jatuhTempo: tempo, hariIni: .now) != .lunas
+        else { return nil }
+        return bills
+    }
+
+    /// "Sudah": dicatat sesuai isi Bills bertanggal jatuh tempo.
+    public static func jawabSudah(_ id: UUID, tempo: Date, _ context: ModelContext) throws -> HasilSudah {
+        guard let bills = try masihDitanya(id, tempo: tempo, context) else { return .basi }
+        let kalender = Calendar.renzo
+        let awal = kalender.date(byAdding: .day, value: -KelolaBills.selangCalon, to: kalender.startOfDay(for: tempo))!
+        let menunggu = try context.fetch(FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.tanggal >= awal }))
+            .contains { p in
+                p.jenis == .pengeluaran
+                    && (p.nominal == bills.nominal
+                        || p.namaTerbaca.map { KelolaBills.namaCocok(bills, $0) } == true)
+            }
+        if try menunggu || !KelolaBills.calonPembayaran(bills, jatuhTempo: tempo, context).isEmpty {
+            return .adaMirip(bills)
+        }
+        if try KelolaBills.perluTanyaSaldo(bills, jatuhTempo: tempo, context) { return .tanyaSaldo(bills) }
+        guard
+            let t = try KelolaBills.tandaiLunas(bills, jatuhTempo: tempo, tanggal: kalender.siang(tempo), context)
+        else { return .basi }
+        return .tercatat(t)
+    }
+
+    /// "Belum": tidak mencatat; ditanya lagi tiap hari. Menekan lagi tidak memperpanjang.
+    public static func jawabBelum(_ id: UUID, tempo: Date, sekarang: Date = .now) {
+        var belum = jawabanBelum()
+        let kunci = kunciBelum(id, tempo, .renzo)
+        // Yang sudah lama lewat tidak dipakai lagi.
+        belum = belum.filter { sekarang.timeIntervalSince($0.value) < 30 * 86_400 }
+        if belum[kunci] == nil { belum[kunci] = sekarang }
+        simpan.set(belum, forKey: kunciSimpan)
+    }
+
+    /// Sesudah cadangan dipulihkan: jawaban itu milik data yang lama.
+    static func lupakanBelum() { simpan.removeObject(forKey: kunciSimpan) }
+
+    /// Diisi tes, supaya tidak memakai penyimpanan app.
+    @TaskLocal public static var suite: String?
+    private static var simpan: UserDefaults { suite.flatMap { UserDefaults(suiteName: $0) } ?? .standard }
+    private static let kunciSimpan = "billsBelum"
+
+    private static func jawabanBelum() -> [String: Date] {
+        simpan.dictionary(forKey: kunciSimpan) as? [String: Date] ?? [:]
+    }
+
+    private static func kunciBelum(_ id: UUID, _ tempo: Date, _ kalender: Calendar) -> String {
+        "\(id.uuidString)|\(Int(kalender.startOfDay(for: tempo).timeIntervalSince1970))"
     }
 }

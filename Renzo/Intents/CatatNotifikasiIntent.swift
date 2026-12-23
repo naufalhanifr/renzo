@@ -46,18 +46,15 @@ struct CatatNotifikasiIntent: AppIntent {
         else { return .result() }
         let catatan = try Pencatat.catatOtomatis(hasil, judul: judul ?? "", isi: isi ?? "", app: app, context)
         var kartu: [PerluDicek] = []
-        var bayarBills = false
         // Notifikasi dulu: kartu bisa menunggu sampai tiga menit.
         for satu in catatan {
             switch satu {
             case .tercatat(let transaksi, let lama):
-                bayarBills = bayarBills || transaksi.bills != nil
                 await KabarCatat.tercatat(transaksi, menggantikan: lama, context)
             case .perluDicek(let perluDicek): await KabarCatat.perluDicek(perluDicek)
             case .butuhKartu(let perluDicek): kartu.append(perluDicek)
             }
         }
-        if bayarBills { try? await PengingatBills.jadwalkan(context, mintaIzin: false) }
         for (urutan, perluDicek) in kartu.enumerated() {
             do { try await tampilkanKartu(perluDicek, context) } catch {
                 // "Nanti" menghentikan intent; kartu sisanya tidak akan tampil.

@@ -152,11 +152,11 @@ import Testing
         #expect(Hitung.jatuhTempo(tahunan, di: Periode(tanggalMulai: 1, memuat: tgl(2, 1, 2028))) == [tgl(2, 29, 2028)])
     }
 
-    @Test func pengingatTigaTempoBelumLunas() throws {
+    @Test func pengingatDuaTempoBelumLunas() throws {
         let b = try bills(tgl(12, 20))
         try KelolaBills.tandaiLunas(b, jatuhTempo: tgl(1, 20, 2027), tanggal: tgl(12, 1), context)
-        let hari = Kabar.pengingat([b], sekarang: tgl(12, 2)).map { Calendar.renzo.startOfDay(for: $0.waktu) }
-        #expect(hari == [tgl(12, 19), tgl(2, 19, 2027), tgl(3, 19, 2027)])
+        let hari = Kabar.jadwal([b], sekarang: tgl(12, 2)).filter { $0.bills == nil }.map { Calendar.renzo.startOfDay(for: $0.waktu) }
+        #expect(hari == [tgl(12, 19), tgl(2, 19, 2027)])
     }
 
     @Test func kabarMenyebutTemponyaDanTidakLebihDariSatuPeriode() throws {

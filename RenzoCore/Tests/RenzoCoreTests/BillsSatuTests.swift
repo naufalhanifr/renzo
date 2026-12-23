@@ -135,7 +135,7 @@ import Testing
         #expect(Hitung.jumlahDibayar(b) == 13 && Hitung.selesai(b))
         let periode = Periode(tanggalMulai: 1, memuat: .now)
         #expect(Hitung.billsBelumLunas([b], di: periode) == 0 && Hitung.ringkasBills(b, di: periode).isEmpty)
-        #expect(Kabar.pengingat([b]).isEmpty)
+        #expect(Kabar.jadwal([b]).isEmpty)
         #expect(Hitung.statusBills(b, jatuhTempo: jam + 40 * hari, hariIni: .now) == .lunas)
         _ = Hitung.jatuhTempoBerikutnya(b, sejak: .now)
         _ = try Pencatat.hapusTransaksi(t, context)
