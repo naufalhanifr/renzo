@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Buat dan tanda tangani tiga shortcut Renzo.
+"""Buat dan tanda tangani dua shortcut Renzo.
 
 Pakai: scripts/buat-shortcut.py <folder-hasil>
 Butuh macOS 27 yang masuk iCloud. Setelah dibuat, file dibagikan lewat link iCloud.
@@ -11,35 +11,7 @@ import tempfile
 import uuid
 from pathlib import Path
 
-# Bundle ID dari App Store Indonesia, 2026-12-22.
-APPS = [
-    ("com.bca.mybca.omni", "myBCA"),
-    ("com.bca.bcamobile", "BCA mobile"),
-    ("id.bmri.livin", "Livin' by Mandiri"),
-    ("id.co.bri.newbrimobile", "BRImo"),
-    ("id.bni.wondr", "wondr by BNI"),
-    ("co.id.bankbsi.superapp", "BYOND by BSI"),
-    ("com.cimbniaga.CIMB", "OCTO"),
-    ("net.myinfosys.PermataMobileX", "Permata ME"),
-    ("com.dbank.mobile", "D-Bank PRO"),
-    ("com.jago.digitalBanking", "Jago"),
-    ("id.co.bankbkemobile.digitalbank", "SeaBank"),
-    ("com.bcadigital.blu", "blu"),
-    ("com.btpn.jenius.dc", "Jenius"),
-    ("com.bank.neo", "neobank"),
-    ("com.allo.allobank", "Allo Bank"),
-    ("id.co.bankfama.app", "Superbank"),
-    ("com.krom.ios", "Krom"),
-    ("com.go-jek.gopay", "GoPay"),
-    ("com.go-jek.ios", "Gojek"),
-    ("ovo.id", "OVO"),
-    ("id.dana.app", "DANA"),
-    ("com.shopeepay.id", "ShopeePay"),
-    ("com.beeasy.shopee.id", "Shopee"),
-    ("com.telkomsel.wallet", "LinkAja"),
-    ("com.ada.astrapay", "AstraPay"),
-]
-# Team ID asli tidak diketahui; iOS mencocokkan app lewat bundle ID.
+# Team ID asli tidak ditaruh di repo publik; aksi Renzo dikenali lewat bundle ID.
 TEAM = "0000000000"
 
 
@@ -81,13 +53,12 @@ def aksi_renzo(intent, **parameter):
     }
 
 
-def pemicu(apps):
+def pemicu():
+    # Tanpa daftar app: iOS mengganti app dari berkas impor dengan app lain, jadi user memilih sendiri.
     return {
         "WFTriggerIdentifier": "WFNotificationTrigger",
         "WFTriggerUUID": str(uuid.uuid4()).upper(),
-        "WFTriggerSerializedParameters": {
-            "SelectedApps": [{"BundleIdentifier": b, "Name": n, "TeamIdentifier": TEAM} for b, n in apps]
-        },
+        "WFTriggerSerializedParameters": {"SelectedApps": []},
     }
 
 
@@ -120,8 +91,7 @@ def semua():
         diterima=teks("Date"),
     )
     return {
-        "Catat Renzo": shortcut([catat], [pemicu(APPS)]),
-        "Catat Renzo Lain": shortcut([catat], [pemicu([])]),
+        "Catat Renzo": shortcut([catat], [pemicu()]),
         "Baca Layar Renzo": baca_layar(),
     }
 
