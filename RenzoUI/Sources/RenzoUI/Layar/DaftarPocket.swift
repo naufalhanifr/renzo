@@ -57,8 +57,8 @@ public struct DaftarPocket: View {
         }
         .background(Warna.page)
         .detailPocket($dibuka)
-        .fullScreenCover(isPresented: $lihatTersembunyi) { PocketSembunyi() }
-        .fullScreenCover(isPresented: $tambah) { TambahPocket() }
+        .navigationDestination(isPresented: $lihatTersembunyi) { PocketSembunyi() }
+        .navigationDestination(isPresented: $tambah) { TambahPocket() }
     }
 
     private func kartu(_ p: Pocket, _ saldo: String) -> some View {
@@ -94,11 +94,13 @@ private struct AlurPocket: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .fullScreenCover(item: $dibuka, onDismiss: buang) { p in
+            .navigationDestination(item: $dibuka) { p in
                 DetailPocket(pocket: p) {
                     dibuang = p
                     dibuka = nil
                 }
+                // Baru dihapus setelah layarnya benar-benar tertutup.
+                .onDisappear(perform: buang)
             }
             .toast($pesan)
     }

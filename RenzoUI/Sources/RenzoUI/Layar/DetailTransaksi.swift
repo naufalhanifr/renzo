@@ -17,11 +17,13 @@ private struct AlurDetail: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .fullScreenCover(item: $dibuka, onDismiss: hapus) { t in
+            .navigationDestination(item: $dibuka) { t in
                 DetailTransaksi(transaksi: t) {
                     dibuang = t
                     dibuka = nil
                 }
+                // Baru dihapus setelah layarnya benar-benar tertutup.
+                .onDisappear(perform: hapus)
             }
             .toast($pesan)
     }
@@ -84,7 +86,7 @@ private struct DetailTransaksi: View {
                 }.buttonStyle(.utama)
             }
         }
-        .fullScreenCover(isPresented: $edit) { CatatManual(ubah: transaksi) { pesan = $0 } }
+        .navigationDestination(isPresented: $edit) { CatatManual(ubah: transaksi) { pesan = $0 }.equatable() }
         .toast($pesan)
     }
 

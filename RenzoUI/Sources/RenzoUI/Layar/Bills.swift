@@ -34,10 +34,13 @@ extension StatusBills {
 }
 
 /// Satu jatuh tempo satu Bills: baris daftar, sekaligus yang dibuka di Detail.
-struct TempoBills: Identifiable {
+struct TempoBills: Identifiable, Hashable {
     let bills: Bills
     let tempo: Date
     var id: String { "\(bills.id) \(tempo.timeIntervalSince1970)" }
+
+    static func == (a: Self, b: Self) -> Bool { a.id == b.id }
+    func hash(into h: inout Hasher) { h.combine(id) }
 }
 
 typealias BarisTempo = (item: TempoBills, status: StatusBills)
@@ -102,7 +105,7 @@ struct DaftarBills: View {
             Button("Tambah \(jenis.nama)") { tambah = true }.buttonStyle(.utama)
         }
         .detailBills($dibuka, hariIni: hariIni)
-        .fullScreenCover(isPresented: $tambah) { FormBills(jenis: jenis, hariIni: hariIni) { pesan = $0 } }
+        .navigationDestination(isPresented: $tambah) { FormBills(jenis: jenis, hariIni: hariIni) { pesan = $0 } }
         .toast($pesan)
     }
 
@@ -144,11 +147,13 @@ private struct AlurBills: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .fullScreenCover(item: $dibuka, onDismiss: hapus) { d in
+            .navigationDestination(item: $dibuka) { d in
                 DetailBills(bills: d.bills, tempoDibuka: d.tempo, hariIni: hariIni) {
                     dibuang = d.bills
                     dibuka = nil
                 }
+                // Baru dihapus setelah layarnya benar-benar tertutup.
+                .onDisappear(perform: hapus)
             }
             .toast($pesan)
     }
@@ -240,7 +245,7 @@ private struct DetailBills: View {
                 }.buttonStyle(.utama)
             }
         }
-        .fullScreenCover(isPresented: $edit) {
+        .navigationDestination(isPresented: $edit) {
             FormBills(jenis: bills.jenis, ubah: bills, tempo: tempo, hariIni: hariIni) { pesan = $0 }
         }
         .detailTransaksi($dilihat)
@@ -417,7 +422,7 @@ struct BillsStats: View {
         }
         .padding(Spasi.s12)
         .permukaan(Warna.card, elevasi: .satu)
-        .fullScreenCover(isPresented: $tambah) { FormBills(jenis: .bills, hariIni: hariIni) { pesan = $0 } }
+        .navigationDestination(isPresented: $tambah) { FormBills(jenis: .bills, hariIni: hariIni) { pesan = $0 } }
     }
 
     private func kartu(_ b: BarisTempo) -> some View {

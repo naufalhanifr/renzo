@@ -12,6 +12,7 @@ public struct Home: View {
     @Query private var pengaturan: [Pengaturan]
     @State private var tampilan = Tampilan.daily
     @State private var kategori = false
+    @State private var budget = false
     @State private var cek = false
     @State private var bills: JenisBills?
     @State private var cari = false
@@ -25,18 +26,16 @@ public struct Home: View {
     @Environment(\.accessibilityReduceMotion) private var diam
     let hariIni: Date
     let buka: (PerluDicek) -> Void
-    let bukaBudget: () -> Void
     /// Diisi Stats: tampilkan Calendar di tanggal ini.
     @Binding var tanggalKalender: Date?
 
     /// `buka`: baris Perlu dicek diketuk.
     public init(
-        hariIni: Date = .now, tanggalKalender: Binding<Date?> = .constant(nil), bukaBudget: @escaping () -> Void = {},
+        hariIni: Date = .now, tanggalKalender: Binding<Date?> = .constant(nil),
         buka: @escaping (PerluDicek) -> Void
     ) {
         self.hariIni = hariIni
         _tanggalKalender = tanggalKalender
-        self.bukaBudget = bukaBudget
         self.buka = buka
     }
 
@@ -97,10 +96,11 @@ public struct Home: View {
             (tampilan, dipilih, diketuk) = (.calendar, tanggal, tanggal)
             tanggalKalender = nil
         }
-        .fullScreenCover(isPresented: $kategori) { DaftarKategori() }
-        .fullScreenCover(isPresented: $cek) { DaftarPerluDicek() }
-        .fullScreenCover(isPresented: $cari) { Cari() }
-        .fullScreenCover(item: $bills) { DaftarBills(jenis: $0, hariIni: hariIni) }
+        .navigationDestination(isPresented: $kategori) { DaftarKategori() }
+        .navigationDestination(isPresented: $budget) { LayarBudget(hariIni: hariIni) }
+        .navigationDestination(isPresented: $cek) { DaftarPerluDicek() }
+        .navigationDestination(isPresented: $cari) { Cari() }
+        .navigationDestination(item: $bills) { DaftarBills(jenis: $0, hariIni: hariIni) }
         .bottomSheet(tampil: $pilihPeriode) {
             LembarPeriode(daftar: semuaPeriode, terpilih: periode) {
                 dipilih = $0.mulai
@@ -123,7 +123,7 @@ public struct Home: View {
             Spacer(minLength: 0)
             TilePintasan(ikon: "subs", label: "Subs") { bills = .subs }
             Spacer(minLength: 0)
-            TilePintasan(ikon: "budget", label: "Budget", aksi: bukaBudget)
+            TilePintasan(ikon: "budget", label: "Budget") { budget = true }
             Spacer(minLength: 0)
             TilePintasan(ikon: "kategori", label: "Kategori") { kategori = true }
             Spacer(minLength: 0)

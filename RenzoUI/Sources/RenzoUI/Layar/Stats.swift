@@ -3,7 +3,7 @@ import RenzoCore
 import SwiftData
 import SwiftUI
 
-public enum BagianStats: String, CaseIterable, Sendable { case ringkasan = "Ringkasan", budget = "Budget", bills = "Bills" }
+public enum BagianStats: String, CaseIterable, Sendable { case ringkasan = "Ringkasan", bills = "Bills" }
 
 /// Pilihan di kartu Tren dan Kategori.
 private enum Arus: String, CaseIterable {
@@ -72,7 +72,7 @@ public struct Stats: View {
             })
             ScrollView {
                 VStack(spacing: Spasi.s12) {
-                    pil(semua, periode)
+                    PilPeriode(semua: semua, periode: periode, dipilih: $dipilih, lembar: $pilihPeriode)
                     SegmentedControl(BagianStats.allCases, terpilih: $bagian)
                     switch bagian {
                     case .ringkasan:
@@ -80,7 +80,6 @@ public struct Stats: View {
                             periode: periode, tanggalMulai: tanggalMulai, hariIni: hariIni, dilihat: $detailPocket,
                             bukaKalender: bukaKalender)
                         .transition(.ganti)
-                    case .budget: BudgetStats(pesan: $pesan, periode: periode, hariIni: hariIni).transition(.ganti)
                     case .bills:
                         BillsStats(dibuka: $detailBills, pesan: $pesan, periode: periode, hariIni: hariIni).transition(.ganti)
                     }
@@ -95,7 +94,7 @@ public struct Stats: View {
             // Periode berjalan yang dipilih lewat ketukan ikut pindah, sama seperti yang belum dipilih.
             if let d = dipilih, Periode(tanggalMulai: tanggalMulai, memuat: d).memuat(lama) { dipilih = nil }
         }
-        .fullScreenCover(isPresented: $cari) { Cari() }
+        .navigationDestination(isPresented: $cari) { Cari() }
         .detailBills($detailBills, hariIni: hariIni)
         .detailPocket($detailPocket)
         .toast($pesan)
@@ -106,14 +105,23 @@ public struct Stats: View {
             }
         }
     }
+}
 
-    /// Tombol kalender, lalu paling banyak tiga Periode yang berurutan sampai yang dipilih ikut tampil.
-    private func pil(_ semua: [Periode], _ periode: Periode) -> some View {
+/// Tombol kalender, lalu paling banyak tiga Periode yang berurutan sampai yang dipilih ikut tampil.
+struct PilPeriode: View {
+    let semua: [Periode]
+    let periode: Periode
+    /// Awal Periode yang dipilih.
+    @Binding var dipilih: Date?
+    /// Lembar "Pilih Periode".
+    @Binding var lembar: Bool
+
+    var body: some View {
         let awal = max(0, (semua.firstIndex(of: periode) ?? 0) - 2)
         let tampil = Array(semua.dropFirst(awal).prefix(3).reversed())
         // Tombol kalender di luar gulungan, supaya tidak ikut tergeser keluar layar.
         return HStack(spacing: Spasi.s8) {
-            TombolIkon(ikon: "calendar", label: "Pilih Periode") { pilihPeriode = true }
+            TombolIkon(ikon: "calendar", label: "Pilih Periode") { lembar = true }
             ScrollViewReader { gulir in
                 ScrollView(.horizontal) {
                     HStack(spacing: Spasi.s8) {
@@ -348,7 +356,7 @@ private struct RingkasanStats: View {
                 }
             }
         }
-        .fullScreenCover(item: $cari) { Cari(kategori: $0, periode: periode) }
+        .navigationDestination(item: $cari) { Cari(kategori: $0, periode: periode) }
     }
 
     private func angkaBesar(_ label: String, _ nilai: String) -> some View {

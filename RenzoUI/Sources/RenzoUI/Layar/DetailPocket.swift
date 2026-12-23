@@ -56,10 +56,10 @@ struct DetailPocket: View {
         }
         .lapisan(dialog) { konfirmasi }
         .detailTransaksi($dilihat)
-        .fullScreenCover(isPresented: $edit) { TambahPocket(ubah: pocket) {} }
-        .fullScreenCover(isPresented: $sesuaikan) { SesuaikanSaldo(pocket) { pesan = $0 } }
-        .fullScreenCover(isPresented: $transfer) { CatatManual(transferDari: pocket) { pesan = $0 } }
-        .fullScreenCover(isPresented: $pilihApp) {
+        .navigationDestination(isPresented: $edit) { TambahPocket(ubah: pocket) {} }
+        .navigationDestination(isPresented: $sesuaikan) { SesuaikanSaldo(pocket) { pesan = $0 } }
+        .navigationDestination(isPresented: $transfer) { CatatManual(transferDari: pocket) { pesan = $0 } }
+        .navigationDestination(isPresented: $pilihApp) {
             PilihAplikasi(awal: Set(pocket.aplikasi.map(\.namaApp)), milik: pocket) { pilihan in
                 do { try KelolaPocket.aturAplikasi(pilihan, untuk: pocket, context) } catch {
                     pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)

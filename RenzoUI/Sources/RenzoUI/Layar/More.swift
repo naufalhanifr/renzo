@@ -58,7 +58,7 @@ public struct More: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .background(Warna.page)
-        .fullScreenCover(item: $tujuan) { layar($0) }
+        .navigationDestination(item: $tujuan) { layar($0) }
     }
 
     @ViewBuilder private func layar(_ tujuan: Tujuan) -> some View {

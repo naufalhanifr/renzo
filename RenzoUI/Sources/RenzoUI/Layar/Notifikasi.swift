@@ -10,7 +10,7 @@ struct TombolNotifikasi: View {
 
     var body: some View {
         TombolIkon(ikon: "bell", label: "Notifikasi", titik: !belumDibaca.isEmpty) { buka = true }
-            .fullScreenCover(isPresented: $buka) { DaftarNotifikasi() }
+            .navigationDestination(isPresented: $buka) { DaftarNotifikasi() }
     }
 }
 

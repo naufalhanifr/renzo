@@ -22,30 +22,37 @@ private struct AlurCatat: ViewModifier {
     @State private var hasil: HasilGambar?
     @State private var pesan: PesanToast?
 
-    private struct Manual: Identifiable {
+    private struct Manual: Identifiable, Hashable {
         let id = UUID()
         var isi: IsiManual?
+
+        static func == (a: Self, b: Self) -> Bool { a.id == b.id }
+        func hash(into h: inout Hasher) { h.combine(id) }
     }
 
-    private struct Baca: Identifiable {
+    private struct Baca: Identifiable, Hashable {
         let id = UUID()
         let sumber: Sumber
         var item: PhotosPickerItem?
+
+        static func == (a: Self, b: Self) -> Bool { a.id == b.id }
+        func hash(into h: inout Hasher) { h.combine(id) }
     }
 
     func body(content: Content) -> some View {
         content
             // Layar berikutnya baru dibuka setelah lembarnya selesai menutup.
             .sheet(isPresented: $tampil, onDismiss: lanjut) { LembarUbah(isi: menu) }
-            .fullScreenCover(item: $manual) { m in CatatManual(isi: m.isi) { pesan = $0 } }
+            .navigationDestination(item: $manual) { m in CatatManual(isi: m.isi) { pesan = $0 } }
             .photosPicker(isPresented: $galeri, selection: $item, matching: .images)
             .onChange(of: item) {
                 guard let item else { return }
                 baca = Baca(sumber: .screenshot, item: item)
                 self.item = nil
             }
-            .fullScreenCover(item: $baca, onDismiss: terima) { b in
+            .navigationDestination(item: $baca) { b in
                 BacaGambar(b.sumber, item: b.item) { hasil = $0 }
+                    .onDisappear(perform: terima)
             }
             .toast($pesan)
     }

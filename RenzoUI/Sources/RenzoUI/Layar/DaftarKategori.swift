@@ -39,8 +39,8 @@ struct DaftarKategori: View {
         } aksi: {
             Button("Tambah Kategori") { tambah = true }.buttonStyle(.utama)
         }
-        .fullScreenCover(item: $dibuka) { FormKategori($0, jenis: $0.jenis) }
-        .fullScreenCover(isPresented: $tambah) { FormKategori(nil, jenis: jenis.kategori) }
+        .navigationDestination(item: $dibuka) { FormKategori($0, jenis: $0.jenis) }
+        .navigationDestination(isPresented: $tambah) { FormKategori(nil, jenis: jenis.kategori) }
     }
 }
 

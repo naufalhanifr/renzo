@@ -37,6 +37,9 @@ public struct HeaderHalaman<Kanan: View>: View {
         .padding(.horizontal, Spasi.s12)
         .padding(.vertical, Spasi.s8)
         .frame(minHeight: 60)
+        // Layar turunan memakai header ini, bukan bar bawaan.
+        .toolbarVisibility(.hidden, for: .navigationBar)
+        .background { GeserKembali() }
     }
 }
 

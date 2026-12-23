@@ -2,37 +2,53 @@ import RenzoCore
 import SwiftData
 import SwiftUI
 
-/// Tab "Budget" di Stats.
-struct BudgetStats: View {
+/// Halaman "Budget" dari pintasan Home.
+struct LayarBudget: View {
+    @Environment(\.dismiss) private var tutup
+    @Query private var pengaturan: [Pengaturan]
     @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var diam
     @Query private var budget: [Budget]
     @Query private var transaksi: [Transaksi]
     @State private var atur = false
     @State private var diubah: Kategori?
-    @Binding var pesan: PesanToast?
+    @State private var pesan: PesanToast?
+    /// Awal Periode yang dipilih; `nil` berarti Periode berjalan.
+    @State private var dipilih: Date?
+    @State private var pilihPeriode = false
 
-    let periode: Periode
     let hariIni: Date
 
     var body: some View {
+        let tanggalMulai = pengaturan.first?.tanggalMulaiPeriode ?? 1
+        let semua = Periode.daftar(transaksi, tanggalMulai: tanggalMulai, hariIni: hariIni)
+        let periode = Periode(tanggalMulai: tanggalMulai, memuat: dipilih ?? hariIni)
         let baris = budget.compactMap { b in
             b.kategori.map { (kategori: $0, batas: b.nominal, terpakai: Hitung.pemakaianBudget(b, transaksi, di: periode)) }
         }
         .sorted { ($0.terpakai, $1.kategori.urutan) > ($1.terpakai, $0.kategori.urutan) }
         let terpakai = baris.reduce(0) { $0 + $1.terpakai }
         let batas = baris.reduce(0) { $0 + $1.batas }
-        VStack(spacing: Spasi.s12) {
+        HalamanIsian("Budget", kembali: { tutup() }) {
+            PilPeriode(semua: semua, periode: periode, dipilih: $dipilih, lembar: $pilihPeriode)
             if baris.isEmpty {
                 EmptyState(ikon: "budget", judul: "Belum ada Budget", isi: "Beri batas Pengeluaran per Kategori.")
-                Button("Atur Budget") { atur = true }.buttonStyle(.utama)
             } else {
-                ringkasan(terpakai, batas)
+                ringkasan(terpakai, batas, periode)
                 daftar(baris)
             }
+        } aksi: {
+            Button(baris.isEmpty ? "Atur Budget" : "Tambah Budget") { atur = true }.buttonStyle(.utama)
         }
-        .fullScreenCover(isPresented: $atur) { AturBudget { pesan = $0 } }
-        .fullScreenCover(item: $diubah) { k in
+        .toast($pesan)
+        .bottomSheet(tampil: $pilihPeriode) {
+            LembarPeriode(daftar: semua, terpilih: periode) {
+                dipilih = $0.mulai
+                pilihPeriode = false
+            }
+        }
+        .navigationDestination(isPresented: $atur) { AturBudget { pesan = $0 } }
+        .navigationDestination(item: $diubah) { k in
             NominalBudget(kategori: k, awal: k.budget?.nominal) { nominal in
                 do {
                     try KelolaBudget.atur(k, nominal: nominal, context)
@@ -44,7 +60,7 @@ struct BudgetStats: View {
         }
     }
 
-    private func ringkasan(_ terpakai: Int, _ batas: Int) -> some View {
+    private func ringkasan(_ terpakai: Int, _ batas: Int, _ periode: Periode) -> some View {
         let sisaHari = Calendar.renzo.dateComponents(
             [.day], from: Calendar.renzo.startOfDay(for: hariIni), to: periode.selesai).day!
         return VStack(spacing: Spasi.s12) {
@@ -91,8 +107,6 @@ struct BudgetStats: View {
                     .overlay(alignment: .bottom) { Warna.pemisah.frame(height: 1) }
                 }
             }
-            Button("Tambah") { atur = true }.buttonStyle(.kedua).padding(.top, Spasi.s12)
-                .accessibilityLabel("Tambah Budget")
         }
         .padding(Spasi.s12)
         .permukaan(Warna.card, elevasi: .satu)
@@ -182,7 +196,7 @@ private struct AturBudget: View {
                     }
                 })
         }
-        .fullScreenCover(item: $diubah) { k in
+        .navigationDestination(item: $diubah) { k in
             NominalBudget(kategori: k, awal: nilai(k) > 0 ? nilai(k) : nil) { draf[k.id] = $0 }
         }
         .toast($pesan)

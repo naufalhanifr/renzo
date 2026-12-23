@@ -62,7 +62,9 @@ private struct Akar: View {
                     .environment(\.autentikasi, Autentikasi.aktifkan)
                     .environment(\.menungguKunci, !diperiksa || Kunci.bersama.sedangMengunci)
             } else {
-                Pembukaan { await Autentikasi.aktifkan() }
+                NavigationStack {
+                    Pembukaan { await Autentikasi.aktifkan() }.toolbarVisibility(.hidden, for: .navigationBar)
+                }
             }
         }
         .onAppear {

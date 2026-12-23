@@ -42,7 +42,7 @@ private struct DaftarAplikasi: View {
             Button { panduanLain = true } label: { BarisIsian("App tidak ada di daftar", nilai: "") }
                 .buttonStyle(.baris)
         }
-        .fullScreenCover(isPresented: $panduanLain) { PanduanAppLain() }
+        .navigationDestination(isPresented: $panduanLain) { PanduanAppLain() }
     }
 }
 

@@ -46,6 +46,8 @@ extension View {
             ZStack(alignment: letak) {
                 if tampil {
                     Warna.tirai.ignoresSafeArea().accessibilityHidden(true).transition(.opacity)
+                        .onAppear { PenjagaGeser.bersama.tertutup += 1 }
+                        .onDisappear { PenjagaGeser.bersama.tertutup -= 1 }
                     isi().padding(.horizontal, Spasi.s16).transition(.muncul(dari: 0.97))
                 }
             }

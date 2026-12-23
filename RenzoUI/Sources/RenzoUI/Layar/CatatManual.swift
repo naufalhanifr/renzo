@@ -3,7 +3,13 @@ import SwiftData
 import SwiftUI
 
 /// Mencatat Pengeluaran, Pemasukan, atau Transfer dengan tangan.
-struct CatatManual: View {
+struct CatatManual: View, @MainActor Equatable {
+    /// Closure `tersimpan` tidak bisa dibandingkan; tanpa ini, membukanya dari layar turunan membuat
+    /// NavigationStack menggambar ulang tanpa henti.
+    static func == (a: Self, b: Self) -> Bool {
+        a.milik === b.milik && a.transferDari === b.transferDari && a.dariGambar == b.dariGambar
+    }
+
     private enum Jenis: String, CaseIterable {
         case pengeluaran = "Pengeluaran", pemasukan = "Pemasukan", transfer = "Transfer"
         var transaksi: JenisTransaksi {
