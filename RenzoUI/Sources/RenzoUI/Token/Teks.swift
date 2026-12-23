@@ -3,38 +3,42 @@ import SwiftUI
 
 /// Gaya teks `Alias/*` di Figma. Ukuran mengikuti Dynamic Type.
 public enum GayaTeks {
-    /// 28/36
+    /// 32/40 SemiBold, hanya angka utama.
     case display
-    /// 20/28 Medium
+    /// 22/32 Medium
     case title
-    /// 16/24
+    /// 18/26 Medium
     case subtitle
-    /// 16/24 Medium
-    case subtitleMedium
-    /// 14/20
+    /// 16/24
     case body
-    /// 14/20 Medium
+    /// 16/24 Medium
     case bodyMedium
-    /// 12/16. Dipakai juga untuk Caption dan Overline.
+    /// 14/20. Dipakai juga untuk Caption.
     case label
-    /// 12/16 Medium
+    /// 14/20 Medium
     case labelMedium
+    /// 12/16, hanya Overline, nominal kalender, sumbu grafik, dan label tab bar.
+    case kecil
+    /// 12/16 Medium
+    case kecilMedium
 
     private var ukuran: (huruf: CGFloat, baris: CGFloat, acuan: Font.TextStyle) {
         switch self {
-        case .display: (28, 36, .title)
-        case .title: (20, 28, .title3)
-        case .subtitle, .subtitleMedium: (16, 24, .callout)
-        case .body, .bodyMedium: (14, 20, .body)
-        case .label, .labelMedium: (12, 16, .caption)
+        case .display: (32, 40, .title)
+        case .title: (22, 32, .title3)
+        case .subtitle: (18, 26, .headline)
+        case .body, .bodyMedium: (16, 24, .callout)
+        case .label, .labelMedium: (14, 20, .body)
+        case .kecil, .kecilMedium: (12, 16, .caption)
         }
     }
 
     public var font: Font {
         Self.fontTerdaftar
         let nama = switch self {
-        case .title, .subtitleMedium, .bodyMedium, .labelMedium: "Outfit-Medium"
-        default: "Outfit-Regular"
+        case .display: "Outfit-SemiBold"
+        case .title, .subtitle, .bodyMedium, .labelMedium, .kecilMedium: "Outfit-Medium"
+        case .body, .label, .kecil: "Outfit-Regular"
         }
         return .custom(nama, size: ukuran.huruf, relativeTo: ukuran.acuan)
     }
@@ -43,7 +47,7 @@ public enum GayaTeks {
     fileprivate var jarakBaris: CGFloat { ukuran.baris - ukuran.huruf * 1.26 }
 
     static let fontTerdaftar: Void = {
-        for nama in ["Outfit-Regular", "Outfit-Medium"] {
+        for nama in ["Outfit-Regular", "Outfit-Medium", "Outfit-SemiBold"] {
             guard let url = Bundle.module.url(forResource: nama, withExtension: "ttf") else { continue }
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }

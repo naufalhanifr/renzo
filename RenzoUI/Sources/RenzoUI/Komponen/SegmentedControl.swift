@@ -20,7 +20,7 @@ public struct SegmentedControl<Pilihan: Hashable & RawRepresentable<String>>: Vi
                     terpilih = item
                 } label: {
                     Text(item.rawValue)
-                        .gaya(.label, dipilih ? Warna.teksPrimary : Warna.teksSecondary)
+                        .gaya(.labelMedium, dipilih ? Warna.teksPrimary : Warna.teksSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .frame(maxWidth: .infinity, minHeight: 36)

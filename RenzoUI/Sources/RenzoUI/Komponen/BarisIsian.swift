@@ -39,7 +39,7 @@ public struct BarisIsian: View {
             susunan {
                 Text(label).gaya(.body, galat ? Warna.bahaya : Warna.teksSecondary)
                 Text(nilai)
-                    .gaya(menonjol ? .subtitleMedium : .body, redup ? Warna.teksSecondary : Warna.teksPrimary)
+                    .gaya(menonjol ? .bodyMedium : .body, redup ? Warna.teksSecondary : Warna.teksPrimary)
                     .multilineTextAlignment(bertumpuk ? .leading : .trailing)
                     .frame(maxWidth: .infinity, alignment: bertumpuk ? .leading : .trailing)
             }

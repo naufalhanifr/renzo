@@ -55,7 +55,7 @@ public struct BarisTransaksi: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: bertumpuk ? .leading : .trailing, spacing: Spasi.s4) {
-                    Text(nominal).gaya(.body, warna).nominalUtuh()
+                    Text(nominal).gaya(.bodyMedium, warna).nominalUtuh()
                     if perluDicek { Lencana(teks: "Perlu dicek", nada: .peringatan, ikon: "warning16") }
                     lencana
                 }

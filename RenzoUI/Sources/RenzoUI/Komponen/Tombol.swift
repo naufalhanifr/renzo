@@ -10,7 +10,7 @@ public struct GayaTombol: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         let ditekan = configuration.isPressed
         configuration.label
-            .gaya(.labelMedium, warnaTeks)
+            .gaya(.bodyMedium, warnaTeks)
             .multilineTextAlignment(.center)
             .padding(.horizontal, Spasi.s20)
             .padding(.vertical, Spasi.s8)

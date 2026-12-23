@@ -150,8 +150,8 @@ struct KisiKalender: View {
             VStack(spacing: 0) {
                 Text("\(kalender.component(.day, from: tanggal))")
                     .gaya(.body, didalam ? Warna.teksPrimary : Warna.teksTertiary)
-                if let masuk { Text(masuk).gaya(.label, Warna.pemasukan) }
-                if let keluar { Text(keluar).gaya(.label, Warna.pengeluaran) }
+                if let masuk { Text(masuk).gaya(.kecil, Warna.pemasukan) }
+                if let keluar { Text(keluar).gaya(.kecil, Warna.pengeluaran) }
             }
             .lineLimit(1)
             .minimumScaleFactor(0.5)

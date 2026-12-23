@@ -100,7 +100,7 @@ private struct AlurCatat: ViewModifier {
             HStack(spacing: Spasi.s12) {
                 Ubin(ikon: ikon, ukuran: .pintasan)
                 VStack(alignment: .leading, spacing: Spasi.s2) {
-                    Text(judul).gaya(.subtitleMedium)
+                    Text(judul).gaya(.bodyMedium)
                     Text(isi).gaya(.label, Warna.teksSecondary)
                 }
                 .multilineTextAlignment(.leading)

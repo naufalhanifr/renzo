@@ -270,8 +270,8 @@ private struct RingkasanStats: View {
             HStack(alignment: .top, spacing: 0) {
                 ForEach(titik, id: \.periode) { t in
                     VStack(spacing: Spasi.s2) {
-                        Text(Rupiah.ringkas(t.nilai)).gaya(.label, t.periode == periode ? tren.warna : Warna.teksPrimary)
-                        Text(Tanggal.bulan(t.periode.selesai)).gaya(.label, Warna.teksSecondary)
+                        Text(Rupiah.ringkas(t.nilai)).gaya(.kecil, t.periode == periode ? tren.warna : Warna.teksPrimary)
+                        Text(Tanggal.bulan(t.periode.selesai)).gaya(.kecil, Warna.teksSecondary)
                     }
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)

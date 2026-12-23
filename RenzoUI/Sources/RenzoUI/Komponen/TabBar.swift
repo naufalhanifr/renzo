@@ -64,7 +64,7 @@ public struct TabBar: View {
         } label: {
             VStack(spacing: Spasi.s2) {
                 Image(ikon: tab.ikon).foregroundStyle(dipilih ? Warna.ikonPrimary : Warna.ikonSecondary)
-                Text(tab.rawValue).gaya(.label, dipilih ? Warna.teksPrimary : Warna.teksSecondary)
+                Text(tab.rawValue).gaya(.kecilMedium, dipilih ? Warna.teksPrimary : Warna.teksSecondary)
             }
             .frame(width: 56, height: 56)
             .matchedGeometryEffect(id: tab, in: ruang)

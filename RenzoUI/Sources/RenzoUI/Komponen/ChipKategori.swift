@@ -35,7 +35,7 @@ struct LabelChip: View {
     var body: some View {
         HStack(spacing: Spasi.s8) {
             if let ikon { Image(ikon: ikon) }
-            Text(nama).gaya(.label, terpilih ? Warna.teksOnPrimary : Warna.teksPrimary)
+            Text(nama).gaya(.labelMedium, terpilih ? Warna.teksOnPrimary : Warna.teksPrimary)
         }
         .foregroundStyle(terpilih ? Warna.teksOnPrimary : Warna.ikonPrimary)
         .padding(.leading, ikon == nil ? Spasi.s16 : Spasi.s12)
