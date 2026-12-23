@@ -214,6 +214,7 @@ private struct DetailBills: View {
     @State private var dilihat: Transaksi?
     @State private var pesan: PesanToast?
     @State private var terakhirLunas = Date.distantPast
+    @State private var tanya: TanyaLunas?
     let bills: Bills
     let tempoDibuka: Date
     let hariIni: Date
@@ -309,6 +310,15 @@ private struct DetailBills: View {
             FormBills(jenis: bills.jenis, ubah: bills, tempo: tempo, hariIni: hariIni) { pesan = $0 }
         }
         .detailTransaksi($dilihat)
+        .lembar(item: $tanya) { t in
+            LembarSudahTercatat(calon: t.calon) {
+                tanya = nil
+                catat(t.tempo)
+            } pakai: {
+                tanya = nil
+                hubungkan($0, t.tempo)
+            }
+        }
         .toast($pesan)
     }
 
@@ -347,7 +357,31 @@ private struct DetailBills: View {
         }
     }
 
+    /// Ada Pengeluaran yang mungkin sudah membayarnya: tanya dulu supaya tidak tercatat dua kali.
     private func lunas(_ tempo: Date) {
+        do {
+            let calon = try KelolaBills.calonPembayaran(bills, jatuhTempo: tempo, context)
+            if calon.isEmpty { catat(tempo) } else { tanya = TanyaLunas(tempo: tempo, calon: calon) }
+        } catch {
+            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+        }
+    }
+
+    private func hubungkan(_ transaksi: Transaksi, _ tempo: Date) {
+        do {
+            guard try KelolaBills.hubungkanPembayaran(transaksi, ke: bills, jatuhTempo: tempo, context) else {
+                pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+                return
+            }
+            terakhirLunas = .now
+            billsBerubah()
+            pesan = PesanToast("\(bills.jenis.nama) ditandai lunas")
+        } catch {
+            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+        }
+    }
+
+    private func catat(_ tempo: Date) {
         // Sesudah berhasil, tombolnya langsung berganti ke tempo berikutnya; ketukan ganda tidak boleh ikut membayarnya.
         guard Date.now.timeIntervalSince(terakhirLunas) > 1 else { return }
         do {
@@ -361,6 +395,70 @@ private struct DetailBills: View {
                 pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
             }
         }
+    }
+}
+
+private struct TanyaLunas: Equatable {
+    let tempo: Date
+    let calon: [Transaksi]
+}
+
+/// "Sudah tercatat?": satu calon tanpa radio; beberapa calon harus dipilih dulu.
+private struct LembarSudahTercatat: View {
+    let calon: [Transaksi]
+    let baru: () -> Void
+    let pakai: (Transaksi) -> Void
+    @State private var dipilih: Transaksi?
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
+
+    var body: some View {
+        let terpilih = calon.count == 1 ? calon.first : dipilih
+        VStack(spacing: Spasi.s12) {
+            LembarDaftar(judul: "Sudah tercatat?", batas: ukuranHuruf.isAccessibilitySize ? 200 : 400) {
+                Text("\"Pakai yang ini\" menandai lunas tanpa mencatat pengeluaran baru.")
+                    .gaya(.label, Warna.teksSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, Spasi.s12)
+                ForEach(calon) { t in
+                    if calon.count == 1 {
+                        baris(t)
+                    } else {
+                        let ini = t === dipilih
+                        Button {
+                            Getar.pilih()
+                            dipilih = t
+                        } label: {
+                            HStack(spacing: 0) {
+                                Circle()
+                                    .strokeBorder(ini ? Warna.aksi : Warna.garisStrong, lineWidth: 2)
+                                    .overlay {
+                                        if ini {
+                                            Circle().fill(Warna.aksi).frame(width: 12, height: 12)
+                                                .transition(.muncul(dari: 0.5))
+                                        }
+                                    }
+                                    .animation(Gerak.pudar, value: ini)
+                                    .frame(width: 24, height: 24)
+                                baris(t)
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.baris)
+                        .accessibilityAddTraits(ini ? .isSelected : [])
+                    }
+                }
+            }
+            BarisTombol {
+                Button("Catat baru", action: baru).buttonStyle(.kedua)
+                Button("Pakai yang ini") { terpilih.map(pakai) }.buttonStyle(.utama).disabled(terpilih == nil)
+            }
+        }
+    }
+
+    private func baris(_ t: Transaksi) -> BarisTransaksi {
+        BarisTransaksi(
+            ikon: t.kategori?.ikon ?? "katLainnya", judul: t.judul, subjudul: Tanggal.pendek(t.tanggal),
+            nominal: t.jenis.teks(t.nominal), warna: t.jenis.warna, pemisah: t !== calon.last, jam: t.pocket?.nama)
     }
 }
 
