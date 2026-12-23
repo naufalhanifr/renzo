@@ -13,7 +13,7 @@ enum Migrasi {
 
     private static let pengeluaran: Daftar = [
         ("Makan", "katMakan", ["Makan di Luar", "Pesan Antar", "Ngopi", "Jajan"]),
-        ("Belanja Harian", "kat-shopping-basket", ["Supermarket", "Pasar", "Kebutuhan Rumah"]),
+        ("Belanja Harian", "kat-shopping-cart", ["Supermarket", "Pasar", "Kebutuhan Rumah"]),
         ("Belanja", "katBelanja", ["Pakaian", "Elektronik", "Online"]),
         ("Transport", "katTransport", ["Bensin", "Parkir", "Tol", "Ojek Online", "Angkutan Umum", "Servis"]),
         ("Tagihan", "katTagihan", ["Listrik", "Air", "Internet", "Pulsa"]),
@@ -23,17 +23,17 @@ enum Migrasi {
         ("Hiburan", "katHiburan", ["Langganan", "Nonton", "Game", "Liburan"]),
         ("Pendidikan", "kat-graduation-cap", ["Sekolah", "Kursus", "Buku"]),
         ("Keluarga dan Sosial", "kat-users", ["Orang Tua", "Anak", "Hadiah", "Donasi"]),
-        ("Keuangan", "kat-landmark", ["Cicilan", "Asuransi", "Pajak"]),
+        ("Keuangan", "kat-wallet", ["Cicilan", "Asuransi", "Pajak"]),
         ("Lainnya", "katLainnya", ["Lainnya", "Admin"]),
     ]
     private static let pemasukan: Daftar = [
         ("Gaji", "katGaji", ["Gaji Bulanan", "Bonus", "THR"]),
-        ("Usaha", "kat-briefcase", ["Freelance", "Penjualan"]),
+        ("Usaha", "kat-store", ["Freelance", "Penjualan"]),
         ("Investasi", "kat-trending-up", ["Bunga", "Dividen"]),
         ("Lainnya", "katLainnya", ["Hadiah", "Cashback", "Lainnya"]),
     ]
     private static let ikonSub = [
-        "Ngopi": "katKopi", "Admin": "katBiaya", "Listrik": "katTagihan", "Freelance": "katGaji", "Penjualan": "katGaji",
+        "Pesan Antar": "kat-scooter", "Jajan": "kat-donut", "Ngopi": "katKopi", "Admin": "katBiaya", "Listrik": "katTagihan", "Freelance": "katGaji", "Penjualan": "katGaji",
     ]
     /// Kategori bawaan lama yang menjadi sub: baris LAMA-nya dipindah, jadi Transaksi, Bills, dan Budget ikut.
     private static let pindahan: [(jenis: JenisKategori, nama: String, induk: String)] = [
