@@ -145,19 +145,65 @@ private struct AturPeriode: View {
     }
 }
 
+/// Baris status app: "Tersambung · Terakhir …" bila notifikasinya sudah pernah sampai.
+func tulisanSambungan(_ terakhir: Date?, hariIni: Date) -> (status: String, kapan: String?) {
+    guard let terakhir else { return ("Belum ada notifikasi masuk", nil) }
+    let kalender = Calendar.renzo
+    let selisih = kalender.dateComponents(
+        [.day], from: kalender.startOfDay(for: terakhir), to: kalender.startOfDay(for: hariIni)).day ?? 0
+    let kapan = switch selisih {
+    case ...0: "hari ini"
+    case 1: "kemarin"
+    default: kalender.isDate(terakhir, equalTo: hariIni, toGranularity: .year)
+        ? Tanggal.pendek(terakhir) : Tanggal.tanpaHari(terakhir)
+    }
+    return ("Tersambung", "Terakhir \(kapan)")
+}
+
 private struct PanduanShortcuts: View {
     @Environment(\.dismiss) private var tutup
+    @Query private var aplikasi: [AplikasiNotifikasi]
     @State private var pesan: PesanToast?
     @State private var ditolak = false
+    @State private var terakhir: [String: Date] = [:]
+    @State private var pilihApp = false
     @Environment(\.openURL) private var buka
     @Environment(\.scenePhase) private var fase
 
     var body: some View {
+        let daftar = aplikasi.berpocket
         HalamanIsian("Setup Shortcuts", kembali: { tutup() }) {
             if ditolak {
                 Banner("Notifikasi Belum Diizinkan", pesan: "Transaksi tetap tercatat, tanpa kabar dari Renzo.", nada: .peringatan)
             }
-            LangkahShortcuts()
+            JudulBagian("App Kamu")
+            if daftar.isEmpty {
+                KartuBaris {
+                    Button { pilihApp = true } label: { BarisIsian("Pilih app notifikasi", nilai: "") }
+                        .buttonStyle(.baris)
+                }
+            } else {
+                KartuBaris {
+                    ForEach(daftar, id: \.self) { app in
+                        let tulisan = tulisanSambungan(terakhir[app], hariIni: .now)
+                        BarisTransaksi(
+                            ikon: terakhir[app] == nil ? "kat-clock" : "success20", judul: app,
+                            subjudul: tulisan.status, nominal: "", warna: Warna.teksPrimary,
+                            pemisah: app != daftar.last, jam: tulisan.kapan)
+                    }
+                }
+                if daftar.contains(where: { terakhir[$0] == nil }) {
+                    Text("Belum ada notifikasi? Cek app itu di Catat Renzo dan Automation-nya, lalu tunggu transaksi berikutnya.")
+                        .gaya(.body, Warna.teksSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            Button("Buka Catat Renzo") {
+                buka(.catatRenzo) { if !$0 { pesan = .catatRenzoGagal } }
+            }
+            .buttonStyle(.kedua)
+            JudulBagian("Cara Menyambungkan")
+            LangkahShortcuts(adaDaftar: !daftar.isEmpty)
         } aksi: {
             if ditolak {
                 Button("Buka Settings") { buka(URL(string: UIApplication.openSettingsURLString)!) }
@@ -174,9 +220,21 @@ private struct PanduanShortcuts: View {
             }
             .buttonStyle(.utama)
         }
-        // Diperiksa lagi sepulang dari Settings.
-        .task(id: fase) { await periksaIzin() }
+        // Dibaca lagi saat app kembali aktif: `StatusSambungan` tidak observable, dan izin bisa diubah di Settings.
+        .task(id: fase) {
+            baca()
+            await periksaIzin()
+        }
+        .onChange(of: daftar) { baca() }
+        .navigationDestination(isPresented: $pilihApp) { HalamanAplikasi() }
         .toast($pesan)
+    }
+
+    private func baca() {
+        terakhir = Dictionary(
+            uniqueKeysWithValues: aplikasi.berpocket.compactMap { app in
+                StatusSambungan.terakhir(app: app).map { (app, $0) }
+            })
     }
 
     private func periksaIzin() async {

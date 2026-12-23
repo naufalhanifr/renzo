@@ -93,13 +93,17 @@ private func tebal(_ teks: String) -> Text { Text(teks).font(GayaTeks.labelMediu
 
 /// Langkah memasang shortcut utama. Dipakai pembukaan dan More.
 struct LangkahShortcuts: View {
+    /// Nama app-nya sudah tertulis di atas langkah ini.
+    var adaDaftar = false
+
     var body: some View {
+        let pilih = adaDaftar ? "app di daftar atas" : "bank atau e-wallet"
         VStack(spacing: 0) {
             LangkahTimeline(1, Text("Ketuk \(tebal("Tambah Shortcut")), pilih \(tebal("Shortcuts")), lalu ketuk \(tebal("Add Shortcut")).")) {
                 GambarTambahShortcut(nama: "Catat Renzo")
             }
             LangkahTimeline(
-                2, Text("Ketuk \(tebal("Edit")), ketuk \(tebal("App")), lalu pilih bank atau e-wallet. Tambah lainnya lewat \(tebal("+"))."))
+                2, Text("Ketuk \(tebal("Edit")), ketuk \(tebal("App")), lalu pilih \(pilih). Tambah lainnya lewat \(tebal("+"))."))
             {
                 GambarIOS(nama: "panduanShortcutApp")
             }

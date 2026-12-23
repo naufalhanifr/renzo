@@ -37,6 +37,11 @@ import UIKit
     }
 }
 
+extension URL {
+    static let catatRenzo = URL(string: "shortcuts://open-shortcut?name=Catat%20Renzo")!
+}
+
 extension PesanToast {
+    static let catatRenzoGagal = PesanToast("Catat Renzo tidak bisa dibuka.", nada: .bahaya)
     static let shortcutGagal = PesanToast("Shortcut tidak bisa dibuka.", nada: .bahaya)
 }

@@ -2,7 +2,7 @@ import RenzoCore
 import SwiftData
 import SwiftUI
 
-/// Splash, sapaan, tiga langkah setup, lalu panduan Shortcuts, app notifikasi, dan Back Tap.
+/// Splash, sapaan, tiga langkah setup, lalu app notifikasi, panduan Shortcuts, dan Back Tap.
 /// Hasil permintaan "Aktifkan Face ID".
 public enum HasilFaceID: Sendable {
     case aktif, batal, tanpaPasscode
@@ -14,10 +14,12 @@ extension PesanToast {
 }
 
 public struct Pembukaan: View {
-    enum Langkah: Int { case splash, sapaan, pocket, periode, faceID, shortcuts, aplikasi, backTap }
+    enum Langkah: Int { case splash, sapaan, pocket, periode, faceID, aplikasi, shortcuts, backTap }
 
     @Environment(\.modelContext) private var context
     @Query private var pocket: [Pocket]
+    @Query private var aplikasi: [AplikasiNotifikasi]
+    @Environment(\.openURL) private var buka
     @State private var langkah: Langkah
     @State private var isian = IsianPocket()
     @State private var pilihApp = false
@@ -125,13 +127,13 @@ public struct Pembukaan: View {
                 judul("Kunci Renzo dengan Face ID",
                       "Hanya kamu yang bisa membuka Renzo. Kalau Face ID tidak berhasil, Renzo meminta passcode iPhone.")
             } aksi: {
-                Button("Nanti saja") { langkah = .shortcuts }.buttonStyle(.ketiga)
+                Button("Nanti saja") { langkah = .aplikasi }.buttonStyle(.ketiga)
                 Button("Aktifkan Face ID") {
                     Task {
                         switch await aktifkanFaceID() {
                         case .aktif:
                             simpan { $0.faceID = true }
-                            langkah = .shortcuts
+                            langkah = .aplikasi
                         case .tanpaPasscode: pesanToast = .tanpaPasscode
                         case .batal: break
                         }
@@ -139,34 +141,49 @@ public struct Pembukaan: View {
                 }
                 .buttonStyle(.utama)
             }
-        case .shortcuts:
-            susunan(titik: 4) {
-                AnimasiOnboarding()
-                judul("Sambungkan Shortcuts",
-                      "Shortcuts meneruskan notifikasi bank dan e-wallet ke Renzo. Bisa dibuka lagi dari More.")
-                LangkahShortcuts().masuk(3)
-            } aksi: {
-                // Tetap di sini sesudah Shortcuts dipilih, supaya langkah "Enabled" masih terbaca saat kembali.
-                if shortcutTerkirim {
-                    Button("Tambah Shortcut", action: tambahShortcut).buttonStyle(.kedua)
-                    Button("Lanjut") {
-                        Task {
-                            await KabarDiketuk.mintaIzin()
-                            langkah = .aplikasi
-                        }
-                    }.buttonStyle(.utama)
-                } else {
-                    Button("Lewati") { langkah = .aplikasi }.buttonStyle(.ketiga)
-                    Button("Tambah Shortcut", action: tambahShortcut).buttonStyle(.utama)
-                }
-            }
         case .aplikasi:
             susunan(titik: 4) {
                 judul("Aplikasi Notifikasi", "Centang app yang kamu pakai, lalu pilih Pocket.")
                 AplikasiLangsung()
             } aksi: {
-                Button("Lewati") { langkah = .backTap }.buttonStyle(.ketiga)
-                Button("Lanjut") { langkah = .backTap }.buttonStyle(.utama)
+                Button("Lewati") { langkah = .shortcuts }.buttonStyle(.ketiga)
+                Button("Lanjut") { langkah = .shortcuts }.buttonStyle(.utama)
+            }
+        case .shortcuts:
+            let daftar = aplikasi.berpocket
+            susunan(titik: 4) {
+                AnimasiOnboarding()
+                judul("Sambungkan Shortcuts",
+                      "Shortcuts meneruskan notifikasi bank dan e-wallet ke Renzo. Bisa dibuka lagi dari More.")
+                if daftar.isEmpty {
+                    Text("Belum ada app dipilih. Pilih nanti di More, Aplikasi Notifikasi.")
+                        .gaya(.body, Warna.teksSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    JudulBagian("Pilih App Ini di Shortcuts")
+                    KartuBaris {
+                        ForEach(daftar, id: \.self) { app in
+                            BarisIsian(app, nilai: "", pemisah: app != daftar.last, panah: false)
+                        }
+                    }
+                }
+                LangkahShortcuts(adaDaftar: !daftar.isEmpty).masuk(3)
+            } aksi: {
+                // Tetap di sini sesudah Shortcuts dipilih, supaya langkah "Enabled" masih terbaca saat kembali.
+                if shortcutTerkirim {
+                    Button("Buka Catat Renzo") {
+                        buka(.catatRenzo) { if !$0 { pesanToast = .catatRenzoGagal } }
+                    }.buttonStyle(.kedua)
+                    Button("Lanjut") {
+                        Task {
+                            await KabarDiketuk.mintaIzin()
+                            langkah = .backTap
+                        }
+                    }.buttonStyle(.utama)
+                } else {
+                    Button("Lewati") { langkah = .backTap }.buttonStyle(.ketiga)
+                    Button("Tambah Shortcut", action: tambahShortcut).buttonStyle(.utama)
+                }
             }
         case .backTap:
             susunan(titik: 4) {

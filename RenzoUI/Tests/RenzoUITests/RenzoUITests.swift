@@ -62,3 +62,18 @@ import UIKit
         #expect(UIImage(named: nama, in: .module, with: nil) != nil, "\(nama)")
     }
 }
+
+@Test @MainActor func tulisanStatusSambungan() {
+    let kalender = Calendar.renzo
+    func tanggal(_ t: Int, _ b: Int, _ h: Int, _ j: Int = 12) -> Date {
+        kalender.date(from: DateComponents(year: t, month: b, day: h, hour: j))!
+    }
+    let kini = tanggal(2026, 12, 23, 1)
+    func kapan(_ d: Date) -> String? { tulisanSambungan(d, hariIni: kini).kapan }
+    #expect(tulisanSambungan(nil, hariIni: kini).status == "Belum ada notifikasi masuk")
+    #expect(kapan(tanggal(2026, 12, 23)) == "Terakhir hari ini")
+    // Lewat tengah malam tetap "kemarin", walau belum 24 jam.
+    #expect(kapan(tanggal(2026, 12, 22, 23)) == "Terakhir kemarin")
+    #expect(kapan(tanggal(2026, 12, 20)) == "Terakhir 20 Des")
+    #expect(kapan(tanggal(2025, 12, 23)) == "Terakhir 23 Des 2025")
+}

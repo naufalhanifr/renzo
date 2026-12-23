@@ -49,6 +49,14 @@ private struct DaftarAplikasi: View {
 }
 
 extension [AplikasiNotifikasi] {
+    /// App yang punya Pocket, sekali per app, menurut urutan Pocket pertamanya.
+    var berpocket: [String] {
+        Dictionary(grouping: self, by: \.app)
+            .compactMap { app, baris in baris.compactMap(\.pocket?.urutan).min().map { (urutan: $0, app: app) } }
+            .sorted { ($0.urutan, $0.app) < ($1.urutan, $1.app) }
+            .map(\.app)
+    }
+
     /// Satu baris per pasangan app dan Pocket, jadi satu app bisa punya beberapa Pocket.
     func pocket(app: String, kecuali: Pocket? = nil) -> [Pocket] {
         filter { $0.app == app }.compactMap(\.pocket).filter { $0 !== kecuali }.sorted { $0.urutan < $1.urutan }
