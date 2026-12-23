@@ -43,6 +43,14 @@ import Testing
         #expect(isi().isEmpty)
     }
 
+    @Test func hanyaLimaPuluhAppTerbaru() {
+        for i in 0...50 { catat("Bank Karangan \(i)", jam + Double(i)) }
+        let tersimpan = isi()
+        #expect(tersimpan.count == 50)
+        #expect(tersimpan["Bank Karangan 0"] == nil)
+        #expect(tersimpan["Bank Karangan 1"] != nil && tersimpan["Bank Karangan 50"] != nil)
+    }
+
     /// Promo dibuang pembaca, tetapi sambungannya tetap terbukti: intent mencatat sebelum membaca.
     @Test func promoTetapTersambung() {
         let promo = "Yuk klaim voucher diskon hingga 50% hari ini!"

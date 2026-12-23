@@ -12,6 +12,8 @@ import Foundation
         let baku = AplikasiDidukung.cocokkan(nama) ?? semua.keys.first { NamaTeks.sama($0, nama) } ?? nama
         guard semua[baku].map({ $0 < waktu }) ?? true else { return }
         semua[baku] = waktu
+        // Shortcut yang salah diatur bisa meneruskan isi notifikasi sebagai nama app.
+        while semua.count > 50, let lama = semua.min(by: { $0.value < $1.value }) { semua[lama.key] = nil }
         simpan.set(semua, forKey: kunci)
     }
 
