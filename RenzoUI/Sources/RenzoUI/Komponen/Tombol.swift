@@ -138,3 +138,33 @@ extension View {
     /// Tombol Simpan/Lanjut: nonaktif selama `kurang` terisi. Isian yang kurang hanya disampaikan ke VoiceOver.
     func tunggu(_ kurang: String?) -> some View { disabled(kurang != nil).accessibilityHint(kurang ?? "") }
 }
+
+/// Area tombol di dasar layar dan lembar: garis atas selebar wadah, tombol 12 di bawahnya dan 24 dari tepi bawah
+/// layar. Tombolnya disusun `BarisTombol`; tanpa tombol, areanya tidak digambar.
+struct AreaBawah<Isi: View>: View {
+    /// Padding wadahnya, supaya garis tetap selebar layar.
+    var luber: CGFloat = 0
+    @ViewBuilder let isi: Isi
+
+    var body: some View {
+        Group(subviews: isi) { tombol in
+            if !tombol.isEmpty {
+                BarisTombol { tombol }
+                    .padding(.horizontal, Spasi.s16)
+                    .padding(.top, Spasi.s12)
+                    .padding(.bottom, Spasi.s24)
+                    .overlay(alignment: .top) { Warna.garisSubtle.frame(height: 1) }
+                    .background(Warna.card)
+                    .padding(.horizontal, -luber)
+                    .ignoresSafeArea(.container, edges: .bottom)
+                    .preference(key: AdaAreaBawah.self, value: true)
+            }
+        }
+    }
+}
+
+/// Lembar berisi `AreaBawah` tidak menambah jarak sendiri di bawahnya.
+struct AdaAreaBawah: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}

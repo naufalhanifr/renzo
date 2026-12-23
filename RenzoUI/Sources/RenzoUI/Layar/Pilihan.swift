@@ -114,7 +114,7 @@ struct LembarTanggal: View {
                 .tint(Warna.aksi)
                 .environment(\.calendar, .renzo)
                 .environment(\.locale, Locale(identifier: "id_ID"))
-            Button("Simpan") { simpan(tanggal) }.buttonStyle(.utama)
+            AreaBawah(luber: Spasi.s16) { Button("Simpan") { simpan(tanggal) }.buttonStyle(.utama) }
         }
     }
 }

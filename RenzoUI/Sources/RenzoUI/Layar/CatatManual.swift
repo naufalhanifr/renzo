@@ -104,12 +104,10 @@ struct CatatManual: View, @MainActor Equatable {
                 .padding(.vertical, Spasi.s12)
             }
             .scrollBounceBehavior(.basedOnSize)
-            VStack(spacing: Spasi.s12) {
-                Keypad(nilai: $nominal)
-                Button("Simpan", action: simpan).buttonStyle(.utama).tunggu(kurang)
-            }
-            .padding(.horizontal, Spasi.s16)
-            .padding(.bottom, Spasi.s12)
+            Keypad(nilai: $nominal)
+                .padding(.horizontal, Spasi.s16)
+                .padding(.bottom, Spasi.s12)
+            AreaBawah { Button("Simpan", action: simpan).buttonStyle(.utama).tunggu(kurang) }
         }
         .background(Warna.page)
         // Keyboard untuk Judul cukup menutupi keypad; keduanya tidak perlu bertumpuk.

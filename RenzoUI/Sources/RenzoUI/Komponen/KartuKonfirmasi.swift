@@ -132,20 +132,29 @@ public struct KartuKonfirmasi<Tombol: View>: View {
             }
             isian(.tanggal) { BarisIsian("Tanggal", nilai: Tanggal.lengkap(tanggal), panah: !tombolSistem, ringkas: ringkas) }
             if !tombolSistem {
-                BarisTombol {
-                    tombol(mirip == nil ? .nanti : .samaLewati, AnyView(Text(mirip == nil ? "Nanti" : "Sama, lewati")))
-                        .buttonStyle(.kedua)
-                    tombol(mirip == nil ? .konfirmasi : .bedaSimpan, AnyView(Text(mirip == nil ? "Konfirmasi" : "Beda, simpan")))
-                        .buttonStyle(.utama)
-                        .disabled(!lengkap)
+                if menempel {
+                    AreaBawah(luber: tepi) { pasanganTombol }
+                } else {
+                    BarisTombol { pasanganTombol }
                 }
             } else if mirip != nil {
                 // "Beda, simpan" dan "Nanti" sudah dari tombol bawaan sistem.
                 tombol(.samaLewati, AnyView(Text("Sama, lewati"))).buttonStyle(.kedua)
             }
         }
-        .padding(ringkas ? Spasi.s8 : 13)
+        .padding([.horizontal, .top], tepi)
+        .padding(.bottom, menempel && !tombolSistem ? 0 : tepi)
         .modifier(AlasKartu(menempel: menempel))
+    }
+
+    private var tepi: CGFloat { ringkas ? Spasi.s8 : 13 }
+
+    @ViewBuilder private var pasanganTombol: some View {
+        tombol(mirip == nil ? .nanti : .samaLewati, AnyView(Text(mirip == nil ? "Nanti" : "Sama, lewati")))
+            .buttonStyle(.kedua)
+        tombol(mirip == nil ? .konfirmasi : .bedaSimpan, AnyView(Text(mirip == nil ? "Konfirmasi" : "Beda, simpan")))
+            .buttonStyle(.utama)
+            .disabled(!lengkap)
     }
 
     private var lengkap: Bool {

@@ -39,12 +39,10 @@ struct SesuaikanSaldo: View {
                 .padding(.vertical, Spasi.s12)
             }
             .scrollBounceBehavior(.basedOnSize)
-            VStack(spacing: Spasi.s12) {
-                Keypad(nilai: $sebenarnya)
-                Button("Simpan", action: simpan).buttonStyle(.utama).tunggu(sebenarnya == nil ? "Isi Nominal dulu." : nil)
-            }
-            .padding(.horizontal, Spasi.s16)
-            .padding(.bottom, Spasi.s12)
+            Keypad(nilai: $sebenarnya)
+                .padding(.horizontal, Spasi.s16)
+                .padding(.bottom, Spasi.s12)
+            AreaBawah { Button("Simpan", action: simpan).buttonStyle(.utama).tunggu(sebenarnya == nil ? "Isi Nominal dulu." : nil) }
         }
         .background(Warna.page)
         .onChange(of: sebenarnya) { galat = nil }

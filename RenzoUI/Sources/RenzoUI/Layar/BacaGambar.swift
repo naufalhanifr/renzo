@@ -106,7 +106,7 @@ struct BacaGambar: View {
             .clipShape(.rect(cornerRadius: Radius.lembar))
             .padding(.horizontal, Spasi.s16)
             .padding(.top, Spasi.s12)
-            BarisTombol {
+            AreaBawah {
                 Button("Pilih dari galeri") { galeri = true }.buttonStyle(.kedua)
                 Button("Ambil foto") {
                     kamera.ambil { data in
@@ -118,8 +118,7 @@ struct BacaGambar: View {
                 .buttonStyle(.utama)
                 .disabled(!Kamera.ada)
             }
-            .padding(.horizontal, Spasi.s16)
-            .padding(.vertical, Spasi.s12)
+            .padding(.top, Spasi.s12)
         }
     }
 
@@ -155,12 +154,10 @@ struct BacaGambar: View {
             }
             .defaultScrollAnchor(.center, for: .alignment)
             .scrollBounceBehavior(.basedOnSize)
-            BarisTombol {
+            AreaBawah {
                 Button(kiri.0, action: kiri.1).buttonStyle(.kedua)
                 Button(kanan.0, action: kanan.1).buttonStyle(.utama)
             }
-            .padding(.horizontal, Spasi.s16)
-            .padding(.vertical, Spasi.s12)
         }
     }
 

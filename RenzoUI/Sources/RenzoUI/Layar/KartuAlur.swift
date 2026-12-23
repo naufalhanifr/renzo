@@ -158,9 +158,11 @@ private struct UbahNominal: View {
             DaftarJenis(terpilih: jenis) { jenis = $0 }
             NominalBesar(nilai: nominal)
             Keypad(nilai: $nominal)
-            Button("Simpan") { simpan(jenis, nominal ?? 0) }
-                .buttonStyle(.utama)
-                .tunggu((nominal ?? 0) == 0 ? "Isi Nominal dulu." : nil)
+            AreaBawah(luber: Spasi.s16) {
+                Button("Simpan") { simpan(jenis, nominal ?? 0) }
+                    .buttonStyle(.utama)
+                    .tunggu((nominal ?? 0) == 0 ? "Isi Nominal dulu." : nil)
+            }
         }
     }
 }
@@ -199,9 +201,11 @@ private struct UbahJudul: View {
         VStack(alignment: .leading, spacing: Spasi.s12) {
             Text("Ubah Judul").gaya(.subtitle).accessibilityAddTraits(.isHeader)
             Input("Judul", nilai: $judul)
-            Button("Simpan") { simpan(judul.trimmingCharacters(in: .whitespacesAndNewlines)) }
-                .buttonStyle(.utama)
-                .tunggu(judul.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Isi Judul dulu." : nil)
+            AreaBawah(luber: Spasi.s16) {
+                Button("Simpan") { simpan(judul.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                    .buttonStyle(.utama)
+                    .tunggu(judul.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Isi Judul dulu." : nil)
+            }
         }
     }
 }

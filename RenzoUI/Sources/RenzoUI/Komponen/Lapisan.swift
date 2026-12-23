@@ -131,6 +131,7 @@ private struct PanelLembar<Isi: View>: View {
     @State private var tinggi: CGFloat = 0
     @State private var tarik: CGFloat = 0
     @State private var tergulir = false
+    @State private var berarea = false
     @Environment(\.accessibilityReduceMotion) private var diam
 
     var body: some View {
@@ -143,7 +144,8 @@ private struct PanelLembar<Isi: View>: View {
                 if naik {
                     ScrollView {
                         isi
-                            .padding([.horizontal, .bottom], Spasi.s16)
+                            .padding(.horizontal, Spasi.s16)
+                            .padding(.bottom, berarea ? 0 : Spasi.s16)
                             .padding(.top, Spasi.s24)
                             .onGeometryChange(for: CGFloat.self, of: \.size.height) { tinggi = $0 }
                     }
@@ -163,6 +165,8 @@ private struct PanelLembar<Isi: View>: View {
                     // Isi yang muat bisa ditarik dari mana saja; isi yang digulir hanya dari garisnya.
                     .highPriorityGesture(geser, isEnabled: tinggi <= batas && !tergulir)
                     .onPreferenceChange(DaftarTergulir.self) { tergulir = $0 }
+                    .onPreferenceChange(AdaAreaBawah.self) { berarea = $0 }
+                    .ignoresSafeArea(.container, edges: berarea ? .bottom : [])
                     .offset(y: tarik)
                     .transition(diam ? .opacity : .move(edge: .bottom))
                 }

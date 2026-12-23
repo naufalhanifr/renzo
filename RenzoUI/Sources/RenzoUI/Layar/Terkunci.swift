@@ -20,7 +20,7 @@ public struct Terkunci: View {
                     ? "Face ID belum berhasil. Kamu bisa mencoba lagi."
                     : "Buka dengan Face ID untuk melihat uangmu.")
             Spacer(minLength: 0)
-            BarisTombol {
+            AreaBawah(luber: Spasi.s16) {
                 if gagal {
                     Button("Pakai passcode iPhone") { buka(true) }.buttonStyle(.ketiga)
                     Button("Coba lagi") { buka(false) }.buttonStyle(.utama)
@@ -30,7 +30,7 @@ public struct Terkunci: View {
             }
         }
         .padding(.horizontal, Spasi.s16)
-        .padding(.vertical, Spasi.s12)
+        .padding(.top, Spasi.s12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Warna.page)
     }

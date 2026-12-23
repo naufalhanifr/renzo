@@ -32,11 +32,7 @@ struct HalamanIsian<Isi: View, Kanan: View, Aksi: View>: View {
                     .padding(.bottom, Spasi.s24)
             }
             .scrollDismissesKeyboard(.interactively)
-            if Aksi.self != EmptyView.self {
-                BarisTombol { aksi }
-                    .padding(.horizontal, Spasi.s16)
-                    .padding(.vertical, Spasi.s12)
-            }
+            AreaBawah { aksi }
         }
         .background(Warna.page)
     }

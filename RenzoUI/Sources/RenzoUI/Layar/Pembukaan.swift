@@ -212,9 +212,7 @@ public struct Pembukaan: View {
                 .clipped()
                 .scrollDismissesKeyboard(.interactively)
             }
-            BarisTombol { aksi }
-                .padding(.horizontal, Spasi.s16)
-                .padding(.bottom, Spasi.s12)
+            AreaBawah { aksi }
                 // "Lewati" berganti "Lanjut" setelah Shortcuts dibuka.
                 .animation(Gerak.pudar, value: [shortcutTerkirim, backTapTerkirim])
         }
