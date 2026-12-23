@@ -227,7 +227,12 @@ public struct BarisTeks: View {
     public var body: some View {
         HStack(spacing: Spasi.s12) {
             Text(label).gaya(.body, galat ? Warna.bahaya : Warna.teksSecondary).accessibilityHidden(true)
-            TextField("", text: $teks, prompt: Text(contoh).foregroundStyle(Warna.teksTertiary))
+            // Judul panjang turun ke baris kedua, tidak tersembunyi di satu baris.
+            TextField(
+                "", text: $teks, prompt: Text(contoh).foregroundStyle(Warna.teksTertiary),
+                axis: angka ? .horizontal : .vertical
+            )
+                .lineLimit(1...2)
                 .gaya(.body)
                 .multilineTextAlignment(.trailing)
                 .keyboardType(angka ? .numberPad : .default)
@@ -244,7 +249,15 @@ public struct BarisTeks: View {
         }
         .contentShape(.rect)
         .onTapGesture { fokus = true }
-        .onChange(of: teks) { if !angka { teks.batasiNama() } }
+        .onChange(of: teks) {
+            guard !angka else { return }
+            // Isian bersumbu tegak menulis baris baru saat tombol selesai ditekan.
+            if teks.contains("\n") {
+                teks.removeAll(where: \.isNewline)
+                fokus = false
+            }
+            teks.batasiNama()
+        }
     }
 }
 
