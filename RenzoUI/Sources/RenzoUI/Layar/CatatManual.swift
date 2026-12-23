@@ -189,7 +189,7 @@ struct CatatManual: View, @MainActor Equatable {
             switch jenis {
             case .transfer: "\(pocket.nama) ke \(tujuan?.nama ?? "")"
             case .pemasukan: ketik.isEmpty ? "Pemasukan" : ketik
-            case .pengeluaran: ketik.isEmpty ? "Bayar \(kategori?.nama.lowercased() ?? "")" : ketik
+            case .pengeluaran: ketik.isEmpty ? JudulOtomatis.rapikan("Bayar \(kategori?.nama ?? "")") : ketik
             }
         let tanggal = Pencatat.tanggalSah(self.tanggal)
         let ke = jenis == .transfer ? tujuan : nil

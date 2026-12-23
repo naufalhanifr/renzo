@@ -142,7 +142,7 @@ public enum KelolaPocket {
         let selisih = sebenarnya - Hitung.saldo(pocket)
         guard selisih != 0 else { return nil }
         let transaksi = Transaksi(
-            jenis: .penyesuaian, nominal: selisih, judul: "Sesuaikan saldo", tanggal: Pencatat.tanggalSah(tanggal), pocket: pocket)
+            jenis: .penyesuaian, nominal: selisih, judul: "Sesuaikan Saldo", tanggal: Pencatat.tanggalSah(tanggal), pocket: pocket)
         context.insert(transaksi)
         try context.simpanAtauBatal()
         return transaksi
