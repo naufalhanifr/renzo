@@ -27,8 +27,7 @@ struct LayarBudget: View {
             b.kategori.map { (kategori: $0, batas: b.nominal, terpakai: Hitung.pemakaianBudget(b, transaksi, di: periode)) }
         }
         .sorted { ($0.terpakai, $1.kategori.urutan) > ($1.terpakai, $0.kategori.urutan) }
-        let terpakai = baris.reduce(0) { $0 + $1.terpakai }
-        let batas = baris.reduce(0) { $0 + $1.batas }
+        let (batas, terpakai) = Hitung.totalBudget(budget, transaksi, di: periode)
         HalamanIsian("Budget", kembali: { tutup() }) {
             PilPeriode(semua: semua, periode: periode, dipilih: $dipilih, lembar: $pilihPeriode)
             if baris.isEmpty {
