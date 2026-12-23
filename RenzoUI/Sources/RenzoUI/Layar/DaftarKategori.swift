@@ -114,6 +114,7 @@ private struct FormKategori: View {
     @State private var subDibuka: Kategori?
     @State private var tambahSub = false
     @Query private var bills: [Bills]
+    @Query private var perluDicek: [PerluDicek]
     /// Dibaca lewat query supaya daftar sub digambar ulang sesudah ditambah, dipindah, atau dihapus.
     @Query private var semua: [Kategori]
     let milik: Kategori?
@@ -218,7 +219,7 @@ private struct FormKategori: View {
         } else if budgetSub {
             akibat.append("Budget sub-nya terhapus.")
         }
-        akibat += akibatBills(semuanya, bills, context)
+        akibat += akibatPindah(semuanya, bills, perluDicek, context)
         return akibat.isEmpty ? "Kategori ini belum dipakai." : akibat.joined(separator: " ")
     }
 
@@ -254,12 +255,19 @@ private struct FormKategori: View {
     }
 }
 
-@MainActor private func akibatBills(_ dibuang: [Kategori], _ bills: [Bills], _ context: ModelContext) -> [String] {
+@MainActor private func akibatPindah(
+    _ dibuang: [Kategori], _ bills: [Bills], _ perluDicek: [PerluDicek], _ context: ModelContext
+) -> [String] {
+    var akibat: [String] = []
     let jumlah = bills.filter { b in dibuang.contains { b.kategori === $0 } }.count
-    guard jumlah > 0, let jenis = dibuang.first?.jenis,
+    if jumlah > 0, let jenis = dibuang.first?.jenis,
         let tujuan = (try? KelolaKategori.penampung(jenis, context)) ?? nil
-    else { return [] }
-    return ["\(jumlah) Bills pindah ke \(tujuan.jalur)."]
+    {
+        akibat.append("\(jumlah) Bills pindah ke \(tujuan.jalur).")
+    }
+    let dicek = perluDicek.filter { p in dibuang.contains { p.kategori === $0 } }.count
+    if dicek > 0 { akibat.append("\(dicek) Perlu Dicek perlu dipilih Kategorinya lagi.") }
+    return akibat
 }
 
 /// "Tambah Sub" dan "Edit Sub".
@@ -275,6 +283,7 @@ private struct FormSub: View {
     @State private var pindah = false
     @State private var pesan: PesanToast?
     @Query private var bills: [Bills]
+    @Query private var perluDicek: [PerluDicek]
     @Query private var semua: [Kategori]
     let milik: Kategori?
     let dihapus: (PesanToast) -> Void
@@ -361,7 +370,7 @@ private struct FormSub: View {
         var akibat: [String] = []
         if !sub.transaksi.isEmpty { akibat.append("Transaksi lama tetap di \(sub.jalur).") }
         if sub.budget != nil { akibat.append("Budget \(sub.nama) terhapus.") }
-        akibat += akibatBills([sub], bills, context)
+        akibat += akibatPindah([sub], bills, perluDicek, context)
         return akibat.isEmpty ? "Sub Kategori ini belum dipakai." : akibat.joined(separator: " ")
     }
 
@@ -374,7 +383,7 @@ private struct FormSub: View {
             try? await Task.sleep(for: .seconds(0.5))
             do {
                 try KelolaKategori.hapus(sub, context)
-                dihapus(PesanToast("Kategori dihapus", nada: .info))
+                dihapus(PesanToast("Sub Kategori dihapus", nada: .info))
             } catch {
                 dihapus(PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya))
             }
@@ -384,8 +393,7 @@ private struct FormSub: View {
     private func simpan() {
         do {
             if let milik {
-                try KelolaKategori.ubah(milik, nama: nama, ikon: ikon, context)
-                if milik.induk !== induk { try KelolaKategori.pindah(milik, ke: induk, context) }
+                try KelolaKategori.ubah(milik, nama: nama, ikon: ikon, ke: induk, context)
             } else {
                 _ = try KelolaKategori.buatSub(nama: nama, di: induk, ikon: ikon, context)
             }

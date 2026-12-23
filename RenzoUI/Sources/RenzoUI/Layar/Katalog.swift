@@ -75,10 +75,10 @@ public struct Katalog: View {
                     // Kartu iOS tertinggi: Mirip dan Menggantikan bersamaan.
                     Diukur {
                         KartuKonfirmasi(
-                            nominal: 500_000, jenis: .transfer, judul: "Transfer", kategori: nil, pocket: "BCA",
+                            nominal: 125_000_000, jenis: .transfer, judul: "Transfer", kategori: nil, pocket: "BCA",
                             tanggal: waktu, pocketTujuan: "GoPay", mirip: ("Bayar Lainnya", 500_000, waktu),
                             menggantikan: "Bayar Lainnya", ringkas: true, tombolSistem: true,
-                            dariApp: "Livin' by Mandiri dan Jago", biaya: 2_500
+                            dariApp: "Livin' by Mandiri dan Jago", biaya: 25_000
                         ) { _, label in Button {} label: { label } }
                     }
                     Diukur { kartu(mirip: ("Bayar Warung Sederhana", 45_000, waktu), ringkas: true) }
