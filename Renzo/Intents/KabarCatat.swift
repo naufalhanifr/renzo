@@ -14,9 +14,14 @@ import UserNotifications
         }
         let isi = (try? Pencatat.ringkasanHasil(t, context)) ?? Pencatat.ringkasan(t)
         // Terkunci: tanpa nominal, Judul, dan Pocket.
+        let lunas = Pencatat.lunasOtomatis(t) ? t.bills?.nama : nil
         await kirim(
-            id: t.id, kunci: "transaksi", judul: hpTerkunci ? "Transaksi Tercatat" : "Pencatatan \(t.judul) Berhasil",
-            isi: hpTerkunci ? "Buka Renzo untuk melihatnya." : isi, tersembunyi: "Transaksi tercatat")
+            id: t.id, kunci: "transaksi",
+            judul: hpTerkunci
+                ? (lunas == nil ? "Transaksi Tercatat" : "Bills Lunas")
+                : lunas.map { "\($0) Lunas" } ?? "Pencatatan \(t.judul) Berhasil",
+            isi: hpTerkunci ? "Buka Renzo untuk melihatnya." : isi,
+            tersembunyi: lunas == nil ? "Transaksi tercatat" : "Bills Lunas")
         // Lunas: pengingat dan pertanyaan tempo itu ditarik.
         if t.bills != nil { try? await PengingatBills.jadwalkan(context, mintaIzin: false) }
     }
@@ -31,6 +36,7 @@ import UserNotifications
         // Saat Show Previews mati, judul dan isi diganti teks umum ini.
         let daftar = [
             ("Transaksi tercatat", "Transaksi tercatat", []), ("Transaksi perlu dicek", "Transaksi perlu dicek", []),
+            ("Bills Lunas", "Bills Lunas", []),
             (PengingatBills.kategoriIngat, "Pengingat Bills", []), (PengingatBills.kategoriTanya, "Pengingat Bills", tombol),
         ].map { id, umum, aksi in
             UNNotificationCategory(
