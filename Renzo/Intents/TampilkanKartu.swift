@@ -50,7 +50,10 @@ extension AppIntent {
         guard try await pertama.next()?.get() == true else { return tanya.cancel() }
         // Dibaca ulang: isinya bisa sudah diubah atau dilewati lewat kartu.
         guard let akhir = try cariHasilBaca(id.uuidString, context) else { return }
-        do { try Pencatat.konfirmasi(akhir, context) } catch is GalatCatat { throw GalatKartu.belumLengkap }
+        do {
+            let (transaksi, lama) = try Pencatat.konfirmasiGabung(akhir, context)
+            if let lama { await KabarCatat.tercatat(transaksi, menggantikan: lama) }
+        } catch is GalatCatat { throw GalatKartu.belumLengkap }
     }
 }
 

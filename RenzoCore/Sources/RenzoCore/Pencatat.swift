@@ -52,7 +52,7 @@ public enum Pencatat {
                 lawan = lain.first { $0.jenis == .tunai }
             } else if jenis == .transfer {
                 let calon = try calonLawan(n, lain, context)
-                (lawan, lawanRagu) = (calon.count == 1 ? calon[0] : nil, calon.count > 1)
+                (lawan, lawanRagu) = (!calon.ragu && calon.calon.count == 1 ? calon.calon[0] : nil, calon.ragu)
             } else {
                 // Di luar transfer, namanya bisa nama toko: hanya nama Pocket persis.
                 lawan = lain.first { NamaTeks.sama($0.nama, n) }
@@ -170,10 +170,11 @@ public enum Pencatat {
         return try [baca.utama, baca.biaya].compactMap { $0 }.map { p in
             guard hasil.pasti, p.nominal != nil else { return .perluDicek(p) }
             guard otomatis, try mirip(p, context) == nil else { return .butuhKartu(p) }
-            let diganti = p.gantikan
             do {
-                let transaksi = try konfirmasi(p, context)
-                return .tercatat(transaksi, menggantikan: transaksi.notifikasiDibuang ? diganti : nil)
+                let (transaksi, diganti) = try konfirmasiGabung(p, context)
+                transaksi.jejakOtomatis = jejak(transaksi)
+                try context.simpanAtauBatal()
+                return .tercatat(transaksi, menggantikan: diganti)
             } catch GalatCatat.pocketKosong, GalatCatat.pocketTujuanKosong {
                 return .butuhKartu(p)
             } catch is GalatCatat {
@@ -390,18 +391,32 @@ public enum Pencatat {
         // Transaksi yang berasal dari hasil baca ini sendiri bukan Mirip.
         let sendiri = perluDicek.id
         let diganti = perluDicek.gantikan
+        // Catatan sepihak yang akan digabung saat dikonfirmasi juga bukan Mirip.
+        var digabung: UUID?
+        if diganti == nil, perluDicek.jenis == .transfer, perluDicek.sumber == .notifikasi, let dari = perluDicek.pocket,
+            let ke = perluDicek.pocketTujuan
+        {
+            digabung = try sepihak(nominal, perluDicek.tanggal, dari, ke, pengirim: perluDicek.pengirim, context)?.id
+        }
         return try transaksi(nominal, dekat: perluDicek.tanggal, context).first { t in
-            t.id != sendiri && t.id != diganti && t.jenis != .penyesuaian && [t.pocket, t.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true }
+            t.id != sendiri && t.id != diganti && t.id != digabung && t.jenis != .penyesuaian && [t.pocket, t.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true }
         }
     }
 
     /// Mencatat Transaksi dan menghapus barisnya dari Perlu dicek. Transaksi memakai id yang sama.
     @discardableResult
     public static func konfirmasi(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Transaksi {
+        try konfirmasiGabung(perluDicek, context).transaksi
+    }
+
+    /// `menggantikan`: id catatan yang dilebur ke Transfer ini; notifikasi "Pencatatan … Berhasil"-nya perlu ditarik.
+    public static func konfirmasiGabung(_ perluDicek: PerluDicek, _ context: ModelContext) throws
+        -> (transaksi: Transaksi, menggantikan: UUID?)
+    {
         // Kartu yang sama bisa tampil di dua tempat; konfirmasi kedua tidak mencatat lagi.
         let id = perluDicek.id
         if let ada = try context.fetch(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == id })).first {
-            return ada
+            return (ada, nil)
         }
         guard !perluDicek.belumPasti else { throw GalatCatat.jenisBelumPasti }
         guard let nominal = perluDicek.nominal, nominal > 0, nominal <= Rupiah.maksimum else { throw GalatCatat.nominalKosong }
@@ -443,16 +458,25 @@ public enum Pencatat {
             context.insert(IngatanJenis(sidik: sidik, jenis: jenis))
         }
         try KelolaBills.hubungkan(transaksi, context)
+        var digantikan: UUID?
         if jenis == .transfer, let diganti = perluDicek.gantikan, try masihPasangan(diganti, transaksi, context) {
             try hapus(diganti, context)
             transaksi.notifikasiDibuang = true
+            digantikan = diganti
         }
         context.delete(perluDicek)
         if jenis == .transfer, !transaksi.notifikasiDibuang {
             try buangPasanganDiPerluDicek(transaksi, kecuali: perluDicek, context)
         }
+        if jenis == .transfer, transaksi.sumber == .notifikasi, !transaksi.notifikasiDibuang, let tujuan,
+            let lama = try sepihak(nominal, transaksi.tanggal, pocket, tujuan, pengirim: transaksi.pengirim, context)
+        {
+            digantikan = lama.id
+            context.delete(lama)
+            transaksi.notifikasiDibuang = true
+        }
         try context.simpanAtauBatal()
-        return transaksi
+        return (transaksi, digantikan)
     }
 
     /// "Sama, lewati" di kartu Mirip transaksi, atau hapus dari Perlu dicek.
@@ -462,6 +486,29 @@ public enum Pencatat {
     }
 
     // MARK: Pasangan Transfer
+
+    /// Catatan tanpa nama yang tercatat otomatis, belum diedit, di salah satu sisi Transfer selain sisi pengirimnya:
+    /// uang yang sama, dikabarkan app lain. Lebih dari satu calon di satu Pocket berarti tidak digabung.
+    private static func sepihak(
+        _ nominal: Int, _ tanggal: Date, _ dari: Pocket, _ ke: Pocket, pengirim: UUID?, _ context: ModelContext
+    ) throws -> Transaksi? {
+        let dekat = try transaksi(nominal, dekat: tanggal, context)
+        for (sisi, arah) in [(dari, JenisTransaksi.pengeluaran), (ke, .pemasukan)] where sisi.id != pengirim {
+            let calon = dekat.filter { t in
+                t.jenis == arah && t.pocket === sisi && t.sumber == .notifikasi && t.namaTerbaca == nil
+                    && t.judul != Pembaca.judulBiaya && t.bills == nil && t.refund.isEmpty && t.jejakOtomatis == jejak(t)
+            }
+            if calon.count == 1 { return calon[0] }
+        }
+        return nil
+    }
+
+    private static func jejak(_ t: Transaksi) -> String {
+        [
+            t.jenis.rawValue, String(t.nominal), t.judul, t.pocket?.id.uuidString ?? "",
+            t.kategori?.id.uuidString ?? "", String(t.tanggal.timeIntervalSince1970),
+        ].joined(separator: "\n")
+    }
 
     /// Satu Transfer membuang paling banyak satu notifikasi, mulai dari Transfer paling lama. Nominal dan waktu
     /// saja tidak cukup: arah uang, Pocket, dan lawannya harus cocok, dan pengirimnya Pocket yang lain.
@@ -581,18 +628,24 @@ public enum Pencatat {
     // MARK: Pencarian
 
     /// Pocket yang dimaksud nama bank atau e-wallet: nama persis, lalu awal kata nama Pocket, lalu nama app yang
-    /// tersambung. Tingkat pertama yang ada isinya dipakai; lebih dari satu berarti tidak ditebak.
-    private static func calonLawan(_ nama: String, _ lain: [Pocket], _ context: ModelContext) throws -> [Pocket] {
+    /// tersambung. Tingkat pertama yang ada isinya dipakai; lebih dari satu berarti tidak ditebak. Untuk merek app,
+    /// awal nama hanya sah bila Pocket-nya tersambung ke app itu: "DANA" bukan "Dana Darurat". Dua Pocket berawalan
+    /// sama tetap dipilih pemilik. `ragu`: tetap Transfer.
+    private static func calonLawan(_ nama: String, _ lain: [Pocket], _ context: ModelContext) throws
+        -> (calon: [Pocket], ragu: Bool)
+    {
         let persis = lain.filter { NamaTeks.sama($0.nama, nama) }
         let kata = NamaTeks.kata(nama)
-        if !persis.isEmpty || kata.isEmpty { return persis }
-        let awalan = lain.filter { NamaTeks.kata($0.nama).starts(with: kata) }
-        if !awalan.isEmpty { return awalan }
+        if !persis.isEmpty || kata.isEmpty { return (persis, persis.count > 1) }
         let dicari = " " + kata.joined(separator: " ") + " "
-        let lewatApp = try context.fetch(FetchDescriptor<AplikasiNotifikasi>())
-            .filter { (" " + NamaTeks.kata($0.namaApp).joined(separator: " ") + " ").contains(dicari) }
-            .compactMap { $0.pocket?.id }
-        return lain.filter { lewatApp.contains($0.id) }
+        func memuat(_ app: String) -> Bool { (" " + NamaTeks.kata(app).joined(separator: " ") + " ").contains(dicari) }
+        let tersambung = Set(
+            try context.fetch(FetchDescriptor<AplikasiNotifikasi>()).filter { memuat($0.namaApp) }.compactMap { $0.pocket?.id })
+        let awalan = lain.filter { NamaTeks.kata($0.nama).starts(with: kata) }
+        let merek = AplikasiDidukung.semua.contains(where: memuat)
+        var calon = merek ? awalan.filter { tersambung.contains($0.id) } : awalan
+        if calon.isEmpty { calon = lain.filter { tersambung.contains($0.id) } }
+        return (calon, awalan.count > 1 || calon.count > 1 || calon.isEmpty && !awalan.isEmpty)
     }
 
     /// Refund dipasangkan otomatis hanya bila nama dan nominal sama persis dan calonnya tepat satu.

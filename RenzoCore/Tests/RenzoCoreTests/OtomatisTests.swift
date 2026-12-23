@@ -195,6 +195,11 @@ import Testing
         #expect(nama(try dompet(4)) == ["kartu"])
     }
 
+    @Test func namaEwalletBukanAwalanNamaRekening() throws {
+        context.insert(Pocket(nama: "Dana Darurat", jenis: .bank, urutan: 2))
+        #expect(nama(try kirim("Top up DANA Rp90.000 berhasil.")) == ["kartu"])
+    }
+
     @Test func judulDirapikan() {
         #expect(JudulOtomatis.rapikan("WARUNG SEDERHANA DI PLN") == "Warung Sederhana di PLN")
         #expect(JudulOtomatis.rapikan("GoPay iPhone (cabang)") == "GoPay iPhone (Cabang)")

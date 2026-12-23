@@ -106,6 +106,8 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     public var sumber: Sumber
     /// Sidik teks gambar atau notifikasi asalnya, supaya yang sama tidak masuk dua kali.
     public var sidikGambar: String? = nil
+    /// Isi Transaksi saat tercatat otomatis. Tidak sama lagi berarti pemilik sudah mengeditnya.
+    public var jejakOtomatis: String? = nil
     /// Transfer ini sudah membuang satu notifikasi pasangannya.
     public var notifikasiDibuang: Bool
     /// Pocket dari app pengirim notifikasinya; pasangan Transfer harus datang dari Pocket yang lain.
