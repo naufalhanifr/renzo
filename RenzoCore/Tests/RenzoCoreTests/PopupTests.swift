@@ -48,7 +48,7 @@ import Testing
             tanggal: tgl(2026, 12, 19), pocket: pocket, kategori: nil)
         context.insert(p)
         let hobi = try KelolaKategori.buat(
-            nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", subPertama: "Buku", context)
+            nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", sub: ["Buku"], context)
         try Pencatat.pilihKategori(hobi, untuk: p, context)
         #expect(p.kategori?.nama == "Buku" && p.judul == "Bayar Buku")
     }

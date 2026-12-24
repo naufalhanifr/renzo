@@ -3,13 +3,11 @@ import SwiftData
 
 public enum GalatKategori: Error, Equatable {
     case namaKosong, namaSudahDipakai
-    /// Ganti nama atau pindah ke nama milik baris yang sudah dihapus; pemilik tidak melihat barisnya.
-    case namaMilikDihapus
     /// "Lainnya" tidak bisa dihapus atau diganti nama.
     case bawaan
-    /// Sub terakhir sebuah Kategori tidak bisa dihapus atau dipindah.
+    /// Sub terakhir sebuah Kategori tidak bisa dihapus.
     case subTerakhir
-    /// Tujuan harus Kategori (bukan sub) yang masih ada, berjenis sama.
+    /// Induk sub baru harus Kategori (bukan sub) yang masih ada.
     case tujuanTidakSah
 }
 
@@ -34,19 +32,11 @@ extension Kategori {
 /// Jenis Kategori tidak bisa diubah setelah dibuat. Nama unik di antara saudaranya yang masih ada; nama yang sudah
 /// dihapus boleh dipakai lagi oleh baris baru, baris lamanya tidak disentuh.
 public enum KelolaKategori {
-    /// Kategori baru langsung punya satu sub.
-    @discardableResult
-    public static func buat(
-        nama: String, jenis: JenisKategori, ikon: String, subPertama: String = "Lainnya", _ context: ModelContext
-    ) throws -> Kategori {
-        try buat(nama: nama, jenis: jenis, ikon: ikon, sub: [subPertama], context)
-    }
-
     /// Kategori beserta sub-nya, urut seperti `sub`, dalam sekali simpan. Satu nama ditolak berarti tidak ada yang
     /// tersimpan.
     @discardableResult
     public static func buat(
-        nama: String, jenis: JenisKategori, ikon: String, sub: [String], _ context: ModelContext
+        nama: String, jenis: JenisKategori, ikon: String, sub: [String] = ["Lainnya"], _ context: ModelContext
     ) throws -> Kategori {
         // Diperiksa sebelum ada yang disisipkan.
         let sub = sub.map(NamaTeks.rapikan)
@@ -70,41 +60,17 @@ public enum KelolaKategori {
         return sub
     }
 
-    /// Nama, ikon, dan (`ke`, hanya untuk sub) Kategori tujuan dalam sekali simpan. Semua diperiksa dulu, nama di
-    /// Kategori tujuan; ditolak berarti tidak ada yang berubah.
-    public static func ubah(
-        _ kategori: Kategori, nama: String, ikon: String, ke tujuan: Kategori? = nil, _ context: ModelContext
-    ) throws {
-        let pindahKe = tujuan === kategori.induk ? nil : tujuan
-        if let pindahKe { try bolehPindah(kategori, ke: pindahKe) }
+    /// Ditolak berarti tidak ada yang berubah.
+    public static func ubah(_ kategori: Kategori, nama: String, ikon: String, _ context: ModelContext) throws {
         var namaBaru = kategori.nama
         if kategori.bawaan {
             guard nama == kategori.nama else { throw GalatKategori.bawaan }
         } else {
-            namaBaru = try periksa(nama, kategori.jenis, induk: pindahKe ?? kategori.induk, kecuali: kategori, context)
+            namaBaru = try periksa(nama, kategori.jenis, induk: kategori.induk, kecuali: kategori, context)
         }
         kategori.nama = namaBaru
         kategori.ikon = ikon
-        if let pindahKe { taruh(kategori, di: pindahKe) }
         try context.simpanAtauBatal()
-    }
-
-    public static func pindah(_ sub: Kategori, ke tujuan: Kategori, _ context: ModelContext) throws {
-        try bolehPindah(sub, ke: tujuan)
-        _ = try periksa(sub.nama, sub.jenis, induk: tujuan, kecuali: sub, context)
-        taruh(sub, di: tujuan)
-        try context.simpanAtauBatal()
-    }
-
-    private static func bolehPindah(_ sub: Kategori, ke tujuan: Kategori) throws {
-        guard let asal = sub.induk, tujuan.induk == nil, !tujuan.dihapus, tujuan.jenis == sub.jenis, tujuan !== asal
-        else { throw GalatKategori.tujuanTidakSah }
-        guard asal.subAktif.count > 1 else { throw GalatKategori.subTerakhir }
-    }
-
-    private static func taruh(_ sub: Kategori, di tujuan: Kategori) {
-        sub.urutan = (tujuan.sub.map(\.urutan).max() ?? -1) + 1
-        sub.induk = tujuan
     }
 
     /// Ditolak bila masih ada Transaksi. Budget-nya terhapus, Bills pindah ke penampung, dan Kategori di Perlu

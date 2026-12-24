@@ -51,49 +51,15 @@ import Testing
         _ = try KelolaKategori.buatSub(nama: "Buku", di: kategori("Makan"), ikon: "katLainnya", context)
     }
 
-    @Test func ubahSekaligusPindah() throws {
-        let asal = try kategori("Makan")
-        let tujuan = try KelolaKategori.buat(nama: "Uji Tujuan", jenis: .pengeluaran, ikon: "katLainnya", context)
-        let sub = try KelolaKategori.buatSub(nama: "Uji A", di: asal, ikon: "katLainnya", context)
-        _ = try KelolaKategori.buatSub(nama: "Uji B", di: asal, ikon: "katLainnya", context)
-        _ = try KelolaKategori.buatSub(nama: "Uji C", di: tujuan, ikon: "katLainnya", context)
-        // Ditolak karena nama di tujuan: nama, ikon, dan Kategori tetap.
-        #expect(throws: GalatKategori.namaSudahDipakai) {
-            try KelolaKategori.ubah(sub, nama: "Uji C", ikon: "katKopi", ke: tujuan, context)
-        }
-        #expect(sub.nama == "Uji A" && sub.ikon == "katLainnya" && sub.induk === asal)
-        // Bentrok hanya di asal: boleh, karena ikut pindah.
-        try KelolaKategori.ubah(sub, nama: "Uji B", ikon: "katKopi", ke: tujuan, context)
-        #expect(sub.nama == "Uji B" && sub.ikon == "katKopi" && sub.induk === tujuan)
-        // Sub terakhir: ditolak utuh.
-        let akhir = try KelolaKategori.buat(nama: "Uji Satu", jenis: .pengeluaran, ikon: "katLainnya", context)
-        let satu = try #require(akhir.subAktif.first)
-        #expect(throws: GalatKategori.subTerakhir) {
-            try KelolaKategori.ubah(satu, nama: "Uji Lain", ikon: "katKopi", ke: tujuan, context)
-        }
-        #expect(satu.nama == "Lainnya" && satu.induk === akhir)
-    }
-
-    @Test func pindahSub() throws {
-        let hobi = try KelolaKategori.buat(
-            nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", subPertama: "Buku", context)
-        let buku = try #require(hobi.subAktif.first)
-        let makan = try kategori("Makan")
-        #expect(throws: GalatKategori.subTerakhir) { try KelolaKategori.pindah(buku, ke: makan, context) }
-        #expect(throws: GalatKategori.subTerakhir) { try KelolaKategori.hapus(buku, context) }
-        let game = try KelolaKategori.buatSub(nama: "Game", di: hobi, ikon: "katLainnya", context)
-        #expect(throws: GalatKategori.tujuanTidakSah) {
-            try KelolaKategori.pindah(game, ke: kategori("Gaji", .pemasukan), context)
-        }
-        _ = try KelolaKategori.buatSub(nama: "Game", di: makan, ikon: "katLainnya", context)
-        #expect(throws: GalatKategori.namaSudahDipakai) { try KelolaKategori.pindah(game, ke: makan, context) }
-        try KelolaKategori.pindah(buku, ke: makan, context)
-        #expect(buku.induk === makan && buku.jalur == "Makan › Buku")
+    @Test func subTerakhirTidakBisaDihapus() throws {
+        let hobi = try KelolaKategori.buat(nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", context)
+        let satu = try #require(hobi.subAktif.first)
+        #expect(throws: GalatKategori.subTerakhir) { try KelolaKategori.hapus(satu, context) }
     }
 
     @Test func hapusMenyimpanTransaksiDanMemindahkanBills() throws {
         let hobi = try KelolaKategori.buat(
-            nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", subPertama: "Buku", context)
+            nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", sub: ["Buku"], context)
         let buku = try #require(hobi.subAktif.first)
         let t = try catat(buku, 20_000)
         _ = try budget(hobi, 100_000)
@@ -114,7 +80,7 @@ import Testing
 
     @Test func namaYangDihapusDipakaiBarisBaru() throws {
         let hobi = try KelolaKategori.buat(
-            nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", subPertama: "Buku", context)
+            nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", sub: ["Buku"], context)
         let buku = try #require(hobi.subAktif.first)
         let game = try KelolaKategori.buatSub(nama: "Game", di: hobi, ikon: "katLainnya", context)
         try KelolaKategori.hapus(game, context)
@@ -122,7 +88,7 @@ import Testing
         #expect(gameBaru !== game && game.dihapus)
         try KelolaKategori.hapus(hobi, context)
         let baru = try KelolaKategori.buat(
-            nama: "hobi", jenis: .pengeluaran, ikon: "katKopi", subPertama: "Buku", context)
+            nama: "hobi", jenis: .pengeluaran, ikon: "katKopi", sub: ["Buku"], context)
         #expect(baru !== hobi && baru.subAktif.first !== buku && hobi.dihapus && buku.dihapus)
         #expect(hobi.nama == "Hobi" && hobi.ikon == "katLainnya")
         // Ganti nama ke nama yang dihapus boleh; nama yang masih ada tetap ditolak.
@@ -138,14 +104,14 @@ import Testing
 
     @Test func csvDanCadanganDenganDuaNamaSama() throws {
         let lama = try KelolaKategori.buat(
-            nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", subPertama: "Game", context)
+            nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", sub: ["Game"], context)
         let subLama = try #require(lama.subAktif.first)
         _ = try catat(subLama, 1_000)
         // Keadaan dari 0.2.0: dihapus padahal masih ada Transaksi.
         (lama.dihapus, subLama.dihapus) = (true, true)
         try context.save()
         let baru = try KelolaKategori.buat(
-            nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", subPertama: "Game", context)
+            nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", sub: ["Game"], context)
         _ = try catat(try #require(baru.subAktif.first), 2_000)
         let buku = try KelolaKategori.buatSub(nama: "Buku", di: baru, ikon: "katLainnya", context)
         _ = try catat(buku, 3_000)
@@ -191,7 +157,7 @@ import Testing
 
     @Test func budgetDanStatsMenjumlahkanSub() throws {
         let hobi = try KelolaKategori.buat(
-            nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", subPertama: "Buku", context)
+            nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", sub: ["Buku"], context)
         let buku = try #require(hobi.subAktif.first)
         let game = try KelolaKategori.buatSub(nama: "Game", di: hobi, ikon: "katLainnya", context)
         let semua = [try catat(buku, 20_000), try catat(game, 30_000)]

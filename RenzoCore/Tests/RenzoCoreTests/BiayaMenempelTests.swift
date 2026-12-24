@@ -82,7 +82,7 @@ import Testing
 
     @Test func subBertandaAdminMenahanWalauJudulnyaLain() throws {
         let admin = try KelolaKategori.buat(
-            nama: "Potongan", jenis: .pengeluaran, ikon: "katLainnya", subPertama: "Bank", context)
+            nama: "Potongan", jenis: .pengeluaran, ikon: "katLainnya", sub: ["Bank"], context)
         let sub = try #require(admin.subAktif.first)
         sub.tanda = "admin"
         context.insert(
