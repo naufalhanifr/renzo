@@ -178,6 +178,8 @@ import Testing
         "Pembayaran Rp150.000 ke Listrik Uji sudah dibayar sebagian",
         "Contoh: pembayaran Rp150.000 ke Listrik Uji berhasil",
         "Pembayaran Rp150.000 ke Listrik Uji will be successful",
+        "Transaksi uji coba Rp150.000 ke Listrik Uji berhasil.",
+        "Kamu punya tagihan Rp150.000 ke Listrik Uji yang sudah dibayar teman.",
     ])
     func pengingatTagihanTidakMelunasi(isi: String) throws {
         try bills()
@@ -252,25 +254,31 @@ import Testing
     }
 
     /// No 35: dihapus atau dilepas, berikutnya bertanya; dikonfirmasi sekali, lalu otomatis lagi.
-    @Test(arguments: ["hapus", "lepasLaluHapus"])
+    @Test(arguments: ["hapus", "lepasLaluHapus", "dieditLaluHapus", "dipulihkanLaluHapus"])
     func sesudahDikoreksiBertanyaDulu(cara: String) throws {
         let b = try bills()
         _ = try kirim()
-        let t = try #require(try transaksi().first)
+        var t = try #require(try transaksi().first)
+        if cara == "dieditLaluHapus" { t.judul = "Judul Lain" }
+        if cara == "dipulihkanLaluHapus" {
+            try Cadangan.impor(try Cadangan.ekspor(context), context)
+            t = try #require(try transaksi().first)
+        }
         if cara == "lepasLaluHapus" { try KelolaBills.lepas(t, context) }
         _ = try Pencatat.hapusTransaksi(t, context)
         let p = try #require(popup(try kirim(selang: 31 * hari)))
         try Pencatat.konfirmasi(p, context)
-        #expect(try transaksi().map { $0.bills?.id } == [b.id])
+        #expect(try transaksi().map { $0.bills?.id } == [b.id] || cara == "dipulihkanLaluHapus")
         guard case .tercatat = try kirim(selang: 61 * hari).first else { return #expect(Bool(false), "masih popup") }
     }
 
-    @Test func undoHapusTidakMembuatBertanya() throws {
+    /// Undo penghapusan lain tidak mencabut tanda dari koreksi sebelumnya.
+    @Test func undoTidakMencabutTanda() throws {
         try bills()
         _ = try kirim()
         _ = try Pencatat.hapusTransaksi(try #require(try transaksi().first), context)
         try #require(Urungan.terakhir).kembalikan(context)
-        guard case .tercatat = try kirim(selang: 31 * hari).first else { return #expect(Bool(false), "popup") }
+        #expect(popup(try kirim(selang: 31 * hari)) != nil)
     }
 
     @Test func tinggalSatuKali() throws {

@@ -343,7 +343,7 @@ public enum Pencatat {
                 && KelolaBills.tanpaJanji($0) == $0
         }
         return bukti && !utuh.memuat(
-            #"\?|\b(siap|segera|perlu|wajib|mohon|harap|menunggu|jatuh tempo|sebelum|jangan lupa|gagal|failed|declined|cancell?ed|not|belum|blm|tidak|tak|gak|ga|nggak|kurang|pending|berkala|rutin|favorit|terakhir|jadwal|scheduled|pengingat|reminder|permintaan|minta|pesan|pihak lain|promo|cashback|kupon|tiap|setiap|refund|reversal|oleh|sebagian|otp|kode|contoh|simulasi|cara|jangan|waspada|kemarin|besok|lusa|(bulan|minggu) (lalu|depan|ini)|failure|unable|couldn't|will|if|please|upcoming|due|remind|request|hampir|selesaikan)\b|dijadwal|penjadwal|terjadwal|kembali|batal|tolak"#)
+            #"\?|\b(siap|segera|perlu|wajib|mohon|harap|menunggu|jatuh tempo|sebelum|jangan lupa|gagal|failed|declined|cancell?ed|not|belum|blm|tidak|tak|gak|ga|nggak|kurang|pending|berkala|rutin|favorit|terakhir|jadwal|scheduled|pengingat|reminder|permintaan|minta|pesan|pihak lain|promo|cashback|kupon|tiap|setiap|refund|reversal|oleh|sebagian|otp|kode|contoh|simulasi|cara|jangan|waspada|kemarin|besok|lusa|(bulan|minggu) (lalu|depan|ini)|failure|unable|couldn't|will|if|please|upcoming|due|remind|request|hampir|selesaikan|uji coba|teman|ditalangi|anulir|dianulir)\b|dijadwal|penjadwal|terjadwal|kembali|batal|tolak"#)
     }
 
     // MARK: Biaya admin
@@ -1023,8 +1023,9 @@ public enum Pencatat {
         let semua = t.refund + [t] + [KelolaBills.penyeimbang(t)].compactMap { $0 }
         let id = semua.map(\.id)
         let urungan = Urungan.transaksi(semua)
-        // Lunas otomatis yang dihapus: pembayaran Bills itu berikutnya bertanya dulu.
-        let keliru = lunasOtomatis(t) ? t.bills?.id : nil
+        // Pembayaran Bills dihapus: berikutnya bertanya dulu. Tidak bergantung jejak, yang hilang bila diedit atau
+        // dipulihkan dari cadangan. Undo tidak mencabutnya, karena tandanya bisa berasal dari koreksi lain.
+        let keliru = t.bills?.id
         semua.forEach(context.delete)
         try context.simpanAtauBatal()
         if let keliru { PengenalPocket.tanyaDulu(keliru, true) }
