@@ -42,6 +42,8 @@ struct CadanganData: View {
     @State private var isiFile: Data?
     @State private var berjalan = false
     @State private var pesan: PesanToast?
+    /// Penjelasan kenapa ekspor ditolak; di Dialog, karena terlalu panjang untuk dibaca sekilas.
+    @State private var ditolak: String?
 
     var body: some View {
         HalamanIsian("Cadangan Data", kembali: { tutup() }) {
@@ -87,6 +89,11 @@ struct CadanganData: View {
                 Button("Impor", action: impor).buttonStyle(.utama)
             }
         }
+        .lapisan(ditolak != nil) {
+            Dialog("Cadangan Belum Dibuat", isi: ditolak ?? "", bahaya: true) {
+                Button("Mengerti") { ditolak = nil }.buttonStyle(.utama)
+            }
+        }
         .toast($pesan)
     }
 
@@ -120,9 +127,8 @@ struct CadanganData: View {
             try BerkasSementara.bagikan(isi(), ekstensi: ekstensi) { terkirim in
                 if terkirim, let berhasil { pesan = PesanToast(berhasil) }
             }
-        } catch GalatCadangan.perluDicekPenuh {
-            pesan = PesanToast(
-                "Perlu Dicek terlalu banyak untuk diekspor. Selesaikan atau hapus sebagian dulu.", nada: .bahaya)
+        } catch let galat as GalatCadangan {
+            ditolak = pesanEksporDitolak(galat)
         } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
         }
@@ -156,5 +162,16 @@ struct CadanganData: View {
             }
             berjalan = false
         }
+    }
+}
+
+/// Apa yang salah dan apa yang harus dilakukan. "Coba lagi" tidak dipakai: mengulang tidak mengubah apa pun.
+func pesanEksporDitolak(_ galat: GalatCadangan) -> String {
+    let lapor = "Datamu tetap ada. Jangan hapus Renzo, dan kabari pembuatnya."
+    return switch galat {
+    case .perluDicekPenuh:
+        "Perlu Dicek lebih dari 5.000. Konfirmasi atau hapus sebagian, lalu ekspor lagi."
+    case .terlaluBesar: "Datanya terlalu besar untuk satu file. \(lapor)"
+    case .rusak, .versiTidakDikenal: "Ada catatan yang tidak cocok satu sama lain. \(lapor)"
     }
 }
