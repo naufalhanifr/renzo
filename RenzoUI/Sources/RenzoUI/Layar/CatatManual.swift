@@ -18,7 +18,7 @@ struct CatatManual: View, @MainActor Equatable {
     }
 
     private enum Lembar: Identifiable {
-        case pocket, tujuan, kategori, tanggal
+        case pocket, tujuan, kategori, subKategori, tanggal
         var id: Self { self }
     }
 
@@ -139,7 +139,7 @@ struct CatatManual: View, @MainActor Equatable {
             baris("Ke", tujuan?.nama ?? "Pilih Pocket", .tujuan)
         } else {
             baris("Pocket", pocket?.nama ?? "Pilih Pocket", .pocket)
-            baris("Kategori", kategori?.jalur ?? "Pilih Kategori", .kategori)
+            BarisKategori(kategori: kategori) { lembar = $0 ? .subKategori : .kategori }
             BarisTeks("Judul", contoh: "Otomatis bila kosong", teks: $judul, pemisah: true)
         }
         baris("Tanggal", Tanggal.lengkap(tanggal), .tanggal, pemisah: false)
@@ -160,8 +160,11 @@ struct CatatManual: View, @MainActor Equatable {
             }
         case .tujuan:
             LembarPocket(terpilih: tujuan, kecuali: pocket) { tujuan = $0; lembar = nil }
-        case .kategori:
-            LembarKategori(jenis: jenis == .pemasukan ? .pemasukan : .pengeluaran, terpilih: kategori) {
+        case .kategori, .subKategori:
+            LembarKategori(
+                jenis: jenis == .pemasukan ? .pemasukan : .pengeluaran, terpilih: kategori,
+                induk: lembarnya == .subKategori ? kategori?.utama : nil
+            ) {
                 kategori = $0
                 lembar = nil
             }

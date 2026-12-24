@@ -68,6 +68,25 @@ extension [Kategori] {
     }
 }
 
+/// Baris "Kategori" dan "Sub Kategori" di form, sama seperti popup dan Detail. Baris sub hanya ada bila Kategorinya
+/// punya sub aktif. `buka(true)`: lembarnya langsung di daftar sub.
+struct BarisKategori: View {
+    let kategori: Kategori?
+    let buka: (_ sub: Bool) -> Void
+
+    var body: some View {
+        baris("Kategori", kategori?.utama.nama ?? "Pilih Kategori", sub: false)
+        if let kategori, !kategori.utama.subAktif.isEmpty {
+            baris("Sub Kategori", kategori.induk == nil ? "Pilih Sub Kategori" : kategori.nama, sub: true)
+        }
+    }
+
+    private func baris(_ label: String, _ nilai: String, sub: Bool) -> some View {
+        Button { buka(sub) } label: { BarisIsian(label, nilai: nilai, pemisah: true) }
+            .buttonStyle(.baris)
+    }
+}
+
 /// "Pilih Kategori": urut nama, yang disarankan ditandai di ujung kanan. Kategori yang punya sub membuka
 /// daftar sub-nya, kecuali bila sub-nya hanya satu (langsung terisi) atau yang dicari Kategori-nya.
 struct LembarKategori: View {

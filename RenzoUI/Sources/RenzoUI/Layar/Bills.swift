@@ -589,7 +589,7 @@ extension Ulang {
 
 struct FormBills: View {
     private enum Lembar: Int, Identifiable {
-        case tanggal, pocket, kategori
+        case tanggal, pocket, kategori, subKategori
         var id: Int { rawValue }
     }
 
@@ -650,7 +650,7 @@ struct FormBills: View {
             KartuBaris {
                 BarisTeks("Nama", contoh: "Nama", teks: $nama, pemisah: true, galat: galat == .namaKosong)
                 BarisNominal("Nominal", nilai: $nominal, pemisah: true)
-                tombol("Kategori", kategori?.jalur ?? "Pilih Kategori", .kategori)
+                BarisKategori(kategori: kategori) { lembar = $0 ? .subKategori : .kategori }
                 tombol("Pocket Pembayar", pocket?.nama ?? "Pilih Pocket", .pocket, pemisah: false)
             }
             JudulBagian("Jadwal")
@@ -751,8 +751,10 @@ struct FormBills: View {
             LembarTanggal(tempo, hanyaTanggal: true) { tempo = $0; lembar = nil }
         case .pocket:
             LembarPocket(terpilih: pocket) { pocket = $0; lembar = nil }
-        case .kategori:
-            LembarKategori(jenis: .pengeluaran, terpilih: kategori) { kategori = $0; lembar = nil }
+        case .kategori, .subKategori:
+            LembarKategori(
+                jenis: .pengeluaran, terpilih: kategori, induk: lembarnya == .subKategori ? kategori?.utama : nil
+            ) { kategori = $0; lembar = nil }
         }
     }
 
