@@ -989,10 +989,17 @@ public enum Pencatat {
 
     // MARK: Tidak Ada di Renzo
 
-    /// Ditawarkan di baris Pocket sisi itu bila nama kantong atau 4 angkanya terbaca dari notifikasi.
+    /// Nama kantong atau 4 angka yang terbaca dari notifikasi untuk baris Pocket sisi itu.
+    public static func pengenalSisi(untuk perluDicek: PerluDicek, tujuan: Bool) -> String? {
+        guard perluDicek.sumber == .notifikasi, let tunggu = PengenalPocket.ditunggu(perluDicek.id),
+            tujuan == (tunggu.masuk && perluDicek.jenis == .transfer)
+        else { return nil }
+        return tunggu.pengenal
+    }
+
+    /// Ditawarkan di baris Pocket sisi yang pengenalnya terbaca.
     public static func bolehTidakAda(untuk perluDicek: PerluDicek, tujuan: Bool) -> Bool {
-        guard perluDicek.sumber == .notifikasi, let tunggu = PengenalPocket.ditunggu(perluDicek.id) else { return false }
-        return tujuan == (tunggu.masuk && perluDicek.jenis == .transfer)
+        pengenalSisi(untuk: perluDicek, tujuan: tujuan) != nil
     }
 
     /// Kantong itu dilewati mulai sekarang. Hasil bacanya dibuang bersama biaya adminnya; Transfer ke atau dari

@@ -37,6 +37,14 @@ public enum PengenalPocket {
     public static let isiKabarDilewati =
         "Transaksi berikutnya dari sumber ini dilewati. Batalkan di More, Aplikasi Notifikasi."
 
+    /// Untuk layar "Tidak Dicatat".
+    public static func daftarDilewati() -> [(app: String, pengenal: String)] {
+        dilewati.flatMap { app, isi in isi.map { (app, $0) } }.sorted { ($0.app, $0.pengenal) < ($1.app, $1.pengenal) }
+    }
+
+    /// "Catat Lagi": notifikasi berikutnya dari pengenal itu jadi popup lagi.
+    public static func catatLagi(_ pengenal: String, app: String) { batalLewatkan(pengenal, app: app) }
+
     static func dilewatkan(_ pengenal: String, app: String) -> Bool { dilewati[baku(app)]?.contains(pengenal) == true }
 
     static func lewatkan(_ pengenal: String, app: String) {

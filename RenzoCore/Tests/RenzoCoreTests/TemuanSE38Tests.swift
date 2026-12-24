@@ -32,6 +32,19 @@ import Testing
 
     private let pindah = "Transfer Rp50.000 dari Kantong Utama ke Kantong Jajan berhasil"
 
+    @Test func no38DaftarDilewatiDanCatatLagi() throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            _ = try pocket("Jago Utama", "Jago")
+            let p = try popup("Bayar Rp20.000 ke Toko Uji dari Kantong Jajan berhasil")
+            #expect(Pencatat.pengenalSisi(untuk: p, tujuan: false) == "Kantong Jajan")
+            try Pencatat.tidakAdaDiRenzo(p, context)
+            #expect(PengenalPocket.daftarDilewati().map { "\($0.app) \($0.pengenal)" } == ["Jago Kantong Jajan"])
+            PengenalPocket.catatLagi("Kantong Jajan", app: "Jago")
+            #expect(PengenalPocket.daftarDilewati().isEmpty)
+            #expect(try popup("Bayar Rp30.000 ke Toko Uji dari Kantong Jajan berhasil", menit: 60).pocket == nil)
+        }
+    }
+
     @Test func no39DuaKantongTerdaftar() throws {
         try PengenalPocket.$suite.withValue(suite) {
             let utama = try pocket("Jago Utama", "Jago")
