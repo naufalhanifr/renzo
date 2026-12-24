@@ -338,8 +338,24 @@ private struct NotifikasiBelumMasuk: View {
 private struct HalamanAplikasi: View {
     @Environment(\.dismiss) private var tutup
 
+    /// Di `UserDefaults`, tidak teramati: disalin ke sini supaya sakelarnya ikut bergerak.
+    @State private var popup = PopupKonfirmasi.menyala
+
     var body: some View {
-        HalamanIsian("Aplikasi Notifikasi", kembali: { tutup() }) { AplikasiLangsung() }
+        HalamanIsian("Aplikasi Notifikasi", kembali: { tutup() }) {
+            // Hanya di More; pembukaan memakai `AplikasiLangsung` tanpa sakelar ini.
+            VStack(alignment: .leading, spacing: Spasi.s8) {
+                KartuBaris {
+                    BarisSakelar(
+                        "Popup Konfirmasi",
+                        nyala: Binding(get: { popup }, set: { (popup, PopupKonfirmasi.menyala) = ($0, $0) }))
+                }
+                Text("Kalau mati, transaksi dari notifikasi menunggu di Perlu Dicek.")
+                    .gaya(.label, Warna.teksSecondary)
+                    .padding(.horizontal, Spasi.s12)
+            }
+            AplikasiLangsung()
+        }
     }
 }
 
