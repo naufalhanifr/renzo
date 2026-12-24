@@ -66,7 +66,10 @@ private struct Akar: View {
         Group {
             if pengaturan.first?.pembukaanSelesai == true {
                 Kerangka()
-                    .onChange(of: fase, initial: true) { if fase == .active { kabari() } }
+                    .onChange(of: fase, initial: true) {
+                        if fase == .active { kabari() }
+                        if fase == .background { Task { await KabarCatat.ingatkanDicek(context) } }
+                    }
                     .environment(\.billsBerubah, kabari)
                     .environment(\.autentikasi, Autentikasi.aktifkan)
                     .environment(\.menungguKunci, !diperiksa || Kunci.bersama.sedangMengunci)

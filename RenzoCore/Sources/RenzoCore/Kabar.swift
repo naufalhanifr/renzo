@@ -160,6 +160,12 @@ public enum Kabar {
     /// Pertanyaan tambahan sesudah "Belum" pertama.
     static let hariBelum = 7
 
+    /// Isi pengingat jam 20.00: jumlah yang menunggu di Perlu dicek, tanpa nominal dan nama. `nil` bila kosong.
+    public static func pengingatDicek(_ context: ModelContext) throws -> String? {
+        let jumlah = Pencatat.tampil(try context.fetch(FetchDescriptor<PerluDicek>())).count
+        return jumlah == 0 ? nil : "\(jumlah) transaksi nunggu dicek."
+    }
+
     /// Seluruh jadwal, yang terdekat dulu: pengingat H-1 (digabung per hari) dan pertanyaan H+1 dan H+4 per Bills, dari
     /// dua jatuh tempo belum Lunas berikutnya dan yang baru lewat. Bills harian tidak ditanya.
     public static func jadwal(_ bills: [Bills], sekarang: Date = .now, kalender: Calendar = .renzo) -> [Pengingat] {

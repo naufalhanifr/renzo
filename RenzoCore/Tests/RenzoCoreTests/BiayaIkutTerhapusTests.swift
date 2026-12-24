@@ -30,6 +30,15 @@ import Testing
         return try Pencatat.konfirmasi(utama, context)
     }
 
+    @Test func pengingatDicekHanyaJumlah() throws {
+        #expect(try Kabar.pengingatDicek(context) == nil)
+        context.insert(
+            PerluDicek(
+                sumber: .notifikasi, nominal: 77_000, jenis: .pengeluaran, judul: "Bayar Rahasia", tanggal: .now,
+                pocket: bank, kategori: nil))
+        #expect(try Kabar.pengingatDicek(context) == "1 transaksi nunggu dicek.")
+    }
+
     @Test func biayaAdminIkutTerhapusDanKembali() throws {
         let t = try catat()
         // Biaya lain yang berdiri sendiri: tidak ikut terhapus.

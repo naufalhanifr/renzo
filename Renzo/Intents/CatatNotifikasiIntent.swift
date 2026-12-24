@@ -55,6 +55,7 @@ struct CatatNotifikasiIntent: AppIntent {
             case .butuhKartu(let perluDicek): kartu.append(perluDicek)
             }
         }
+        await KabarCatat.ingatkanDicek(context)
         for (urutan, perluDicek) in kartu.enumerated() {
             do { try await tampilkanKartu(perluDicek, context) } catch {
                 // "Nanti" menghentikan intent; kartu sisanya tidak akan tampil.

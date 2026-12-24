@@ -25,6 +25,8 @@ private let jedaKunci = Duration.seconds(15)
 extension AppIntent {
     /// Kartu konfirmasi sistem untuk satu hasil baca, lalu mencatatnya bila pemilik setuju.
     @MainActor func tampilkanKartu(_ perluDicek: PerluDicek, _ context: ModelContext) async throws {
+        // Sebelum popup: intent bisa diputus selagi popup tampil.
+        await KabarCatat.ingatkanDicek(context)
         guard !perluDicek.belumPasti else { return }
         let id = perluDicek.id.uuidString
         let dariNotifikasi = perluDicek.sumber == .notifikasi
@@ -48,9 +50,11 @@ extension AppIntent {
         do { tampil = try await kartu(perluDicek, context) } catch {
             // Popup yang ditutup iOS karena HP dikunci bukan pilihan pemilik.
             await kabari(tampil: !hpTerkunci)
+            await KabarCatat.ingatkanDicek(context)
             throw error
         }
         await kabari(tampil: tampil)
+        await KabarCatat.ingatkanDicek(context)
     }
 
     /// `false` bila popup-nya tidak sempat ditampilkan.

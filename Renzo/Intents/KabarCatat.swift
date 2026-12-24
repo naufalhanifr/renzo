@@ -6,6 +6,27 @@ import UserNotifications
 /// Notifikasi lokal hasil pencatatan. Izinnya diminta di dalam app; di sini hanya diperiksa.
 /// Isinya hanya hasil baca, tidak pernah teks notifikasi aslinya.
 @MainActor enum KabarCatat {
+    /// Satu pengingat sehari jam 20.00 selagi masih ada yang menunggu. Dipanggil setiap jumlahnya bisa berubah.
+    static func ingatkanDicek(_ context: ModelContext) async {
+        let pusat = UNUserNotificationCenter.current()
+        let id = "perlu-dicek"
+        guard let isi = try? Kabar.pengingatDicek(context) else {
+            pusat.removePendingNotificationRequests(withIdentifiers: [id])
+            pusat.removeDeliveredNotifications(withIdentifiers: [id])
+            return
+        }
+        guard await pusat.notificationSettings().authorizationStatus == .authorized else { return }
+        let kabar = UNMutableNotificationContent()
+        kabar.title = "Perlu Dicek"
+        kabar.body = isi
+        kabar.sound = .default
+        // Id sama: jadwal lama diganti.
+        try? await pusat.add(
+            UNNotificationRequest(
+                identifier: id, content: kabar,
+                trigger: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 20, minute: 0), repeats: true)))
+    }
+
     static func tercatat(_ t: Transaksi, menggantikan lama: UUID?, _ context: ModelContext) async {
         if let lama {
             let pusat = UNUserNotificationCenter.current()
