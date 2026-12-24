@@ -6,6 +6,8 @@ public enum AksiKartu {
     case nominal, judul, kategori, subKategori, pocket, pocketTujuan, pengeluaranAsal, tanggal
     case nanti, konfirmasi
     case samaLewati, bedaSimpan, samaGanti
+    /// Hanya kartu iOS.
+    case jenis, ubahDiRenzo
 }
 
 /// Kartu yang sama dipakai di dalam app dan sebagai snippet App Intents.
@@ -107,11 +109,16 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                 } else {
                     BarisTombol { pasanganTombol }
                 }
-            } else if nominalLama != nil {
-                tombol(.bedaSimpan, AnyView(Text("Beda, simpan"))).buttonStyle(GayaTombol(tipe: .secondary, tinggi: 44))
-            } else if mirip != nil {
-                // "Beda, simpan" dan "Nanti" sudah dari tombol bawaan sistem.
-                tombol(.samaLewati, AnyView(Text("Sama, lewati"))).buttonStyle(GayaTombol(tipe: .secondary, tinggi: 44))
+            } else {
+                HStack(spacing: Spasi.s8) {
+                    // "Beda, simpan" (atau "Konfirmasi") dan "Nanti" sudah dari tombol bawaan sistem.
+                    if nominalLama != nil {
+                        tombolPopup(.bedaSimpan, "Beda, simpan")
+                    } else if mirip != nil {
+                        tombolPopup(.samaLewati, "Sama, lewati")
+                    }
+                    tombolPopup(.ubahDiRenzo, "Ubah di Renzo")
+                }
             }
         }
         .padding(.horizontal, tepi)
@@ -129,7 +136,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     /// Kartu popup berbanner: nama app naik ke baris nama transaksi, supaya tombol di bawahnya tetap utuh.
     private var namaSebaris: String? { tombolSistem && adaBanner && jenis != .transfer && !judul.isEmpty ? dariApp : nil }
     private var batasHuruf: DynamicTypeSize { !tombolSistem ? .accessibility5 : adaBanner ? .xLarge : .xxLarge }
-    private var jarak: CGFloat { (tombolSistem ? adaBanner : ringkas) ? Spasi.s4 : Spasi.s8 }
+    private var jarak: CGFloat { tombolSistem || ringkas ? Spasi.s4 : Spasi.s8 }
     private var tegak: CGFloat { !tombolSistem ? tepi : adaBanner ? Spasi.s4 : Spasi.s12 }
 
     @ViewBuilder private var rincian: some View {
@@ -193,6 +200,8 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                     "Jenis", nilai: belumPasti ? "Pilih Jenis" : jenis.nama, pemisah: true, ringkas: barisRingkas)
             }
             .buttonStyle(.plain)
+        } else if tombolSistem {
+            baris(.jenis, "Jenis", belumPasti ? "Pilih Jenis" : jenis.nama)
         }
         if !transferTerikat { barisMenggantikan }
         switch jenis {
@@ -255,7 +264,13 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     }
 
     private var tepi: CGFloat { tombolSistem ? Spasi.s12 : ringkas ? Spasi.s8 : 13 }
-    private var barisRingkas: Bool { ringkas && !tombolSistem }
+    /// Popup iOS juga rapat: baris "Jenis" dan "Ubah di Renzo" harus muat di batas tingginya.
+    private var barisRingkas: Bool { ringkas || tombolSistem }
+
+    private func tombolPopup(_ aksi: AksiKartu, _ label: String) -> some View {
+        tombol(aksi, AnyView(Text(label).lineLimit(1).minimumScaleFactor(0.7)))
+            .buttonStyle(GayaTombol(tipe: .secondary, tinggi: 44))
+    }
 
     @ViewBuilder private var pasanganTombol: some View {
         if nominalLama != nil {

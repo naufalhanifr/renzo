@@ -100,6 +100,8 @@ private struct KartuAlur: ViewModifier {
                 case .konfirmasi, .bedaSimpan: sesudahDibaca { konfirmasi(p) }
                 case .samaLewati: sesudahDibaca { lewati(p) }
                 case .samaGanti: sesudahDibaca { ganti(p) }
+                // Hanya ada di kartu iOS.
+                case .jenis, .ubahDiRenzo: break
                 }
             } label: {
                 label

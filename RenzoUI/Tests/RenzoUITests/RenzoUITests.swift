@@ -126,14 +126,15 @@ import UIKit
     #expect(kelompok.first { $0.kategori === subHabis }.map { $0.total == 0 && $0.transaksi.count == 2 } == true)
 }
 
-/// iOS memotong popup di atas 340 pt. Lebar iPhone SE, huruf terbesar yang dipakai popup.
+/// iOS memotong popup di atas 340 pt. Lebar iPhone SE, pemilik dengan huruf terbesar.
 @MainActor @Test(arguments: [true, false]) func popupBerbiayaTidakTerpotong(mirip: Bool) {
     let kartu = KartuKonfirmasi(
         nominal: 250_000, jenis: .pengeluaran, judul: "Bayar Warung Contoh", kategori: "Makan", pocket: "Bank Contoh",
         tanggal: ContohData.hariIni, mirip: mirip ? ("Bayar Warung Contoh", 250_000, ContohData.hariIni) : nil,
         ringkas: true, tombolSistem: true, subKategori: "Jajan", adaSub: true, dariApp: "Bank Contoh", biaya: 2_500
     ) { _, label in label }
-    let ukuran = UIHostingController(rootView: kartu.environment(\.dynamicTypeSize, .accessibility5))
+    let huruf = hurufPopup(kartu, diminta: .accessibility5)
+    let ukuran = UIHostingController(rootView: kartu.environment(\.dynamicTypeSize, huruf))
         .sizeThatFits(in: CGSize(width: 343, height: 2000))
     #expect(ukuran.height <= 340)
 }
@@ -160,4 +161,21 @@ import UIKit
     // Tanpa banner ada ruang untuk membesar; ukuran pemilik yang kecil tidak diubah.
     #expect(mirip || ukuran > .large)
     #expect(hurufPopup(kartu, diminta: .small) == .small)
+}
+
+/// Baris "Jenis" dan "Ubah di Renzo" tidak boleh mendorong popup melewati batas iOS di ukuran bawaan.
+@MainActor @Test(arguments: ["biasa", "mirip", "berubah", "biaya", "transfer"]) func popupMuatDiUkuranBawaan(isi: String) {
+    let kartu = KartuKonfirmasi(
+        nominal: 250_000, jenis: isi == "transfer" ? .transfer : .pengeluaran, judul: "Bayar Warung Contoh",
+        kategori: "Makan", pocket: "Bank Contoh", tanggal: ContohData.hariIni,
+        pocketTujuan: "Dompet Contoh",
+        mirip: isi == "mirip" ? ("Bayar Warung Contoh", 250_000, ContohData.hariIni) : nil,
+        menggantikan: isi == "transfer" ? "Bayar Warung Contoh" : nil,
+        ringkas: true, tombolSistem: true, subKategori: "Jajan", adaSub: isi != "transfer", dariApp: "Bank Contoh",
+        biaya: isi == "biaya" ? 2_500 : nil, nominalLama: isi == "berubah" ? 200_000 : nil
+    ) { _, label in label }
+    let tinggi = UIHostingController(rootView: kartu.environment(\.dynamicTypeSize, .large))
+        .sizeThatFits(in: CGSize(width: 320, height: 2000)).height
+    print("tinggi popup \(isi): \(tinggi)")
+    #expect(tinggi <= 340)
 }

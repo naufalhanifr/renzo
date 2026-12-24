@@ -7,7 +7,7 @@ import UserNotifications
 @MainActor @Observable public final class KabarDiketuk: NSObject, @MainActor UNUserNotificationCenterDelegate {
     public static let bersama = KabarDiketuk()
 
-    enum Tujuan: Equatable { case transaksi(UUID), perluDicek, bills(UUID, tempo: Date, lanjut: String?) }
+    enum Tujuan: Equatable { case transaksi(UUID), perluDicek, bills(UUID, tempo: Date, lanjut: String?), kartu(UUID) }
 
     /// Diisi app dari Intents, yang tidak bisa diimpor di sini: tombol "Sudah"/"Belum" dan sasaran Pengingat Bills.
     private var tanggapi: (@MainActor (String, [AnyHashable: Any]) async -> Bool)?
@@ -44,6 +44,9 @@ import UserNotifications
             tujuan = .perluDicek
         }
     }
+
+    /// "Ubah di Renzo" di popup: kartu Konfirmasi Perlu Dicek itu, sesudah kunci dibuka.
+    public func buka(kartu id: UUID) { tujuan = .kartu(id) }
 
     /// iOS hanya bertanya sekali; panggilan berikutnya langsung kembali.
     static func mintaIzin() async {
@@ -95,6 +98,7 @@ private struct BukaKabar: ViewModifier {
     @State private var dibuang: Transaksi?
     @State private var billsDibuang: Bills?
     @State private var pesan: PesanToast?
+    @State private var kartu: PerluDicek?
 
     func body(content: Content) -> some View {
         content
@@ -120,6 +124,7 @@ private struct BukaKabar: ViewModifier {
                 }
             }
             .toast($pesan)
+            .kartuKonfirmasi($kartu)
             .task(id: Keadaan(terbuka: fase == .active && !menungguKunci, tujuan: KabarDiketuk.bersama.tujuan)) {
                 guard fase == .active, !menungguKunci else { return }
                 switch KabarDiketuk.bersama.tujuan {
@@ -128,6 +133,13 @@ private struct BukaKabar: ViewModifier {
                     let cari = FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == id })
                     if let t = try? context.fetch(cari).first { layar = .transaksi(t) }
                 case .perluDicek: layar = .perluDicek
+                // Sudah diurus: tidak ada yang dibuka.
+                case .kartu(let id):
+                    let cari = FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.id == id })
+                    if let p = try? context.fetch(cari).first {
+                        layar = nil
+                        kartu = p
+                    }
                 // Sudah dihapus atau lunas: tetap di Home, tanpa dialog.
                 case .bills(let id, let tempo, let lanjut):
                     if let b = try? Kabar.masihDitanya(id, tempo: tempo, context) {
