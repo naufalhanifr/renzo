@@ -99,6 +99,26 @@ import Testing
         #expect(!(h.pasti && h.masuk))
     }
 
+    @Test(arguments: [
+        "Berhasil kirim Rp110.000 ke rekening kamu di Mandiri", "Kirim Rp110.000 ke rekening kamu di Mandiri berhasil",
+        "Berhasil mengirim Rp110.000 ke rekening Mandiri kamu", "Mentransfer Rp110.000 ke rekeningmu di Mandiri",
+        "Kirim Rp110.000 ke rekening Bank Mandiri Anda",
+    ])
+    func kirimTanpaPengirimDitanya(isi: String) throws {
+        let h = try #require(Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: .now))
+        #expect(!h.pasti && !h.masuk)
+    }
+
+    @Test(arguments: [
+        "ANI CONTOH mengirim Rp110.000 ke rekening kamu di Jago", "ANI CONTOH kirim Rp110.000 ke rekening Jago kamu",
+        "ANI mengirim Rp110.000 ke rekening kamu", "ANI kirim Rp110.000 ke rekening Jago kamu",
+        "Ani Contoh berhasil mengirim Rp110.000 ke rekening Anda",
+    ])
+    func kirimDariOrangTetapMasuk(isi: String) throws {
+        let h = try #require(Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: .now))
+        #expect(h.pasti && h.jenis == .pemasukan)
+    }
+
     /// Orang lain dan bank lain tetap mengirim uang masuk, di semua app.
     @Test(arguments: AplikasiDidukung.semua)
     func dariOrangLainTetapMasuk(app: String) throws {

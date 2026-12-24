@@ -569,6 +569,13 @@ public enum Pembaca {
         if !isiSaldo, !refund, teks.memuat(keRekening), !adaPenerimaLain(teks), dariPemilik(teks, app: app, sendiri: sendiri) {
             return nil
         }
+        // "Berhasil kirim … ke rekening kamu" tanpa pengirim: bisa pemilik sendiri yang mengirim, jadi ditanya.
+        if teks.memuat(#"\bke (rekening|rek\.?)( \p{L}+){0,2} ?(kamu|anda|mu)\b"#),
+            teks.memuat(#"(?:^|\n|[.!?] )(?:(?:berhasil|sukses|telah|sudah) )*(kirim(kan)?|mengirim(kan)?|mentransfer|ngirim|nransfer)\b"#),
+            !teks.memuat(#"\b(dari|from|menerima|terima|diterima|masuk)\b"#)
+        {
+            return nil
+        }
         // "Kamu mengirim … bayar kos Anda": pelakunya pemilik, jadi bukan kiriman untuknya.
         let pemilikMengirim = teks.memuat(
             #"\b(kamu|anda) (baru saja |telah |sudah |udah |berhasil )?(mengirim(kan)?|mentransfer|nransfer|ngirim|kirim(kan)?)\b"#)
