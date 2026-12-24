@@ -21,6 +21,7 @@ private struct DaftarNotifikasi: View {
     @Query private var perluDicek: [PerluDicek]
     @Query private var bills: [Bills]
     @State private var detail: TempoBills?
+    @State private var dilihat: Transaksi?
     @State private var kartu: PerluDicek?
     @State private var pesan: PesanToast?
 
@@ -31,51 +32,74 @@ private struct DaftarNotifikasi: View {
             .sorted { $0.key > $1.key }
         HalamanIsian("Notifikasi", kembali: { tutup() }) {
             if semua.isEmpty {
-                EmptyState(
-                    ikon: "bell", judul: "Belum Ada Kabar", isi: "Kalau ada yang perlu kamu cek, muncul di sini.")
-                .containerRelativeFrame(.vertical) { tinggi, _ in tinggi * 0.8 }
+                EmptyState(ikon: "bell", judul: "Belum Ada Kabar", isi: "Kabar dari Renzo muncul di sini.")
+                    .containerRelativeFrame(.vertical) { tinggi, _ in tinggi * 0.8 }
             }
-            ForEach(kelompok, id: \.key) { hari, daftar in
-                Tumpuk {
-                    Text(judul(hari)).gaya(.body, Warna.teksSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityAddTraits(.isHeader)
-                    if hari == kelompok.first?.key, semua.contains(where: { !$0.dibaca }) {
-                        Button { tandai(semua) } label: {
-                            Text("Tandai semua sudah dibaca").gaya(.body).frame(minHeight: 44).contentShape(.rect)
-                        }
-                        .buttonStyle(.baris)
-                        .padding(.vertical, -Spasi.s12)
-                        .layoutPriority(1)
-                    }
-                }
-                VStack(spacing: 0) {
-                    ForEach(daftar) { p in
-                        Button { buka(p) } label: { baris(p, pemisah: p !== daftar.last) }
+            // Lazy: barisnya bisa ratusan.
+            LazyVStack(spacing: Spasi.s12) {
+                ForEach(kelompok, id: \.key) { hari, daftar in
+                    Tumpuk {
+                        Text(judul(hari)).gaya(.body, Warna.teksSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityAddTraits(.isHeader)
+                        if hari == kelompok.first?.key, semua.contains(where: { !$0.dibaca }) {
+                            Button { tandai(semua) } label: {
+                                Text("Tandai semua sudah dibaca").gaya(.body).frame(minHeight: 44).contentShape(.rect)
+                            }
                             .buttonStyle(.baris)
+                            .padding(.vertical, -Spasi.s12)
+                            .layoutPriority(1)
+                        }
                     }
+                    LazyVStack(spacing: 0) {
+                        ForEach(daftar) { p in
+                            Button { buka(p) } label: { baris(p, pemisah: p !== daftar.last) }
+                                .buttonStyle(.baris)
+                        }
+                    }
+                    .permukaan(Warna.card, elevasi: .satu)
                 }
-                .permukaan(Warna.card, elevasi: .satu)
             }
         }
         .toast($pesan)
         .kartuKonfirmasi($kartu)
         .detailBills($detail, hariIni: hariIni)
+        .detailTransaksi($dilihat)
     }
 
-    /// Sasaran yang sudah tidak ada tidak membuka apa-apa; untuk Perlu dicek diberi tahu sebabnya.
+    /// Sasaran yang sudah tidak ada tidak membuka apa-apa, hanya diberi tahu.
     private func buka(_ p: Pemberitahuan) {
         tandai([p])
-        kartu = perluDicek.first { $0.id == p.sasaran }
-        if p.jenis == .perluDicek, kartu == nil { pesan = PesanToast("Transaksi ini sudah diurus.", nada: .info) }
-        detail = Kabar.jatuhTempo(p).flatMap { tempo in
-            bills.first { $0.id == p.sasaran }.map { TempoBills(bills: $0, tempo: tempo) }
+        switch p.jenis {
+        case .tercatat, .lunas:
+            let id = p.sasaran ?? UUID()
+            dilihat = try? context.fetch(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == id })).first
+            if dilihat == nil { pesan = PesanToast("Transaksi ini sudah dihapus.", nada: .info) }
+        case .perluDicek:
+            kartu = perluDicek.first { $0.id == p.sasaran }
+            if kartu == nil { pesan = PesanToast("Transaksi ini sudah diurus.", nada: .info) }
+        case .billsBesok, .billsTerlewat:
+            detail = Kabar.jatuhTempo(p).flatMap { tempo in
+                bills.first { $0.id == p.sasaran }.map { TempoBills(bills: $0, tempo: tempo) }
+            }
+            if detail == nil { pesan = PesanToast("Bills ini sudah dihapus.", nada: .info) }
+        case .tidakTerbaca, .dilewati:
+            break
+        }
+    }
+
+    private func ikon(_ jenis: JenisPemberitahuan) -> String {
+        switch jenis {
+        case .tercatat: "check"
+        case .lunas, .billsBesok, .billsTerlewat: "bills"
+        case .dilewati: "info"
+        case .perluDicek, .tidakTerbaca: "warning"
         }
     }
 
     private func baris(_ p: Pemberitahuan, pemisah: Bool) -> some View {
         HStack(spacing: Spasi.s12) {
-            Ubin(ikon: p.jenis == .billsBesok || p.jenis == .billsTerlewat ? "bills" : "warning", ukuran: .baris)
+            Ubin(ikon: ikon(p.jenis), ukuran: .baris)
             VStack(alignment: .leading, spacing: Spasi.s2) {
                 Text(p.judul).gaya(.body)
                 Text(p.isi.rpUtuh).gaya(.label, Warna.teksSecondary)
