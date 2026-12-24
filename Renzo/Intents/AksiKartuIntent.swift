@@ -5,11 +5,18 @@ import SwiftData
 
 /// Isian yang pilihannya tampil di dalam kartu snippet.
 enum IsianPilihan: String, AppEnum {
-    case kategori, subKategori, pocket, pocketTujuan, jenis
+    case kategori, subKategori, pocket, pocketTujuan, jenis, namaSendiri
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Isian"
     static let caseDisplayRepresentations: [IsianPilihan: DisplayRepresentation] = [
         .kategori: "Kategori", .subKategori: "Sub Kategori", .pocket: "Pocket", .pocketTujuan: "Pocket tujuan", .jenis: "Jenis",
+        .namaSendiri: "Nama sendiri",
+    ]
+
+    /// Jawaban "Ini nama kamu sendiri?", juga dengan id tetap.
+    static let pilihanSendiri: [(id: UUID, ya: Bool, nama: String)] = [
+        (UUID(uuid: (2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)), true, "Ya, nama gue"),
+        (UUID(uuid: (2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2)), false, "Bukan"),
     ]
 
     /// Daftar "Jenis" di popup. Id-nya tetap, karena tombol pilihan hanya membawa UUID.
@@ -57,6 +64,8 @@ struct BukaPilihanIntent: AppIntent {
     /// Halaman daftar ("Lain"), dan yang dibuka karena Konfirmasi ditekan sebelum lengkap.
     @MainActor static var halaman: [String: Int] = [:]
     @MainActor static var diminta: Set<String> = []
+    /// Kategori teratas popup ini, dihitung sekali supaya urutannya tidak berubah selagi tampil.
+    @MainActor static var mungkin: [String: [UUID]] = [:]
 
     @MainActor static func minta(_ isian: IsianPilihan, _ id: String) {
         terbuka[id] = isian
@@ -138,13 +147,27 @@ struct PilihIntent: AppIntent {
             guard let baru = IsianPilihan.pilihanJenis.first(where: { $0.id == dipilih })?.jenis else { break }
             try Pencatat.ubahJenis(hasil, menjadi: baru, context)
             try Pencatat.isiDariBills(hasil, context)
-            // Transfer baru: sisi yang kosong langsung membuka daftarnya.
-            if baru == .transfer, hasil.pocket == nil { BukaPilihanIntent.minta(.pocket, id) }
-            else if baru == .transfer, hasil.pocketTujuan == nil { BukaPilihanIntent.minta(.pocketTujuan, id) }
+            if try Kebiasaan.namaDitanyakan(hasil, context) != nil {
+                BukaPilihanIntent.minta(.namaSendiri, id)
+            } else {
+                bukaSisiKosong(hasil)
+            }
+        case .namaSendiri:
+            if let jawaban = IsianPilihan.pilihanSendiri.first(where: { $0.id == dipilih }) {
+                try Kebiasaan.jawabNamaSendiri(hasil, ya: jawaban.ya, context)
+                bukaSisiKosong(hasil)
+            }
         case nil: break
         }
         try context.save()
         return .result()
+    }
+
+    /// Transfer baru: sisi yang kosong langsung membuka daftarnya.
+    @MainActor private func bukaSisiKosong(_ hasil: PerluDicek) {
+        guard hasil.jenis == .transfer else { return }
+        if hasil.pocket == nil { BukaPilihanIntent.minta(.pocket, id) }
+        else if hasil.pocketTujuan == nil { BukaPilihanIntent.minta(.pocketTujuan, id) }
     }
 }
 

@@ -119,6 +119,11 @@ public enum Pencatat {
             // Top up dari atau ke tempat yang bukan Pocket terdaftar.
             jenis = masuk ? .pemasukan : .pengeluaran
         }
+        // Kebiasaan per nama: hanya kalimat yang arahnya jelas, dan bukan dari app yang punya chat.
+        let perNama = sumber == .notifikasi && hasil.pasti && !punyaChat(app) && jenis != .refund
+        if perNama, lawan == nil, let n = nama, let biasa = try Kebiasaan.jenis(n, masuk: hasil.masuk, context) {
+            (jenis, masuk) = (biasa, hasil.masuk)
+        }
 
         var biayaBaca = hasil.biaya
         // Pindah antar kantong di app yang sama: kedua sisinya dikenali dari nama kantong.
@@ -238,7 +243,7 @@ public enum Pencatat {
                 perluDicek.id, app: app, pengenal: pengenal, masuk: masuk, lawan: kantongLawan, context)
         }
         perluDicek.belumPasti = !hasil.pasti && jenis == .pengeluaran
-        perluDicek.sidik = hasil.sidik
+        perluDicek.sidik = perNama && nama != nil ? Kebiasaan.tandai(hasil.sidik, masuk: hasil.masuk) : hasil.sidik
         perluDicek.sidikGambar = sidikSumber
         var menumpang = false
         if let nominal = hasil.nominal, let pocket, sumber == .notifikasi {
@@ -613,7 +618,7 @@ public enum Pencatat {
         try context.simpanAtauBatal()
     }
 
-    /// Kategori dari Transaksi terakhir dengan nama terbaca yang sama, lalu tebakan dari teks. Tidak tertebak berarti
+    /// Kategori yang paling sering untuk nama terbaca yang sama (seri: yang terbaru), lalu tebakan dari teks. Tidak tertebak berarti
     /// kosong; Kategori dengan lebih dari satu sub dibiarkan tanpa sub, untuk dipilih pemilik.
     public static func kategoriDisarankan(
         nama: String?, jenis: JenisKategori, tebakan: String?, _ context: ModelContext
@@ -626,11 +631,12 @@ public enum Pencatat {
             let terbaru = try context.fetch(
                 FetchDescriptor<Transaksi>(
                     predicate: #Predicate { $0.namaTerbaca != nil }, sortBy: [SortDescriptor(\.tanggal, order: .reverse)]))
-            if let kategori = terbaru.lazy.filter({ NamaTeks.sama($0.namaTerbaca!, nama) }).compactMap(\.kategori)
-                .first(where: { $0.jenis == jenis && !$0.dihapus })
-            {
-                return isi(kategori)
-            }
+            var kali: [UUID: Int] = [:]
+            let dipakai = terbaru.filter { NamaTeks.sama($0.namaTerbaca!, nama) }.compactMap(\.kategori)
+                .filter { $0.jenis == jenis && !$0.dihapus }
+            for k in dipakai { kali[k.id, default: 0] += 1 }
+            // `dipakai` terbaru dulu, dan `max` mengambil yang pertama di antara yang seri.
+            if let kategori = dipakai.max(by: { kali[$0.id]! < kali[$1.id]! }) { return isi(kategori) }
         }
         let semua = try context.fetch(FetchDescriptor<Kategori>()).filter { $0.jenis == jenis }
         // Biaya admin mengikuti tanda, walau sub-nya diganti nama atau dipindah.
@@ -905,7 +911,11 @@ public enum Pencatat {
         }
         if perluDicek.jenisDipilih, let sidik = perluDicek.sidik {
             // Pilihan terbaru menimpa yang lama (sidik unik).
-            context.insert(IngatanJenis(sidik: sidik, jenis: jenis))
+            if let masuk = Kebiasaan.arah(sidik) {
+                if let nama = perluDicek.namaTerbaca { try Kebiasaan.ingat(nama, masuk: masuk, jenis, context) }
+            } else {
+                context.insert(IngatanJenis(sidik: sidik, jenis: jenis))
+            }
         }
         // Di atas catatan lunas yang mirip, ini "Beda, simpan": Pengeluaran biasa, tanpa kaitan ke Bills.
         if lunas == nil, perluDicek.sidikGambar?.hasPrefix(tandaBukanBayar) != true {

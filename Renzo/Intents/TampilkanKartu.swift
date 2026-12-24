@@ -64,6 +64,7 @@ extension AppIntent {
             kartuTampil = false
             tombolTampil[id.uuidString] = nil
             BukaPilihanIntent.tutup(id.uuidString)
+            BukaPilihanIntent.mungkin[id.uuidString] = nil
         }
         // Satu batas untuk semua kemunculan, supaya intent selesai sebelum Shortcuts memutusnya.
         let selesai = ContinuousClock.now + batasKartu

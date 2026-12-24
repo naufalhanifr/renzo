@@ -164,7 +164,9 @@ public enum Cadangan {
             pengaturan: .init(
                 tanggalMulaiPeriode: s.tanggalMulaiPeriode, saldoDisembunyikan: s.saldoDisembunyikan,
                 pocketTerakhir: s.pocketTerakhir, pembukaanSelesai: s.pembukaanSelesai),
-            ingatan: try semua(IngatanJenis.self, context).map { .init(sidik: $0.sidik, jenis: $0.jenis) })
+            // Nama orang (koreksi per nama, nama sendiri) tidak pernah ikut file.
+            ingatan: try semua(IngatanJenis.self, context).filter { !Kebiasaan.pribadi($0.sidik) }
+                .map { .init(sidik: $0.sidik, jenis: $0.jenis) })
         isi.versi = versiIsi(isi)
         return try JSONEncoder().encode(isi)
     }
@@ -402,7 +404,9 @@ public enum Cadangan {
             (baru.id, baru.dibaca, baru.sasaran) = (n.id, n.dibaca, n.sasaran)
             context.insert(baru)
         }
-        for i in isi.ingatan { context.insert(IngatanJenis(sidik: i.sidik, jenis: i.jenis)) }
+        for i in isi.ingatan where !Kebiasaan.pribadi(i.sidik) {
+            context.insert(IngatanJenis(sidik: i.sidik, jenis: i.jenis))
+        }
         let s = try RenzoStore.pengaturan(context)
         (s.tanggalMulaiPeriode, s.faceID, s.saldoDisembunyikan, s.pocketTerakhir, s.pembukaanSelesai) =
             (isi.pengaturan.tanggalMulaiPeriode, faceID, isi.pengaturan.saldoDisembunyikan,

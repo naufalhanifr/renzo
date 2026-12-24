@@ -96,6 +96,15 @@ struct KartuSnippet: SnippetIntent {
                     Button(intent: PilihIntent(id: id, pilihan: dipilih)) { label }
                 })
         }
+        if isian == .namaSendiri {
+            return AnyView(
+                KartuPilihan(
+                    judul: "Ini nama kamu sendiri?", pilihan: IsianPilihan.pilihanSendiri.map { ($0.id, $0.nama, nil) },
+                    terpilih: nil, ringkasan: hasil.namaTerbaca
+                ) { dipilih, label in
+                    Button(intent: PilihIntent(id: id, pilihan: dipilih)) { label }
+                })
+        }
         if isian == .pocket || isian == .pocketTujuan {
             return AnyView(try daftarPocket(tujuan: isian == .pocketTujuan, hasil, bolehLewati: bolehLewati, context))
         }
@@ -103,7 +112,15 @@ struct KartuSnippet: SnippetIntent {
         let induk = isian == .subKategori ? hasil.kategori.map { $0.induk ?? $0 } : nil
         let semua = try induk?.subAktif
             ?? context.fetch(FetchDescriptor<Kategori>()).filter { $0.jenis == jenis && $0.induk == nil && !$0.dihapus }
-        let halaman = DaftarPilihan.halaman(DaftarPilihan.urutPemakaian(semua), ke: BukaPilihanIntent.halaman[id] ?? 0)
+        var urut = DaftarPilihan.urutPemakaian(semua)
+        if isian == .kategori {
+            // Nama baru atau tanpa nama: 3 yang paling mungkin di atas.
+            let mungkin = try BukaPilihanIntent.mungkin[id] ?? Kebiasaan.kategoriMungkin(hasil, context).map(\.id)
+            BukaPilihanIntent.mungkin[id] = mungkin
+            let atas = mungkin.compactMap { m in urut.first { $0.id == m } }
+            urut = atas + urut.filter { !mungkin.contains($0.id) }
+        }
+        let halaman = DaftarPilihan.halaman(urut, ke: BukaPilihanIntent.halaman[id] ?? 0)
         let kurang = isian == .subKategori && BukaPilihanIntent.diminta.contains(id)
         return AnyView(
             KartuPilihan(
