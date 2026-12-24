@@ -11,6 +11,7 @@ public enum PengenalPocket {
     private static let kunciIngatan = "pengenalPocket"
     private static let kunciMenunggu = "pengenalMenunggu"
     private static let kunciDilewati = "pengenalDilewati"
+    private static let kunciLawan = "pengenalLawanMenunggu"
 
     /// app: pengenal: id Pocket.
     private static var ingatan: [String: [String: [String]]] {
@@ -77,6 +78,7 @@ public enum PengenalPocket {
         simpan.removeObject(forKey: kunciIngatan)
         simpan.removeObject(forKey: kunciMenunggu)
         simpan.removeObject(forKey: kunciDilewati)
+        simpan.removeObject(forKey: kunciLawan)
     }
 
     /// Pocket yang masih ada dan tampil untuk pengenal ini. Lebih dari satu berarti ditanya lagi.
@@ -97,12 +99,30 @@ public enum PengenalPocket {
         return try context.fetch(FetchDescriptor<Pocket>()).filter { id.contains($0.id.uuidString) && !$0.disembunyikan }
     }
 
-    static func tunggu(_ hasil: UUID, app: String, pengenal: String, masuk: Bool, _ context: ModelContext) throws {
+    static func tunggu(
+        _ hasil: UUID, app: String, pengenal: String, masuk: Bool, lawan: String? = nil, _ context: ModelContext
+    ) throws {
         // Baris yang sudah dilebur atau dibuang tidak perlu diingat lagi.
         let ada = Set(try context.fetch(FetchDescriptor<PerluDicek>()).map(\.id.uuidString))
         var semua = menunggu.filter { ada.contains($0.key) }
         semua[hasil.uuidString] = [app, pengenal, masuk ? "masuk" : "keluar"]
         menunggu = semua
+        var tujuan = lawanMenunggu.filter { ada.contains($0.key) }
+        tujuan[hasil.uuidString] = lawan.map { [app, $0] }
+        lawanMenunggu = tujuan
+    }
+
+    /// id Perlu dicek Transfer antar kantong: app dan nama kantong tujuannya.
+    private static var lawanMenunggu: [String: [String]] {
+        get { simpan.dictionary(forKey: kunciLawan) as? [String: [String]] ?? [:] }
+        set { simpan.set(newValue, forKey: kunciLawan) }
+    }
+
+    static func selesaiLawan(_ hasil: UUID) -> (app: String, pengenal: String)? {
+        var semua = lawanMenunggu
+        guard let isi = semua.removeValue(forKey: hasil.uuidString), isi.count == 2 else { return nil }
+        lawanMenunggu = semua
+        return (isi[0], isi[1])
     }
 
     static func ditunggu(_ hasil: UUID) -> (app: String, pengenal: String, masuk: Bool)? {

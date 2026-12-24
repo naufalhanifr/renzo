@@ -57,6 +57,13 @@ public enum Pembaca {
             guard var h else { return nil }
             h.pengenal = pengenal(inti, masuk: h.masuk)
             h.pengenalLawan = pengenal(inti, masuk: !h.masuk).flatMap { $0 == h.pengenal ? nil : $0 }
+            // "dari Kantong A" dan "ke Kantong B" yang sudah terjadi: arahnya jelas, dan namanya bukan nama toko.
+            if h.pengenal?.hasPrefix("Kantong ") == true, h.pengenalLawan?.hasPrefix("Kantong ") == true,
+                inti.memuat(#"\bdari (kantong|kantung|pocket|saku)\b"#), inti.memuat(#"\bke (kantong|kantung|pocket|saku)\b"#),
+                inti.memuat(#"\b(berhasil|sukses|sudah|telah|dipindahkan|masuk)\b"#)
+            {
+                (h.jenis, h.pasti, h.judul, h.namaTerbaca) = (.transfer, true, nil, nil)
+            }
             if h.pengenalLawan != nil {
                 let kata = " " + NamaTeks.kata(inti).joined(separator: " ") + " "
                 h.appDisebut = (AplikasiDidukung.semua + bankDisebut).filter {
@@ -447,7 +454,7 @@ public enum Pembaca {
         }
         if teks.memuat(#"\b(dibatalkan|cancell?ed)\b"#), !teks.memuat(polaRefund) { return .buang }
         if teks.memuat(
-            #"\bakan (di)?(lakukan|kirim|debet|terima|potong)|\bsegera\b[^.\n]{0,30}\b(bayar|pembayaran)\b|\bbayar sebelum\b|\bsaatnya bayar\b|\bsiapkan pembayaran\b|\bdijadwalkan\b|\bsetujui (transaksi|pembayaran|transfer)\b|\bminta dibayar\b|\bdari kantong\b[^\n]{0,60}\bke kantong\b|\bselesaikan (sebelum|pembayaran|transaksi)\b"#)
+            #"\bakan (di)?(lakukan|kirim|debet|terima|potong)|\bsegera\b[^.\n]{0,30}\b(bayar|pembayaran)\b|\bbayar sebelum\b|\bsaatnya bayar\b|\bsiapkan pembayaran\b|\bdijadwalkan\b|\bsetujui (transaksi|pembayaran|transfer)\b|\bminta dibayar\b|\bselesaikan (sebelum|pembayaran|transaksi)\b"#)
         {
             return .buang
         }

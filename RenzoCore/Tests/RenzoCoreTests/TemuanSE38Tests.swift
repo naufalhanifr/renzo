@@ -32,6 +32,45 @@ import Testing
 
     private let pindah = "Transfer Rp50.000 dari Kantong Utama ke Kantong Jajan berhasil"
 
+    @Test func no39DuaKantongTerdaftar() throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            let utama = try pocket("Jago Utama", "Jago")
+            let jajan = try pocket("Jago Jajan", "Jago")
+            let p = try popup(pindah)
+            #expect(p.jenis == .transfer && p.pocket === utama && p.pocketTujuan === jajan)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func no39SatuTerdaftar(dilewati: Bool) throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            let utama = try pocket("Jago Utama", "Jago")
+            if dilewati { PengenalPocket.lewatkan("Kantong Liburan", app: "Jago") }
+            let keluar = try popup("Transfer Rp50.000 dari Kantong Utama ke Kantong Liburan berhasil")
+            #expect(keluar.jenis == .pengeluaran && keluar.pocket === utama && keluar.pocketTujuan == nil)
+            let masuk = try popup("Rp60.000 masuk ke Kantong Utama dari Kantong Liburan", menit: 60)
+            #expect(masuk.jenis == .pemasukan && masuk.pocket === utama && masuk.pocketTujuan == nil)
+        }
+    }
+
+    @Test func no39DuaDilewatiDanDuaTidakDikenal() throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            let tabung = try pocket("Simpanan A", "Jago")
+            let belanja = try pocket("Simpanan B", "Jago")
+            let p = try popup(pindah)
+            #expect(p.jenis == .transfer && p.pocket == nil && p.pocketTujuan == nil)
+            // Dipilih sekali: dua nama kantongnya diingat.
+            (p.pocket, p.pocketTujuan) = (tabung, belanja)
+            try Pencatat.konfirmasi(p, context)
+            let lagi = try popup("Transfer Rp70.000 dari Kantong Utama ke Kantong Jajan berhasil", menit: 60)
+            #expect(lagi.jenis == .transfer && lagi.pocket === tabung && lagi.pocketTujuan === belanja)
+
+            PengenalPocket.lewatkan("Kantong Darurat", app: "Jago")
+            PengenalPocket.lewatkan("Kantong Liburan", app: "Jago")
+            #expect(try kirim("Transfer Rp50.000 dari Kantong Darurat ke Kantong Liburan berhasil", menit: 120).isEmpty)
+        }
+    }
+
     @Test(arguments: [
         "Pembayaran VA ****9876 Rp20.000 berhasil", "Pembayaran virtual account BCA ****9876 Rp20.000 berhasil",
         "Pembayaran PLN ****9876 Rp20.000 berhasil", "Bayar Rp20.000 nomor pelanggan ****9876 berhasil",

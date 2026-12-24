@@ -121,6 +121,32 @@ public enum Pencatat {
         }
 
         var biayaBaca = hasil.biaya
+        // Pindah antar kantong di app yang sama: kedua sisinya dikenali dari nama kantong.
+        var kantong = hasil.pengenal
+        var kantongLawan: String?
+        let antarKantong =
+            sumber == .notifikasi && !tersambung.isEmpty && hasil.pengenal?.hasPrefix("Kantong ") == true
+            && hasil.pengenalLawan?.hasPrefix("Kantong ") == true
+        if antarKantong, let sendiri = hasil.pengenal, let seberang = hasil.pengenalLawan {
+            let (asal, sampai) = hasil.masuk ? (seberang, sendiri) : (sendiri, seberang)
+            let (lewatAsal, lewatSampai) = (
+                PengenalPocket.dilewatkan(asal, app: app), PengenalPocket.dilewatkan(sampai, app: app))
+            if lewatAsal && lewatSampai { return (nil, nil) }
+            let dariPocket = try lewatAsal ? nil : pocketKantong(asal, app: app, tersambung, context)
+            var kePocket = try lewatSampai ? nil : pocketKantong(sampai, app: app, tersambung, context)
+            if kePocket === dariPocket { kePocket = nil }
+            nama = nil
+            dilewati = false
+            if dariPocket != nil && kePocket != nil || dariPocket == nil && kePocket == nil && !lewatAsal && !lewatSampai {
+                (jenis, pocket, lawan, masuk, kantong, kantongLawan) = (.transfer, dariPocket, kePocket, false, asal, sampai)
+            } else if dariPocket != nil || lewatSampai {
+                // Satu sisi saja: uang keluar dari sisi asal.
+                (jenis, pocket, lawan, masuk, kantong) = (.pengeluaran, dariPocket, nil, false, asal)
+            } else {
+                (jenis, pocket, lawan, masuk, kantong) = (.pemasukan, kePocket, nil, true, sampai)
+            }
+            ditanya = pocket == nil
+        }
         if dilewati {
             // Hanya uang ke atau dari Pocket terdaftar yang tetap ditanyakan, di sisi Pocket itu saja.
             guard jenis == .transfer, lawan != nil || lawanRagu else { return (nil, nil) }
@@ -130,7 +156,7 @@ public enum Pencatat {
 
         // Transfer antar rekening sendiri: uang keluar dari satu Pocket, masuk ke Pocket lain.
         var gantikan: UUID?
-        if sumber == .notifikasi, !dilewati, lawan == nil, let nominal = hasil.nominal, hasil.pasti,
+        if sumber == .notifikasi, !dilewati, !antarKantong, lawan == nil, let nominal = hasil.nominal, hasil.pasti,
             jenis == .pengeluaran || jenis == .pemasukan, hasil.judul != Pembaca.judulBiaya, bolehPasang(sidikSumber),
             try pocket.flatMap({ try transferMenunggu(nominal, $0, masuk: jenis == .pemasukan, tanggal, context) }) == nil,
             // Autodebet yang cocok dengan Bills belum lunas adalah pembayarannya, bukan pindahan.
@@ -188,8 +214,9 @@ public enum Pencatat {
         perluDicek.gantikan = gantikan
         // Sisi pengirim baru diketahui setelah Pocket dipilih di kartu.
         if !dilewati, tiapKali || ditanya, pocket == nil { perluDicek.pengirim = masuk ? dipilihMasuk : dipilihKeluar }
-        if sumber == .notifikasi, !dilewati, let pengenal = hasil.pengenal {
-            try PengenalPocket.tunggu(perluDicek.id, app: app, pengenal: pengenal, masuk: masuk, context)
+        if sumber == .notifikasi, !dilewati, let pengenal = kantong {
+            try PengenalPocket.tunggu(
+                perluDicek.id, app: app, pengenal: pengenal, masuk: masuk, lawan: kantongLawan, context)
         }
         perluDicek.belumPasti = !hasil.pasti && jenis == .pengeluaran
         perluDicek.sidik = hasil.sidik
@@ -864,6 +891,10 @@ public enum Pencatat {
         // Tercatat lewat kartu: ditandai juga, supaya editan pemilik sesudahnya dikenali.
         transaksi.jejakOtomatis = tandaKartu + jejak(transaksi)
         try context.simpanAtauBatal()
+        // Transfer antar kantong: nama kantong tujuan ikut diingat, supaya tidak ditanya lagi.
+        if let lawan = PengenalPocket.selesaiLawan(id), jenis == .transfer, let tujuan {
+            PengenalPocket.ingat(lawan.pengenal, app: lawan.app, tujuan)
+        }
         if let tunggu = PengenalPocket.selesai(id),
             let milik = tunggu.masuk && jenis == .transfer ? tujuan : pocket
         {
@@ -1318,6 +1349,14 @@ public enum Pencatat {
             !$0.disembunyikan && !kata.isEmpty && kata.isSubset(of: NamaTeks.kata($0.nama))
         }
         return calon.count == 1 ? calon[0] : nil
+    }
+
+    /// Pocket untuk satu nama kantong: ingatan bila tepat satu, selain itu nama Pocket yang tersambung.
+    private static func pocketKantong(
+        _ pengenal: String, app: String, _ tersambung: [AplikasiNotifikasi], _ context: ModelContext
+    ) throws -> Pocket? {
+        let diingat = try PengenalPocket.cocok(pengenal, app: app, context)
+        return diingat.count > 1 ? nil : diingat.first ?? pocketBernama(pengenal, tersambung)
     }
 
     private static func sambungan(_ app: String, _ context: ModelContext) throws -> [AplikasiNotifikasi] {

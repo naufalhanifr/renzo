@@ -71,7 +71,7 @@ private let laporan: [Laporan] = [
     k(60, "Deposito Rp10.000.000 sudah diperpanjang", nil),
     k(60, "Kamu sudah bayar tagihan? Bayar sekarang dan hemat Rp20.000", nil),
     k(60, "Transaksi Rp500.000 di Toko Karangan berhadiah payung. Sudah ribuan yang menerima!", nil),
-    k(60, "Rp100.000 dipindahkan dari Kantong Utama ke Kantong Liburan", nil),
+    k(60, "Rp100.000 dipindahkan dari Kantong Utama ke Kantong Liburan", .transfer, 100_000),
     k(61, "Rp50.000 udah dikirim ke BCA 0000123456 BUDI CONTOH.", .pengeluaran, 50_000),
     k(9, "Kamu bisa menerima Rp75.000 dengan ajak teman. Sudah coba?", nil),
     k(29, "Masukkan PIN untuk pembayaran Rp500.000 yang sudah dibuat", nil),
