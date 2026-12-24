@@ -31,6 +31,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     let menggantikan: String?
     let ringkas: Bool
     let tombolSistem: Bool
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
     /// Hanya kartu di app: ada baris "Jenis" di paling atas.
     let ubahJenis: (() -> Void)?
     /// Arah uang tidak terbaca, jadi jenis harus dipilih dulu.
@@ -133,8 +134,9 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         .dynamicTypeSize(...batasHuruf)
     }
 
-    /// Biaya di baris sendiri membuat popup melewati tinggi yang diberi iOS, jadi di popup naik ke baris nominal.
-    private var biayaSebaris: Bool { tombolSistem }
+    /// Biaya di samping nominal. Di popup selalu, karena baris sendiri melewati tinggi yang diberi iOS; di app
+    /// turun ke barisnya sendiri pada huruf aksesibilitas, supaya nominalnya tidak terjepit.
+    private var biayaSebaris: Bool { tombolSistem || !ukuranHuruf.isAccessibilitySize }
     private var adaBanner: Bool { mirip != nil || nominalLama != nil }
     /// Kartu popup berbanner: nama app naik ke baris nama transaksi, supaya tombol di bawahnya tetap utuh.
     private var namaSebaris: String? { tombolSistem && adaBanner && jenis != .transfer && !judul.isEmpty ? dariApp : nil }
@@ -163,13 +165,13 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
             }
-            // Di popup keduanya di samping nominal, supaya tidak menambah tinggi.
-            if biayaSebaris, biaya != nil || lebihBesar {
+            // Di popup tanda "lebih besar" ikut di samping, supaya tidak menambah tinggi.
+            if biayaSebaris && biaya != nil || tombolSistem && lebihBesar {
                 VStack(alignment: .leading, spacing: 0) {
-                    if let biaya {
+                    if let biaya, biayaSebaris {
                         Text("Biaya admin \(Rupiah.teks(biaya))").gaya(.label).lineLimit(1).minimumScaleFactor(0.7)
                     }
-                    if lebihBesar {
+                    if lebihBesar && tombolSistem {
                         Text("Lebih besar dari biasanya")
                             .gaya(.label, Warna.peringatan).lineLimit(1).minimumScaleFactor(0.7)
                     }
@@ -187,7 +189,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         if let biaya, !biayaSebaris {
             Text("Biaya admin \(Rupiah.teks(biaya))").gaya(.bodyMedium)
         }
-        if lebihBesar, !biayaSebaris {
+        if lebihBesar, !tombolSistem {
             Text("Lebih besar dari biasanya").gaya(.label, Warna.peringatan).multilineTextAlignment(.center)
         }
         if transferTerikat {
