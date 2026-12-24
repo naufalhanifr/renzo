@@ -95,7 +95,7 @@ public enum Pencatat {
             // Tarik dan setor tunai mencari Pocket berjenis tunai, apa pun namanya.
             if jenis == .transfer, n == "Tunai" {
                 lawan = lain.first { $0.jenis == .tunai }
-            } else if jenis == .transfer {
+            } else if jenis == .transfer || hasil.keSendiri {
                 let calon = try calonLawan(n, lain, context)
                 (lawan, lawanRagu) = (!calon.ragu && calon.calon.count == 1 ? calon.calon[0] : nil, calon.ragu)
             } else {
@@ -301,7 +301,10 @@ public enum Pencatat {
         // Biaya yang menempel tampil di popup induknya.
         let sendiri = baca.biaya?.indukBiaya == nil ? baca.biaya : nil
         return [baca.utama, sendiri].compactMap { $0 }.map { p in
-            PopupKonfirmasi.menyala && hasil.pasti && p.nominal != nil && (p.jenis != .refund || p.refundDari != nil) ? .butuhKartu(p) : .perluDicek(p)
+            // Arah "pindah ke rekening sendiri" jadi pasti begitu bank tujuannya ketemu.
+            let pasti = hasil.pasti || hasil.keSendiri && p.jenis == .transfer
+            let lengkap = p.nominal != nil && (p.jenis != .refund || p.refundDari != nil)
+            return PopupKonfirmasi.menyala && pasti && lengkap ? .butuhKartu(p) : .perluDicek(p)
         }
     }
 
@@ -1424,6 +1427,11 @@ public enum Pencatat {
         let tercentang = try context.fetch(FetchDescriptor<AplikasiNotifikasi>()).map(\.app)
         func baku(_ app: String) -> String { AplikasiDidukung.cocokkan(app, tambahan: tercentang) ?? app }
         return NamaTeks.sama(baku(a), baku(b))
+    }
+
+    /// Nama Pocket yang tersambung ke app itu, untuk `Pembaca`: pengirim bernama itu adalah pemilik sendiri.
+    public static func namaPocket(app: String, _ context: ModelContext) throws -> [String] {
+        try sambungan(app, context).compactMap(\.pocket?.nama)
     }
 
     /// `nil` bila app-nya tidak tersambung atau tersambung ke lebih dari satu Pocket.

@@ -41,7 +41,8 @@ struct CatatNotifikasiIntent: AppIntent {
         }
         guard
             let hasil = Pembaca.baca(
-                judul: judul ?? "", isi: isi ?? "", app: app, diterima: waktu,
+                judul: judul ?? "", isi: isi ?? "", app: app,
+                sendiri: try Pencatat.namaPocket(app: app, context), diterima: waktu,
                 ingat: { Pencatat.ingatan($0, context) })
         else { return .result() }
         let catatan = try Pencatat.catatOtomatis(

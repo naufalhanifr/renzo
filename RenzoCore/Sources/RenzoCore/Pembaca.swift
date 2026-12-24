@@ -24,6 +24,8 @@ public struct HasilBaca: Equatable, Sendable {
     /// Sisi penerima dan app atau bank yang disebut teksnya: hanya untuk mencocokkan, tidak disimpan.
     public var pengenalLawan: String? = nil
     public var appDisebut: [String] = []
+    /// Pengirimnya pemilik sendiri dan tujuannya rekeningnya: pindahan, bila bank tujuannya Pocket terdaftar.
+    public var keSendiri = false
 }
 
 /// Pembaca umum teks notifikasi, bukan template per bank. Teks masuk tidak disimpan dan tidak ditulis ke log.
@@ -33,7 +35,7 @@ public enum Pembaca {
     /// `nil` untuk promo, OTP, transaksi gagal, paylater, kartu kredit, dan pesan yang bukan Transaksi.
     /// `ingat` memberi jenis yang dulu dipilih pemilik untuk bentuk kalimat yang sama.
     public static func baca(
-        judul: String, isi: String, app: String, diterima: Date, ingat: (String) -> JenisTransaksi? = { _ in nil }
+        judul: String, isi: String, app: String, sendiri: [String] = [], diterima: Date, ingat: (String) -> JenisTransaksi? = { _ in nil }
     ) -> HasilBaca? {
         let semua = rapikan(String(String.UnicodeScalarView((judul + "\n" + isi).unicodeScalars.prefix(1_000))))
         // Catatan bebas dari pengirim tidak boleh menentukan jenis, nama, atau nominal.
@@ -50,7 +52,7 @@ public enum Pembaca {
         // Kredit yang tidak jelas dipakai atau dibayar: pemilik yang menentukan.
         let ragu = saringan == .ragu || teks.memuat(polaKredit) && !teks.memuat(bayarTagihan)
         func urai(_ t: String) -> HasilBaca? {
-            uraikan(t, app: app, diterima: diterima, ragu: ragu, ingat: ingat)
+            uraikan(t, app: app, sendiri: sendiri, diterima: diterima, ragu: ragu, ingat: ingat)
         }
         let inti = tanpaEkor(teks)
         func lengkapi(_ h: HasilBaca?) -> HasilBaca? {
@@ -110,7 +112,7 @@ public enum Pembaca {
     }
 
     private static func uraikan(
-        _ teks: String, app: String, diterima: Date, ragu: Bool, ingat: (String) -> JenisTransaksi?
+        _ teks: String, app: String, sendiri: [String], diterima: Date, ragu: Bool, ingat: (String) -> JenisTransaksi?
     ) -> HasilBaca? {
         // Titik di dalam nominal tidak boleh dibaca sebagai akhir kalimat.
         let tanpaNominal = teks.ganti(polaNominal, "¤")
@@ -131,7 +133,7 @@ public enum Pembaca {
         let tanpaAngka = tanpaNominal.ganti(#"(?<![A-Za-z0-9])(?=[x-]*[\d*•])[\dx*•-]{4,}"#, "¤")
         let tunai = tarikTunai || setorTunai
         let terbacaSendiri: Bool? =
-            ragu ? nil : setorTunai ? true : tarikTunai ? false : arah(tanpaAngka, app: app, isiSaldo: isiSaldo, refund: refund)
+            ragu ? nil : setorTunai ? true : tarikTunai ? false : arah(tanpaAngka, app: app, sendiri: sendiri, isiSaldo: isiSaldo, refund: refund)
         // Bacaan arah ikut disidik: pilihan untuk kalimat yang ragu tidak boleh menimpa kalimat yang arahnya jelas.
         let sidik = sidik(teks, app, arah: terbacaSendiri)
         let dipilih = sidik.flatMap(ingat)
@@ -174,10 +176,18 @@ public enum Pembaca {
             (jenis, masuk, nama, judulBaru, tebakan) = (.pengeluaran, false, nil, judulBiaya, "Admin")
             pasti = !ragu
         }
+        let keSendiri =
+            !ragu && !isiSaldo && terbacaSendiri == nil && teks.memuat(keRekening) && !adaPenerimaLain(teks)
+            && dariPemilik(teks, app: app, sendiri: sendiri)
+        // Lawannya bank tujuan; "ke rekeningmu" bukan nama.
+        if keSendiri {
+            nama = teks.semua(#"(?:\b(?:di|to your) |\bke rekening )(?!(?:kamu|anda|account|mu)\b)(\p{L}+)"#).first?.grup[0]
+            judulBaru = nil
+        }
         return HasilBaca(
             nominal: nominal, jenis: jenis, masuk: masuk, namaTerbaca: nama, judul: judulBaru,
             tanggal: waktu(teks, diterima), tebakanKategori: tebakan, biaya: masuk ? nil : biaya, pasti: pasti,
-            sidik: sidik)
+            sidik: sidik, keSendiri: keSendiri)
     }
 
     static let judulBiaya = "Bayar Admin"
@@ -514,7 +524,26 @@ public enum Pembaca {
 
     /// `true` masuk, `false` keluar, `nil` tidak jelas. Salah arah jauh lebih buruk daripada bertanya, jadi
     /// pasti hanya bila tandanya kuat dan tidak ada tanda lawan.
-    private static func arah(_ teks: String, app: String, isiSaldo: Bool, refund: Bool) -> Bool? {
+    private static let keRekening =
+        #"\bke (rekening|rek\.?)( ?mu|( \p{L}+)? (kamu|anda))\b|\bto your( \p{L}+)? account\b"#
+
+    /// Penerima lain sesudah "ke": "masuk" atau "rekening Anda" di belakangnya bisa bagian dari namanya.
+    private static func adaPenerimaLain(_ teks: String) -> Bool {
+        teks.memuat(
+            #"\b(ke|kepada|to) (?!¤|rekening|rek\b|your\b|kamu|anda|saldo|akun|kantong|kantung|pocket|saku)\p{L}"#)
+    }
+
+    /// Pengirim bernama app ini atau Pocket yang tersambung kepadanya adalah pemilik sendiri.
+    private static func dariPemilik(_ teks: String, app: String, sendiri: [String]) -> Bool {
+        let kataApp = NamaTeks.kata(app)
+        return teks.semua(#"\b(?:dari|from) ([^\n]{1,60})"#).contains { cocok in
+            let kata = NamaTeks.kata(cocok.grup[0] ?? "")
+            return kata.first.map(kataApp.contains) == true
+                || sendiri.map(NamaTeks.kata).contains { !$0.isEmpty && kata.starts(with: $0) }
+        }
+    }
+
+    private static func arah(_ teks: String, app: String, sendiri: [String], isiSaldo: Bool, refund: Bool) -> Bool? {
         if teks.memuat(#"\b(mengirim(kan)?|mentransfer|nransfer|ngirim|kirim(kan)?)\b[^\n]{0,60}\b(ke|kepada|untuk)\b[^\n]{0,30}\b(kamu|anda)\b|\bsent you\b|"# + dibayarKeKamu) {
             return true
         }
@@ -538,12 +567,13 @@ public enum Pembaca {
         {
             return false
         }
+        let penerimaLain = adaPenerimaLain(teks)
         // Tujuannya rekening pemilik: ada pengirim lain berarti uang masuk, tanpa pengirim tidak pernah pasti keluar.
-        let keRekening = #"\bke (rekening|rek\.?)( ?mu|( \p{L}+)? (kamu|anda))\b|\bto your( \p{L}+)? account\b"#
         if !isiSaldo, teks.memuat(keRekening),
             !teks.memuat(#"\b(kamu|anda|you) (\p{Ll}+ )?(mentransfer|transfer|mengirim\p{L}*|kirim|transferred|sent)\b"#),
             !teks.memuat(#"\b(pembayaran|bayar|dibayar|membayar|belanja|pembelian|qris|autodebet|didebet|didebit|debited|charged|terpotong|dipotong|berkurang|paid|payment|purchase|tarik|penarikan)\b"#)
         {
+            if penerimaLain || dariPemilik(teks, app: app, sendiri: sendiri) { return nil }
             let nama = #"(?-i:\p{Lu})[\p{L}'.]*"#
             let bukanNama = #"(?!(?:rekening|rek|saldo|kantong|kantung|pocket|saku|kamu|anda|mu|you|your|berhasil|sukses|telah|sudah|udah|transfer|kami|we)\b)"#
             if teks.memuat(dariRekening)
@@ -614,7 +644,7 @@ public enum Pembaca {
         let keluar = pastiKeluar || dariSendiri && !masuk || teks.memuat(
             #"\b(dikirim|terkirim|sent|menggunakan|keluar)\b|\b(kirim|transfer|trf|mentransfer)\b[^\n]{0,80}\b(ke|to)\b|¤[^.!?\n]{0,16}\b(ke|to)\b"#)
         // Kantong hanya milik pemilik.
-        if masuk, !pastiKeluar, teks.memuat(#"\bmasuk ke (kantong|kantung|pocket|saku)\b"#) { return true }
+        if masuk, !pastiKeluar, !penerimaLain, teks.memuat(#"\bmasuk ke (kantong|kantung|pocket|saku)\b"#) { return true }
         // "Transfer ke rekening Anda" tidak membantah tanda masuk yang tegas.
         if masuk, !pastiKeluar, teks.memuat(#"\b(menerima|kamu terima|received|credited|dikredit(kan)?|incoming|pemasukan|(dana|uang|transfer|udah|sudah) masuk|mendarat|diterima dari)\b"#) {
             return true
