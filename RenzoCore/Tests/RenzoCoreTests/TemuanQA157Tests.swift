@@ -92,4 +92,17 @@ import Testing
         let h = Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: .now)
         #expect(!(h?.pasti == true && h?.jenis == .pengeluaran))
     }
+
+    @Test func pasanganDiawaliUangMasuk() throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            let jago = try pocket("Jago Utama", "Jago")
+            _ = try pocket("Mandiri Gaji", "Livin' by Mandiri")
+            _ = try popup(masuk, app: "Livin' by Mandiri")
+            let p = try popup(keluar, app: "Jago", menit: 1)
+            #expect(p.jenis == .transfer && p.pocket === jago && p.pocketTujuan == nil)
+            #expect(Pencatat.pengenalSisi(untuk: p, tujuan: true) == "•••• 1234")
+            #expect(Pencatat.pengenalSisi(untuk: p, tujuan: false) == nil)
+            #expect(!Pencatat.bolehTidakAda(untuk: p, tujuan: true))
+        }
+    }
 }

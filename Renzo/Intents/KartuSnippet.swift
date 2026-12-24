@@ -26,7 +26,7 @@ struct KartuSnippet: SnippetIntent {
         for (isian, tujuan) in [(IsianPilihan.pocket, false), (.pocketTujuan, true)]
         where BukaPilihanIntent.terbuka[id] == nil && (tujuan ? hasil.pocketTujuan : hasil.pocket) == nil {
             if try Pencatat.pocketBoleh(untuk: hasil, tujuan: tujuan, context) != nil
-                || Pencatat.bolehTidakAda(untuk: hasil, tujuan: tujuan)
+                || Pencatat.pengenalSisi(untuk: hasil, tujuan: tujuan) != nil
             {
                 BukaPilihanIntent.terbuka[id] = isian
             }
@@ -118,6 +118,7 @@ struct KartuSnippet: SnippetIntent {
         let semua = try (boleh ?? context.fetch(FetchDescriptor<Pocket>()))
             .filter { !$0.disembunyikan && $0.id != kecuali }
         let tidakAda = bolehLewati && Pencatat.bolehTidakAda(untuk: hasil, tujuan: tujuan)
+        let pengenal = Pencatat.pengenalSisi(untuk: hasil, tujuan: tujuan)
         // Empat baris Pocket ditambah satu baris aksi: lebih dari itu lewat 340 pt, batas tinggi popup iOS.
         let halaman = DaftarPilihan.halaman(
             DaftarPilihan.urutPocket(semua), ke: BukaPilihanIntent.halaman[id] ?? 0, muat: 4)
@@ -126,9 +127,9 @@ struct KartuSnippet: SnippetIntent {
             pilihan: halaman.isi.map { ($0.id, $0.nama) },
             terpilih: terpilih,
             // Sama dengan syarat pembuka otomatis di `perform`: selama sisi ini kosong, "Kembali" membukanya lagi.
-            kembali: boleh == nil && !tidakAda || (tujuan ? hasil.pocketTujuan : hasil.pocket) != nil, tujuan: tujuan,
+            kembali: boleh == nil && !tidakAda && pengenal == nil || (tujuan ? hasil.pocketTujuan : hasil.pocket) != nil, tujuan: tujuan,
             lain: halaman.adaLain ? lain("Pocket Lain") : nil,
-            pengenal: Pencatat.pengenalSisi(untuk: hasil, tujuan: tujuan)
+            pengenal: pengenal
         ) { dipilih, label in
             Button(intent: PilihIntent(id: id, pilihan: dipilih)) { label }
         }

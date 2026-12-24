@@ -1015,7 +1015,19 @@ public enum Pencatat {
     // MARK: Tidak Ada di Renzo
 
     /// Nama kantong atau 4 angka yang terbaca dari notifikasi untuk baris Pocket sisi itu.
+    /// Sisi yang masih kosong meminjam pengenal kartu pasangannya yang menunggu.
     public static func pengenalSisi(untuk perluDicek: PerluDicek, tujuan: Bool) -> String? {
+        if let sendiri = pengenalSendiri(perluDicek, tujuan: tujuan) { return sendiri }
+        guard perluDicek.jenis == .transfer, (tujuan ? perluDicek.pocketTujuan : perluDicek.pocket) == nil,
+            let id = perluDicek.gantikan,
+            let lain = try? perluDicek.modelContext?.fetch(
+                FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.id == id })).first,
+            lain.pocket == nil, tujuan == (lain.jenis == .pemasukan)
+        else { return nil }
+        return PengenalPocket.ditunggu(id)?.pengenal
+    }
+
+    private static func pengenalSendiri(_ perluDicek: PerluDicek, tujuan: Bool) -> String? {
         guard perluDicek.sumber == .notifikasi, let tunggu = PengenalPocket.ditunggu(perluDicek.id),
             tujuan == (tunggu.masuk && perluDicek.jenis == .transfer)
         else { return nil }
@@ -1024,7 +1036,7 @@ public enum Pencatat {
 
     /// Ditawarkan di baris Pocket sisi yang pengenalnya terbaca.
     public static func bolehTidakAda(untuk perluDicek: PerluDicek, tujuan: Bool) -> Bool {
-        pengenalSisi(untuk: perluDicek, tujuan: tujuan) != nil
+        pengenalSendiri(perluDicek, tujuan: tujuan) != nil
     }
 
     /// Kantong itu dilewati mulai sekarang. Hasil bacanya dibuang bersama biaya adminnya; Transfer ke atau dari
