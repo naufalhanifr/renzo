@@ -114,9 +114,9 @@ struct KartuSnippet: SnippetIntent {
         let semua = try (boleh ?? context.fetch(FetchDescriptor<Pocket>()))
             .filter { !$0.disembunyikan && $0.id != kecuali }
         let tidakAda = Pencatat.bolehTidakAda(untuk: hasil, tujuan: tujuan)
-        // Paling banyak lima baris termasuk baris aksi: enam sudah lewat 340 pt, batas tinggi popup iOS.
+        // Empat baris Pocket ditambah satu baris aksi: lebih dari itu lewat 340 pt, batas tinggi popup iOS.
         let halaman = DaftarPilihan.halaman(
-            DaftarPilihan.urutPocket(semua), ke: BukaPilihanIntent.halaman[id] ?? 0, muat: tidakAda ? 3 : 4)
+            DaftarPilihan.urutPocket(semua), ke: BukaPilihanIntent.halaman[id] ?? 0, muat: 4)
         let daftar = KartuPilihPocket(
             nominal: hasil.nominal, jenis: hasil.jenis, judul: hasil.judul,
             pilihan: halaman.isi.map { ($0.id, $0.nama) },
@@ -129,10 +129,10 @@ struct KartuSnippet: SnippetIntent {
         }
         return VStack(spacing: Spasi.s8) {
             daftar
-            VStack(spacing: 0) {
+            HStack(spacing: 0) {
                 Button(intent: LewatiIntent(id: id)) { aksi("Jangan Dicatat") }
                 if tidakAda {
-                    Rectangle().fill(Warna.garisSubtle).frame(height: 1)
+                    Rectangle().fill(Warna.garisSubtle).frame(width: 1, height: 44)
                     Button(intent: TidakAdaIntent(id: id)) { aksi("Tidak Ada di Renzo") }
                 }
             }
@@ -145,6 +145,7 @@ struct KartuSnippet: SnippetIntent {
 
     @MainActor private func aksi(_ teks: String) -> some View {
         Text(teks).gaya(.bodyMedium, Warna.peringatan)
+            .lineLimit(1).minimumScaleFactor(0.7)
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(.rect)
     }

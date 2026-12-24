@@ -155,8 +155,8 @@ import Testing
     }
 
     @Test func halamanPocketMenyisakanTempatBarisAksi() {
-        let halaman = (0..<2).map { DaftarPilihan.halaman(Array(1...4), ke: $0, muat: 3).isi }
-        #expect(halaman == [[1, 2], [3, 4]])
+        let halaman = (0..<2).map { DaftarPilihan.halaman(Array(1...5), ke: $0, muat: 4).isi }
+        #expect(halaman == [[1, 2, 3], [4, 5]])
         #expect(!DaftarPilihan.halaman(Array(1...4), ke: 0, muat: 4).adaLain)
     }
 
