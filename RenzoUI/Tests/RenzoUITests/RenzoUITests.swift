@@ -1,5 +1,6 @@
 import RenzoCore
 import SwiftData
+import SwiftUI
 import Testing
 import UIKit
 
@@ -114,4 +115,16 @@ import UIKit
     #expect(tampil.count == milik.count + 1 && Set(tampil).count == tampil.count)
     #expect(kelompok.contains { $0.kategori === induk })
     #expect(kelompok.first { $0.kategori === subHabis }.map { $0.total == 0 && $0.transaksi.count == 2 } == true)
+}
+
+/// iOS memotong popup di atas 340 pt. Lebar iPhone SE, huruf terbesar yang dipakai popup.
+@MainActor @Test(arguments: [true, false]) func popupBerbiayaTidakTerpotong(mirip: Bool) {
+    let kartu = KartuKonfirmasi(
+        nominal: 250_000, jenis: .pengeluaran, judul: "Bayar Warung Contoh", kategori: "Makan", pocket: "Bank Contoh",
+        tanggal: ContohData.hariIni, mirip: mirip ? ("Bayar Warung Contoh", 250_000, ContohData.hariIni) : nil,
+        ringkas: true, tombolSistem: true, subKategori: "Jajan", adaSub: true, dariApp: "Bank Contoh", biaya: 2_500
+    ) { _, label in label }
+    let ukuran = UIHostingController(rootView: kartu.environment(\.dynamicTypeSize, .accessibility5))
+        .sizeThatFits(in: CGSize(width: 343, height: 2000))
+    #expect(ukuran.height <= 340)
 }

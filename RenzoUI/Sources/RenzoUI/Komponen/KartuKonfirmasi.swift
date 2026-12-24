@@ -122,9 +122,8 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         .dynamicTypeSize(...batasHuruf)
     }
 
-    /// Popup terpadat (Mirip, Menggantikan, dan biaya sekaligus) melewati tinggi yang diberi iOS, jadi biayanya
-    /// naik ke baris nominal.
-    private var biayaSebaris: Bool { tombolSistem && mirip != nil && menggantikan != nil }
+    /// Biaya di baris sendiri membuat popup melewati tinggi yang diberi iOS, jadi di popup naik ke baris nominal.
+    private var biayaSebaris: Bool { tombolSistem }
     private var adaBanner: Bool { mirip != nil || nominalLama != nil }
     /// Kartu popup berbanner: nama app naik ke baris nama transaksi, supaya tombol di bawahnya tetap utuh.
     private var namaSebaris: String? { tombolSistem && adaBanner && jenis != .transfer && !judul.isEmpty ? dariApp : nil }
