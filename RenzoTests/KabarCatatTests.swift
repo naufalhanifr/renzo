@@ -5,12 +5,11 @@ import Testing
 
 @testable import Renzo
 
-/// Di simulator uji izin notifikasi tidak pernah diberikan: barisnya tetap harus ada.
-@MainActor @Test func barisNotifikasiDibuatWalauIzinMati() async throws {
+/// Baris dibuat di tempat kejadian, bukan saat notifikasi terkirim: di simulator uji izinnya biasanya belum diberikan.
+@MainActor @Test func barisNotifikasiDibuatDiTempatKejadian() async throws {
     let wadah = try RenzoStore.container(inMemory: true)
     let context = wadah.mainContext
     try RenzoStore.isiAwal(context)
-    #expect(await KabarCatat.diizinkan() == false)
     let p = PerluDicek(sumber: .notifikasi, nominal: 25_000, jenis: .pengeluaran, judul: "Bayar Uji", tanggal: .now, pocket: nil)
     context.insert(p)
     try context.save()
