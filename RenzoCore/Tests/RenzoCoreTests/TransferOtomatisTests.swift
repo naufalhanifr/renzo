@@ -26,14 +26,14 @@ import Testing
         try context.save()
     }
 
-    @discardableResult private func kirim(_ isi: String, app: String, menit: Double) throws -> [Pencatat.HasilCatat] {
+    @discardableResult private func kirim(_ isi: String, app: String, menit: Double) throws -> [HasilUji] {
         let hasil = try #require(Pembaca.baca(judul: "Info", isi: isi, app: app, diterima: jam + menit * 60))
         return try catatLaluSetujui(hasil, judul: "Info", isi: isi, app: app, context)
     }
     /// Dua notifikasi, urutan datang bebas.
     @discardableResult private func pasang(
         _ keluar: String, _ masuk: String, keluarDulu: Bool, selang: Double = 1
-    ) throws -> [Pencatat.HasilCatat] {
+    ) throws -> [HasilUji] {
         let sisi = [(keluar, "Livin' by Mandiri"), (masuk, "BCA mobile")]
         let (a, b) = keluarDulu ? (sisi[0], sisi[1]) : (sisi[1], sisi[0])
         try kirim(a.0, app: a.1, menit: 0)
@@ -152,14 +152,14 @@ extension TransferOtomatisTests {
 }
 
 extension TransferOtomatisTests {
-    private func kedua(_ keluarDulu: Bool) throws -> [Pencatat.HasilCatat] {
+    private func kedua(_ keluarDulu: Bool) throws -> [HasilUji] {
         try keluarDulu
             ? kirim(Self.masuk, app: "BCA mobile", menit: 1) : kirim(Self.keluar, app: "Livin' by Mandiri", menit: 1)
     }
     private func pertama(_ keluarDulu: Bool) throws {
         try kirim(keluarDulu ? Self.keluar : Self.masuk, app: keluarDulu ? "Livin' by Mandiri" : "BCA mobile", menit: 0)
     }
-    private func harusKartu(_ hasil: [Pencatat.HasilCatat]) throws {
+    private func harusKartu(_ hasil: [HasilUji]) throws {
         guard case .butuhKartu = hasil.first else { return #expect(Bool(false), "harus kartu") }
         #expect(try transaksi().count == 1)
     }

@@ -45,13 +45,11 @@ struct CatatNotifikasiIntent: AppIntent {
                 ingat: { Pencatat.ingatan($0, context) })
         else { return .result() }
         let catatan = try Pencatat.catatOtomatis(
-            hasil, judul: judul ?? "", isi: isi ?? "", app: app, izinKabar: await KabarCatat.diizinkan(), context)
+            hasil, judul: judul ?? "", isi: isi ?? "", app: app, context)
         var kartu: [PerluDicek] = []
         // Notifikasi dulu: kartu bisa menunggu sampai tiga menit.
         for satu in catatan {
             switch satu {
-            case .tercatat(let transaksi, let lama):
-                await KabarCatat.tercatat(transaksi, menggantikan: lama, context)
             case .perluDicek(let perluDicek): await KabarCatat.perluDicek(perluDicek)
             case .butuhKartu(let perluDicek): kartu.append(perluDicek)
             }

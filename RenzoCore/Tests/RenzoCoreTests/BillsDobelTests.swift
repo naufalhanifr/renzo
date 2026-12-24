@@ -25,7 +25,7 @@ import Testing
                 jenis: .bills, nama: nama, nominal: 150_000, jatuhTempoPertama: tempo ?? jam, pocket: bank,
                 kategori: kategori), context)
     }
-    @discardableResult private func kirim(_ isi: String, selang: TimeInterval = 0) throws -> [Pencatat.HasilCatat] {
+    @discardableResult private func kirim(_ isi: String, selang: TimeInterval = 0) throws -> [HasilUji] {
         let hasil = try #require(
             Pembaca.baca(judul: "Info", isi: isi, app: "Livin' by Mandiri", diterima: jam + selang))
         return try catatLaluSetujui(hasil, judul: "Info", isi: isi, app: "Livin' by Mandiri", context)
@@ -165,35 +165,6 @@ import Testing
     }
 
     /// Autodebet butuh bukti uang berpindah; "berhasil" atau "aktif" saja jadi kartu, apa pun kata lainnya.
-    @Test(arguments: [
-        "Autodebet Rp150.000 berhasil.",
-        "Autodebet Rp150.000 berhasil dipasang.",
-        "Auto debit Rp150.000 sukses.",
-        "Debet otomatis Rp150.000 berhasil.",
-        "Autodebet Rp150.000 sudah aktif.",
-        "Autodebet Rp150.000 berhasil didaftarkan.",
-        "Autodebet Rp150.000 telah diaktifkan.",
-        "Pendaftaran autodebet tagihan Rp150.000 berhasil.",
-        "Autodebet Rp150.000 sudah terdaftar.",
-        "Registrasi autodebet tagihan Rp150.000 berhasil.",
-        "Daftar autodebet tagihan Rp150.000 berhasil.",
-        "Autodebet tagihan Rp150.000 berhasil disetel.",
-        "Autodebet Rp150.000 dari rekening yang sudah terdaftar berhasil.",
-        "Pendaftaran pembayaran otomatis Rp150.000 berhasil.",
-        "Autodebet Rp150.000 akan didebet besok.",
-        "Autodebet Rp150.000 dijadwalkan, didebet tanggal 25.",
-        "Autodebet Rp150.000 belum dibayar.",
-        "Pembayaran autodebet Rp150.000 berhasil dibuat.",
-        "Pembayaran otomatis tagihan Rp150.000 berhasil dibuat.",
-        "Pembayaran autodebet Rp150.000 sukses dihentikan.",
-        "Bayar otomatis tagihan Rp150.000 berhasil.",
-    ])
-    func tanpaBuktiBayarTidakOtomatis(isi: String) throws {
-        try bills()
-        if Pembaca.baca(judul: "Info", isi: isi, app: "Livin' by Mandiri", diterima: jam) != nil { try kirim(isi) }
-        #expect(try transaksi().isEmpty)
-    }
-
     /// Kartunya dikonfirmasi: pendaftaran tetap tidak melunasi, selebihnya terhubung.
     @Test(arguments: [
         ("Autodebet Rp150.000 berhasil didaftarkan.", false),
@@ -255,13 +226,5 @@ import Testing
     @Test func biayaPendaftaranTetapOtomatis() throws {
         try kirim("Pembayaran biaya pendaftaran kursus Rp150.000 berhasil.")
         #expect(try transaksi().count == 1)
-    }
-
-    /// Lebih panjang dari yang dibaca pembaca: tidak diputuskan otomatis.
-    @Test(arguments: [(900, 1), (1_000, 0)])
-    func teksKepanjanganLewatKartu(isian: Int, tercatat: Int) throws {
-        try kirim("Autodebet Rp150.000 telah didebet. " + String(repeating: "x", count: isian))
-        #expect(try transaksi().count == tercatat)
-        #expect(try context.fetchCount(FetchDescriptor<PerluDicek>()) == 1 - tercatat)
     }
 }

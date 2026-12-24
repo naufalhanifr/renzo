@@ -24,7 +24,7 @@ import Testing
     }
 
     @discardableResult private func kirim(_ isi: String, app: String = "Livin' by Mandiri", menit: Double = 0) throws
-        -> [Pencatat.HasilCatat]
+        -> [HasilUji]
     {
         let hasil = try #require(Pembaca.baca(judul: "Info", isi: isi, app: app, diterima: jam + menit * 60))
         return try catatLaluSetujui(hasil, judul: "Info", isi: isi, app: app, context)
@@ -202,6 +202,8 @@ extension GabungSepihakTests {
     @Test func gojekSesudahTransferBankDigabungTanpaKartu() throws {
         try gojek()
         try kirim("Transfer Rp150.000 ke GoPay berhasil.")
+        #expect(try transaksi().isEmpty)
+        try setujuiTransfer(context)
         #expect(try kirim("Top up Rp150.000 dari Mandiri berhasil.", app: "Gojek", menit: 1).isEmpty)
         try satuTransfer()
     }
@@ -224,7 +226,7 @@ extension GabungSepihakTests {
 
 /// Transfer antar rekening sendiri: kedua app menyebut nama pemilik yang sama.
 extension GabungSepihakTests {
-    private func sisi(_ app: String, masuk: Bool, menit: Double) throws -> [Pencatat.HasilCatat] {
+    private func sisi(_ app: String, masuk: Bool, menit: Double) throws -> [HasilUji] {
         try kirim(
             masuk ? "Transfer masuk Rp150.000 dari PENGUJI UJI berhasil" : "Transfer Rp150.000 ke PENGUJI UJI berhasil",
             app: app, menit: menit)
@@ -287,7 +289,7 @@ extension GabungSepihakTests {
 }
 
 extension GabungSepihakTests {
-    private func kartuDari(_ hasil: [Pencatat.HasilCatat]) throws -> PerluDicek {
+    private func kartuDari(_ hasil: [HasilUji]) throws -> PerluDicek {
         guard case .butuhKartu(let p) = hasil.first else { throw GalatCatat.pocketKosong }
         return p
     }
@@ -307,7 +309,7 @@ extension GabungSepihakTests {
         context.insert(AplikasiNotifikasi(namaApp: "Gojek", pocket: ojek))
         try kirim(debit)
         let hasil = try kirim("kak, top up Rp150.000 dari Mandiri berhasil.", app: app, menit: 1)
-        if app == "Gojek" { try konfirmasiSesuaiJanji(try kartuDari(hasil), menghapus: 1) }
+        try konfirmasiSesuaiJanji(try kartuDari(hasil), menghapus: 1)
         try satuTransfer()
     }
 
@@ -411,7 +413,8 @@ extension GabungSepihakTests {
             try kirim(dariBank, menit: 1)
         }
         // Urutan sebaliknya boleh berakhir sebagai kartu; setelah dikonfirmasi tetap satu Transfer.
-        for p in try context.fetch(FetchDescriptor<PerluDicek>()) where p.jenis == .transfer {
+        // Diambil ulang tiap kali: Konfirmasi membuang kartu kembarannya.
+        while let p = try context.fetch(FetchDescriptor<PerluDicek>()).first(where: { $0.jenis == .transfer }) {
             _ = try pilihLaluKonfirmasiGabung(p, context)
         }
         try satuTransfer()
@@ -422,7 +425,8 @@ extension GabungSepihakTests {
         context.insert(AplikasiNotifikasi(namaApp: "GoPay", pocket: tabungan))
         tabungan.jenis = .ewallet
         try kirim("Top up GoPay Rp150.000 berhasil.")
-        #expect(try transaksi().first?.pocketTujuan === tabungan)
+        #expect(try transaksi().isEmpty)
+        #expect(try kartu().pocketTujuan === tabungan)
     }
 
     @Test(arguments: [("Gojek", "Pembayaran ke Gojek Rp150.000 berhasil."), ("Shopee", "Bayar Shopee Rp150.000 berhasil.")])

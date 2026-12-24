@@ -402,7 +402,6 @@ public enum KelolaBills {
         transaksi.jatuhTempoDibayar = nil
         transaksi.nominalBillsSebelum = nil
         try context.simpanAtauBatal()
-        PengenalPocket.tanyaDulu(bills.id, true)
     }
 }
 

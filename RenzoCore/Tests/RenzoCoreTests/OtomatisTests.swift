@@ -21,12 +21,12 @@ import Testing
     }
 
     private func kirim(_ isi: String, app: String = "Livin' by Mandiri", menit: Double = 0) throws
-        -> [Pencatat.HasilCatat]
+        -> [HasilUji]
     {
         let hasil = try #require(Pembaca.baca(judul: "Info", isi: isi, app: app, diterima: jam + menit * 60))
         return try catatLaluSetujui(hasil, judul: "Info", isi: isi, app: app, context)
     }
-    private func nama(_ hasil: [Pencatat.HasilCatat]) -> [String] {
+    private func nama(_ hasil: [HasilUji]) -> [String] {
         hasil.map {
             switch $0 {
             case .tercatat: "tercatat"
@@ -76,23 +76,6 @@ import Testing
     }
 
     @Test(arguments: [
-        ("Shopee", "Halo kak, pembayaran Rp500.000 ke Toko Uji berhasil ya", true),
-        ("Gojek", "tolong bayar Rp20.000 tunai ya", true),
-        ("Gojek", "mas transfer Rp50.000 ke Budi Uji berhasil", true),
-        ("Shopee", "om bayar Rp20.000 tunai aja", true),
-        ("Gojek", "ongkirnya Rp20.000 dibayar tunai ya \u{1F64F}", true),
-        ("Shopee", "sy sdh terima transfer Rp20.000 dari anda", true),
-        ("Tokopedia", "Halo kak, pembayaran Rp900.000 ke Toko Uji berhasil ya?", true),
-        ("Gojek", "Pembayaran Rp20.000 ke Toko Uji berhasil kak", true),
-        ("Gojek", "Pembayaran Rp20.000 ke Toko Uji berhasil.", false),
-        ("GoPay", "Rp20.000 udah dikirim ke BNI RATNA KARANGAN. Yuk cek riwayatmu ya", false),
-    ])
-    func kalimatSepertiChatLewatKartu(app: String, isi: String, chat: Bool) throws {
-        for nama in ["Shopee", "Tokopedia"] { context.insert(AplikasiNotifikasi(namaApp: nama, pocket: ojek)) }
-        #expect(nama(try kirim(isi, app: app)) == [chat ? "kartu" : "tercatat"])
-    }
-
-    @Test(arguments: [
         "Your code is 000000 for payment of Rp50.000 to Toko Uji",
         "000000 is your one-time password for payment of Rp50.000 to Toko Uji",
         "Passcode 000000 for payment of Rp50.000 to Toko Uji", "Approve payment of Rp50.000 to Toko Uji",
@@ -119,24 +102,8 @@ import Testing
         #expect(Pembaca.baca(judul: "Info", isi: isi, app: "Jenius", diterima: jam) != nil)
     }
 
-    @Test(arguments: [
-        "nanti Rp30.000 dibayar pas sampai", "Silakan transfer Rp99.000 ke Budi Uji agar pesanan diterima",
-    ])
-    func janjiDanPermintaanDiGojekLewatKartu(isi: String) throws {
-        #expect(!nama(try kirim(isi, app: "Gojek")).contains("tercatat"))
-    }
-
     @Test func namaLebihPanjangDariDaftarBukanAppItu() throws {
         #expect(nama(try kirim("Pembayaran Rp45.000 ke Toko Uji berhasil.", app: "Jago Masak")) == ["kartu"])
-    }
-
-    @Test(arguments: [
-        ("Dana masuk Rp45.000 dari Toko Uji.", true), ("Rp45.000 debited for Toko Uji.", true),
-        ("Saldo kamu berkurang Rp45.000 di Toko Uji. Terima kasih", true), ("Rp45.000 di Toko Uji. Terima kasih", false),
-        ("Pembayaran Rp45.000 ke Toko Uji.", false), ("Silakan bayar Rp45.000 agar pesanan diterima", false),
-    ])
-    func bankOtomatisHanyaBilaUangSudahBerpindah(isi: String, boleh: Bool) {
-        #expect(Pencatat.bolehOtomatis(isi, app: "Jenius") == boleh)
     }
 
     @Test func appDiLuarDaftarTetapKartuSesudahDiingat() throws {
@@ -155,23 +122,25 @@ import Testing
     @Test func arahBelumPastiMasukPerluDicek() throws {
         var hasil = try #require(Pembaca.baca(judul: "Info", isi: belanja, app: "GoPay", diterima: jam))
         hasil.pasti = false
-        #expect(nama(try Pencatat.catatOtomatis(hasil, judul: "Info", isi: belanja, app: "GoPay", context)) == ["dicek"])
+        let h = try Pencatat.catatOtomatis(hasil, judul: "Info", isi: belanja, app: "GoPay", context)
+        guard case .perluDicek = h.first else { return #expect(Bool(false)) }
         #expect(try transaksi().isEmpty)
     }
 
-    private func dompet(_ menit: Double) throws -> [Pencatat.HasilCatat] {
+    private func dompet(_ menit: Double) throws -> [HasilUji] {
         try kirim("Top up Rp20.000 dari Mandiri berhasil.", app: "Gojek", menit: menit)
     }
-    private func keluar(_ menit: Double) throws -> [Pencatat.HasilCatat] {
+    private func keluar(_ menit: Double) throws -> [HasilUji] {
         try kirim("Pembayaran Rp20.000 berhasil.", menit: menit)
     }
 
     @Test func catatanBankDigantiSatuTransfer() throws {
         _ = try keluar(0)
         let lama = try #require(try transaksi().first?.id)
-        // Lewat GoPay: dari Gojek, menghapus catatan yang sudah ada harus lewat kartu.
         let hasil = try kirim("Top up Rp20.000 dari Mandiri berhasil.", app: "GoPay", menit: 1)
-        guard case .tercatat(let t, let diganti) = hasil.first else { return #expect(Bool(false), "\(nama(hasil))") }
+        guard case .butuhKartu(let p) = hasil.first else { return #expect(Bool(false), "\(nama(hasil))") }
+        #expect(try transaksi().map(\.id) == [lama])
+        let (t, diganti) = try pilihLaluKonfirmasiGabung(p, context)
         #expect(diganti == lama && t.jenis == .transfer)
         #expect(Pencatat.ringkasan(t) == "Rp 20.000 · Mandiri ke GoPay")
         #expect(try transaksi().map(\.jenis) == [.transfer] && menunggu() == 0)
@@ -244,28 +213,6 @@ import Testing
     }
 
     @Test(arguments: [
-        ("Jenius", "Total pengeluaran bulan ini Rp2.000.000"), ("Jenius", "Total pemasukan minggu lalu Rp2.000.000"),
-        ("Jago", "Ringkasan: Rp500.000 keluar, Rp900.000 masuk"), ("DANA", "Rekap transaksi kamu Rp750.000 sudah siap"),
-        ("BCA mobile", "Pengajuan kredit Rp50.000.000 disetujui"), ("myBCA", "Kartu debit baru, gratis tarik Rp100.000"),
-        ("DANA", "Pinjaman Rp5.000.000 sudah cair"), ("OVO", "Limit paylater kamu naik jadi Rp3.000.000"),
-        ("GoPay", "Kamu bisa menerima hingga Rp1.000.000"), ("GoPay", "Kamu dapat voucher Rp50.000"),
-        ("Jago", "Dipakai belanja, dapat cashback Rp20.000"), ("OVO", "Uang Rp25.000 bisa kembali ke kamu"),
-        ("SeaBank", "Cair Rp2.000.000 dalam 5 menit"), ("DANA", "Hadiah Rp5.000.000 sudah terkirim, klik tautan ini"),
-        ("Shopee", "Hadiah Rp5.000.000 berhasil dikirim, klik tautan ini"),
-        ("Jenius", "Saldo Rp100.000 sudah masuk, cek di bit.ly/uji"),
-        ("GoPay", "Flash sale! Diskon Rp30.000 buat kamu"),
-        ("Gojek", "tinggal dibayar Rp25.000 di tempat"), ("Gojek", "Rp25.000 dibayar dulu baru diantar"),
-        ("Gojek", "Rp25.000 diterima"), ("Shopee", "Rp25.000 terkirim"), ("Jenius", "Terima Rp10.000 tiap ajak teman"), ("Gojek", "harus dibayar Rp25.000 dulu"),
-        ("Gojek", "biar dibayar Rp25.000 sama satpam"), ("Gojek", "lagi nunggu Rp25.000 terkirim"),
-        ("Jenius", "Pembayaran Rp77.000 sudah siap, geser untuk membayar"),
-        ("Jenius", "Percobaan pembayaran Rp77.000 sudah kami blokir"),
-        ("Jenius", "A payment of Rp77.000 was sent for your approval"), ("BRImo", "Promo: terima Rp10.000 tiap ajak teman"),
-    ])
-    func ringkasanLimitPinjamanDanPromoTidakOtomatis(app: String, isi: String) {
-        #expect(!Pencatat.bolehOtomatis(isi, app: app))
-    }
-
-    @Test(arguments: [
         "Pembayaran tagihan listrik bulan ini Rp77.000 berhasil", "Autodebet Rp77.000 bulan ini berhasil",
         "Rp77.000 sudah dipotong untuk langganan bulan ini", "Kamu berhasil bayar listrik bulan ini Rp77.000",
         "Pembayaran Rp77.000 berhasil. Poin akan kedaluwarsa bulan depan",
@@ -275,24 +222,5 @@ import Testing
     ])
     func buktiBayarTidakHilang(isi: String) {
         #expect(Pembaca.baca(judul: "Info", isi: isi, app: "Jenius", diterima: jam)?.nominal == 77_000)
-    }
-
-    @Test(arguments: [
-        "Kredit Rp5.000.000 siap cair untuk Anda", "Dana Rp5.000.000 bisa cair hari ini",
-        "Saldo Rp50.000 segera masuk", "Kamu dapat terima Rp50.000", "Bunga cicilan Rp77.000 sudah termasuk",
-        "Pengeluaran kamu Rp770.000 sudah dipakai sejak Senin", "Pembayaran Rp77.000 berhasil, cek karangan.shop/abc",
-        "Total pengeluaran bulan ini Rp770.000",
-    ])
-    func tawaranDanRingkasanTidakOtomatis(isi: String) {
-        #expect(!Pencatat.bolehOtomatis(isi, app: "myBCA"))
-    }
-
-    @Test(arguments: [
-        "Transaksi debit Rp45.000 di Toko Uji", "Kredit Rp45.000 di rekening kamu", "Dana Rp45.000 kembali ke kamu",
-        "Kamu baru aja transfer Rp45.000 ke Budi Uji", "Incoming transfer IDR 45,000 from Budi Uji",
-        "Kamu terima Rp45.000 dari Budi Uji",
-    ])
-    func kalimatTransaksiOtomatis(isi: String) {
-        #expect(Pencatat.bolehOtomatis(isi, app: "Jenius"))
     }
 }

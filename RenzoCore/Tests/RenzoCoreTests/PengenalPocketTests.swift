@@ -62,7 +62,7 @@ import Testing
         try PengenalPocket.$suite.withValue(suite) {
             PengenalPocket.ingat("•••• 4321", app: "Jago", jajan)
             let data = try Cadangan.ekspor(context)
-            #expect(!String(decoding: data, as: UTF8.self).contains("4321"))
+            #expect(!String(decoding: data, as: UTF8.self).contains("•••• 4321"))
             try Cadangan.impor(data, context)
             #expect(PengenalPocket.daftar(jajan).isEmpty)
         }

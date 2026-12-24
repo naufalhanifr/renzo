@@ -3,7 +3,7 @@ import RenzoCore
 import SwiftData
 import UserNotifications
 
-/// Notifikasi lokal hasil catat otomatis. Izinnya diminta di dalam app; di sini hanya diperiksa.
+/// Notifikasi lokal hasil pencatatan. Izinnya diminta di dalam app; di sini hanya diperiksa.
 /// Isinya hanya hasil baca, tidak pernah teks notifikasi aslinya.
 @MainActor enum KabarCatat {
     static func tercatat(_ t: Transaksi, menggantikan lama: UUID?, _ context: ModelContext) async {
@@ -14,7 +14,7 @@ import UserNotifications
         }
         let isi = (try? Pencatat.ringkasanHasil(t, context)) ?? Pencatat.ringkasan(t)
         // Terkunci: tanpa nominal, Judul, dan Pocket.
-        let lunas = Pencatat.lunasOtomatis(t) ? t.bills?.nama : nil
+        let lunas = Pencatat.lunasLewatKartu(t) ? t.bills?.nama : nil
         await kirim(
             id: t.id, kunci: "transaksi",
             judul: hpTerkunci
