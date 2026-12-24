@@ -14,7 +14,8 @@ public let yangBaru: [(versi: String, perubahan: [String])] = [
             "Kategori yang masih dipakai tidak bisa dihapus.",
             "Ketuk menu di bawah, layarnya tampil dari atas.",
             "Isi layar tidak lagi tertutup menu bawah.",
-            "Ingatan Jenis tidak lagi membalik kalimat yang arahnya jelas.",
+            "Mengganti Jenis satu transaksi tidak lagi mengubah transaksi dari orang lain.",
+            "Nama Kategori yang sudah dihapus bisa dipakai lagi.",
         ]
     ),
     (
