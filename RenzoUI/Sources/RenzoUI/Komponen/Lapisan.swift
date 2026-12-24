@@ -73,11 +73,19 @@ extension View {
                         .onAppear { PenjagaGeser.bersama.tertutup += 1 }
                         .onDisappear { PenjagaGeser.bersama.tertutup -= 1 }
                     // Kartu di bawah menempel penuh ke kiri, kanan, dan bawah.
-                    isi().padding(.horizontal, letak == .bottom ? 0 : Spasi.s16).transition(.muncul(dari: 0.97))
+                    // `zIndex`: tanpa itu, yang sedang keluar digambar di belakang tirai.
+                    // Kartu di bawah meluncur sebagai satu benda; tanpa grup, latar yang melewati area aman tertinggal.
+                    if letak == .bottom {
+                        isi().geometryGroup().compositingGroup().transition(.luncur).zIndex(1)
+                    } else {
+                        isi().padding(.horizontal, Spasi.s16).transition(.muncul(dari: 0.97)).zIndex(1)
+                    }
                 }
             }
+            // Selagi meluncur keluar, ketukan sudah sampai ke layar di bawahnya: bisa langsung dibuka lagi.
+            .allowsHitTesting(tampil)
             .accessibilityAddTraits(tampil ? .isModal : [])
-            .animation(Gerak.pudar, value: tampil)
+            .animation(letak == .bottom && !UIAccessibility.isReduceMotionEnabled ? Gerak.pindah : Gerak.pudar, value: tampil)
         }
     }
 
@@ -183,7 +191,9 @@ private struct PanelLembar<Isi: View>: View {
                     .onPreferenceChange(AdaAreaBawah.self) { berarea = $0 }
                     .onPreferenceChange(LembarAbu.self) { abu = $0 }
                     .ignoresSafeArea(.container, edges: berarea ? .bottom : [])
-                    .transition(diam ? .opacity : .move(edge: .bottom))
+                    .transition(.luncur)
+                    // Tanpa ini, panel yang sedang turun digambar di belakang tirai.
+                    .zIndex(1)
                 }
             }
         }

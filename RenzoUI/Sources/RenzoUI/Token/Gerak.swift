@@ -158,6 +158,12 @@ extension AnyTransition {
         UIAccessibility.isReduceMotionEnabled ? .opacity : .scale(scale: skala).combined(with: .opacity)
     }
 
+    /// Meluncur dari bawah dan kembali ke sana. Reduce Motion: pudar saja.
+    /// Tambahan 48 pt: latar lembar melewati area aman, yang tidak ikut dihitung `move`.
+    @MainActor static var luncur: AnyTransition {
+        UIAccessibility.isReduceMotionEnabled ? .opacity : .move(edge: .bottom).combined(with: .offset(y: 48))
+    }
+
     /// Isi segmen: masuk pendek dari sisi pilihannya (`arah` -1 atau 1) sambil pudar. Reduce Motion: pudar saja.
     @MainActor static func geser(_ arah: CGFloat) -> AnyTransition {
         let masuk: AnyTransition = UIAccessibility.isReduceMotionEnabled
