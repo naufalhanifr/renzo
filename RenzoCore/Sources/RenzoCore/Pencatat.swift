@@ -255,7 +255,7 @@ public enum Pencatat {
         // Biaya yang menempel tampil di popup induknya.
         let sendiri = baca.biaya?.indukBiaya == nil ? baca.biaya : nil
         return [baca.utama, sendiri].compactMap { $0 }.map { p in
-            hasil.pasti && p.nominal != nil && (p.jenis != .refund || p.refundDari != nil) ? .butuhKartu(p) : .perluDicek(p)
+            PopupKonfirmasi.menyala && hasil.pasti && p.nominal != nil && (p.jenis != .refund || p.refundDari != nil) ? .butuhKartu(p) : .perluDicek(p)
         }
     }
 

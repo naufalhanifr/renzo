@@ -199,6 +199,7 @@ public enum Cadangan {
             throw error
         }
         PengenalPocket.bersihkan()
+        PopupKonfirmasi.menyala = true
         Kabar.lupakanBelum()
         Urungan.generasi += 1
         Urungan.terakhir = nil
