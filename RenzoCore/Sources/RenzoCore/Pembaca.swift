@@ -185,6 +185,8 @@ public enum Pembaca {
             #"(?:[*•●]|x{2})[*•●x]*[ -]?(\d{4})(?![\d*•●x])"#,
             #"\b(?:kantong|kantung|pocket|saku) ("# + kataNama + #"(?: "# + kataNama + #"){0,3})"#,
         ]
+        // Teks dalam tanda kutip adalah pesan orang, bukan keterangan bank.
+        let teks = teks.ganti(#""[^"\n]*"|“[^”\n]*”"#, " ")
         var calon: Set<String> = []
         for (urutan, p) in pola.enumerated() {
             for cocok in teks.semua(p) {
@@ -195,6 +197,10 @@ public enum Pembaca {
                 let arah = depan.semua(kata).last?.grup[0]?.lowercased()
                 if let arah, ["ke", "kepada", "to", "penerima", "tujuan", "di"].contains(arah) != masuk { continue }
                 let isi = cocok.grup[0]!
+                // Nomor pembayaran atau pelanggan, bukan rekening pemilik.
+                let layanan =
+                    #"\b(va|virtual account|pelanggan|meter|pln|pdam|bpjs)\b(?:(?!\b(dari|from|rek|rekening)\b)[^.!?\n]){0,20}$"#
+                if urutan == 0, depan.memuat(layanan) { continue }
                 if urutan == 0 {
                     calon.insert("•••• " + isi)
                 } else if !isi.memuat(#"\d{5}"#) {

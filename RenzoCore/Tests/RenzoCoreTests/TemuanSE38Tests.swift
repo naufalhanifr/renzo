@@ -32,6 +32,23 @@ import Testing
 
     private let pindah = "Transfer Rp50.000 dari Kantong Utama ke Kantong Jajan berhasil"
 
+    @Test(arguments: [
+        "Pembayaran VA ****9876 Rp20.000 berhasil", "Pembayaran virtual account BCA ****9876 Rp20.000 berhasil",
+        "Pembayaran PLN ****9876 Rp20.000 berhasil", "Bayar Rp20.000 nomor pelanggan ****9876 berhasil",
+        "Token Rp20.000 untuk nomor meter ****9876 berhasil dibayar",
+        "Transfer Rp20.000 \"ke Kantong Liburan\" - ANI UJI berhasil",
+        "Transfer masuk Rp20.000 “dari rekening ****9876” berhasil",
+    ])
+    func no40BukanPengenal(isi: String) throws {
+        let hasil = try #require(Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: .now))
+        #expect(hasil.pengenal == nil && hasil.pengenalLawan == nil)
+    }
+
+    @Test func no40RekeningSendiriTetapDikenal() throws {
+        let isi = "Bayar PLN Rp20.000 dari rekening ****1234 berhasil"
+        #expect(Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: .now)?.pengenal == "•••• 1234")
+    }
+
     @Test(arguments: [("ANI CONTOH", false), ("BUD UJI", true)])
     func no41NamaBerbedaTidakDipasangkan(pengirim: String, dipasangkan: Bool) throws {
         try PengenalPocket.$suite.withValue(suite) {
