@@ -379,12 +379,17 @@ private struct HalamanAplikasi: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
-                    Button("Catat Lagi") {
+                    Button {
                         PengenalPocket.catatLagi(item.pengenal, app: item.app)
                         baca()
                         pesan = PesanToast("Transaksi berikutnya akan ditanyakan lagi")
+                    } label: {
+                        // Bukan `.ketiga`: gaya itu selebar wadahnya, dan teksnya harus sejajar tepi isi kartu.
+                        Text("Catat Lagi").gaya(.bodyMedium).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
                     }
-                    .buttonStyle(.ketiga)
+                    .buttonStyle(.kartu)
+                    // Tepi kanan teksnya sejajar nama Pocket di daftar app di bawah (16, bukan 12).
+                    .padding(.trailing, Spasi.s4)
                     .accessibilityLabel("Catat lagi, \(item.pengenal), \(item.app)")
                 }
                 .padding(Spasi.s12)
