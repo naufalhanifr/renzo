@@ -434,6 +434,12 @@ public enum KelolaBills {
 
     /// "Lepas dari Bills": Transaksinya tetap, Bills kembali belum lunas.
     public static func lepas(_ transaksi: Transaksi, _ context: ModelContext) throws {
+        guard transaksi.bills != nil else { return }
+        lepasTanpaSimpan(transaksi)
+        try context.simpanAtauBatal()
+    }
+
+    static func lepasTanpaSimpan(_ transaksi: Transaksi) {
         guard let bills = transaksi.bills else { return }
         if let sebelum = transaksi.nominalBillsSebelum, bills.nominal == transaksi.nominal { bills.nominal = sebelum }
         if let nama = transaksi.namaTerbaca,
@@ -447,7 +453,6 @@ public enum KelolaBills {
         transaksi.bills = nil
         transaksi.jatuhTempoDibayar = nil
         transaksi.nominalBillsSebelum = nil
-        try context.simpanAtauBatal()
     }
 }
 

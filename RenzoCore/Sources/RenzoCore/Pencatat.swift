@@ -1028,6 +1028,8 @@ public enum Pencatat {
         if minimal > 0, jenis != .pengeluaran || nominal < minimal { throw GalatCatat.dibawahRefund(minimal: minimal) }
         // Bukan Pengeluaran lagi: Refund yang masih menunggu dilepas, ikut tersimpan bersama editnya.
         if jenis != .pengeluaran { for menunggu in t.perluDicekRefund { menunggu.refundDari = nil } }
+        // Jenis diganti: bukan lagi pembayaran Bills atau uang jadwalnya.
+        if jenis != t.jenis { KelolaBills.lepasTanpaSimpan(t) }
     }
 
     /// Menghapus Transaksi beserta Refund-nya dalam satu simpan. Hasilnya id yang terhapus, untuk menarik

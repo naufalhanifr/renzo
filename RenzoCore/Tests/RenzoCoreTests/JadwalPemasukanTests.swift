@@ -64,6 +64,18 @@ import Testing
         #expect(try KelolaBills.calonPembayaran(b, jatuhTempo: geser(-terlambat), context).isEmpty)
     }
 
+    @Test func gantiJenisMelepasDariJadwal() throws {
+        for jenis in [JenisBills.pemasukan, .bills] {
+            let b = try jadwal("Uji \(jenis)", 100_000, jenis: jenis)
+            let t = try #require(try KelolaBills.tandaiLunas(b, jatuhTempo: hariIni, context))
+            try Pencatat.periksaUbah(t, jenis: t.jenis, nominal: t.nominal)
+            #expect(t.bills === b)
+            try Pencatat.periksaUbah(t, jenis: .transfer, nominal: t.nominal)
+            #expect(t.bills == nil && t.jatuhTempoDibayar == nil)
+            #expect(Hitung.statusBills(b, jatuhTempo: hariIni, hariIni: .now) != .lunas)
+        }
+    }
+
     private func angka() throws -> [String] {
         let semua = try context.fetch(FetchDescriptor<Transaksi>())
         let bills = try context.fetch(FetchDescriptor<Bills>())
