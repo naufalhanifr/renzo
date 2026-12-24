@@ -10,6 +10,7 @@ public let yangBaru: [(versi: String, perubahan: [String])] = [
         [
             "Bills yang cocok dengan notifikasi bank langsung tercatat.",
             "Form Bills dibagi jadi Tagihan dan Jadwal.",
+            "Kategori dan Sub Kategori jadi dua baris di form.",
             "Bagian Tentang di More.",
         ]
     ),
@@ -28,7 +29,7 @@ struct TentangRenzo: View {
 
     private let fitur = [
         ("bell", "Dari Notifikasi", "Notifikasi bank dan e-wallet dibaca, kamu tinggal konfirmasi."),
-        ("receipt", "Dari Screenshot dan Struk", "Nominal dan nama tokonya diisi otomatis."),
+        ("receipt20", "Dari Screenshot dan Struk", "Nominal dan nama tokonya diisi otomatis."),
         ("calendar", "Bills dan Budget", "Diingatkan sebelum jatuh tempo, dan kelihatan sisa batas belanjanya."),
         ("lock", "Tersimpan di iPhone Ini", "Catatanmu tidak dikirim ke Renzo."),
     ]
