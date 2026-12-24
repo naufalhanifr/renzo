@@ -77,6 +77,24 @@ import Testing
         #expect(try Pencatat.akanDiganti(p, context) == nil && Pencatat.mirip(p, context) == nil)
     }
 
+    /// Kabar ulang dari app yang sama dilewati: sisi lainnya yang menyusul tetap diperingatkan.
+    @Test func kabarUlangTidakMematikanPeringatanSisiLain() throws {
+        let asal = try KelolaPocket.buat(
+            nama: "Mandiri", jenis: .bank, saldoAwal: 1_000_000, aplikasi: ["Livin' by Mandiri"], context)
+        context.insert(IngatanJenis(sidik: "sendiri:Pemilik Uji", jenis: .transfer))
+        func dariAsal(_ menit: Double) throws -> PerluDicek {
+            try kartu("Transfer Rp45.000 ke PEMILIK UJI berhasil.", app: "Livin' by Mandiri", menit: menit)
+        }
+        let p = try dariAsal(0)
+        p.pocket = asal
+        p.pocketTujuan = bank
+        _ = try pilihLaluKonfirmasi(p, context)
+        try Pencatat.lewati(try dariAsal(1), context)
+        let q = try masuk("PEMILIK UJI", menit: 11)
+        q.pocket = asal
+        #expect(try Pencatat.mirip(q, context) != nil)
+    }
+
     /// SE No 58: nama sendiri sudah diingat, lalu kedua bank mengabarkan Transfer yang sama.
     @Test(arguments: [true, false])
     func namaSendiriTidakMencatatDuaKali(keluarDulu: Bool) throws {

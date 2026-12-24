@@ -1180,8 +1180,12 @@ public enum Pencatat {
         let tunggu = PengenalPocket.selesai(id)
         let urungan = Urungan.hasilBaca([perluDicek] + [anak].compactMap { $0 }, mirip: mirip, tunggu: tunggu)
         if let mirip, lunasBelumDicocokkan(mirip) { mirip.jejakOtomatis = dicocokkan }
-        // Kedua sisinya sudah berkabar: tidak menandai lagi.
-        if let mirip, mirip.jenis == .transfer, perluDicek.sumber == .notifikasi { mirip.notifikasiDibuang = true }
+        // Kedua sisinya sudah berkabar: tidak menandai lagi. Kabar ulang dari app yang sama bukan sisi lainnya.
+        if let mirip, mirip.jenis == .transfer, perluDicek.sumber == .notifikasi, let sisi = pengirim(perluDicek),
+            sisi != mirip.pengirim
+        {
+            mirip.notifikasiDibuang = true
+        }
         if let anak { context.delete(anak) }
         context.delete(perluDicek)
         try context.simpanAtauBatal()
