@@ -37,6 +37,16 @@ private struct PasangPenutup: UIViewRepresentable {
         if ketuk.view !== window { window.addGestureRecognizer(ketuk) }
     }
 
+    /// Untuk tombol yang tidak boleh berbuat apa-apa selagi mengetik (keypad nominal): `true` berarti ketukan ini
+    /// hanya menutup keyboard.
+    func telanKetukan() -> Bool {
+        // VoiceOver mengaktifkan tombol tanpa sentuhan, jadi keyboardnya juga diperiksa di sini.
+        let mengetik = ketuk.view.map(sedangMengetik) ?? false
+        if mengetik { ketuk.view?.endEditing(true) }
+        defer { tadiTerbuka = false }
+        return tadiTerbuka || mengetik
+    }
+
     /// Dipanggil kotak isian yang memfokuskan dirinya sendiri saat diketuk di luar teksnya.
     func tahan() { ditahan = true }
 

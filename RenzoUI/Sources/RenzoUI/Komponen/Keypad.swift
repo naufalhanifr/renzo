@@ -34,6 +34,8 @@ public struct Keypad: View {
     }
 
     private func tekan(_ angka: String) {
+        // Keypad yang tertutup sebagian oleh keyboard tidak boleh mengubah nominal.
+        if PenutupKeyboard.bersama.telanKetukan() { return }
         let lama = nilai ?? 0
         if angka.isEmpty {
             nilai = lama < 10 ? nil : lama / 10
