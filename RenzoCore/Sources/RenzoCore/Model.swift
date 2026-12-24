@@ -7,7 +7,9 @@ public enum JenisTransaksi: String, Codable, CaseIterable, Sendable {
     case pengeluaran, pemasukan, transfer, penyesuaian, refund
 }
 public enum Sumber: String, Codable, CaseIterable, Sendable { case notifikasi, screenshot, struk, manual }
-public enum JenisBills: String, Codable, CaseIterable, Sendable { case bills, subs }
+/// `pemasukan`: jadwal uang masuk. Memakai model `Bills` yang sama, jadi ulang, berakhir, status, Undo, dan cadangan
+/// tidak ditulis dua kali.
+public enum JenisBills: String, Codable, CaseIterable, Sendable { case bills, subs, pemasukan }
 public enum Ulang: String, Codable, CaseIterable, Sendable {
     case harian, mingguan, bulanan, tahunan
 
@@ -299,4 +301,16 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     public var pembukaanSelesai: Bool = false
 
     public init() {}
+}
+
+extension Bills {
+    public var pemasukan: Bool { jenis == .pemasukan }
+    /// Jenis Transaksi yang boleh membayar atau mengisi jadwal ini.
+    public var jenisTransaksi: JenisTransaksi { pemasukan ? .pemasukan : .pengeluaran }
+}
+
+/// Pisahkan dulu sebelum menghitung atau menampilkan: jadwal Pemasukan bukan tagihan.
+extension Sequence where Element == Bills {
+    public var tagihan: [Bills] { filter { !$0.pemasukan } }
+    public var jadwalPemasukan: [Bills] { filter(\.pemasukan) }
 }

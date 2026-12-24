@@ -10,7 +10,7 @@ public enum GalatCadangan: Error, Equatable {
 /// Cadangan data: satu file JSON berisi semua data, tidak terenkripsi. Layar yang membagikannya harus
 /// memberi tahu pemilik, dan menghapus file sementaranya setelah dibagikan atau dibatalkan.
 public enum Cadangan {
-    static let versi = 4
+    static let versi = 5
     /// Jauh di atas pemakaian wajar; lebih dari ini tiap notifikasi jadi lambat. Ekspor tidak pernah melewatinya.
     static let batasPerluDicek = 5_000, batasPemberitahuan = 10_000
     /// Lebih longgar daripada ekspor manual, supaya cadangan otomatis sebelum migrasi selalu bisa dipulihkan.
@@ -18,6 +18,8 @@ public enum Cadangan {
     /// Versi terendah yang memuat isinya, supaya build lama hanya menolak yang tidak bisa dibacanya utuh:
     /// 4 bila ada isian versi 4, 3 bila ada app yang tersambung ke lebih dari satu Pocket.
     private static func versiIsi(_ isi: Isi) -> Int {
+        // Versi lama menolak jadwal Pemasukan; dengan nomor ini pesannya "versi lebih baru", bukan "rusak".
+        if isi.bills.contains(where: { $0.jenis == .pemasukan }) { return versi }
         if isi.kategori.contains(where: { $0.induk != nil || $0.dihapus != nil || $0.tanda != nil })
             || isi.perluDicek.contains(where: { $0.indukBiaya != nil })
             || isi.transaksi.contains(where: { $0.nominalBillsSebelum != nil || $0.kompensasi != nil })
@@ -25,7 +27,7 @@ public enum Cadangan {
                 $0.otomatis != nil || $0.berakhirSetelah != nil || $0.sudahDibayarAwal != nil || $0.namaDiingat != nil
             })
         {
-            return versi
+            return 4
         }
         return Set(isi.aplikasi.map(\.namaApp)).count < isi.aplikasi.count ? 3 : 2
     }
@@ -301,7 +303,7 @@ public enum Cadangan {
                     && ada($0.bills, bills) && ada($0.refundDari, pengeluaran) && $0.refundDari != $0.id
                     && pendek($0.judul, $0.namaTerbaca, $0.sidikGambar)
                     && ($0.nominalBillsSebelum.map(wajar) ?? true)
-                    && ($0.kompensasi == nil || $0.jenis == .pengeluaran && penyesuaian.contains($0.kompensasi!))
+                    && ($0.kompensasi == nil || [.pengeluaran, .pemasukan].contains($0.jenis) && penyesuaian.contains($0.kompensasi!))
             }
             && Set(penyeimbang).count == penyeimbang.count
             && isi.perluDicek.allSatisfy {

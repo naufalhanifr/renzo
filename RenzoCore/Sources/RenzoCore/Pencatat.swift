@@ -292,7 +292,13 @@ public enum Pencatat {
         let teks = judul + "\n" + isi
         // Gojek dan Shopee punya chat: kata "tagihan" atau "autodebet" dari sana tidak menandai Bills lunas.
         // Pendaftaran autodebet dan sejenisnya menyebut nominal tagihan, tetapi bukan pembayaran.
-        let bukanBayar = KelolaBills.pendaftaran(teks) || KelolaBills.bukanPembayaran(teks)
+        // Cashback dan bunga bukan jadwal Pemasukan apa pun.
+        // Nama pengirim ("BUNGA UJI") bukan kata "bunga".
+        let tanpaNama = hasil.namaTerbaca.map { teks.replacingOccurrences(of: $0, with: " ", options: .caseInsensitive) } ?? teks
+        let bukanBayar =
+            KelolaBills.pendaftaran(teks) || KelolaBills.bukanPembayaran(teks)
+            || (hasil.masuk || !hasil.pasti)
+                && tanpaNama.range(of: #"\b(cashback|bunga)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
         // Keduanya tidak pernah benar bersamaan: `autodebet` menolak yang bukan pembayaran.
         let autodebet = !punyaChat(app) && KelolaBills.autodebet(teks, namaTerbaca: hasil.namaTerbaca)
         let tanda = (autodebet ? tandaAutodebet : bukanBayar ? tandaBukanBayar : "") + (bukanPindah(teks, hasil) ? tandaBukanPindah : "")
@@ -547,6 +553,10 @@ public enum Pencatat {
         if !otomatis { otomatis = try judulPasanganPocket(perluDicek.judul, context) }
         // Tanpa nama, "Bayar <Kategori>" buatan Renzo; Kategorinya bisa sudah diganti sesudah judul dibuat.
         if !otomatis, nama == nil { otomatis = try judulKategori(perluDicek.judul, context) }
+        // Judul jadwal Pemasukan tidak ikut ke Jenis lain.
+        if !otomatis, perluDicek.jenis == .pemasukan, jenis != .pemasukan {
+            otomatis = try context.fetch(FetchDescriptor<Bills>()).jadwalPemasukan.contains { $0.nama == perluDicek.judul }
+        }
         if perluDicek.belumPasti || jenis != perluDicek.jenis { perluDicek.jenisDipilih = true }
         perluDicek.belumPasti = false
         defer {
@@ -638,7 +648,7 @@ public enum Pencatat {
     public static func isiDariBills(_ p: PerluDicek, _ context: ModelContext) throws {
         if let bills = try billsMirip(p, context) {
             if bills.kategori?.bisaDipilih == true { p.kategori = bills.kategori }
-            p.judul = "Bayar " + bills.nama
+            p.judul = KelolaBills.judul(bills)
         } else {
             try lepasJudulBills(p, context)
         }
@@ -673,7 +683,8 @@ public enum Pencatat {
     /// Catatan "Sudah"/"Tandai lunas" yang notifikasinya baru datang: Pocket sama, lalu nominal persis dalam 7 hari,
     /// atau cocok seperti aturan popup. Tanpa ini pembayarannya tercatat dua kali.
     static func miripBills(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Transaksi? {
-        guard perluDicek.jenis == .pengeluaran, let nominal = perluDicek.nominal, let pocket = perluDicek.pocket
+        guard [.pengeluaran, .pemasukan].contains(perluDicek.jenis), let nominal = perluDicek.nominal,
+            let pocket = perluDicek.pocket
         else { return nil }
         let chat = perluDicek.namaApp.map(punyaChat) == true
         let kalender = Calendar.renzo
@@ -687,13 +698,24 @@ public enum Pencatat {
                 predicate: #Predicate { $0.jatuhTempoDibayar != nil }, sortBy: [SortDescriptor(\.tanggal)])
         ).first { t in
             guard t.id != id, lunasBelumDicocokkan(t), t.pocket === pocket, let bills = t.bills,
-                let tempo = t.jatuhTempoDibayar
+                t.jenis == perluDicek.jenis, let tempo = t.jatuhTempoDibayar
             else { return false }
-            if t.nominal == nominal, [t.tanggal, tempo].contains(where: { abs($0.timeIntervalSince(tanggal)) <= selang }) {
+            let dekat = [t.tanggal, tempo].contains { abs($0.timeIntervalSince(tanggal)) <= selang }
+            if bills.pemasukan {
+                // Refund, cashback, dan bunga bukan Pemasukan jadwal.
+                if perluDicek.sidikGambar?.hasPrefix(tandaBukanBayar) == true { return false }
+                // Selama "Sudah" belum dicocokkan: nama cocok berapa pun nominalnya, atau 50–200% dari perkiraan.
+                if t.jejakOtomatis == tandaLunas {
+                    return dekat
+                        && (perluDicek.namaTerbaca.map { KelolaBills.namaCocok(bills, $0) } == true
+                            || KelolaBills.kiraKira(bills, nominal, dari: bills.nominal))
+                }
+            }
+            if t.nominal == nominal, dekat {
                 return true
             }
             let jarak = kalender.dateComponents([.day], from: kalender.startOfDay(for: tempo), to: hari).day!
-            return !chat && (-KelolaBills.sebelumTempo...KelolaBills.sesudahTempo).contains(jarak)
+            return !chat && (-KelolaBills.sebelum(bills)...KelolaBills.sesudahTempo).contains(jarak)
                 && KelolaBills.cocokIsi(bills, nominal, nama: perluDicek.namaTerbaca, chat: false)
         }
     }
@@ -706,20 +728,26 @@ public enum Pencatat {
 
     /// Sama, sebelum Kategorinya diperhitungkan: yang mengisi popup.
     private static func billsMirip(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Bills? {
-        guard perluDicek.jenis == .pengeluaran, let nominal = perluDicek.nominal, let pocket = perluDicek.pocket,
+        guard [.pengeluaran, .pemasukan].contains(perluDicek.jenis), let nominal = perluDicek.nominal,
+            let pocket = perluDicek.pocket,
             perluDicek.sidikGambar?.hasPrefix(tandaBukanBayar) != true, try miripBills(perluDicek, context) == nil
         else { return nil }
         return try KelolaBills.cocok(
             nominal, pocket, perluDicek.tanggal, nama: perluDicek.namaTerbaca,
-            chat: perluDicek.namaApp.map(punyaChat) == true, context)?.0
+            chat: perluDicek.namaApp.map(punyaChat) == true, jenis: perluDicek.jenis, context)?.0
     }
 
     /// Judul "Bayar <Bills>" tidak tinggal pada kartu yang bukan pembayaran Bills itu lagi: kembali ke hasil baca.
     private static func lepasJudulBills(_ p: PerluDicek, _ context: ModelContext) throws {
-        guard p.jenis == .pengeluaran,
-            try context.fetch(FetchDescriptor<Bills>()).contains(where: { p.judul == "Bayar " + $0.nama })
+        // Jenisnya bisa sudah diganti; yang dicocokkan Judul yang dipasang jadwalnya.
+        guard
+            try context.fetch(FetchDescriptor<Bills>()).contains(where: {
+                p.judul == KelolaBills.judul($0) && (p.jenis == $0.jenisTransaksi || !$0.pemasukan)
+            })
         else { return }
-        p.judul = judulPilihan(.pengeluaran, p.namaTerbaca) ?? "Bayar " + (p.kategori?.namaTampil ?? "Lainnya")
+        p.judul =
+            judulPilihan(p.jenis, p.namaTerbaca)
+            ?? (p.jenis == .pemasukan ? "Transfer dari " : "Bayar ") + (p.kategori?.namaTampil ?? "Lainnya")
     }
 
     /// Catatan "Sudah"/"Tandai lunas" yang nominalnya bisa diganti ke nominal notifikasi ini. Ada isinya: popup
@@ -738,9 +766,9 @@ public enum Pencatat {
     public static func gantiNominal(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Transaksi? {
         guard let t = try nominalDiganti(perluDicek, context), let bills = t.bills, let nominal = perluDicek.nominal
         else { return nil }
-        if bills.nominal != nominal { (t.nominalBillsSebelum, bills.nominal) = (bills.nominal, nominal) }
+        if !bills.pemasukan, bills.nominal != nominal { (t.nominalBillsSebelum, bills.nominal) = (bills.nominal, nominal) }
         t.nominal = nominal
-        KelolaBills.penyeimbang(t)?.nominal = nominal
+        KelolaBills.penyeimbang(t)?.nominal = KelolaBills.nominalPenyeimbang(t)
         t.namaTerbaca = t.namaTerbaca ?? perluDicek.namaTerbaca
         KelolaBills.ingat(perluDicek.namaTerbaca, bills)
         t.jejakOtomatis = dicocokkan
@@ -787,7 +815,7 @@ public enum Pencatat {
 
     /// Pengeluaran buatan "Tandai lunas" (atau ketikan sendiri yang dipakai melunasi) yang notifikasinya belum ada.
     private static func lunasBelumDicocokkan(_ t: Transaksi) -> Bool {
-        t.jenis == .pengeluaran && t.sumber == .manual && t.bills != nil && t.jatuhTempoDibayar != nil
+        [.pengeluaran, .pemasukan].contains(t.jenis) && t.sumber == .manual && t.bills != nil && t.jatuhTempoDibayar != nil
             && (t.jejakOtomatis == nil || t.jejakOtomatis == tandaLunas)
     }
 
@@ -835,7 +863,7 @@ public enum Pencatat {
         // Tidak disimpan diam-diam: peringatkan dulu (QA 141). Yang punya Refund atau Bills tidak bisa digantikan,
         // jadi Transfer akan menghitung uangnya dua kali (QA 142).
         if let berubah = try pasanganBerubah(perluDicek, context) {
-            if !berubah.refund.isEmpty || berubah.bills != nil { throw GalatCatat.pasanganTerikat }
+            if !berubah.refund.isEmpty || berubah.bills?.pemasukan == false { throw GalatCatat.pasanganTerikat }
             if sudahDiperingatkan.withLock({ $0.insert(perluDicek.id).inserted }) { throw GalatCatat.pasanganBerubah }
         }
         // "Sudah" bisa ditekan selagi popup menunggu: diperingatkan dulu, tidak dicatat dua kali.
@@ -970,7 +998,7 @@ public enum Pencatat {
     /// Dipanggil sesudah Transaksi diubah, sebelum disimpan: penyeimbang mengikuti nominal dan Pocket-nya.
     public static func samakanPenyeimbang(_ t: Transaksi) {
         guard let penyeimbang = KelolaBills.penyeimbang(t) else { return }
-        penyeimbang.nominal = t.nominal
+        penyeimbang.nominal = KelolaBills.nominalPenyeimbang(t)
         penyeimbang.pocket = t.pocket
     }
 
@@ -978,7 +1006,7 @@ public enum Pencatat {
 
     /// Dipanggil sebelum mengubah Transaksi yang sudah tercatat.
     public static func periksaUbah(_ t: Transaksi, jenis: JenisTransaksi, nominal: Int) throws {
-        if t.kompensasi != nil && jenis != .pengeluaran
+        if t.kompensasi != nil && jenis != t.jenis
             || t.modelContext.map({ KelolaBills.pembayaran(penyeimbang: t, $0) != nil }) == true
         {
             throw GalatCatat.penyeimbang
@@ -1102,7 +1130,7 @@ public enum Pencatat {
         for (sisi, arah) in [(dari, JenisTransaksi.pengeluaran), (ke, .pemasukan)] where sisi.id != pengirim {
             let calon = dekat.filter { t in
                 t.jenis == arah && t.pocket === sisi && t.sumber == .notifikasi && t.namaTerbaca == nil
-                    && t.judul != Pembaca.judulBiaya && t.bills == nil && t.refund.isEmpty
+                    && t.judul != Pembaca.judulBiaya && t.bills?.pemasukan != false && t.refund.isEmpty
                     // Yang dikonfirmasi lewat kartu juga boleh, tetapi penggantinya selalu lewat kartu.
                     && (t.jejakOtomatis == jejak(t) || t.jejakOtomatis == tandaKartu + jejak(t))
             }
@@ -1225,7 +1253,7 @@ public enum Pencatat {
             return p.id
         }
         return try transaksi(nominal, dekat: tanggal, context).first { t in
-            t.jenis == arah && t.sumber == .notifikasi && t.namaTerbaca == nil && t.judul != Pembaca.judulBiaya && t.bills == nil && t.refund.isEmpty
+            t.jenis == arah && t.sumber == .notifikasi && t.namaTerbaca == nil && t.judul != Pembaca.judulBiaya && t.bills?.pemasukan != false && t.refund.isEmpty
                 && t.pocket === pocket && !terpakai.contains(t.id)
         }?.id
     }
@@ -1247,7 +1275,7 @@ public enum Pencatat {
         }
         let t = try context.fetch(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == id })).first
         // Yang diedit tetap digantikan: kalau tidak, uang yang sama tercatat dua kali.
-        return t.map { $0.refund.isEmpty && $0.bills == nil && cocok($0.jenis, $0.nominal, $0.pocket) } ?? false
+        return t.map { $0.refund.isEmpty && $0.bills?.pemasukan != false && cocok($0.jenis, $0.nominal, $0.pocket) } ?? false
     }
 
     // MARK: Transfer antar rekening sendiri
@@ -1300,7 +1328,7 @@ public enum Pencatat {
             }
         }
         for t in try transaksi(nominal, dekat: tanggal, context)
-        where t.sumber == .notifikasi && t.jenis == arah && t.bills == nil && t.refund.isEmpty
+        where t.sumber == .notifikasi && t.jenis == arah && t.bills?.pemasukan != false && t.refund.isEmpty
             && t.judul != Pembaca.judulBiaya && bolehPasang(t.sidikGambar) && !terpakai.contains(t.id)
         {
             // Catatan tidak menyimpan app-nya: bila sisi ini belum diketahui, Pocket milik app ini dianggap app sama.
@@ -1324,7 +1352,7 @@ public enum Pencatat {
         guard calon.count == 1, let satu = calon.first else { return nil }
         // Uang keluar dengan nama Bills adalah pembayaran, bukan pindahan.
         if let keluar = arah == .pemasukan ? nama : satu.nama,
-            try context.fetch(FetchDescriptor<Bills>()).contains(where: { NamaTeks.sama($0.nama, keluar) })
+            try context.fetch(FetchDescriptor<Bills>()).contains(where: { !$0.pemasukan && NamaTeks.sama($0.nama, keluar) })
         {
             return nil
         }

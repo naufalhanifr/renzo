@@ -59,7 +59,11 @@ public enum KelolaBills {
         guard !nama.isEmpty else { throw GalatBills.namaKosong }
         guard (1...Rupiah.maksimum).contains(isian.nominal) else { throw GalatBills.nominalKosong }
         guard isian.pocket != nil else { throw GalatBills.pocketKosong }
-        guard isian.kategori != nil else { throw GalatBills.kategoriKosong }
+        // Kategori mengikuti arahnya, dan jadwal yang sudah ada tidak bisa berbalik arah.
+        let pemasukan = isian.jenis == .pemasukan
+        guard let golongan = isian.kategori?.jenis, !pemasukan || golongan == .pemasukan,
+            bills.map({ $0.pemasukan == pemasukan }) != false
+        else { throw GalatBills.kategoriKosong }
         guard (1...IsianBills.setiapMaksimum).contains(isian.setiap) else { throw GalatBills.setiapTidakSah }
         let terhubung = bills?.pembayaran.count ?? 0
         guard (0...IsianBills.kaliMaksimum).contains(isian.sudahDibayarAwal) else { throw GalatBills.sudahDibayarTidakSah }
@@ -146,7 +150,7 @@ public enum KelolaBills {
             kalender.date(byAdding: .day, value: selangCalon + 1, to: hari)!,
             kalender.date(byAdding: .day, value: 1, to: kalender.startOfDay(for: .now))!)
         func cocok(_ t: Transaksi) -> Bool {
-            if t.nominal == bills.nominal { return true }
+            if t.nominal == bills.nominal || kiraKira(bills, t.nominal, dari: bills.nominal) { return true }
             if [t.namaTerbaca ?? "", t.judul].contains(where: {
                 namaCocok(bills, $0) || NamaTeks.sama($0, "Bayar " + bills.nama)
             }) { return true }
@@ -159,7 +163,7 @@ public enum KelolaBills {
         let calon = try context.fetch(
             FetchDescriptor<Transaksi>(predicate: #Predicate { $0.tanggal >= awal && $0.tanggal < akhir })
         )
-        .filter { $0.jenis == .pengeluaran && $0.bills == nil && cocok($0) }
+        .filter { $0.jenis == bills.jenisTransaksi && $0.bills == nil && cocok($0) }
         .sorted { jarak($0) < jarak($1) }
         return Array(calon.prefix(5))
     }
@@ -170,7 +174,7 @@ public enum KelolaBills {
     public static func hubungkanPembayaran(
         _ transaksi: Transaksi, ke bills: Bills, jatuhTempo: Date, _ context: ModelContext
     ) throws -> Bool {
-        guard transaksi.jenis == .pengeluaran, transaksi.bills == nil,
+        guard transaksi.jenis == bills.jenisTransaksi, transaksi.bills == nil,
             Hitung.statusBills(bills, jatuhTempo: jatuhTempo, hariIni: .now) != .lunas
         else { return false }
         transaksi.bills = bills
@@ -255,7 +259,7 @@ public enum KelolaBills {
         let sejak = kalender.date(byAdding: .day, value: -3, to: hari)!
         let sampai = kalender.date(byAdding: .day, value: 4, to: hari)!
         let calon: [(Bills, Date)] = try context.fetch(FetchDescriptor<Bills>()).compactMap { b in
-            guard b.nominal == nominal, b.pocket === pocket,
+            guard !b.pemasukan, b.nominal == nominal, b.pocket === pocket,
                 let tempo = Hitung.belumDibayar(b, sejak: sejak, kalender).first(where: { _ in true }), tempo < sampai
             else { return nil }
             return (b, tempo)
@@ -274,19 +278,29 @@ public enum KelolaBills {
         guard let pocket = bills.pocket else { throw GalatBills.pocketKosong }
         guard let kategori = bills.kategori else { throw GalatBills.kategoriKosong }
         let transaksi = Transaksi(
-            jenis: .pengeluaran, nominal: bills.nominal, judul: "Bayar " + bills.nama, tanggal: tanggal, pocket: pocket,
+            jenis: bills.jenisTransaksi, nominal: bills.nominal, judul: judul(bills), tanggal: tanggal, pocket: pocket,
             kategori: kategori, bills: bills, jatuhTempoDibayar: Calendar.renzo.siang(jatuhTempo))
         context.insert(transaksi)
         transaksi.jejakOtomatis = Pencatat.tandaLunas
         if termasukDiSaldo {
             let penyeimbang = Transaksi(
-                jenis: .penyesuaian, nominal: bills.nominal, judul: "Sesuaikan Saldo", tanggal: tanggal, pocket: pocket)
+                jenis: .penyesuaian, nominal: nominalPenyeimbang(transaksi), judul: "Sesuaikan Saldo", tanggal: tanggal, pocket: pocket)
             context.insert(penyeimbang)
             transaksi.kompensasi = penyeimbang.id
         }
         try context.simpanAtauBatal()
         return transaksi
     }
+
+    /// 50% sampai 200% dari perkiraan Pemasukan. Hanya untuk bertanya "Mirip", tidak untuk menghubungkan sendiri.
+    static func kiraKira(_ bills: Bills, _ nominal: Int, dari perkiraan: Int) -> Bool {
+        bills.pemasukan && nominal * 2 >= perkiraan && nominal <= perkiraan * 2
+    }
+
+    static func judul(_ bills: Bills) -> String { bills.pemasukan ? bills.nama : "Bayar " + bills.nama }
+
+    /// Penyeimbang membatalkan pengaruh pembayarannya ke Saldo, jadi berlawanan arah.
+    static func nominalPenyeimbang(_ t: Transaksi) -> Int { t.jenis == .pemasukan ? -t.nominal : t.nominal }
 
     /// Pocket-nya disesuaikan pada atau sesudah hari jatuh tempo: tanyakan "sudah termasuk di Saldo?" dulu.
     public static func perluTanyaSaldo(_ bills: Bills, jatuhTempo: Date, _ context: ModelContext) throws -> Bool {
@@ -317,24 +331,36 @@ public enum KelolaBills {
     /// Popup: tempo paling jauh 3 hari di depan dan 7 hari di belakang tanggal bayar.
     static let sebelumTempo = 3
     static let sesudahTempo = 7
+    /// Uang masuk juga dikenali sampai 7 hari lebih awal.
+    static func sebelum(_ bills: Bills) -> Int { bills.pemasukan ? 7 : sebelumTempo }
 
     /// Satu-satunya Bills dengan Pocket ini yang tempo belum lunasnya dekat, dan nominalnya persis atau namanya
     /// cocok dengan beda paling banyak 20%. Dua atau lebih: tidak ditebak. Gojek dan Shopee (`chat`) hanya nama Bills
     /// sendiri DAN nominal persis.
     static func cocok(
-        _ nominal: Int, _ pocket: Pocket, _ tanggal: Date, nama: String?, chat: Bool, _ context: ModelContext
+        _ nominal: Int, _ pocket: Pocket, _ tanggal: Date, nama: String?, chat: Bool, jenis: JenisTransaksi,
+        _ context: ModelContext
     ) throws -> (Bills, Date)? {
         let kalender = Calendar.renzo
         let hari = kalender.startOfDay(for: tanggal)
         let sejak = kalender.date(byAdding: .day, value: -sesudahTempo, to: hari)!
-        let sampai = kalender.date(byAdding: .day, value: sebelumTempo + 1, to: hari)!
         let calon: [(Bills, Date)] = try context.fetch(FetchDescriptor<Bills>()).compactMap { b in
-            guard b.pocket === pocket, cocokIsi(b, nominal, nama: nama, chat: chat),
-                let tempo = Hitung.belumDibayar(b, sejak: sejak, kalender).first(where: { _ in true }), tempo < sampai
+            guard b.jenisTransaksi == jenis, b.pocket === pocket, cocokIsi(b, nominal, nama: nama, chat: chat),
+                let tempo = tempoCocok(b, hari: hari, sejak: sejak, kalender),
+                tempo < kalender.date(byAdding: .day, value: sebelum(b) + 1, to: hari)!
             else { return nil }
             return (b, tempo)
         }
         return calon.count == 1 ? calon[0] : nil
+    }
+
+    /// Pemasukan mingguan dan harian: hanya tanggal jadwal yang paling dekat, tidak pernah tanggal lain.
+    private static func tempoCocok(_ b: Bills, hari: Date, sejak: Date, _ kalender: Calendar) -> Date? {
+        guard b.pemasukan, b.ulang.perTanggal else {
+            return Hitung.belumDibayar(b, sejak: sejak, kalender).first { _ in true }
+        }
+        guard let dekat = Hitung.terdekat(b, hari, kalender) else { return nil }
+        return Hitung.belumDibayar(b, sejak: dekat, kalender).first { _ in true } == dekat ? dekat : nil
     }
 
     /// Tidak berlaku bila Kategori Bills tidak bisa dipilih di popup.
@@ -372,14 +398,16 @@ public enum KelolaBills {
 
     /// Menghubungkan Pengeluaran yang baru dikonfirmasi lewat popup. Nominal asli jadi nominal Bills.
     static func hubungkan(_ transaksi: Transaksi, chat: Bool = false, _ context: ModelContext) throws {
-        guard transaksi.jenis == .pengeluaran, transaksi.bills == nil, let pocket = transaksi.pocket,
+        guard transaksi.bills == nil, let pocket = transaksi.pocket,
             let (bills, tempo) = try cocok(
-                transaksi.nominal, pocket, transaksi.tanggal, nama: transaksi.namaTerbaca, chat: chat, context),
+                transaksi.nominal, pocket, transaksi.tanggal, nama: transaksi.namaTerbaca, chat: chat,
+                jenis: transaksi.jenis, context),
             !bedaKategori(transaksi.kategori, bills)
         else { return }
         transaksi.bills = bills
         transaksi.jatuhTempoDibayar = Calendar.renzo.siang(tempo)
-        if bills.nominal != transaksi.nominal {
+        // Perkiraan Pemasukan tidak berubah.
+        if !bills.pemasukan, bills.nominal != transaksi.nominal {
             transaksi.nominalBillsSebelum = bills.nominal
             bills.nominal = transaksi.nominal
         }

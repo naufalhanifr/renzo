@@ -1,0 +1,288 @@
+import Foundation
+import SwiftData
+import Testing
+
+@testable import RenzoCore
+
+@MainActor struct JadwalPemasukanTests {
+    let suite = "uji-pemasukan-\(UUID().uuidString)"
+    let wadah = try! wadahUji()
+    var context: ModelContext { wadah.mainContext }
+    let bank: Pocket
+    let kategori: Kategori
+    let hariIni = Calendar.renzo.siang(.now)
+
+    init() throws {
+        let context = wadah.mainContext
+        try RenzoStore.isiAwal(context)
+        bank = try KelolaPocket.buat(
+            nama: "Bank Uji", jenis: .bank, saldoAwal: 1_000_000, aplikasi: ["Jago"], context)
+        kategori = try #require(try KelolaKategori.penampung(.pemasukan, context))
+    }
+
+    private func geser(_ hari: Int) -> Date { Calendar.renzo.date(byAdding: .day, value: hari, to: hariIni)! }
+
+    private func jadwal(
+        _ nama: String = "Gaji Uji", _ nominal: Int = 5_000_000, _ tanggal: Date? = nil,
+        jenis: JenisBills = .pemasukan
+    ) throws -> Bills {
+        try KelolaBills.simpan(
+            IsianBills(
+                jenis: jenis, nama: nama, nominal: nominal, jatuhTempoPertama: tanggal ?? hariIni, pocket: bank,
+                kategori: jenis == .pemasukan ? kategori : try KelolaKategori.penampung(.pengeluaran, context)),
+            context)
+    }
+
+    private func kartu(_ nominal: Int, _ jenis: JenisTransaksi, nama: String? = nil) throws -> PerluDicek {
+        let p = PerluDicek(
+            sumber: .notifikasi, nominal: nominal, jenis: jenis, judul: "Uji", tanggal: hariIni, pocket: bank,
+            kategori: try KelolaKategori.penampung(jenis == .pemasukan ? .pemasukan : .pengeluaran, context),
+            namaTerbaca: nama)
+        context.insert(p)
+        try context.save()
+        return p
+    }
+
+    private func angka() throws -> [String] {
+        let semua = try context.fetch(FetchDescriptor<Transaksi>())
+        let bills = try context.fetch(FetchDescriptor<Bills>())
+        let periode = Periode(tanggalMulai: 1, memuat: hariIni)
+        let total = Hitung.total(semua, di: periode)
+        return [
+            "\(Hitung.saldo(bank))", "\(total)", "\(Hitung.billsBelumLunas(bills, di: periode))",
+            "\(Hitung.perBulan(bills))", "\(Hitung.perKategori(semua, jenis: .pemasukan, di: periode).map(\.total))",
+            "\(try context.fetchCount(FetchDescriptor<Budget>()))",
+            String(decoding: try Cadangan.csv(context), as: UTF8.self),
+        ]
+    }
+
+    @Test func jadwalYangBelumMasukTidakMengubahAngkaApaPun() throws {
+        _ = try jadwal("Listrik Uji", 200_000, jenis: .bills)
+        let sebelum = try angka()
+        _ = try jadwal()
+        _ = try jadwal("Bonus Uji", 1_000_000, geser(-3))
+        #expect(try angka() == sebelum)
+        let bills = try context.fetch(FetchDescriptor<Bills>())
+        #expect(Hitung.belumMasuk(bills, di: Periode(tanggalMulai: 1, memuat: hariIni)) >= 5_000_000)
+    }
+
+    @Test func arahTidakPernahTertukar() throws {
+        let gaji = try jadwal("Sama Uji", 300_000)
+        let tagihan = try jadwal("Sama Uji", 300_000, jenis: .bills)
+        let keluar = try Pencatat.konfirmasi(try kartu(300_000, .pengeluaran, nama: "Sama Uji"), context)
+        #expect(keluar.bills === tagihan)
+        let masuk = try Pencatat.konfirmasi(try kartu(300_000, .pemasukan, nama: "Sama Uji"), context)
+        #expect(masuk.bills === gaji)
+        context.delete(masuk)
+        try context.save()
+        #expect(try !KelolaBills.hubungkanPembayaran(keluar, ke: gaji, jatuhTempo: hariIni, context))
+        #expect(try KelolaBills.calonPembayaran(gaji, jatuhTempo: hariIni, context).isEmpty)
+    }
+
+    @Test func kategoriHarusSearah() throws {
+        #expect(throws: GalatBills.kategoriKosong) {
+            try KelolaBills.simpan(
+                IsianBills(
+                    jenis: .pemasukan, nama: "Salah", nominal: 1, jatuhTempoPertama: hariIni, pocket: bank,
+                    kategori: try KelolaKategori.penampung(.pengeluaran, context)), context)
+        }
+        let gaji = try jadwal()
+        #expect(throws: GalatBills.kategoriKosong) {
+            try KelolaBills.simpan(
+                IsianBills(
+                    jenis: .bills, nama: "Balik", nominal: 1, jatuhTempoPertama: hariIni, pocket: bank,
+                    kategori: try KelolaKategori.penampung(.pengeluaran, context)), ke: gaji, context)
+        }
+    }
+
+    @Test func notifikasiNominalLainMencatatAslinyaPerkiraanTetap() throws {
+        let gaji = try jadwal()
+        let p = try kartu(5_200_000, .pemasukan, nama: "Gaji Uji")
+        try Pencatat.isiDariBills(p, context)
+        #expect(p.judul == "Gaji Uji" && p.kategori === kategori)
+        let t = try Pencatat.konfirmasi(p, context)
+        #expect(t.bills === gaji && t.nominal == 5_200_000 && gaji.nominal == 5_000_000)
+        #expect(Hitung.statusBills(gaji, jatuhTempo: hariIni, hariIni: hariIni) == .lunas)
+        Kabar.tercatat(t, context)
+        #expect(try context.fetch(FetchDescriptor<Pemberitahuan>()).map(\.jenis) == [.tercatat])
+    }
+
+    @Test func sudahLaluNotifikasiMenyusulDitandaiMirip() throws {
+        let gaji = try jadwal()
+        let catat = try #require(try KelolaBills.tandaiLunas(gaji, jatuhTempo: hariIni, context))
+        #expect(catat.jenis == .pemasukan && catat.judul == "Gaji Uji" && Hitung.saldo(bank) == 6_000_000)
+        // Nominal aslinya beda dan tanpa nama: tetap ditanyakan.
+        let p = try kartu(5_200_000, .pemasukan)
+        #expect(try Pencatat.mirip(p, context) === catat)
+        #expect(try Pencatat.gantiNominal(p, context) === catat)
+        #expect(catat.nominal == 5_200_000 && gaji.nominal == 5_000_000 && Hitung.saldo(bank) == 6_200_000)
+    }
+
+    @Test func termasukDiSaldoTidakDihitungDuaKali() throws {
+        let gaji = try jadwal()
+        let t = try #require(
+            try KelolaBills.tandaiLunas(gaji, jatuhTempo: hariIni, termasukDiSaldo: true, context))
+        #expect(Hitung.saldo(bank) == 1_000_000)
+        let data = try Cadangan.ekspor(context)
+        let tujuan = ModelContext(try wadahUji())
+        try Cadangan.impor(data, tujuan)
+        #expect(try tujuan.fetch(FetchDescriptor<Bills>()).map(\.jenis) == [.pemasukan])
+        _ = try Pencatat.hapusTransaksi(t, context)
+        #expect(Hitung.saldo(bank) == 1_000_000)
+    }
+
+    @Test func pertanyaanTanpaPengingatSehariSebelum() throws {
+        try Kabar.$suite.withValue(suite) {
+            let tanggal = tgl(2026, 12, 20)
+            let gaji = try jadwal("Gaji Uji", 5_000_000, tanggal)
+            let daftar = Kabar.jadwal([gaji], sekarang: tgl(2026, 12, 18))
+            #expect(daftar.prefix(2).map(\.waktu) == [tgl(2026, 12, 21, 9, 0), tgl(2026, 12, 24, 9, 0)])
+            #expect(daftar.allSatisfy { $0.bills == gaji.id && $0.judul == "Pemasukan" })
+            #expect(daftar.first?.isi == "Gaji Uji udah masuk?")
+            try Kabar.perbarui(context, hariIni: tgl(2026, 12, 19, 10, 0))
+            #expect(try context.fetch(FetchDescriptor<Pemberitahuan>()).isEmpty)
+            gaji.pengingat = false
+            try context.save()
+            #expect(Kabar.jadwal([gaji], sekarang: tgl(2026, 12, 18)).isEmpty)
+        }
+    }
+
+    @Test func tanggalSudah() throws {
+        try Kabar.$suite.withValue(suite) {
+            let gaji = try jadwal("Gaji Uji", 5_000_000, geser(-2))
+            #expect(Kabar.tanggalSudah(gaji, tempo: geser(-2)) == geser(-2))
+            // Ditandai sebelum tanggalnya: tidak pernah bertanggal masa depan.
+            #expect(Kabar.tanggalSudah(gaji, tempo: geser(3)) <= Date.now)
+            Kabar.jawabBelum(gaji.id, tempo: geser(-2))
+            #expect(Calendar.renzo.isDateInToday(Kabar.tanggalSudah(gaji, tempo: geser(-2))))
+        }
+    }
+
+    @Test func cashbackTidakPernahDicocokkan() throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            _ = try jadwal("Toko Uji", 50_000)
+            let isi = "Bunga tabungan Rp50.000 sudah masuk ke rekening kamu"
+            let h = try #require(Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: hariIni))
+            let hasil = try Pencatat.catatOtomatis(h, judul: "", isi: isi, app: "Jago", context)
+            let p = try #require(try context.fetch(FetchDescriptor<PerluDicek>()).first)
+            #expect(!hasil.isEmpty )
+            p.pocket = bank
+            let t = try pilihLaluKonfirmasi(p, context)
+            #expect(t.bills == nil)
+        }
+    }
+
+    @Test func miripSesudahSudahNamaAtauSetengahSampaiDuaKali() throws {
+        let gaji = try jadwal()
+        let catat = try #require(try KelolaBills.tandaiLunas(gaji, jatuhTempo: hariIni, context))
+        for (nominal, nama, kena) in [
+            (20_000_000, "Gaji Uji", true), (2_500_000, nil, true), (10_000_000, nil, true),
+            (2_400_000, nil, false), (10_100_000, nil, false), (50_000, "Teman Uji", false),
+        ] as [(Int, String?, Bool)] {
+            let p = try kartu(nominal, .pemasukan, nama: nama)
+            #expect((try Pencatat.mirip(p, context) === catat) == kena, "\(nominal)")
+            context.delete(p)
+        }
+    }
+
+    @Test func sekaliTerlambatTetapTampilSampaiTercatat() throws {
+        for jenis in [JenisBills.bills, .pemasukan] {
+            let b = try jadwal("Sekali \(jenis)", 100_000, geser(-100), jenis: jenis)
+            b.berakhirSetelah = 1
+            try context.save()
+            let periode = Periode(tanggalMulai: 1, memuat: hariIni)
+            #expect(Hitung.ringkasBills(b, di: periode, berikutnya: true).map(\.status) == [.terlewat])
+            #expect(Hitung.ringkasBills(b, di: periode, berikutnya: true).map(\.jumlah) == [1])
+            let belum = jenis == .bills ? Hitung.billsBelumLunas([b], di: periode) : Hitung.belumMasuk([b], di: periode)
+            #expect(belum == 100_000)
+            _ = try KelolaBills.tandaiLunas(b, jatuhTempo: geser(-100), context)
+            #expect(Hitung.selesai(b) && Hitung.ringkasBills(b, di: periode).isEmpty)
+        }
+    }
+
+    @Test(arguments: [(Ulang.mingguan, -5, 2), (.mingguan, -9, -2), (.harian, -3, 0)])
+    func mingguanDanHarianKeTanggalTerdekat(ulang: Ulang, mulai: Int, terdekat: Int) throws {
+        let gaji = try jadwal("Upah Uji", 100_000, geser(mulai))
+        gaji.ulang = ulang
+        try context.save()
+        let t = try Pencatat.konfirmasi(try kartu(100_000, .pemasukan), context)
+        #expect(t.bills === gaji && t.jatuhTempoDibayar == geser(terdekat))
+        // Tanggal terdekatnya sudah tercatat: tidak pindah ke tanggal lain.
+        context.delete(try #require(try context.fetch(FetchDescriptor<Transaksi>()).first { $0 === t }))
+        _ = try KelolaBills.tandaiLunas(gaji, jatuhTempo: geser(terdekat), context)
+        #expect(
+            try KelolaBills.cocok(
+                100_000, bank, hariIni, nama: nil, chat: false, jenis: .pemasukan, context) == nil)
+    }
+
+    @Test func pemasukanTercocokDigantikanTransferKembaliBelumMasuk() throws {
+        let tabungan = try KelolaPocket.buat(
+            nama: "Tabungan Uji", jenis: .bank, saldoAwal: 500_000, aplikasi: [], context)
+        let gaji = try jadwal("Uji Sendiri", 300_000)
+        let masuk = try Pencatat.konfirmasi(try kartu(300_000, .pemasukan), context)
+        #expect(masuk.bills === gaji)
+        let p = PerluDicek(
+            sumber: .notifikasi, nominal: 300_000, jenis: .transfer, judul: "Transfer", tanggal: hariIni,
+            pocket: tabungan, kategori: nil)
+        p.pocketTujuan = bank
+        p.gantikan = masuk.id
+        context.insert(p)
+        try context.save()
+        _ = try Pencatat.konfirmasi(p, context)
+        #expect(Hitung.saldo(bank) == 1_300_000 && Hitung.saldo(tabungan) == 200_000)
+        #expect(Hitung.statusBills(gaji, jatuhTempo: hariIni, hariIni: hariIni) == .akanDatang)
+    }
+
+    @Test func judulJadwalDilepasSaatJenisDiganti() throws {
+        _ = try jadwal()
+        let p = try kartu(5_000_000, .pemasukan)
+        try Pencatat.isiDariBills(p, context)
+        #expect(p.judul == "Gaji Uji")
+        try Pencatat.ubahJenis(p, menjadi: .transfer, context)
+        #expect(p.judul != "Gaji Uji")
+    }
+
+    @Test func namaBungaBukanKataBunga() throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            _ = try jadwal("Bunga Uji", 75_000)
+            let isi = "Transfer masuk Rp75.000 dari BUNGA UJI ke rekening kamu berhasil."
+            let h = try #require(Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: hariIni))
+            #expect(h.namaTerbaca != nil)
+            _ = try Pencatat.catatOtomatis(h, judul: "", isi: isi, app: "Jago", context)
+            let p = try #require(try context.fetch(FetchDescriptor<PerluDicek>()).first)
+            #expect(p.judul == "Bunga Uji")
+        }
+    }
+
+    @Test func penyeimbangPemasukanSaldoTetap() throws {
+        let gaji = try jadwal()
+        let t = try #require(
+            try KelolaBills.tandaiLunas(gaji, jatuhTempo: hariIni, termasukDiSaldo: true, context))
+        t.nominal = 4_000_000
+        Pencatat.samakanPenyeimbang(t)
+        try context.save()
+        #expect(Hitung.saldo(bank) == 1_000_000)
+        #expect(throws: (any Error).self) { try Pencatat.periksaUbah(t, jenis: .pengeluaran, nominal: 4_000_000) }
+        _ = try Pencatat.hapusTransaksi(t, context)
+        let urungan = try #require(Urungan.terakhir)
+        #expect(Hitung.saldo(bank) == 1_000_000)
+        try urungan.kembalikan(context)
+        #expect(Hitung.saldo(bank) == 1_000_000)
+        #expect(try context.fetchCount(FetchDescriptor<Transaksi>()) == 2)
+        let kembali = try #require(
+            try context.fetch(FetchDescriptor<Transaksi>()).first { $0.jenis == .pemasukan })
+        try KelolaBills.lepas(kembali, context)
+        #expect(Hitung.saldo(bank) == 1_000_000)
+    }
+
+    @Test func nomorCadanganNaikHanyaBilaAdaJadwalPemasukan() throws {
+        func versi() throws -> Int {
+            try #require(
+                try JSONSerialization.jsonObject(with: Cadangan.ekspor(context)) as? [String: Any])["versi"] as? Int ?? 0
+        }
+        _ = try jadwal("Listrik Uji", 200_000, jenis: .bills)
+        #expect(try versi() == 4)
+        _ = try jadwal()
+        #expect(try versi() == 5)
+    }
+}

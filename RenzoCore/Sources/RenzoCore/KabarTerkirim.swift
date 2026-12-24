@@ -9,7 +9,7 @@ extension Kabar {
     public static func tercatat(_ t: Transaksi, _ context: ModelContext, sekarang: Date = .now)
         -> (judul: String, isi: String, lunas: Bool)
     {
-        let lunas = Pencatat.lunasLewatKartu(t) ? t.bills?.nama : nil
+        let lunas = Pencatat.lunasLewatKartu(t) && t.bills?.pemasukan == false ? t.bills?.nama : nil
         let judul = lunas.map { "\($0) Lunas" } ?? "Pencatatan \(t.judul) Berhasil"
         let isi = (try? Pencatat.ringkasanHasil(t, context)) ?? Pencatat.ringkasan(t)
         // Sudah dibaca: pemilik baru saja mengonfirmasinya.

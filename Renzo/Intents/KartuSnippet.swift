@@ -52,7 +52,7 @@ struct KartuSnippet: SnippetIntent {
         return .result(
             view: KartuKonfirmasi(
                 nominal: hasil.nominal, jenis: hasil.jenis,
-                judul: ganti?.bills.map { "Bills: \($0.nama)" } ?? hasil.judul,
+                judul: ganti?.bills.map { $0.pemasukan ? $0.nama : "Bills: \($0.nama)" } ?? hasil.judul,
                 kategori: kategori.map { ($0.induk ?? $0).nama },
                 pocket: hasil.pocket?.nama, tanggal: hasil.tanggal, pocketTujuan: hasil.pocketTujuan?.nama,
                 pengeluaranAsal: hasil.refundDari.map { ($0.tanggal, $0.nominal) },

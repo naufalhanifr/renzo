@@ -35,7 +35,7 @@ import UserNotifications
             ("Transaksi tercatat", "Transaksi tercatat", []), ("Transaksi perlu dicek", "Transaksi perlu dicek", []),
             ("Bills Lunas", "Bills Lunas", []),
             ("Tidak Dicatat Lagi", "Tidak Dicatat Lagi", []),
-            (PengingatBills.kategoriIngat, "Pengingat Bills", []), (PengingatBills.kategoriTanya, "Pengingat Bills", tombol),
+            (PengingatBills.kategoriIngat, "Pengingat Jadwal", []), (PengingatBills.kategoriTanya, "Pengingat Jadwal", tombol),
         ].map { id, umum, aksi in
             UNNotificationCategory(
                 identifier: id, actions: aksi, intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: umum, options: [])

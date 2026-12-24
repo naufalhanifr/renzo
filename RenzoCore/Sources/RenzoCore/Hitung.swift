@@ -123,6 +123,9 @@ public enum Hitung {
     ) -> [Date] {
         let sendiri = jatuhTempo(bills, di: periode, kalender: kalender)
         guard periode.memuat(hariIni) else { return sendiri }
+        // "Sekali" yang terlambat tetap ditagih, berapa pun umurnya.
+        let pertama = kalender.startOfDay(for: bills.jatuhTempoPertama)
+        if bills.berakhirSetelah == 1, pertama < periode.mulai { return belumLunas(bills, [pertama], kalender) }
         let lalu = Periode(tanggalMulai: periode.tanggalMulai, memuat: periode.mulai - 1, kalender: kalender)
         return belumLunas(bills, jatuhTempo(bills, di: lalu, kalender: kalender), kalender) + sendiri
     }
@@ -131,7 +134,16 @@ public enum Hitung {
     public static func jatuhTempoBerikutnya(_ bills: Bills, sejak: Date, kalender: Calendar = .renzo) -> Date {
         // Jadwalnya tidak berujung, jadi selalu ada. Yang Selesai: tanggal jadwal biasa, supaya tetap ada isinya.
         belumDibayar(bills, sejak: sejak, kalender).first { _ in true }
-            ?? jadwal(bills, sejak: sejak, kalender).first { _ in true }!
+            ?? jadwal(bills, sejak: sejak, kalender).first { _ in true }
+            ?? kalender.startOfDay(for: bills.jatuhTempoPertama)
+    }
+
+    /// Tanggal jadwal yang paling dekat dengan `hari`, paling jauh 7 hari.
+    static func terdekat(_ bills: Bills, _ hari: Date, _ kalender: Calendar) -> Date? {
+        let awal = kalender.date(byAdding: .day, value: -7, to: hari)!
+        let akhir = kalender.date(byAdding: .day, value: 7, to: hari)!
+        return jadwal(bills, sejak: awal, kalender).prefix { $0 <= akhir }
+            .min { abs($0.timeIntervalSince(hari)) < abs($1.timeIntervalSince(hari)) }
     }
 
     public static func statusBills(
@@ -141,9 +153,23 @@ public enum Hitung {
         return kalender.startOfDay(for: jatuhTempo) < kalender.startOfDay(for: hariIni) ? .terlewat : .akanDatang
     }
 
-    /// Jumlah nominal `jatuhTempoDitagih` yang belum Lunas, termasuk Subscription dan yang Terlewat.
+    /// Jumlah nominal `jatuhTempoDitagih` yang belum Lunas, termasuk Subscription dan yang Terlewat. Jadwal Pemasukan
+    /// tidak pernah ikut.
     public static func billsBelumLunas(
         _ bills: [Bills], di periode: Periode, hariIni: Date = .now, kalender: Calendar = .renzo
+    ) -> Int {
+        belumTercatat(bills.tagihan, periode, hariIni, kalender)
+    }
+
+    /// "Belum Masuk Periode Ini", hanya untuk tab Pemasukan: tidak ikut hitungan lain.
+    public static func belumMasuk(
+        _ bills: [Bills], di periode: Periode, hariIni: Date = .now, kalender: Calendar = .renzo
+    ) -> Int {
+        belumTercatat(bills.jadwalPemasukan, periode, hariIni, kalender)
+    }
+
+    private static func belumTercatat(
+        _ bills: [Bills], _ periode: Periode, _ hariIni: Date, _ kalender: Calendar
     ) -> Int {
         bills.reduce(0) { jumlah, b in
             let belum = belumLunas(
@@ -162,7 +188,8 @@ public enum Hitung {
         guard !selesai(bills) else { return [] }
         var tempo = jatuhTempoDitagih(bills, di: periode, hariIni: hariIni, kalender: kalender)
         if berikutnya && jatuhTempo(bills, di: periode, kalender: kalender).isEmpty {
-            tempo.append(jatuhTempoBerikutnya(bills, sejak: hariIni, kalender: kalender))
+            let depan = jatuhTempoBerikutnya(bills, sejak: hariIni, kalender: kalender)
+            if !tempo.contains(depan) { tempo.append(depan) }
         }
         // Tempo di luar sisa bayar tidak ditagih, dan bukan Lunas.
         let tanpaBayar = Set(tanpaPembayaran(bills, tempo, kalender))
@@ -183,7 +210,7 @@ public enum Hitung {
 
     /// Perkiraan biaya per bulan, untuk ringkasan Subs. Dibulatkan sekali, di totalnya.
     public static func perBulan(_ bills: [Bills]) -> Int {
-        let total = bills.filter { !selesai($0) }.reduce(0.0) { jumlah, b in
+        let total = bills.tagihan.filter { !selesai($0) }.reduce(0.0) { jumlah, b in
             let kali: Double =
                 switch b.ulang {
                 case .harian: 365.0 / 12
@@ -215,7 +242,9 @@ public enum Hitung {
             ke = kalender.dateComponents([.month], from: bulan, to: bulanAwal).month! / langkah
             tanggal = { kalender.tanggal(hari, diBulan: kalender.date(byAdding: .month, value: $0 * langkah, to: bulan)!) }
         }
-        return sequence(first: ke) { $0 + 1 }.lazy.map(tanggal).drop { $0 < awal }
+        // "Sekali" (berakhir sesudah 1 kali) hanya punya tanggal pertamanya.
+        let sekali = bills.berakhirSetelah == 1
+        return sequence(first: ke) { $0 + 1 }.lazy.map(tanggal).drop { $0 < awal }.prefix { !sekali || $0 == pertama }
     }
 
     private static func kunci(_ bills: Bills, _ jatuhTempo: Date, _ kalender: Calendar) -> Date {

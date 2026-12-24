@@ -46,16 +46,19 @@ public enum Kabar {
             let terlewat = Hitung.belumLunas(bills, ditagih.filter { $0 < awalHari }, kalender)
             for tempo in bills.ulang.perTanggal ? Array(terlewat.suffix(1)) : terlewat {
                 let tanggal = jamSembilan(tempo, geser: 1)
+                let judul = bills.pemasukan ? "Pemasukan Belum Masuk" : "Bills Terlewat"
                 if bills.ulang.perTanggal {
-                    // Harian tidak menyalakan titik merah lagi tiap hari.
+                    // Harian tidak menyalakan titik merah lagi tiap hari. Pemasukan harian yang tidak ditanya: tanpa baris.
+                    if bills.pemasukan, !bills.pengingat { continue }
                     perbaruiSatu(
-                        .billsTerlewat, "Bills Terlewat", isi, sasaran: bills.id, tanggal: tanggal,
+                        .billsTerlewat, judul, isi, sasaran: bills.id, tanggal: tanggal,
                         belumDibaca: bills.ulang == .mingguan)
                 } else {
-                    tambah(.billsTerlewat, "Bills Terlewat", isi, sasaran: bills.id, tanggal: tanggal)
+                    tambah(.billsTerlewat, judul, isi, sasaran: bills.id, tanggal: tanggal)
                 }
             }
-            if Hitung.jatuhTempo(bills, di: periodeBesok, kalender: kalender).contains(besok),
+            // Pemasukan tanpa pengingat H-1.
+            if !bills.pemasukan, Hitung.jatuhTempo(bills, di: periodeBesok, kalender: kalender).contains(besok),
                 !Hitung.belumLunas(bills, [besok], kalender).isEmpty
             {
                 let tanggal = jamSembilan(besok, geser: -1)
@@ -152,9 +155,11 @@ public enum Kabar {
         var besok: [Date: [Bills]] = [:]
         var daftar: [Pengingat] = []
         for b in bills.sorted(by: { $0.nama < $1.nama }) {
-            var ingat = b.pengingat ? 2 : 0
-            var tanya = b.ulang == .harian ? 0 : 2
-            for tempo in Hitung.belumDibayar(b, sejak: b.ulang == .harian ? hariIni : sejak, kalender) {
+            // Pemasukan: tanpa H-1, dan `pengingat` berarti "Tanya Kalau Belum Masuk", juga untuk yang harian.
+            var ingat = b.pengingat && !b.pemasukan ? 2 : 0
+            let ditanya = b.pemasukan ? b.pengingat : b.ulang != .harian
+            var tanya = ditanya ? 2 : 0
+            for tempo in Hitung.belumDibayar(b, sejak: ditanya ? sejak : hariIni, kalender) {
                 if ingat > 0, pukul(-1, dari: tempo) > sekarang {
                     besok[pukul(-1, dari: tempo), default: []].append(b)
                     ingat -= 1
@@ -166,7 +171,7 @@ public enum Kabar {
                     }
                     tanya -= 1
                 }
-                guard b.ulang != .harian else { continue }
+                guard ditanya else { continue }
                 let waktu =
                     belum[kunciBelum(b.id, tempo, kalender)].map { pertama in
                         (1...hariBelum).map { pukul($0, dari: pertama) }
@@ -175,8 +180,8 @@ public enum Kabar {
                     daftar.append(
                         Pengingat(
                             id: "tanya-\(b.id.uuidString)-\(Int(tempo.timeIntervalSince1970))-\(Int(w.timeIntervalSince1970))",
-                            waktu: w, judul: "Bills",
-                            isi: "\(b.nama) udah dibayar?", bills: b.id, tempo: tempo))
+                            waktu: w, judul: b.pemasukan ? "Pemasukan" : "Bills",
+                            isi: "\(b.nama) udah \(b.pemasukan ? "masuk" : "dibayar")?", bills: b.id, tempo: tempo))
                 }
             }
         }
@@ -262,8 +267,9 @@ public enum Kabar {
         let awal = kalender.date(byAdding: .day, value: -KelolaBills.selangCalon, to: kalender.startOfDay(for: tempo))!
         let menunggu = try context.fetch(FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.tanggal >= awal }))
             .contains { p in
-                p.jenis == .pengeluaran
+                p.jenis == bills.jenisTransaksi
                     && (p.nominal == bills.nominal
+                        || p.nominal.map { KelolaBills.kiraKira(bills, $0, dari: bills.nominal) } == true
                         || p.namaTerbaca.map { KelolaBills.namaCocok(bills, $0) } == true)
             }
         if try menunggu || !KelolaBills.calonPembayaran(bills, jatuhTempo: tempo, context).isEmpty {
@@ -271,9 +277,18 @@ public enum Kabar {
         }
         if try KelolaBills.perluTanyaSaldo(bills, jatuhTempo: tempo, context) { return .tanyaSaldo(bills) }
         guard
-            let t = try KelolaBills.tandaiLunas(bills, jatuhTempo: tempo, tanggal: kalender.siang(tempo), context)
+            let t = try KelolaBills.tandaiLunas(
+                bills, jatuhTempo: tempo, tanggal: tanggalSudah(bills, tempo: tempo), context)
         else { return .basi }
         return .tercatat(t)
+    }
+
+    /// Tanggal catatan "Sudah" dan "Tandai Sudah Masuk". Bills: tanggal jatuh temponya. Pemasukan: juga tanggal
+    /// jadwalnya, kecuali pernah dijawab "Belum" (hari ini), dan tidak pernah di masa depan.
+    public static func tanggalSudah(_ bills: Bills, tempo: Date, sekarang: Date = .now) -> Date {
+        let jadwal = Calendar.renzo.siang(tempo)
+        guard bills.pemasukan else { return jadwal }
+        return jawabanBelum()[kunciBelum(bills.id, tempo, .renzo)] != nil ? sekarang : min(jadwal, sekarang)
     }
 
     /// "Belum": tidak mencatat; ditanya lagi tiap hari. Menekan lagi tidak memperpanjang.
