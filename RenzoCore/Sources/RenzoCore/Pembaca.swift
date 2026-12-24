@@ -564,13 +564,16 @@ public enum Pembaca {
             return masuk == keluar ? nil : masuk
         }
         let adaTujuan = teks.memuat(#"\b(ke|kepada|to)\b"#)
+        // Sumbernya kantong atau rekening pemilik dan tanpa tujuan: "transfer … dari" itu uang keluar.
+        let dariSendiri =
+            !adaTujuan && teks.memuat(#"\bdari (kantong|kantung|pocket|saku)\b|\bdari (rek\.?|rekening)( kamu| anda)? ?¤"#)
         let masuk =
             teks.memuat(#"\b(menerima|terima|received|credited|dikredit(kan)?|masuk|pemasukan|mendarat|bunga|incoming|nambah|bertambah|ditambahkan|kiriman)\b|\bditerima dari\b|\b(sudah|udah) (sampai|nyampe|nyampai)\b|\bmengirim(kan)?\b"#)
-            || (teks.memuat(#"\b(transfer|uang|dana)\b[^.!?\n]{0,24}\bdari\b"#) && !adaTujuan)
+            || (teks.memuat(#"\b(transfer|uang|dana)\b[^.!?\n]{0,24}\bdari\b"#) && !adaTujuan && !dariSendiri)
         // Tanda keluar yang kuat: uang jelas meninggalkan pemilik.
         let pastiKeluar = teks.memuat(
             #"\b(pembayaran|bayar|dibayar|membayar|belanja|pembelian|membeli|qris|didebet|didebit|debit|autodebet|berkurang|terpotong|dipotong|beli|dibeli|paid|payment|purchase|debited|charged|pengeluaran|penarikan|terdebet|kedebet|kepotong|biaya (admin|administrasi))\b|"# + terpakai + #"|\bditransfer (ke|kepada)\b(?! (rekening |saldo )?(kamu|anda))|\bdari (kantong|rekening|saldo)\b"#)
-        let keluar = pastiKeluar || teks.memuat(
+        let keluar = pastiKeluar || dariSendiri && !masuk || teks.memuat(
             #"\b(dikirim|terkirim|sent|menggunakan|keluar)\b|\b(kirim|transfer|trf|mentransfer)\b[^\n]{0,80}\b(ke|to)\b|¤[^.!?\n]{0,16}\b(ke|to)\b"#)
         // "Transfer ke rekening Anda" tidak membantah tanda masuk yang tegas.
         if masuk, !pastiKeluar, teks.memuat(#"\b(menerima|kamu terima|received|credited|dikredit(kan)?|incoming|pemasukan|(dana|uang|transfer|udah|sudah) masuk|mendarat|diterima dari)\b"#) {

@@ -67,4 +67,29 @@ import Testing
             #expect(try context.fetchCount(FetchDescriptor<Transaksi>()) == 1)
         }
     }
+
+    @Test(arguments: [
+        "Transfer Rp110.000 dari Kantong Utama berhasil.", "Transfer Rp110.000 dari rek. ****1234 berhasil.",
+        "Transfer Rp110.000 dari rekening ****1234 berhasil.",
+    ])
+    func transferKeluarTanpaTujuan(isi: String) throws {
+        let h = try #require(Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: .now))
+        #expect(h.pasti && h.jenis == .pengeluaran && !h.masuk)
+    }
+
+    @Test(arguments: ["Transfer Rp110.000 berhasil.", "Transaksi Rp110.000 berhasil."])
+    func tanpaArahTetapRagu(isi: String) throws {
+        let h = try #require(Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: .now))
+        #expect(!h.pasti)
+    }
+
+    @Test(arguments: [
+        "Transfer dari ANI UJI Rp110.000 masuk ke Kantong Utama", "Transfer Rp110.000 dari ANI UJI berhasil",
+        "Kamu menerima transfer Rp110.000 dari rek. ****1234", "Kamu menerima transfer Rp110.000 dari Kantong Jajan",
+        "Transfer masuk Rp110.000 dari rek. ****1234 berhasil",
+    ])
+    func uangMasukBukanPengeluaran(isi: String) {
+        let h = Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: .now)
+        #expect(!(h?.pasti == true && h?.jenis == .pengeluaran))
+    }
 }
