@@ -6,6 +6,18 @@ let versiApp = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionStr
 /// Isi "Yang Baru", versi terbaru di atas. Isi saat menaikkan `MARKETING_VERSION`; diperiksa tes app.
 public let yangBaru: [(versi: String, perubahan: [String])] = [
     (
+        "0.2.1",
+        [
+            "Grafik di Stats bisa diketuk.",
+            "Tambah Kategori bisa langsung beberapa Sub Kategori.",
+            "Baris transaksi menulis Pocket, Kategori, dan jam.",
+            "Kategori yang masih dipakai tidak bisa dihapus.",
+            "Ketuk menu di bawah, layarnya tampil dari atas.",
+            "Isi layar tidak lagi tertutup menu bawah.",
+            "Ingatan Jenis tidak lagi membalik kalimat yang arahnya jelas.",
+        ]
+    ),
+    (
         "0.2.0",
         [
             "Semua transaksi dari notifikasi kamu konfirmasi dulu, termasuk Bills.",
