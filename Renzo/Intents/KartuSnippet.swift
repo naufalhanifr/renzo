@@ -62,7 +62,7 @@ struct KartuSnippet: SnippetIntent {
                 dariApp: hasil.sumber == .notifikasi ? hasil.namaApp : nil,
                 // Jadi Pemasukan: biayanya tidak ikut tercatat (menunggu sendiri di Perlu dicek), jadi tidak disebut.
                 biaya: hasil.jenis == .pemasukan ? nil : try Pencatat.biaya(hasil, context)?.nominal, nominalLama: ganti?.nominal,
-                miripMenunggu: tercatat == nil
+                miripMenunggu: tercatat == nil, lebihBesar: try Kebiasaan.lebihBesar(hasil, context)
             ) { aksi, label in
                 switch aksi {
                 case .kategori: Button(intent: BukaPilihanIntent(id: id, isian: .kategori)) { label }
