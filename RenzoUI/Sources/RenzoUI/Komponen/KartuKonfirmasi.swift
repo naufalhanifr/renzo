@@ -51,6 +51,8 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     let miripMenunggu: Bool
     /// Hanya kartu di app: catatan pasangannya punya Refund atau Bills, jadi Transfer tidak bisa disimpan.
     let transferTerikat: Bool
+    /// Nominalnya jauh di atas biasanya untuk nama itu. Hanya tanda.
+    let lebihBesar: Bool
     /// Hanya kartu di app: digeser ke bawah untuk menutup.
     let tutup: (() -> Void)?
     let tombol: (AksiKartu, AnyView) -> Tombol
@@ -61,7 +63,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         menggantikan: String? = nil, ringkas: Bool = false, tombolSistem: Bool = false, belumPasti: Bool = false, ubahJenis: (() -> Void)? = nil,
         hapus: (() -> Void)? = nil, menempel: Bool = false,
         subKategori: String? = nil, adaSub: Bool = false, dariApp: String? = nil, biaya: Int? = nil, nominalLama: Int? = nil,
-        miripMenunggu: Bool = false, transferTerikat: Bool = false, tutup: (() -> Void)? = nil,
+        miripMenunggu: Bool = false, transferTerikat: Bool = false, lebihBesar: Bool = false, tutup: (() -> Void)? = nil,
         @ViewBuilder tombol: @escaping (AksiKartu, AnyView) -> Tombol
     ) {
         self.nominal = nominal
@@ -87,6 +89,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         self.nominalLama = nominalLama
         self.miripMenunggu = miripMenunggu
         self.transferTerikat = transferTerikat
+        self.lebihBesar = lebihBesar
         self.tutup = tutup
         self.tombol = tombol
     }
@@ -160,8 +163,17 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
             }
-            if let biaya, biayaSebaris {
-                Text("Biaya admin \(Rupiah.teks(biaya))").gaya(.label).lineLimit(1).minimumScaleFactor(0.7)
+            // Di popup keduanya di samping nominal, supaya tidak menambah tinggi.
+            if biayaSebaris, biaya != nil || lebihBesar {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let biaya {
+                        Text("Biaya admin \(Rupiah.teks(biaya))").gaya(.label).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    if lebihBesar {
+                        Text("Lebih besar dari biasanya")
+                            .gaya(.label, Warna.peringatan).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                }
             }
         }
         if jenis != .transfer, !judul.isEmpty, namaSebaris == nil {
@@ -174,6 +186,9 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         }
         if let biaya, !biayaSebaris {
             Text("Biaya admin \(Rupiah.teks(biaya))").gaya(.bodyMedium)
+        }
+        if lebihBesar, !biayaSebaris {
+            Text("Lebih besar dari biasanya").gaya(.label, Warna.peringatan)
         }
         if transferTerikat {
             Banner(

@@ -164,7 +164,7 @@ import UIKit
 }
 
 /// Baris "Jenis" dan "Ubah di Renzo" tidak boleh mendorong popup melewati batas iOS di ukuran bawaan.
-@MainActor @Test(arguments: ["biasa", "mirip", "berubah", "biaya", "transfer"]) func popupMuatDiUkuranBawaan(isi: String) {
+@MainActor @Test(arguments: ["biasa", "mirip", "berubah", "biaya", "transfer", "lebihBesar", "lebihBesar+biaya"]) func popupMuatDiUkuranBawaan(isi: String) {
     let kartu = KartuKonfirmasi(
         nominal: 250_000, jenis: isi == "transfer" ? .transfer : .pengeluaran, judul: "Bayar Warung Contoh",
         kategori: "Makan", pocket: "Bank Contoh", tanggal: ContohData.hariIni,
@@ -172,7 +172,8 @@ import UIKit
         mirip: isi == "mirip" ? ("Bayar Warung Contoh", 250_000, ContohData.hariIni) : nil,
         menggantikan: isi == "transfer" ? "Bayar Warung Contoh" : nil,
         ringkas: true, tombolSistem: true, subKategori: "Jajan", adaSub: isi != "transfer", dariApp: "Bank Contoh",
-        biaya: isi == "biaya" ? 2_500 : nil, nominalLama: isi == "berubah" ? 200_000 : nil
+        biaya: isi.hasSuffix("biaya") ? 2_500 : nil, nominalLama: isi == "berubah" ? 200_000 : nil,
+        lebihBesar: isi.hasPrefix("lebihBesar")
     // Tombol sungguhan seperti di popup: tanpa `Button`, gaya tombolnya (tinggi 44) tidak ikut terukur.
     ) { _, label in Button {} label: { label } }
     let tinggi = UIHostingController(rootView: kartu.environment(\.dynamicTypeSize, .large))
