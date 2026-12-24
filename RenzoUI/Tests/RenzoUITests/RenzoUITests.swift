@@ -146,3 +146,18 @@ import UIKit
     #expect(berikutnya(sesudah: id[3], di: id, sisa: [id[0], id[1]]) == id[0])
     #expect(berikutnya(sesudah: id[0], di: id, sisa: []) == nil)
 }
+
+@MainActor @Test(arguments: [true, false]) func hurufPopupMembesarSejauhMuat(mirip: Bool) {
+    let kartu = KartuKonfirmasi(
+        nominal: 250_000, jenis: .pengeluaran, judul: "Bayar Warung Contoh", kategori: "Makan", pocket: "Bank Contoh",
+        tanggal: ContohData.hariIni, mirip: mirip ? ("Bayar Warung Contoh", 250_000, ContohData.hariIni) : nil,
+        ringkas: true, tombolSistem: true, subKategori: "Jajan", adaSub: true, dariApp: "Bank Contoh"
+    ) { _, label in label }
+    let ukuran = hurufPopup(kartu, diminta: .accessibility5)
+    let tinggi = UIHostingController(rootView: kartu.environment(\.dynamicTypeSize, ukuran))
+        .sizeThatFits(in: CGSize(width: 320, height: 2000)).height
+    #expect(ukuran == .large || ukuran > .large && tinggi <= 340)
+    // Tanpa banner ada ruang untuk membesar; ukuran pemilik yang kecil tidak diubah.
+    #expect(mirip || ukuran > .large)
+    #expect(hurufPopup(kartu, diminta: .small) == .small)
+}

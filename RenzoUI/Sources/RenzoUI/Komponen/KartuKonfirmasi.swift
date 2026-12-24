@@ -1,5 +1,6 @@
 import RenzoCore
 import SwiftUI
+import UIKit
 
 public enum AksiKartu {
     case nominal, judul, kategori, subKategori, pocket, pocketTujuan, pengeluaranAsal, tanggal
@@ -297,6 +298,26 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     private func isian(_ aksi: AksiKartu, @ViewBuilder label: () -> some View) -> some View {
         tombol(aksi, AnyView(label())).buttonStyle(.plain)
     }
+}
+
+extension View {
+    /// Popup iOS digambar di ukuran huruf bawaan, bukan ukuran pemilik, jadi dipasang sendiri: sebesar ukuran
+    /// pemilik selama isinya masih muat di batas tinggi popup.
+    @MainActor public func pasPopup() -> some View {
+        let diminta = DynamicTypeSize(UIApplication.shared.preferredContentSizeCategory) ?? .large
+        return environment(\.dynamicTypeSize, hurufPopup(self, diminta: diminta))
+    }
+}
+
+/// Yang terbesar sampai `diminta` yang tingginya paling banyak 340 pt. Lebar diukur sempit (layar SE), supaya tidak
+/// terlalu optimis. Tidak pernah dikecilkan di bawah ukuran bawaan.
+@MainActor func hurufPopup(_ isi: some View, diminta: DynamicTypeSize) -> DynamicTypeSize {
+    DynamicTypeSize.allCases.reversed().first { ukuran in
+        ukuran <= diminta
+            && (ukuran <= .large
+                || UIHostingController(rootView: isi.environment(\.dynamicTypeSize, ukuran))
+                    .sizeThatFits(in: CGSize(width: 320, height: 2000)).height <= 340)
+    } ?? diminta
 }
 
 extension JenisTransaksi {
