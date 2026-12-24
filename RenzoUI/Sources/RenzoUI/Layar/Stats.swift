@@ -182,13 +182,14 @@ func irisan(di titik: CGPoint, sisi: CGFloat, nilai: [Int]) -> Int? {
 struct BatangBagian: View {
     let nilai: [Int]
     var terpilih: Int?
+    var warna = warnaBagian
 
     var body: some View {
         let jumlah = CGFloat(max(1, nilai.reduce(0, +)))
         GeometryReader { ruang in
             HStack(spacing: 0) {
                 ForEach(Array(nilai.enumerated()), id: \.offset) { i, n in
-                    warnaBagian[min(i, 5)].frame(width: ruang.size.width * CGFloat(n) / jumlah)
+                    warna[min(i, warna.count - 1)].frame(width: ruang.size.width * CGFloat(n) / jumlah)
                         .opacity(terpilih == nil || terpilih == i ? 1 : 0.35)
                 }
             }
