@@ -33,7 +33,10 @@ public struct TabBar: View {
             Spacer(minLength: 0)
             tab(.stats)
             Spacer(minLength: 0)
-            Button(action: tambah) {
+            Button {
+                Getar.pilih()
+                tambah()
+            } label: {
                 Image(ikon: "plus")
                     .foregroundStyle(Warna.teksOnPrimary)
                     .frame(width: 48, height: 48)
