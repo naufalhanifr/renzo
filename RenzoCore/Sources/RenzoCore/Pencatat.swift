@@ -1036,7 +1036,9 @@ public enum Pencatat {
     /// notifikasinya.
     public static func hapusTransaksi(_ t: Transaksi, _ context: ModelContext) throws -> [UUID] {
         if KelolaBills.pembayaran(penyeimbang: t, context) != nil { throw GalatCatat.penyeimbang }
-        let semua = t.refund + [t] + [KelolaBills.penyeimbang(t)].compactMap { $0 }
+        // Biaya admin yang tercatat bersamanya ikut: dibaca lagi, biayanya tidak boleh jadi dua.
+        let biaya = try biayaTercatat(t, context)
+        let semua = t.refund + [t] + [KelolaBills.penyeimbang(t)].compactMap { $0 } + (biaya.map { $0.refund + [$0] } ?? [])
         let id = semua.map(\.id)
         let urungan = Urungan.transaksi(semua)
         semua.forEach(context.delete)
