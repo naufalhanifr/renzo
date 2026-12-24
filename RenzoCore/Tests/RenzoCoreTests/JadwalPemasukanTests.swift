@@ -97,6 +97,18 @@ import Testing
         #expect(p.judul == "Gaji Uji")
     }
 
+    @Test func berulangYangSudahTercatatTidakBisaJadiSekali() throws {
+        let b = try jadwal("Uji", 100_000, geser(-40))
+        _ = try KelolaBills.tandaiLunas(b, jatuhTempo: geser(-40), context)
+        #expect(throws: GalatBills.jumlahBayarTidakSah) {
+            try KelolaBills.simpan(
+                IsianBills(
+                    jenis: .pemasukan, nama: "Uji", nominal: 100_000, jatuhTempoPertama: geser(0), pocket: bank,
+                    kategori: kategori, berakhirSetelah: 1),
+                ke: b, context)
+        }
+    }
+
     private func angka() throws -> [String] {
         let semua = try context.fetch(FetchDescriptor<Transaksi>())
         let bills = try context.fetch(FetchDescriptor<Bills>())

@@ -72,6 +72,10 @@ public enum KelolaBills {
             if bills == nil, isian.sudahDibayarAwal >= kali { throw GalatBills.sudahDibayarTidakSah }
             if isian.sudahDibayarAwal + terhubung > kali { throw GalatBills.jumlahBayarTidakSah }
         }
+        // Jadwal berulang yang sudah punya catatan tidak bisa menjadi "Sekali".
+        if let bills, isian.berakhirSetelah == 1, bills.berakhirSetelah != 1, isian.sudahDibayarAwal + terhubung > 0 {
+            throw GalatBills.jumlahBayarTidakSah
+        }
         let pertama = pertama(isian, bills, tempoDiedit)
         let dariPerTanggal = bills?.ulang.perTanggal == true
         let hasil = bills ?? Bills(
