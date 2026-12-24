@@ -69,15 +69,18 @@ import Testing
     }
 
     @Test(arguments: [
-        "Transfer Rp110.000 dari Kantong Utama berhasil.", "Transfer Rp110.000 dari rek. ****1234 berhasil.",
-        "Transfer Rp110.000 dari rekening ****1234 berhasil.",
+        "Transfer Rp110.000 dari Kantong Utama berhasil.",
+        "Transfer Rp110.000 dari rek. ****1234 ke ANI CONTOH berhasil.", "Rekening ****1234 telah didebet Rp110.000.",
     ])
     func transferKeluarTanpaTujuan(isi: String) throws {
         let h = try #require(Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: .now))
         #expect(h.pasti && h.jenis == .pengeluaran && !h.masuk)
     }
 
-    @Test(arguments: ["Transfer Rp110.000 berhasil.", "Transaksi Rp110.000 berhasil."])
+    @Test(arguments: [
+        "Transfer Rp110.000 berhasil.", "Transaksi Rp110.000 berhasil.", "Transfer Rp110.000 dari rek. ****1234 berhasil.",
+        "Transfer Rp110.000 dari rekening ****1234 berhasil.", "Transfer berhasil Rp110.000 dari rek. ****1234.",
+    ])
     func tanpaArahTetapRagu(isi: String) throws {
         let h = try #require(Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: .now))
         #expect(!h.pasti)
@@ -91,6 +94,19 @@ import Testing
     func uangMasukBukanPengeluaran(isi: String) {
         let h = Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: .now)
         #expect(!(h?.pasti == true && h?.jenis == .pengeluaran))
+    }
+
+    @Test(arguments: [
+        "Transfer dari rek. ****9999 sebesar Rp110.000 telah diterima.",
+        "Transfer Rp110.000 dari rek. ****9999 (ANI CONTOH).",
+        "Ada transfer Rp110.000 dari rek. ****9999 ANI CONTOH ke rekeningmu.",
+        "Transfer dari ANI CONTOH Rp110.000 berhasil masuk ke Kantong Utama.",
+        "Transfer Rp110.000 dari rek. ****9999 ke rekening Anda berhasil.",
+        "Transfer of Rp110.000 from ****9999 received.", "Transfer Rp110.000 from ****9999 to your account.",
+    ])
+    func uangMasuk(isi: String) throws {
+        let h = try #require(Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: .now))
+        #expect(h.pasti && h.jenis == .pemasukan && h.masuk)
     }
 
     @Test func pasanganDiawaliUangMasuk() throws {
