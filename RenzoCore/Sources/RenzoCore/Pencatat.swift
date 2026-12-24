@@ -251,7 +251,12 @@ public enum Pencatat {
             // Tanpa popup hanya Transfer yang kedua Pocket-nya disebut jelas oleh satu notifikasi bank.
             if p.jenis == .pengeluaran {
                 // E-wallet meneruskan teks buatan orang lain (nama, pesan), jadi Bills dari sana selalu lewat popup.
-                guard p === baca.utama, baca.pocketPasti, izinKabar, otomatis, AplikasiDidukung.bank(app), sudahDibayar(teks),
+                // Tanpa nama penerima hanya satu susunan debit bank; bernama, bukti bayar yang dikenal.
+                let bukti =
+                    p.namaTerbaca == nil
+                    ? otomatis && debitTersamar(judul, isi)
+                    : otomatis && sudahDibayar(teks) || transferJago(judul, isi, app)
+                guard p === baca.utama, baca.pocketPasti, izinKabar, AplikasiDidukung.bank(app), bukti,
                     try billsPasti(p, context)
                 else { return .butuhKartu(p) }
             } else {
@@ -294,17 +299,28 @@ public enum Pencatat {
     /// Pembayaran yang pasti milik satu Bills, jadi boleh tercatat tanpa popup. Ragu sedikit pun: `false`.
     private static func billsPasti(_ p: PerluDicek, _ context: ModelContext) throws -> Bool {
         guard let bills = try billsCocok(p, context), let nominal = p.nominal, let pocket = p.pocket,
-            let nama = p.namaTerbaca, bills.nominal == nominal, KelolaBills.namaCocok(bills, nama),
+            bills.nominal == nominal, p.namaTerbaca.map({ KelolaBills.namaCocok(bills, $0) }) != false,
             bills.kategori?.bisaDipilih == true, p.kategori === bills.kategori, !PengenalPocket.tanyaDulu(bills.id),
-            let (_, tempo) = try KelolaBills.cocok(nominal, pocket, p.tanggal, nama: nama, chat: false, context),
+            let (_, tempo) = try KelolaBills.cocok(
+                nominal, pocket, p.tanggal, nama: p.namaTerbaca, chat: false, context),
             try mirip(p, context) == nil, try miripMenunggu(p, context) == nil
         else { return false }
-        // Pembayaran terakhir dengan nama ini bukan milik Bills-nya (misalnya sudah "Lepas dari Bills"): tanya lagi.
-        let bernama = try context.fetch(
-            FetchDescriptor<Transaksi>(
-                predicate: #Predicate { $0.namaTerbaca != nil }, sortBy: [SortDescriptor(\.tanggal, order: .reverse)]))
-        if let terakhir = bernama.first(where: { NamaTeks.sama($0.namaTerbaca!, nama) }), terakhir.bills !== bills {
-            return false
+        if let nama = p.namaTerbaca {
+            // Pembayaran terakhir dengan nama ini bukan milik Bills-nya (misalnya sudah "Lepas dari Bills"): tanya lagi.
+            let bernama = try context.fetch(
+                FetchDescriptor<Transaksi>(
+                    predicate: #Predicate { $0.namaTerbaca != nil },
+                    sortBy: [SortDescriptor(\.tanggal, order: .reverse)]))
+            if let terakhir = bernama.first(where: { NamaTeks.sama($0.namaTerbaca!, nama) }), terakhir.bills !== bills {
+                return false
+            }
+        } else {
+            // Tanpa nama hanya nominal yang bicara: jendelanya lebih sempit, 1 hari sebelum sampai 3 hari sesudah.
+            let kalender = Calendar.renzo
+            let jarak = kalender.dateComponents(
+                [.day], from: kalender.startOfDay(for: tempo), to: kalender.startOfDay(for: p.tanggal)
+            ).day!
+            guard (-1...3).contains(jarak) else { return false }
         }
         // Baru saja dibayar (tempo harian atau mingguan), atau sudah diketik sendiri tanpa dihubungkan.
         let selang = TimeInterval(KelolaBills.sebelumTempo * 86_400)
@@ -345,6 +361,23 @@ public enum Pencatat {
         }
         return bukti && !utuh.memuat(
             #"\?|\b(siap|segera|perlu|wajib|mohon|harap|menunggu|jatuh tempo|sebelum|jangan lupa|gagal|failed|declined|cancell?ed|not|belum|blm|tidak|tak|gak|ga|nggak|kurang|pending|berkala|rutin|favorit|terakhir|jadwal|scheduled|pengingat|reminder|permintaan|minta|pesan|pihak lain|promo|cashback|kupon|tiap|setiap|refund|reversal|oleh|sebagian|otp|kode|contoh|simulasi|cara|jangan|waspada|kemarin|besok|lusa|(bulan|minggu) (lalu|depan|ini)|failure|unable|couldn't|will|if|please|upcoming|due|remind|request|hampir|selesaikan|uji coba|teman|ditalangi|anulir|dianulir)\b|dijadwal|penjadwal|terjadwal|kembali|batal|tolak"#)
+    }
+
+    /// Debit bank tanpa nama penerima, persis susunan ini; ekor "Login ke Livin'" boleh ada.
+    private static func debitTersamar(_ judul: String, _ isi: String) -> Bool {
+        Pembaca.rapikan(isi).range(
+            of: #"^dana (sebesar )?(rp|idr)\.? ?[\d.]+(,\d{2})? (didebit|didebet) dari (rek\.?|rekening) [*x•]+ ?\d{3,4}\.( login ke livin['’] by mandiri untuk cek mutasi transaksi\.)?\s*$"#,
+            options: [.regularExpression, .caseInsensitive]) != nil
+            // Judul seperti "Pengingat" atau "Pesan baru" tetap popup.
+            && !Pembaca.rapikan(judul).memuat(#"\?|\b(pengingat|reminder|pesan|permintaan|promo|jadwal)\b|batal|gagal"#)
+    }
+
+    /// Kalimat Inggris Jago untuk uang keluar, persis susunan ini. Nama penerimanya tetap harus sama dengan Bills.
+    private static func transferJago(_ judul: String, _ isi: String, _ app: String) -> Bool {
+        AplikasiDidukung.cocokkan(app) == "Jago" && ["", "jago"].contains(judul.lowercased())
+            && Pembaca.rapikan(isi).range(
+                of: #"^you['’]ve transferred rp ?[\d.,]*\d to [^.?!\n]+\.( need help\? contact tanya jago at [\d ]+\.)?\s*$"#,
+                options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     // MARK: Biaya admin

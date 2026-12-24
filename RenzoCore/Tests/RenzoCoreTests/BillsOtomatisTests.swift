@@ -310,4 +310,135 @@ import Testing
             guard case .tercatat = try kirim(isi).first else { return #expect(Bool(false), "masih popup") }
         }
     }
+
+    // MARK: Tanpa nama penerima
+
+    private let debit = "Dana Rp 150.000,00 didebit dari rek. ****1234."
+    private let ekor = " Login ke Livin' by Mandiri untuk cek Mutasi Transaksi."
+
+    private func otomatis(_ hasil: [Pencatat.HasilCatat]) -> Bool { if case .tercatat = hasil.first { true } else { false } }
+
+    @Test(arguments: [
+        "Dana Rp 150.000,00 didebit dari rek. ****1234.",
+        "Dana sebesar Rp150.000 didebet dari rekening ****1234.",
+        "Dana Rp 150.000,00 didebit dari rek. ****1234. Login ke Livin' by Mandiri untuk cek Mutasi Transaksi.",
+    ])
+    func debitTanpaNamaLangsungLunas(isi: String) throws {
+        let b = try bills()
+        #expect(otomatis(try kirim(isi)))
+        let t = try #require(try transaksi().first)
+        #expect(t.bills === b && t.namaTerbaca == nil && Pencatat.lunasOtomatis(t) && Hitung.saldo(bank) == 850_000)
+    }
+
+    @Test(arguments: [-1, 3])
+    func debitDiTepiJendela(selang: Int) throws {
+        try bills()
+        #expect(otomatis(try kirim(debit, selang: Double(selang) * hari)))
+    }
+
+    @Test(arguments: [
+        "susunan", "tambahan", "judul", "nominal", "duaBills", "terlaluAwal", "terlaluLambat", "duaPocket", "ewallet",
+        "tanpaIzin", "tanya", "diketikSendiri", "kartuLama", "uangMasuk", "lunasLebihDulu",
+    ])
+    func debitTanpaNamaSatuSyaratKurang(kasus: String) throws {
+        let b = try bills()
+        var (isi, dari, judul, izin, selang) = (debit, app, "Info", true, 30.0)
+        switch kasus {
+        case "susunan": isi = "Rekening kamu telah didebet Rp150.000."
+        case "tambahan": isi = debit + " Transaksi lain menyusul."
+        case "judul": judul = "Pengingat"
+        case "nominal": isi = "Dana Rp 150.500,00 didebit dari rek. ****1234."
+        case "duaBills": try bills("Air Uji")
+        case "terlaluAwal": selang = -2 * hari
+        case "terlaluLambat": selang = 4 * hari
+        case "duaPocket":
+            let lain = Pocket(nama: "Bank Lain", jenis: .bank, saldoAwal: 0)
+            context.insert(lain)
+            context.insert(AplikasiNotifikasi(namaApp: app, pocket: lain))
+        case "ewallet":
+            dari = "DANA"
+            context.insert(AplikasiNotifikasi(namaApp: dari, pocket: bank))
+        case "tanpaIzin": izin = false
+        case "tanya":
+            _ = try kirim(debit)
+            _ = try Pencatat.hapusTransaksi(try #require(try transaksi().first), context)
+            selang = 31 * hari
+        case "diketikSendiri":
+            context.insert(Transaksi(jenis: .pengeluaran, nominal: 150_000, judul: "Token", tanggal: jam - 2 * hari, pocket: bank))
+        case "kartuLama":
+            context.insert(PerluDicek(sumber: .notifikasi, nominal: 150_000, jenis: .pengeluaran, judul: "Lama", tanggal: jam - hari, pocket: bank))
+        case "uangMasuk":
+            let lain = Pocket(nama: "Bank Lain", jenis: .bank, saldoAwal: 0)
+            context.insert(lain)
+            context.insert(Transaksi(jenis: .pemasukan, nominal: 150_000, judul: "Masuk", tanggal: jam, pocket: lain))
+        case "lunasLebihDulu": try KelolaBills.tandaiLunas(b, jatuhTempo: jam, tanggal: jam, context)
+        default: break
+        }
+        try context.save()
+        let sebelum = try transaksi().count
+        #expect(!otomatis(try kirim(isi, app: dari, judul: judul, izin: izin, selang: selang)))
+        #expect(try transaksi().count == sebelum)
+    }
+
+    /// Pindah uang yang nominalnya kebetulan sama: debit yang datang lebih dulu melunasi Bills, uang masuknya popup.
+    @Test(arguments: [true, false])
+    func pindahSenominalDenganBills(debitDulu: Bool) throws {
+        try bills()
+        let jago = Pocket(nama: "Jago Uji", jenis: .bank, saldoAwal: 0)
+        context.insert(jago)
+        context.insert(AplikasiNotifikasi(namaApp: "Jago", pocket: jago))
+        try context.save()
+        let masuk = "Kamu menerima transfer Rp150.000."
+        if debitDulu {
+            #expect(otomatis(try kirim(debit)))
+            let p = try #require(popup(try kirim(masuk, app: "Jago", selang: 10)))
+            #expect(p.jenis == .pemasukan)
+        } else {
+            _ = try kirim(masuk, app: "Jago")
+            #expect(!otomatis(try kirim(debit, selang: 10)))
+            #expect(try transaksi().isEmpty)
+        }
+    }
+
+    // MARK: Kalimat Inggris Jago
+
+    private func jagoBills(_ nama: String) throws {
+        try bills(nama)
+        context.insert(AplikasiNotifikasi(namaApp: "Jago", pocket: bank))
+        try context.save()
+    }
+
+    @Test(arguments: ["Listrik Uji", "Toko Pengingat"], ["", " Need help? Contact Tanya Jago at 1500 746."])
+    func jagoBernamaLangsungLunas(nama: String, ekor: String) throws {
+        try jagoBills(nama)
+        #expect(otomatis(try kirim("You've transferred Rp150.000 to \(nama)." + ekor, app: "Jago", judul: "Jago")))
+    }
+
+    @Test(arguments: [
+        "You've transferred Rp150.000 to Listrik Uji failed.",
+        "You've transferred Rp150.000 to Listrik Uji. It was reversed.",
+        "Have you transferred Rp150.000 to Listrik Uji?",
+        "You've requested Rp150.000 to Listrik Uji.",
+        "Payment of Rp150.000 to Listrik Uji. Need help? Contact Tanya Jago at 1500 746.",
+    ])
+    func inggrisLainTetapPopup(isi: String) throws {
+        try jagoBills("Listrik Uji")
+        if Pembaca.baca(judul: "Jago", isi: isi, app: "Jago", diterima: jam) != nil {
+            _ = try kirim(isi, app: "Jago", judul: "Jago")
+        }
+        #expect(try transaksi().isEmpty)
+    }
+
+    /// "Kembali" di nama penerima membuat arahnya ragu di pembaca: bertanya, bukan menebak.
+    @Test func namaBerkataKembaliBertanya() throws {
+        try jagoBills("Kos Kembali Jaya")
+        _ = try kirim("You've transferred Rp150.000 to Kos Kembali Jaya.", app: "Jago", judul: "Jago")
+        #expect(try transaksi().isEmpty)
+    }
+
+    @Test func susunanJagoDariAppLainPopup() throws {
+        try bills()
+        #expect(!otomatis(try kirim("You've transferred Rp150.000 to Listrik Uji.")))
+    }
+
 }
