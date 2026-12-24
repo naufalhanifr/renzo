@@ -99,7 +99,9 @@ private struct HalamanTab<Isi: View>: View {
             .environment(\.geserTab, tampil || diam ? 0 : arah * Gerak.geserHalaman)
             .opacity(tampil ? 1 : 0)
             .animation(diam ? Gerak.pudar : tampil ? Gerak.halamanMasuk : Gerak.halamanKeluar, value: tampil)
-            .allowsHitTesting(aktif)
+            // Bukan `allowsHitTesting`: dimatikan selagi halamannya masih memantul, inset bawahnya kehilangan
+            // area beranda (34 pt) dan isinya berhenti di balik tab bar. Yang aktif di atas menahan ketukannya.
+            .zIndex(aktif ? 1 : 0)
             .accessibilityElement(children: .contain)
             .accessibilityHidden(!aktif)
             .onAppear { hadir = true }
