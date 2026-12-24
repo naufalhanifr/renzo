@@ -160,12 +160,26 @@ public enum KelolaBills {
         func jarak(_ t: Transaksi) -> (Int, TimeInterval) {
             (abs(t.nominal - bills.nominal), abs(t.tanggal.timeIntervalSince(jatuhTempo)))
         }
+        // Yang boleh dipindah dari tanggal lain ditawarkan paling dulu.
+        func pindahan(_ t: Transaksi) -> Bool { bisaDipindah(t, ke: bills, jatuhTempo: jatuhTempo) }
         let calon = try context.fetch(
             FetchDescriptor<Transaksi>(predicate: #Predicate { $0.tanggal >= awal && $0.tanggal < akhir })
         )
-        .filter { $0.jenis == bills.jenisTransaksi && $0.bills == nil && cocok($0) }
-        .sorted { jarak($0) < jarak($1) }
+        .filter { $0.jenis == bills.jenisTransaksi && ($0.bills == nil && cocok($0) || pindahan($0)) }
+        .sorted { a, b in pindahan(a) != pindahan(b) ? pindahan(a) : jarak(a) < jarak(b) }
         return Array(calon.prefix(5))
+    }
+
+    /// Pemasukan harian dan mingguan: uang yang terlambat tercatat di tanggal terdekat, jadi catatan dari
+    /// notifikasi itu boleh dipindah ke tanggal lama yang ditanya.
+    private static func bisaDipindah(_ t: Transaksi, ke bills: Bills, jatuhTempo: Date) -> Bool {
+        guard bills.pemasukan, bills.ulang.perTanggal, t.bills === bills, t.sumber == .notifikasi,
+            let dibayar = t.jatuhTempoDibayar
+        else { return false }
+        let kalender = Calendar.renzo
+        let hari = kalender.startOfDay(for: jatuhTempo)
+        return kalender.startOfDay(for: dibayar) > hari && t.tanggal >= hari
+            && t.tanggal < kalender.date(byAdding: .day, value: selangCalon + 1, to: hari)!
     }
 
     /// "Pakai yang ini": menghubungkan Pengeluaran yang sudah ada. Tidak ada Transaksi baru, nominal tidak berubah.
@@ -174,7 +188,8 @@ public enum KelolaBills {
     public static func hubungkanPembayaran(
         _ transaksi: Transaksi, ke bills: Bills, jatuhTempo: Date, _ context: ModelContext
     ) throws -> Bool {
-        guard transaksi.jenis == bills.jenisTransaksi, transaksi.bills == nil,
+        guard transaksi.jenis == bills.jenisTransaksi,
+            transaksi.bills == nil || bisaDipindah(transaksi, ke: bills, jatuhTempo: jatuhTempo),
             Hitung.statusBills(bills, jatuhTempo: jatuhTempo, hariIni: .now) != .lunas
         else { return false }
         transaksi.bills = bills

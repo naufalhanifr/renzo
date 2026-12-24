@@ -43,6 +43,27 @@ import Testing
         return p
     }
 
+    @Test(arguments: [(Ulang.mingguan, 4), (.mingguan, 6), (.harian, 1)])
+    func uangTerlambatDipindahKeTanggalLama(ulang: Ulang, terlambat: Int) throws {
+        let b = try jadwal("Gaji Uji", 5_000_000, geser(-terlambat))
+        b.ulang = ulang
+        let p = try kartu(5_000_000, .pemasukan, nama: "Gaji Uji")
+        let t = try #require(try Pencatat.konfirmasi(p, context))
+        #expect(t.bills === b && t.jatuhTempoDibayar != geser(-terlambat))
+        let saldo = Hitung.saldo(bank)
+        let berikutnya = try #require(t.jatuhTempoDibayar)
+
+        let calon = try KelolaBills.calonPembayaran(b, jatuhTempo: geser(-terlambat), context)
+        #expect(calon.first === t)
+        #expect(try KelolaBills.hubungkanPembayaran(t, ke: b, jatuhTempo: geser(-terlambat), context))
+        #expect(t.jatuhTempoDibayar == geser(-terlambat))
+        #expect(Hitung.statusBills(b, jatuhTempo: berikutnya, hariIni: .now) != .lunas)
+        #expect(Hitung.saldo(bank) == saldo)
+        #expect(try context.fetchCount(FetchDescriptor<Transaksi>()) == 1)
+        // Sudah di tanggalnya: tidak bisa ditarik ke tanggal yang sama atau sesudahnya.
+        #expect(try KelolaBills.calonPembayaran(b, jatuhTempo: geser(-terlambat), context).isEmpty)
+    }
+
     private func angka() throws -> [String] {
         let semua = try context.fetch(FetchDescriptor<Transaksi>())
         let bills = try context.fetch(FetchDescriptor<Bills>())
