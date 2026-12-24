@@ -98,7 +98,6 @@ private struct BukaKabar: ViewModifier {
     @State private var dibuang: Transaksi?
     @State private var billsDibuang: Bills?
     @State private var pesan: PesanToast?
-    @State private var kartu: PerluDicek?
 
     func body(content: Content) -> some View {
         content
@@ -124,7 +123,6 @@ private struct BukaKabar: ViewModifier {
                 }
             }
             .toast($pesan)
-            .kartuKonfirmasi($kartu)
             .task(id: Keadaan(terbuka: fase == .active && !menungguKunci, tujuan: KabarDiketuk.bersama.tujuan)) {
                 guard fase == .active, !menungguKunci else { return }
                 switch KabarDiketuk.bersama.tujuan {
@@ -136,10 +134,7 @@ private struct BukaKabar: ViewModifier {
                 // Sudah diurus: tidak ada yang dibuka.
                 case .kartu(let id):
                     let cari = FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.id == id })
-                    if let p = try? context.fetch(cari).first {
-                        layar = nil
-                        kartu = p
-                    }
+                    if let p = try? context.fetch(cari).first { tampilkan(p) }
                 // Sudah dihapus atau lunas: tetap di Home, tanpa dialog.
                 case .bills(let id, let tempo, let lanjut):
                     if let b = try? Kabar.masihDitanya(id, tempo: tempo, context) {
@@ -159,6 +154,17 @@ private struct BukaKabar: ViewModifier {
             }
     }
 
+    private func tampilkan(_ p: PerluDicek) {
+        JendelaKartu.bersama.buka(
+            KartuDiAtas(kartu: p) {
+                pesan = $0
+                JendelaKartu.bersama.tutup()
+            }
+            .modelContainer(context.container)
+            .environment(\.billsBerubah, billsBerubah)
+            .environment(\.hariIni, hariIni))
+    }
+
     private func hapus() {
         if let b = billsDibuang {
             billsDibuang = nil
@@ -167,5 +173,61 @@ private struct BukaKabar: ViewModifier {
         guard let t = dibuang else { return }
         dibuang = nil
         pesan = hapusTransaksi(t, context, billsBerubah) { pesan = $0 }
+    }
+}
+
+/// Kartu dari popup iOS digambar di jendela sendiri: tampil di atas lembar, layar, dan kartu yang sedang terbuka
+/// tanpa menutupnya. Di bawah layar kunci dan penutup App Switcher (`.alert + 1` ke atas).
+@MainActor @Observable final class JendelaKartu {
+    static let bersama = JendelaKartu()
+    private var jendela: UIWindow?
+    private weak var asal: UIWindow?
+    var tampil: Bool { jendela != nil }
+
+    func buka(_ isi: some View) {
+        guard let adegan = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first
+        else { return }
+        // Keyboard layar di bawahnya akan menutupi kartu. Ketikannya tetap ada.
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        if jendela == nil { asal = adegan.keyWindow }
+        jendela?.isHidden = true
+        let baru = UIWindow(windowScene: adegan)
+        baru.windowLevel = .alert
+        let layar = UIHostingController(rootView: isi)
+        layar.view.backgroundColor = .clear
+        layar.view.accessibilityViewIsModal = true
+        baru.rootViewController = layar
+        baru.overrideUserInterfaceStyle = .light
+        baru.makeKeyAndVisible()
+        jendela = baru
+    }
+
+    /// Sesudah kartunya selesai meluncur turun.
+    func tutup() {
+        let lama = jendela
+        Task {
+            try? await Task.sleep(for: .seconds(0.4))
+            guard jendela === lama else { return }
+            jendela?.isHidden = true
+            jendela = nil
+            asal?.makeKey()
+        }
+    }
+}
+
+private struct KartuDiAtas: View {
+    let awal: PerluDicek
+    let selesai: (PesanToast?) -> Void
+    @State private var kartu: PerluDicek?
+
+    init(kartu: PerluDicek, selesai: @escaping (PesanToast?) -> Void) {
+        (awal, self.selesai) = (kartu, selesai)
+    }
+
+    var body: some View {
+        Color.clear.ignoresSafeArea()
+            .modifier(KartuAlur(kartu: $kartu, lanjut: false, diAtas: true, selesai: selesai))
+            // Diisi sesudah tampil, supaya kartunya meluncur naik seperti biasa.
+            .onAppear { kartu = awal }
     }
 }

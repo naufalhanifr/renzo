@@ -3,7 +3,7 @@ import SwiftData
 import SwiftUI
 
 /// Kartu Konfirmasi di dalam app beserta lembar-lembar untuk mengubah isinya.
-private struct KartuAlur: ViewModifier {
+struct KartuAlur: ViewModifier {
     private enum Ubah: String, Identifiable {
         case nominal, judul, jenis, kategori, subKategori, pocket, pocketTujuan, pengeluaranAsal, tanggal
         var id: String { rawValue }
@@ -13,6 +13,9 @@ private struct KartuAlur: ViewModifier {
     @Binding var kartu: PerluDicek?
     /// Sesudah satu diputuskan, kartu berikutnya langsung terbuka (hanya di Perlu Dicek).
     let lanjut: Bool
+    /// Kartu di jendelanya sendiri, di atas semua layar. `selesai` menerima toast-nya saat kartu itu ditutup.
+    var diAtas = false
+    var selesai: ((PesanToast?) -> Void)?
     @Query private var antrean: [PerluDicek]
     @State private var ubah: Ubah?
     @State private var mauHapus = false
@@ -35,6 +38,8 @@ private struct KartuAlur: ViewModifier {
             .lapisan(kartu != nil, letak: .bottom) {
                 if let kartu, !kartu.terhapus {
                     tampilan(kartu)
+                        // Disembunyikan, bukan dibuang: tidak dua kartu bertumpuk, dan lembar isiannya tetap.
+                        .opacity(!diAtas && JendelaKartu.bersama.tampil ? 0 : 1)
                         .id(kartu.persistentModelID)
                         .accessibilityAction(.escape) { self.kartu = nil }
                         .lembar(item: $ubah) { bagian in
@@ -57,7 +62,7 @@ private struct KartuAlur: ViewModifier {
             }
             .toast($pesan)
             .onChange(of: kartu?.persistentModelID) { _, id in
-                if id != nil { tampilSejak = .now }
+                if id != nil { tampilSejak = .now } else { selesai?(pesan) }
             }
             // Sudah dikonfirmasi atau dilewati dari kartu iOS: kartu di app ikut tertutup.
             .onChange(of: antrean.map(\.persistentModelID)) { _, masih in
@@ -260,7 +265,10 @@ private struct KartuAlur: ViewModifier {
             try Pencatat.lewati(p, context)
             // Sesudah hapus tidak lanjut, supaya "Undo" tidak tertutup kartu berikutnya.
             if !dihapus { buka(sesudah: id, urutan) }
-            pesan = dihapus ? toastHapus("Transaksi dihapus", context, tampil: { pesan = $0 }) : nil
+            pesan = dihapus ? toastHapus("Transaksi dihapus", context, tampil: {
+                // Jendela kartunya sudah tidak ada saat "Undo" diketuk: hasilnya ke layar di bawah.
+                if let selesai { selesai($0) } else { pesan = $0 }
+            }) : nil
         } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
         }
