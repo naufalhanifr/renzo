@@ -60,7 +60,7 @@ public enum Pembaca {
             // "dari Kantong A" dan "ke Kantong B" yang sudah terjadi: arahnya jelas, dan namanya bukan nama toko.
             if h.pengenal?.hasPrefix("Kantong ") == true, h.pengenalLawan?.hasPrefix("Kantong ") == true,
                 inti.memuat(#"\bdari (kantong|kantung|pocket|saku)\b"#), inti.memuat(#"\bke (kantong|kantung|pocket|saku)\b"#),
-                inti.memuat(#"\b(berhasil|sukses|sudah|telah|dipindahkan|masuk)\b"#)
+                inti.memuat(#"\b(berhasil|sukses|sudah|telah|dipindahkan|memindahkan|masuk)\b"#)
             {
                 (h.jenis, h.pasti, h.judul, h.namaTerbaca) = (.transfer, true, nil, nil)
             }

@@ -112,6 +112,25 @@ import Testing
         }
     }
 
+    /// Nama yang menyebut bank atau Pocket seberang: tetap satu Transfer.
+    @Test func no41NamaBankSeberangTetapDipasangkan() throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            _ = try pocket("Jago Utama", "Jago")
+            _ = try pocket("Mandiri Uji", "Livin' by Mandiri")
+            _ = try popup("Transfer Rp100.000 ke Mandiri Uji berhasil")
+            let p = try popup("Transfer masuk Rp100.000 dari Jago Utama berhasil", app: "Livin' by Mandiri", menit: 4)
+            #expect(Pencatat.tampil(try context.fetch(FetchDescriptor<PerluDicek>())).map(\.id) == [p.id])
+        }
+    }
+
+    @Test func no39JudulBukanNamaKantong() throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            _ = try pocket("Jago Utama", "Jago")
+            let p = try popup("Kamu memindahkan Rp50.000 dari Kantong Liburan ke Kantong Utama")
+            #expect(p.jenis == .pemasukan && p.judul == "Pemasukan")
+        }
+    }
+
     @Test func no42KabarTanpaNamaDanAngka() {
         #expect(
             PengenalPocket.isiKabarDilewati

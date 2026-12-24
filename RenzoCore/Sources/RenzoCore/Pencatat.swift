@@ -202,12 +202,15 @@ public enum Pencatat {
                     nama: nama, jenis: jenis == .pemasukan ? .pemasukan : .pengeluaran,
                     tebakan: hasil.tebakanKategori, context)
             }
+        // Pada pindah antar kantong, judul dari pembaca menyebut kantong seolah nama toko.
+        var untukJudul = hasil
+        if antarKantong { untukJudul.judul = nil }
         let dari = masuk && jenis == .transfer ? lawan : pocket
         let ke = jenis == .transfer ? (masuk ? pocket : lawan) : nil
         let perluDicek = PerluDicek(
             sumber: sumber, nominal: hasil.nominal, jenis: jenis,
             judul: !hasil.pasti && jenis == .pengeluaran
-                ? nama ?? "" : judul(hasil, jenis, dari: dari, ke: ke, kategori),
+                ? nama ?? "" : judul(untukJudul, jenis, dari: dari, ke: ke, kategori),
             tanggal: tanggal, pocket: dari,
             pocketTujuan: ke, kategori: kategori, namaTerbaca: nama, refundDari: asal)
         simpan(perluDicek, app: app, pocket, context)
@@ -1234,7 +1237,7 @@ public enum Pencatat {
         let sendiri = try boleh(pocket, app)
         let menunggu = try context.fetch(FetchDescriptor<PerluDicek>(sortBy: [SortDescriptor(\.tanggal)]))
         let terpakai = Set(menunggu.filter { $0.jenis == .transfer }.compactMap(\.gantikan))
-        var calon: [(id: UUID, pocket: Pocket?, nama: String?)] = []
+        var calon: [(id: UUID, pocket: Pocket?, nama: String?, app: String)] = []
         for p in menunggu
         where p.sumber == .notifikasi && p.jenis == arah && !p.belumPasti && p.nominal == nominal
             && abs(p.tanggal.timeIntervalSince(tanggal)) <= selangMirip && p.judul != Pembaca.judulBiaya
@@ -1242,7 +1245,7 @@ public enum Pencatat {
         {
             let lain = p.pocket
             if let lain, let pocket {
-                if lain !== pocket { calon.append((p.id, lain, p.namaTerbaca)) }
+                if lain !== pocket { calon.append((p.id, lain, p.namaTerbaca, p.namaApp ?? "")) }
                 continue
             }
             let appLain = p.namaApp ?? ""
@@ -1250,7 +1253,7 @@ public enum Pencatat {
             if try !samaApp(app, appLain, context), !sendiri.isEmpty, !pilihan.isEmpty,
                 sendiri.union(pilihan).count > 1
             {
-                calon.append((p.id, lain, p.namaTerbaca))
+                calon.append((p.id, lain, p.namaTerbaca, appLain))
             }
         }
         for t in try transaksi(nominal, dekat: tanggal, context)
@@ -1259,13 +1262,21 @@ public enum Pencatat {
         {
             // Catatan tidak menyimpan app-nya: bila sisi ini belum diketahui, Pocket milik app ini dianggap app sama.
             if let lain = t.pocket, pocket.map({ lain !== $0 }) ?? (!sendiri.isEmpty && !sendiri.contains(lain.id)) {
-                calon.append((t.id, lain, t.namaTerbaca))
+                calon.append((t.id, lain, t.namaTerbaca, ""))
             }
         }
         // Dua nama yang terbaca tanpa satu kata pun yang sama adalah dua orang. Nama terpotong tetap berbagi kata.
-        calon.removeAll { satu in
+        // Nama yang menyebut bank atau Pocket sisi seberang ("ke Mandiri") bukan nama orang lain.
+        func sebutan(_ app: String, _ p: Pocket?) throws -> [String] {
+            let pocket = try p.map { [$0] } ?? sambungan(app, context).compactMap(\.pocket)
+            // Catatan tidak menyimpan app-nya: dipakai app yang tersambung ke Pocket-nya.
+            return NamaTeks.kata(app) + pocket.flatMap { p in ([p.nama] + p.aplikasi.map(\.app)).flatMap(NamaTeks.kata) }
+        }
+        let sini = try sebutan(app, pocket)
+        try calon.removeAll { satu in
             guard let nama, let lain = satu.nama else { return false }
-            return Set(NamaTeks.kata(nama)).isDisjoint(with: NamaTeks.kata(lain))
+            let (a, b) = (Set(NamaTeks.kata(nama)), Set(NamaTeks.kata(lain)))
+            return try a.isDisjoint(with: b) && a.isDisjoint(with: sebutan(satu.app, satu.pocket)) && b.isDisjoint(with: sini)
         }
         guard calon.count == 1, let satu = calon.first else { return nil }
         // Uang keluar dengan nama Bills adalah pembayaran, bukan pindahan.
