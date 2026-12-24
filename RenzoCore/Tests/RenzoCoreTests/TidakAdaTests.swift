@@ -154,6 +154,12 @@ import Testing
         }
     }
 
+    @Test func halamanPocketMenyisakanTempatBarisAksi() {
+        let halaman = (0..<2).map { DaftarPilihan.halaman(Array(1...4), ke: $0, muat: 3).isi }
+        #expect(halaman == [[1, 2], [3, 4]])
+        #expect(!DaftarPilihan.halaman(Array(1...4), ke: 0, muat: 4).adaLain)
+    }
+
     @Test func tanpaPengenalTidakDitawarkan() throws {
         try PengenalPocket.$suite.withValue(suite) {
             _ = try pocket("Jago Utama", "Jago")
