@@ -35,38 +35,41 @@ extension Pembaca {
         guard !semua.memuat(#"\b(gagal|ditolak|failed|declined|tertunda|pending|dibatalkan|belum (ber)?hasil|tidak berhasil)\b"#)
         else { return nil }
 
-        /// Angka di baris berlabel itu, atau di baris sesudahnya bila labelnya berdiri sendiri.
-        func angkaBerlabel(_ label: String) -> Int? {
-            for (i, b) in baris.enumerated().reversed() where b.memuat(#"^\W*("# + label + #")\b"#) {
-                if let n = angkaBaris(b) { return n }
+        /// Angka di baris berlabel itu, atau di baris sesudahnya bila labelnya berdiri sendiri. Dari bawah ke atas.
+        func angkaBerlabel(_ label: String) -> [(baris: Int, nilai: Int)] {
+            baris.indices.reversed().filter { baris[$0].memuat(#"^\W*("# + label + #")\b"#) }.compactMap { i in
+                if let n = angkaBaris(baris[i]) { return (i, n) }
                 // "Biaya admin Gratis" atau "Rp 0" sudah punya nilai: angka di bawahnya milik baris lain.
-                if b.memuat(#"\b(gratis|free)\b|(\brp\.?|\bidr|:)\s*0(?![\d.,])|\s0$"#) { continue }
-                if i + 1 < baris.count, let n = angkaBaris(baris[i + 1]) { return n }
+                if baris[i].memuat(#"\b(gratis|free)\b|(\brp\.?|\bidr|:)\s*0(?![\d.,])|\s0$"#) { return nil }
+                return i + 1 < baris.count ? angkaBaris(baris[i + 1]).map { (i, $0) } : nil
             }
-            return nil
         }
-        let biaya = angkaBerlabel("biaya admin|biaya administrasi|biaya transfer|biaya layanan|admin fee|biaya")
-        // Di bukti transfer, "Total" sudah termasuk biaya; di struk tidak ada "Nominal".
-        let pokok = angkaBerlabel("nominal( transfer)?|jumlah( transfer)?|amount")
-        // Hanya total yang jelas dibayar yang mengalahkan "Nominal".
-        let dibayar =
-            angkaBerlabel("grand total|total bayar|total pembayaran")
-            ?? angkaBerlabel(
-                #"total (belanja|transaksi|transfer|tagihan|pesanan|payment|paid|amount|due)|total(?=\s*($|:|rp|idr|\d))"#)
-        // Tanpa "Nominal", "Total ..." lain dipakai, kecuali yang jelas bukan uang keluar.
-        let total =
-            dibayar
-            ?? (pokok != nil
-                ? nil
-                : angkaBerlabel(
-                    #"total(?!\W*(saldo|balance|pengeluaran|pemasukan|diskon|discount|hemat|penghematan|saving|potongan|voucher|cashback|biaya|poin|point|qty|item|kembali))"#
-                ))
-        var nominal = pokok ?? total
-        // Yang tercatat harus sama dengan uang yang keluar: biaya terpisah hanya bila belum ada di nominalnya.
-        var terpisah = biaya
-        if let total {
-            if pokok.flatMap({ p in biaya.map { p + $0 } }) != total { (nominal, terpisah) = (total, nil) }
-        } else if pokok == nil {
+        let biaya = angkaBerlabel("biaya admin|biaya administrasi|biaya transfer|biaya layanan|admin fee|biaya").first?.nilai
+        let pokok = angkaBerlabel("nominal( transfer)?|jumlah( transfer)?|amount").first
+        let jelasDibayar = #"grand total|total (yang |harus |sudah |telah )*(di)?bayar|total pembayaran|total akhir"#
+        let dibayar = angkaBerlabel(jelasDibayar)
+        // Tanpa yang jelas bukan uang keluar.
+        let semuaTotal = dibayar + angkaBerlabel(
+            #"total(?!\W*(saldo|balance|pengeluaran|pemasukan|diskon|discount|hemat|penghematan|saving|potongan|voucher|cashback|biaya|poin|point|qty|item|kembali))"#)
+            // "Total Biaya" hanya bila tidak ada total lain.
+            + angkaBerlabel("total biaya")
+        var nominal: Int?, terpisah: Int?
+        if let p = pokok {
+            // Nominal + biaya = total: terpisah. Total = nominal: biayanya sudah termasuk.
+            let jumlah = biaya.map { p.nilai + $0 }
+            (nominal, terpisah) = (p.nilai, biaya)
+            if !semuaTotal.contains(where: { $0.nilai == jumlah }) {
+                // "Total" polos atau total yang dibayar di bawah Nominal mengalahkannya; "Total Tagihan" tidak.
+                let akhir = dibayar + angkaBerlabel(#"total(?=\s*($|:|rp|idr|\d))"#)
+                if semuaTotal.contains(where: { $0.nilai == p.nilai }) {
+                    terpisah = nil
+                } else if let t = akhir.first(where: { $0.baris > p.baris }) {
+                    (nominal, terpisah) = (t.nilai, nil)
+                }
+            }
+        } else if let t = semuaTotal.first {
+            nominal = t.nilai
+        } else {
             // Total yang tidak dikenali di atas tidak boleh masuk lewat sini, juga bila angkanya di baris bawahnya.
             let totalLain = { (b: String) in b.memuat(#"^\W*total\b"#) }
             let berRupiah = Set(
@@ -75,7 +78,7 @@ extension Pembaca {
                         && !(i > 0 && totalLain(baris[i - 1]) && angkaBaris(baris[i - 1]) == nil)
                 }.compactMap { angkaBaris(baris[$0]) })
             nominal = berRupiah.count == 1 ? berRupiah.first : nil
-            if nominal == biaya { terpisah = nil }
+            terpisah = nominal == biaya ? nil : biaya
         }
 
         let masuk = semua.memuat(#"\b(dana masuk|uang masuk|diterima dari|transfer masuk|received from)\b"#)

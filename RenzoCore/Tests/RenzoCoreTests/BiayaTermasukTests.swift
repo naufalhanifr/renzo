@@ -34,6 +34,14 @@ import Testing
     (["Price Rp 60.000", "Total (3 item) Rp 62.000"], 62_000, nil),
     (["Price Rp 60.000", "Total Harga Rp 62.000"], 62_000, nil),
     (["Pembayaran Berhasil", "Rp 50.000", "Total pengeluaran Rp 900.000"], 50_000, nil),
+    (["Nominal Rp 50.000", "Total Tagihan Rp 1.250.000"], 50_000, nil),
+    (["Nominal Rp 50.000", "Total Transaksi Bulan Ini Rp 1.250.000"], 50_000, nil),
+    (["Total Belanja Rp 50.000", "Diskon -Rp 5.000", "Total Dibayar Rp 45.000"], 45_000, nil),
+    (["Total Tagihan Rp 50.000", "Diskon -Rp 5.000", "Jumlah Bayar Rp 45.000"], 45_000, nil),
+    (["Pembayaran Berhasil", "Total Biaya Rp 50.000"], 50_000, nil),
+    (["Nominal Rp 50.000", "Diskon -Rp 5.000", "Total Bayar Rp 45.000"], 45_000, nil),
+    (["Total Rp 52.500", "Nominal Rp 50.000", "Biaya admin Rp 2.500"], 50_000, 2_500),
+    (["Total Rp 52.500", "Total Biaya Rp 2.500"], 52_500, nil),
 ] as [([String], Int, Int?)])
 func biayaDiGambar(baris: [String], nominal: Int, biaya: Int?) throws {
     let h = try #require(Pembaca.baca(baris: baris, diterima: .now))
@@ -69,6 +77,7 @@ func biayaNolBukanPetunjukKategori(baris: String) throws {
     ("Pembayaran Rp60.000 berhasil, include biaya admin Rp2.000.", 60_000, nil),
     ("Pembayaran Rp60.000 berhasil, belum termasuk biaya layanan Rp2.000.", 60_000, 2_000),
     ("Transfer Rp100.000 berhasil. Biaya admin Rp2.500.", 100_000, 2_500),
+    ("Total pembayaran Rp50.000 berhasil, belum termasuk biaya admin Rp2.500.", 50_000, 2_500),
 ] as [(String, Int, Int?)])
 func biayaDiNotifikasi(isi: String, nominal: Int, biaya: Int?) throws {
     let h = try #require(Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: .now))

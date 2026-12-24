@@ -338,12 +338,14 @@ public enum Pembaca {
         let nilai = Set((pokok.isEmpty ? calon : pokok).map(\.nilai))
         let nominal = nilai.count == 1 ? nilai.first! : nil
         // "Total pembayaran" atau "termasuk biaya": biayanya sudah ada di nominal.
-        let adaTotal = calon.contains { $0.sebelum.memuat(#"\btotal (bayar|pembayaran)\b[^.!?\n]{0,12}$"#) }
+        let adaTotal =
+            calon.contains { $0.sebelum.memuat(#"\btotal (bayar|pembayaran)\b[^.!?\n]{0,12}$"#) }
+            && !teks.memuat(#"\b(belum|tidak|di ?luar|not|ditambah|exclud\w+)\b[^.!?\n]{0,16}\b(biaya|admin|fee)\b"#)
         let biaya = pokok.isEmpty || adaTotal
             ? nil
             : calon.first {
                 sampingan($0.sebelum) && berlabel($0.sebelum, "biaya|admin|fee")
-                    && !berlabel($0.sebelum, "(?<!belum |tidak )(termasuk|include[ds]?|including)")
+                    && !berlabel($0.sebelum, "(?<!belum |tidak |not )(termasuk|include[ds]?|including)(?=[^,;+]*$)")
             }?.nilai
         return (nominal, biaya ?? nil)
     }
