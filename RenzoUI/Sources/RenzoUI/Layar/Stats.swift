@@ -34,7 +34,7 @@ private enum Arus: String, CaseIterable {
     }
 }
 
-private let warnaBagian: [Color] = [
+let warnaBagian: [Color] = [
     Warna.teksPrimary, Warna.teksSecondary, Color(hex: 0x50545F), Warna.teksTertiary, Warna.teksDisabled,
     Warna.garisStrong,
 ]
@@ -178,6 +178,27 @@ func irisan(di titik: CGPoint, sisi: CGFloat, nilai: [Int]) -> Int? {
     return nilai.firstIndex { sisa -= Double($0); return sisa < 0 }
 }
 
+/// Batang pembagian tipis, warna menurut urutan. Yang tidak `terpilih` diredupkan.
+struct BatangBagian: View {
+    let nilai: [Int]
+    var terpilih: Int?
+
+    var body: some View {
+        let jumlah = CGFloat(max(1, nilai.reduce(0, +)))
+        GeometryReader { ruang in
+            HStack(spacing: 0) {
+                ForEach(Array(nilai.enumerated()), id: \.offset) { i, n in
+                    warnaBagian[min(i, 5)].frame(width: ruang.size.width * CGFloat(n) / jumlah)
+                        .opacity(terpilih == nil || terpilih == i ? 1 : 0.35)
+                }
+            }
+        }
+        .frame(height: 8)
+        .clipShape(.capsule)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct RingkasanStats: View {
     @Environment(\.dynamicTypeSize) private var ukuranHuruf
     @Query private var transaksi: [Transaksi]
@@ -188,11 +209,8 @@ private struct RingkasanStats: View {
     @State private var titikDipilih: Periode?
     @State private var irisanDipilih: Kategori.ID?
     @State private var kategori = Arus.pengeluaran
-    @State private var cari: Kategori?
-    /// Kategori yang lembar rincian sub-nya terbuka; `dituju` dibuka di Cari sesudah lembarnya tertutup.
+    /// Kategori yang Detail-nya terbuka.
     @State private var rincian: Kategori?
-    @State private var rincianTampil = false
-    @State private var dituju: Kategori?
     @Environment(\.accessibilityReduceMotion) private var diam
 
     let periode: Periode
@@ -368,7 +386,6 @@ private struct RingkasanStats: View {
                     ForEach(Array(bagian.enumerated()), id: \.element.kategori.id) { i, b in
                         Button {
                             rincian = b.kategori
-                            rincianTampil = true
                         } label: {
                             HStack(spacing: Spasi.s8) {
                                 Circle().fill(warnaBagian[min(i, 5)]).frame(width: 8, height: 8)
@@ -384,7 +401,7 @@ private struct RingkasanStats: View {
                     }
                 }
                 Text("Per Pocket").gaya(.body).accessibilityAddTraits(.isHeader)
-                batang(perPocket.map(\.nilai), jumlahPocket)
+                BatangBagian(nilai: perPocket.map(\.nilai))
                 LazyVStack(spacing: 0) {
                     ForEach(perPocket, id: \.pocket.id) { p in
                         Button { dilihat = p.pocket } label: {
@@ -399,10 +416,7 @@ private struct RingkasanStats: View {
             }
         }
         .onChange(of: periode) { irisanDipilih = nil }
-        .navigationDestination(item: $cari) { Cari(kategori: $0, periode: periode) }
-        .lembar(tampil: $rincianTampil, selesai: { (cari, dituju) = (dituju, nil) }) {
-            if let rincian { rincianSub(rincian) }
-        }
+        .navigationDestination(item: $rincian) { DetailKategori(induk: $0, periode: periode) }
     }
 
     private func barisAngka(_ k: Kategori, _ nilai: Int, _ persen: Int) -> some View {
@@ -420,25 +434,6 @@ private struct RingkasanStats: View {
         }
     }
 
-    private func rincianSub(_ induk: Kategori) -> some View {
-        let per = Hitung.perSub(transaksi, di: induk, periode: periode)
-        let jumlah = per.reduce(0) { $0 + $1.total }
-        func buka(_ k: Kategori) {
-            dituju = k
-            rincianTampil = false
-        }
-        return VStack(spacing: Spasi.s12) {
-            LembarDaftar(judul: "\(induk.nama) · \(Rupiah.teks(jumlah))") {
-                ForEach(per, id: \.kategori.id) { s in
-                    BarisLembar(terakhir: s.kategori === per.last?.kategori) { buka(s.kategori) } isi: {
-                        barisAngka(s.kategori, s.total, Int((Double(s.total) / Double(max(1, jumlah)) * 100).rounded()))
-                    }
-                }
-            }
-            Button("Lihat Transaksi \(induk.nama)") { buka(induk) }.buttonStyle(.kedua)
-        }
-    }
-
     private func angkaBesar(_ label: String, _ nilai: String) -> some View {
         VStack(alignment: .leading, spacing: Spasi.s2) {
             Text(label).gaya(.label, Warna.teksSecondary)
@@ -446,19 +441,6 @@ private struct RingkasanStats: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-    }
-
-    private func batang(_ nilai: [Int], _ jumlah: Int) -> some View {
-        GeometryReader { ruang in
-            HStack(spacing: 0) {
-                ForEach(Array(nilai.enumerated()), id: \.offset) { i, n in
-                    warnaBagian[min(i, 5)].frame(width: ruang.size.width * CGFloat(n) / CGFloat(max(1, jumlah)))
-                }
-            }
-        }
-        .frame(height: 8)
-        .clipShape(.capsule)
-        .accessibilityHidden(true)
     }
 
     private func barisPocket(_ pocket: Pocket, _ nilai: Int, persen: Int) -> some View {

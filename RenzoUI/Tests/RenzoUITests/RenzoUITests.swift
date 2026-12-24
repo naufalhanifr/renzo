@@ -85,3 +85,33 @@ import UIKit
     #expect(kena(30, 25) == 2)
     #expect(kena(60, 60) == nil)
 }
+
+@MainActor @Test func kelompokSubSamaDenganStats() throws {
+    let wadah = try RenzoStore.container(inMemory: true)
+    let context = wadah.mainContext
+    try ContohData.isi(context)
+    let periode = Periode(tanggalMulai: 1, memuat: ContohData.hariIni)
+    func semua() throws -> [Transaksi] { try context.fetch(FetchDescriptor()) }
+    let induk = try #require(Hitung.perKategori(try semua(), jenis: .pengeluaran, di: periode).first).kategori
+    let milik = Hitung.milik(induk, di: try semua()).filter { $0.jenis == .pengeluaran && periode.memuat($0.tanggal) }
+    #expect(milik.count > 3)
+    // Catatan lama tanpa sub, Refund penuh di bulan berikutnya, dan sub terhapus yang masih punya Transaksi.
+    milik[0].kategori = induk
+    let habis = milik[1]
+    let subHabis = try #require(habis.kategori)
+    for t in milik.dropFirst(2) where t.kategori === subHabis { t.kategori = induk }
+    subHabis.dihapus = true
+    context.insert(
+        Transaksi(
+            jenis: .refund, nominal: habis.nominal, judul: "Refund", tanggal: periode.selesai.addingTimeInterval(86_400),
+            pocket: habis.pocket, refundDari: habis))
+    try context.save()
+
+    let kelompok = KelompokSub.susun(try semua(), di: induk, periode: periode)
+    let stats = Hitung.perKategori(try semua(), jenis: .pengeluaran, di: periode).first { $0.kategori === induk }
+    #expect(kelompok.reduce(0) { $0 + $1.total } == stats?.total)
+    let tampil = kelompok.flatMap(\.transaksi).map(\.id)
+    #expect(tampil.count == milik.count + 1 && Set(tampil).count == tampil.count)
+    #expect(kelompok.contains { $0.kategori === induk })
+    #expect(kelompok.first { $0.kategori === subHabis }.map { $0.total == 0 && $0.transaksi.count == 2 } == true)
+}
