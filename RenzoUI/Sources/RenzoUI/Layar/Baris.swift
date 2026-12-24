@@ -5,8 +5,8 @@ import SwiftUI
 extension BarisTransaksi {
     init(_ t: Transaksi, denganTanggal: Bool = false, pemisah: Bool) {
         let golongan: String? = switch t.jenis {
-        case .pengeluaran: t.kategori?.namaTampil
-        case .pemasukan: "Pemasukan"
+        case .pengeluaran: t.kategori?.utama.nama
+        case .pemasukan: t.kategori?.utama.nama ?? "Pemasukan"
         case .transfer: "Transfer"
         // Penyeimbang menyebut Bills pembayarannya.
         case .penyesuaian: t.modelContext.flatMap { KelolaBills.pembayaran(penyeimbang: t, $0)?.bills?.nama }
@@ -15,7 +15,7 @@ extension BarisTransaksi {
         let pocket = t.jenis == .transfer ? nil : t.pocket?.nama
         self.init(
             ikon: t.jenis == .penyesuaian ? "edit20" : t.jenis == .transfer ? "transfer" : t.kategori?.ikon ?? "katLainnya", judul: t.judul,
-            subjudul: [golongan, pocket].compactMap(\.self).joined(separator: " · "),
+            subjudul: [pocket, golongan].compactMap(\.self).joined(separator: " · "),
             nominal: t.jenis.teks(t.nominal), warna: t.jenis.warna, pemisah: pemisah,
             jam: denganTanggal ? Tanggal.tanpaHari(t.tanggal) : Tanggal.jam(t.tanggal))
     }
