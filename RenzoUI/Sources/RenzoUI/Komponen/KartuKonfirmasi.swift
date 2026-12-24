@@ -107,10 +107,10 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                     BarisTombol { pasanganTombol }
                 }
             } else if nominalLama != nil {
-                tombol(.bedaSimpan, AnyView(Text("Beda, simpan"))).buttonStyle(.kedua)
+                tombol(.bedaSimpan, AnyView(Text("Beda, simpan"))).buttonStyle(GayaTombol(tipe: .secondary, tinggi: 44))
             } else if mirip != nil {
                 // "Beda, simpan" dan "Nanti" sudah dari tombol bawaan sistem.
-                tombol(.samaLewati, AnyView(Text("Sama, lewati"))).buttonStyle(.kedua)
+                tombol(.samaLewati, AnyView(Text("Sama, lewati"))).buttonStyle(GayaTombol(tipe: .secondary, tinggi: 44))
             }
         }
         .padding(.horizontal, tepi)
@@ -119,36 +119,33 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         .padding(.bottom, menempel && !tombolSistem ? 0 : tegak)
         .modifier(AlasKartu(menempel: menempel, bayangan: tombolSistem ? nil : .tiga, tutup: tutup))
         // shortcut: kartu iOS dibatasi tingginya oleh sistem, jadi hurufnya dibatasi; ukur ulang di SE bila isinya bertambah.
-        .dynamicTypeSize(...(tombolSistem ? DynamicTypeSize.xxLarge : .accessibility5))
+        .dynamicTypeSize(...batasHuruf)
     }
 
     /// Popup terpadat (Mirip, Menggantikan, dan biaya sekaligus) melewati tinggi yang diberi iOS, jadi biayanya
     /// naik ke baris nominal.
     private var biayaSebaris: Bool { tombolSistem && mirip != nil && menggantikan != nil }
     private var adaBanner: Bool { mirip != nil || nominalLama != nil }
+    /// Kartu popup berbanner: nama app naik ke baris nama transaksi, supaya tombol di bawahnya tetap utuh.
+    private var namaSebaris: String? { tombolSistem && adaBanner && jenis != .transfer && !judul.isEmpty ? dariApp : nil }
+    private var batasHuruf: DynamicTypeSize { !tombolSistem ? .accessibility5 : adaBanner ? .xLarge : .xxLarge }
     private var jarak: CGFloat { (tombolSistem ? adaBanner : ringkas) ? Spasi.s4 : Spasi.s8 }
     private var tegak: CGFloat { !tombolSistem ? tepi : adaBanner ? Spasi.s4 : Spasi.s12 }
 
     @ViewBuilder private var rincian: some View {
-        Text(dariApp.map { "Dari \($0)" } ?? kepala)
-            .gaya(tombolSistem ? .bodyMedium : .label, tombolSistem ? Warna.teksPrimary : Warna.teksSecondary)
-            .accessibilityAddTraits(.isHeader)
-            .multilineTextAlignment(.center)
-            .minimumScaleFactor(0.5)
-            // Selebar ikon hapus di kedua sisi, supaya judul tidak menimpanya.
-            .padding(.horizontal, hapus == nil ? 0 : 48)
-            .frame(maxWidth: .infinity, minHeight: hapus == nil ? nil : 44)
-            .overlay(alignment: .trailing) {
-                if let hapus {
-                    Button(action: hapus) {
-                        Image(ikon: "trash").foregroundStyle(Warna.ikonPrimary)
-                            .frame(width: 44, height: 44)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Hapus")
-                }
+        if let app = namaSebaris {
+            // Nama transaksinya yang dipotong bila tidak muat; nama app selalu utuh.
+            HStack(spacing: Spasi.s4) {
+                Text(judul).lineLimit(1).minimumScaleFactor(0.7)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("· \(app)").lineLimit(1).fixedSize()
             }
+            .gaya(.bodyMedium)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+        } else {
+            judulKartu
+        }
         HStack(alignment: .firstTextBaseline, spacing: Spasi.s8) {
             isian(.nominal) {
                 Text(nominal.map(belumPasti ? Rupiah.teks : jenis.teks) ?? "Rp –")
@@ -160,7 +157,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                 Text("Biaya admin \(Rupiah.teks(biaya))").gaya(.label).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
-        if jenis != .transfer, !judul.isEmpty {
+        if jenis != .transfer, !judul.isEmpty, namaSebaris == nil {
             isian(.judul) { Text(judul).gaya(.body).multilineTextAlignment(.center) }
         }
         if nominal == nil {
@@ -226,6 +223,28 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         if !tombolSistem {
             isian(.tanggal) { BarisIsian("Tanggal", nilai: Tanggal.lengkap(tanggal), ringkas: ringkas) }
         }
+    }
+
+    private var judulKartu: some View {
+        Text(dariApp.map { "Dari \($0)" } ?? kepala)
+            .gaya(tombolSistem ? .bodyMedium : .label, tombolSistem ? Warna.teksPrimary : Warna.teksSecondary)
+            .accessibilityAddTraits(.isHeader)
+            .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.5)
+            // Selebar ikon hapus di kedua sisi, supaya judul tidak menimpanya.
+            .padding(.horizontal, hapus == nil ? 0 : 48)
+            .frame(maxWidth: .infinity, minHeight: hapus == nil ? nil : 44)
+            .overlay(alignment: .trailing) {
+                if let hapus {
+                    Button(action: hapus) {
+                        Image(ikon: "trash").foregroundStyle(Warna.ikonPrimary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Hapus")
+                }
+            }
     }
 
     @ViewBuilder private var barisMenggantikan: some View {

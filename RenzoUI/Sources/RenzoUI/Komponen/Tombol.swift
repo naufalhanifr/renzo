@@ -5,6 +5,7 @@ public struct GayaTombol: ButtonStyle {
     enum Tipe { case primary, secondary, tertiary }
 
     let tipe: Tipe
+    var tinggi: CGFloat = 48
     @Environment(\.isEnabled) private var aktif
 
     public func makeBody(configuration: Configuration) -> some View {
@@ -14,7 +15,7 @@ public struct GayaTombol: ButtonStyle {
             .multilineTextAlignment(.center)
             .padding(.horizontal, Spasi.s20)
             .padding(.vertical, Spasi.s8)
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: tinggi)
             .permukaan(latar(ditekan), garis: garis, elevasi: ditekan || !aktif ? nil : elevasi)
             .contentShape(.rect)
             .animation(Gerak.pudar, value: aktif)
