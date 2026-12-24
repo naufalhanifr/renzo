@@ -403,7 +403,7 @@ extension PencatatTests {
             try #require(
                 Pembaca.baca(judul: "", isi: isi, app: app, diterima: .now, ingat: { Pencatat.ingatan($0, context) }))
         }
-        let pertama = try baca("Transfer Rp100.000 ke rekening kamu dari Budi Contoh berhasil", "GoPay")
+        let pertama = try baca("Transaksi transfer Rp100.000 rekening kamu dengan Budi Contoh berhasil", "GoPay")
         #expect(!pertama.pasti)
         let p = try #require(try Pencatat.simpanKePerluDicek(pertama, app: "GoPay", context))
         try Pencatat.ubahJenis(p, menjadi: .pemasukan, context)
@@ -411,9 +411,9 @@ extension PencatatTests {
         #expect(try semua(IngatanJenis.self).isEmpty)
         try pilihLaluKonfirmasi(p, context)
 
-        let lagi = try baca("Transfer Rp7.500 ke rekening kamu dari Andi Karangan berhasil", "GoPay")
+        let lagi = try baca("Transaksi transfer Rp7.500 rekening kamu dengan Andi Karangan berhasil", "GoPay")
         #expect(lagi.pasti && lagi.jenis == .pemasukan && lagi.masuk)
-        #expect(!(try baca("Transfer Rp7.500 ke rekening kamu dari Andi Karangan berhasil", "Gojek")).pasti)
+        #expect(!(try baca("Transaksi transfer Rp7.500 rekening kamu dengan Andi Karangan berhasil", "Gojek")).pasti)
 
         let simpan = try #require(try semua(IngatanJenis.self).first)
         #expect(simpan.sidik.count == 64 && simpan.sidik.allSatisfy(\.isHexDigit))

@@ -109,6 +109,35 @@ import Testing
         #expect(h.pasti && h.jenis == .pemasukan && h.masuk)
     }
 
+    @Test(arguments: [
+        "Transfer Rp110.000 dari ANI CONTOH ke rekeningmu berhasil.", "ANI CONTOH mentransfer Rp110.000 ke rekeningmu.",
+        "ANI CONTOH transferred Rp110.000 to your account.", "Rp110.000 transfer from ANI CONTOH to your account.",
+        "Transfer Rp110.000 dari ANI CONTOH ke rekening Anda.", "Ada uang Rp110.000 dari ANI CONTOH ke rekening kamu.",
+        "Transfer Rp110.000 ke rekening Anda ****1234 dari ANI CONTOH.",
+    ])
+    func keRekeningPemilikDariOrangLain(isi: String) throws {
+        let h = try #require(Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: .now))
+        #expect(h.pasti && h.jenis == .pemasukan && h.masuk)
+    }
+
+    @Test(arguments: [
+        "You transferred Rp110.000 from your account to BUDI CONTOH.",
+        "Transfer Rp110.000 dari rekening Anda ke rekening kamu berhasil.",
+    ])
+    func dariRekeningPemilik(isi: String) throws {
+        let h = try #require(Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: .now))
+        #expect(h.pasti && h.jenis == .pengeluaran && !h.masuk)
+    }
+
+    @Test(arguments: [
+        "Transfer Rp110.000 ke rekeningmu.", "Transfer Rp110.000 to your account.",
+        "Transfer Rp110.000 ke rekening Anda berhasil.",
+    ])
+    func keRekeningPemilikTanpaPengirim(isi: String) throws {
+        let h = try #require(Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: .now))
+        #expect(!(h.pasti && h.jenis == .pengeluaran))
+    }
+
     @Test func pasanganDiawaliUangMasuk() throws {
         try PengenalPocket.$suite.withValue(suite) {
             let jago = try pocket("Jago Utama", "Jago")

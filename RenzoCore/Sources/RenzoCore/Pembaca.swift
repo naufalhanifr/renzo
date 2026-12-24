@@ -530,10 +530,31 @@ public enum Pembaca {
                 ? nil : true
         }
         if teks.memuat(#"\b(kembali|batal|pembatalan|dibatalkan|koreksi|void|reversal)\b"#) { return nil }
-        // Dari rekening tersamar ke rekening pemilik: uang masuk.
+        let tandaMasuk = #"\b(menerima|terima|diterima|masuk|received|credited|dikredit(kan)?|cair|dicairkan|pemasukan|mendarat|incoming|bunga|nambah|bertambah|ditambahkan|kiriman|sampai|nyampe|nyampai)\b"#
         let dariRekening = #"\b(dari (rek\.?|rekening)|from( account| acc\.?)?) ?¤"#
-        if teks.memuat(dariRekening), teks.memuat(#"\bke (rekening|rek\.?) ?(mu|kamu|anda)\b|\bto your( \p{L}+)? account\b"#) {
-            return true
+        // Sumbernya rekening pemilik: uang keluar, ke mana pun tujuannya.
+        if teks.memuat(#"\bdari (rekening|rek\.?)( ?mu|( \p{L}+)? (kamu|anda))\b|\bfrom your( \p{L}+)? account\b"#),
+            !teks.memuat(tandaMasuk)
+        {
+            return false
+        }
+        // Tujuannya rekening pemilik: ada pengirim lain berarti uang masuk, tanpa pengirim tidak pernah pasti keluar.
+        let keRekening = #"\bke (rekening|rek\.?)( ?mu|( \p{L}+)? (kamu|anda))\b|\bto your( \p{L}+)? account\b"#
+        if !isiSaldo, teks.memuat(keRekening),
+            !teks.memuat(#"\b(kamu|anda|you) (\p{Ll}+ )?(mentransfer|transfer|mengirim\p{L}*|kirim|transferred|sent)\b"#),
+            !teks.memuat(#"\b(pembayaran|bayar|dibayar|membayar|belanja|pembelian|qris|autodebet|didebet|didebit|debited|charged|terpotong|dipotong|berkurang|paid|payment|purchase|tarik|penarikan)\b"#)
+        {
+            let nama = #"(?-i:\p{Lu})[\p{L}'.]*"#
+            let bukanNama = #"(?!(?:rekening|rek|saldo|kantong|kantung|pocket|saku|kamu|anda|mu|you|your|berhasil|sukses|telah|sudah|udah|transfer|kami|we)\b)"#
+            if teks.memuat(dariRekening)
+                || teks.memuat(#"\b(dari|from) "# + bukanNama + nama)
+                || teks.memuat(
+                    #"(?:^|\n|[.!?] )"# + bukanNama + nama + "(?: " + nama + ")*"
+                        + #" (?:telah |sudah |udah |has |just )?(mentransfer|mengirim\p{L}*|transferred|sent)\b"#)
+            {
+                return true
+            }
+            if !teks.memuat(tandaMasuk) { return nil }
         }
         // "Transfer dari rek. **** berhasil" saja: bisa dikirim, bisa diterima.
         let selesai = #"(berhasil|sukses|successful)"#
