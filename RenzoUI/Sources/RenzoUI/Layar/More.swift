@@ -66,6 +66,7 @@ public struct More: View {
                 .padding(.top, Spasi.s12)
                 .padding(.bottom, Spasi.s24)
             }
+            .keAtasSaatDiketuk()
             .scrollBounceBehavior(.basedOnSize)
             .geserTab()
         }

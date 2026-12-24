@@ -7,6 +7,8 @@ struct Kerangka: View {
     @State private var tab = TabRenzo.home
     @State private var lama = TabRenzo.home
     @State private var dikunjungi: Set<TabRenzo> = []
+    /// Berapa kali tiap menu diketuk, juga yang sedang aktif.
+    @State private var ketukan: [TabRenzo: Int] = [:]
     @State private var catat = false
     @State private var kartu: PerluDicek?
     @State private var bagianStats = BagianStats.ringkasan
@@ -37,6 +39,7 @@ struct Kerangka: View {
                 if item == tab || dikunjungi.contains(item) {
                     HalamanTab(aktif: item == tab, arah: arah(item), langsung: dikunjungi.isEmpty) {
                         IsiTab(hariIni: hariIni) { layar(item) }.equatable()
+                            .environment(\.ketukanTab, ketukan[item, default: 0])
                     }
                 }
             }
@@ -63,6 +66,7 @@ struct Kerangka: View {
     }
 
     private func pindah(_ baru: TabRenzo) {
+        ketukan[baru, default: 0] += 1
         guard baru != tab else { return }
         dikunjungi.formUnion([tab, baru])
         (lama, tab) = (tab, baru)

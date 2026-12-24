@@ -204,6 +204,17 @@ extension View {
 extension EnvironmentValues {
     /// Geser mendatar isi halaman tab selama pindah menu; header tidak ikut.
     @Entry public var geserTab: CGFloat = 0
+    /// Naik tiap menu halaman ini diketuk di tab bar: isinya digulir ke paling atas.
+    @Entry public var ketukanTab = 0
+}
+
+private struct KeAtas: ViewModifier {
+    @Environment(\.ketukanTab) private var ketukan
+    @State private var posisi = ScrollPosition()
+
+    func body(content: Content) -> some View {
+        content.scrollPosition($posisi).onChange(of: ketukan) { posisi.scrollTo(edge: .top) }
+    }
 }
 
 private struct GeserTab: ViewModifier {
@@ -215,6 +226,9 @@ private struct GeserTab: ViewModifier {
 extension View {
     /// Dipasang di isi yang digulir pada keempat halaman tab.
     func geserTab() -> some View { modifier(GeserTab()) }
+
+    /// Dipasang di gulir halaman tab yang tidak memegang `ScrollPosition` sendiri.
+    func keAtasSaatDiketuk() -> some View { modifier(KeAtas()) }
 }
 
 extension Binding where Value: CaseIterable & Equatable {

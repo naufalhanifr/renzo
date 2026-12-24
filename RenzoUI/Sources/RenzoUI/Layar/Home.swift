@@ -30,6 +30,7 @@ public struct Home: View {
 
     @State private var arah: CGFloat = 0
     @Environment(\.menungguKunci) private var menungguKunci
+    @Environment(\.ketukanTab) private var ketukanTab
     @Environment(\.accessibilityReduceMotion) private var diam
     let hariIni: Date
     let buka: (PerluDicek) -> Void
@@ -103,6 +104,7 @@ public struct Home: View {
             .scrollPosition($gulir)
             // Posisi gulir lama bisa melewati ujung isi Periode baru, lalu layarnya berhenti setengah kosong.
             .onChange(of: dipilih) { gulir.scrollTo(edge: .top) }
+            .onChange(of: ketukanTab) { gulir.scrollTo(edge: .top) }
             .geserTab()
         }
         .background(Warna.page)

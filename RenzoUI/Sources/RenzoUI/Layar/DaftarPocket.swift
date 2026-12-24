@@ -56,6 +56,7 @@ public struct DaftarPocket: View {
                 .padding(.top, Spasi.s12)
                 .padding(.bottom, Spasi.s24)
             }
+            .keAtasSaatDiketuk()
             .geserTab()
         }
         .background(Warna.page)
