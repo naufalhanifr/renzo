@@ -10,6 +10,8 @@ struct LembarPocket: View {
     var kecuali: Pocket?
     /// Pocket milik app untuk kartu dari app dengan beberapa Pocket; `nil` berarti semua.
     var boleh: [Pocket]?
+    /// Diisi bila kantong di notifikasinya boleh dilewati: menambah baris paling bawah "Tidak Ada di Renzo".
+    var tidakAda: (() -> Void)?
     let pilih: (Pocket) -> Void
     @State private var tambah = false
 
@@ -17,12 +19,15 @@ struct LembarPocket: View {
         let daftar = pocket.filter { $0 !== kecuali && boleh?.contains($0) != false }
         LembarDaftar(judul: judul, sasaran: terpilih?.id) {
             ForEach(daftar) { p in
-                BarisPocket(pocket: p, terpilih: p === terpilih, terakhir: p === daftar.last) { pilih(p) }
+                BarisPocket(pocket: p, terpilih: p === terpilih, terakhir: p === daftar.last && tidakAda == nil) { pilih(p) }
                     .id(p.id)
             }
             // Tanpa pilihan lain (misalnya Transfer dengan satu Pocket), lembarnya tidak boleh buntu.
             if daftar.isEmpty {
-                BarisLembar(terakhir: true) { tambah = true } isi: { Text("Tambah Pocket").gaya(.body) }
+                BarisLembar(terakhir: tidakAda == nil) { tambah = true } isi: { Text("Tambah Pocket").gaya(.body) }
+            }
+            if let tidakAda {
+                BarisLembar(terakhir: true, aksi: tidakAda) { Text("Tidak Ada di Renzo").gaya(.body) }
             }
         }
         .halaman(tampil: $tambah) { _ in TambahPocket() }

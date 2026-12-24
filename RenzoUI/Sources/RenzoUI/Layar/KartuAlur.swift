@@ -129,13 +129,18 @@ private struct KartuAlur: ViewModifier {
                 tersimpan()
             }
         case .pocket:
-            LembarPocket(terpilih: p.pocket, kecuali: p.jenis == .transfer ? p.pocketTujuan : nil, boleh: boleh(p, tujuan: false)) {
+            LembarPocket(
+                judul: judulPocket(p, tujuan: false), terpilih: p.pocket, kecuali: p.jenis == .transfer ? p.pocketTujuan : nil, boleh: boleh(p, tujuan: false),
+                tidakAda: aksiTidakAda(p, tujuan: false)
+            ) {
                 p.pocket = $0
                 try? Pencatat.isiDariBills(p, context)
                 tersimpan()
             }
         case .pocketTujuan:
-            LembarPocket(terpilih: p.pocketTujuan, kecuali: p.pocket, boleh: boleh(p, tujuan: true)) { p.pocketTujuan = $0; tersimpan() }
+            LembarPocket(
+                judul: judulPocket(p, tujuan: true), terpilih: p.pocketTujuan, kecuali: p.pocket, boleh: boleh(p, tujuan: true), tidakAda: aksiTidakAda(p, tujuan: true)
+            ) { p.pocketTujuan = $0; tersimpan() }
         case .pengeluaranAsal:
             LembarPengeluaranAsal { p.refundDari = $0; tersimpan() }
         case .tanggal:
@@ -145,6 +150,28 @@ private struct KartuAlur: ViewModifier {
 
     private func boleh(_ p: PerluDicek, tujuan: Bool) -> [Pocket]? {
         (try? Pencatat.pocketBoleh(untuk: p, tujuan: tujuan, context)) ?? nil
+    }
+
+    /// Menyebut kantong dari notifikasinya, supaya jelas apa yang dilewati lewat "Tidak Ada di Renzo".
+    private func judulPocket(_ p: PerluDicek, tujuan: Bool) -> String {
+        ["Pilih Pocket", Pencatat.pengenalSisi(untuk: p, tujuan: tujuan)].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private func aksiTidakAda(_ p: PerluDicek, tujuan: Bool) -> (() -> Void)? {
+        Pencatat.bolehTidakAda(untuk: p, tujuan: tujuan) ? { tidakAda(p) } : nil
+    }
+
+    private func tidakAda(_ p: PerluDicek) {
+        if p.terhapus { return }
+        ubah = nil
+        do {
+            guard try Pencatat.tidakAdaDiRenzo(p, context) != nil else { return }
+            // Transfer dengan sisi lain yang terdaftar tidak hilang: jadi Pemasukan atau Pengeluaran, kartunya tetap.
+            if p.terhapus { kartu = nil }
+            pesan = toastHapus("Transaksi dilewati", context, tampil: { pesan = $0 })
+        } catch {
+            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+        }
     }
 
     private func tersimpan() {
@@ -162,6 +189,8 @@ private struct KartuAlur: ViewModifier {
                 ? PesanToast("Biaya admin perlu dicek", nada: .info) : PesanToast("Transaksi tersimpan")
         } catch GalatCatat.refundMelebihi(let sisa) {
             pesan = PesanToast("Refund melebihi sisa Pengeluaran \(Rupiah.teks(sisa)).".rpUtuh, nada: .bahaya)
+        } catch GalatCatat.pocketKosong {
+            pesan = PesanToast("Pilih Pocket dulu.", nada: .bahaya)
         } catch GalatCatat.pocketTujuanKosong {
             pesan = PesanToast("Pilih Pocket tujuan yang berbeda.", nada: .bahaya)
         } catch GalatCatat.pasanganBerubah {

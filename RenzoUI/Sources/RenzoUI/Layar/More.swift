@@ -222,7 +222,7 @@ struct PanduanShortcuts: View {
         let daftar = aplikasi.berpocket
         HalamanIsian("Setup Shortcuts", kembali: { tutup() }) {
             if ditolak {
-                Banner("Notifikasi Belum Diizinkan", pesan: "Transaksi tetap tercatat, tanpa kabar dari Renzo.", nada: .peringatan)
+                Banner("Notifikasi Belum Diizinkan", pesan: "Transaksi tetap menunggu konfirmasimu, hanya tanpa kabar dari Renzo.", nada: .peringatan)
             }
             JudulBagian("App Kamu")
             if daftar.isEmpty {
