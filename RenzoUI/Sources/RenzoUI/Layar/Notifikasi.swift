@@ -100,15 +100,18 @@ private struct DaftarNotifikasi: View {
     private func baris(_ p: Pemberitahuan, pemisah: Bool) -> some View {
         HStack(spacing: Spasi.s12) {
             Ubin(ikon: ikon(p.jenis), ukuran: .baris)
-            VStack(alignment: .leading, spacing: Spasi.s2) {
-                Text(p.judul).gaya(.body)
-                Text(p.isi.rpUtuh).gaya(.label, Warna.teksSecondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: Spasi.s8) {
-                Text(Tanggal.jam(p.tanggal)).gaya(.label, Warna.teksSecondary)
-                Circle().fill(Warna.bahaya).frame(width: 8, height: 8).opacity(p.dibaca ? 0 : 1)
-                    .accessibilityHidden(true)
+            // Huruf aksesibilitas: jam turun ke bawah teks, supaya kata tidak patah di tengah.
+            Tumpuk(jarak: Spasi.s12) {
+                VStack(alignment: .leading, spacing: Spasi.s2) {
+                    Text(p.judul).gaya(.body)
+                    Text(p.isi.rpUtuh).gaya(.label, Warna.teksSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .trailing, spacing: Spasi.s8) {
+                    Text(Tanggal.jam(p.tanggal)).gaya(.label, Warna.teksSecondary)
+                    Circle().fill(Warna.bahaya).frame(width: 8, height: 8).opacity(p.dibaca ? 0 : 1)
+                        .accessibilityHidden(true)
+                }
             }
         }
         .padding(Spasi.s12)
