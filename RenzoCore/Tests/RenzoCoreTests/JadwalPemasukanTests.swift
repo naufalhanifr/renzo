@@ -172,12 +172,12 @@ import Testing
         }
     }
 
-    @Test func miripSesudahSudahNamaAtauSetengahSampaiDuaKali() throws {
+    @Test func miripSesudahSudahNamaAtauMinimalSetengah() throws {
         let gaji = try jadwal()
         let catat = try #require(try KelolaBills.tandaiLunas(gaji, jatuhTempo: hariIni, context))
         for (nominal, nama, kena) in [
             (20_000_000, "Gaji Uji", true), (2_500_000, nil, true), (10_000_000, nil, true),
-            (2_400_000, nil, false), (10_100_000, nil, false), (50_000, "Teman Uji", false),
+            (2_400_000, nil, false), (30_000_000, nil, true), (50_000, "Teman Uji", false),
         ] as [(Int, String?, Bool)] {
             let p = try kartu(nominal, .pemasukan, nama: nama)
             #expect((try Pencatat.mirip(p, context) === catat) == kena, "\(nominal)")
@@ -273,6 +273,9 @@ import Testing
             try context.fetch(FetchDescriptor<Transaksi>()).first { $0.jenis == .pemasukan })
         try KelolaBills.lepas(kembali, context)
         #expect(Hitung.saldo(bank) == 1_000_000)
+        #expect(kembali.bills == nil && kembali.jatuhTempoDibayar == nil)
+        let jadwal = try #require(try context.fetch(FetchDescriptor<Bills>()).first)
+        #expect(Hitung.statusBills(jadwal, jatuhTempo: hariIni, hariIni: hariIni) == .akanDatang)
     }
 
     @Test func nomorCadanganNaikHanyaBilaAdaJadwalPemasukan() throws {

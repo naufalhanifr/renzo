@@ -294,9 +294,9 @@ public enum KelolaBills {
         return transaksi
     }
 
-    /// 50% sampai 200% dari perkiraan Pemasukan. Hanya untuk bertanya "Mirip", tidak untuk menghubungkan sendiri.
+    /// Mulai 50% dari perkiraan Pemasukan, tanpa batas atas (Gaji bisa datang bersama THR). Hanya untuk bertanya "Mirip", tidak untuk menghubungkan sendiri.
     static func kiraKira(_ bills: Bills, _ nominal: Int, dari perkiraan: Int) -> Bool {
-        bills.pemasukan && nominal * 2 >= perkiraan && nominal <= perkiraan * 2
+        bills.pemasukan && nominal * 2 >= perkiraan
     }
 
     static func judul(_ bills: Bills) -> String { bills.pemasukan ? bills.nama : "Bayar " + bills.nama }

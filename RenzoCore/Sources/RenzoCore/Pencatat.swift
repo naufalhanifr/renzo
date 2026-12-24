@@ -569,14 +569,17 @@ public enum Pencatat {
         guard jenis != perluDicek.jenis else { return try context.simpanAtauBatal() }
         // Transfer yang uangnya masuk menyimpan Pocket pengirim notifikasi di tujuan.
         // App dengan beberapa Pocket: hanya pilihan sisi app yang dibawa, ke sisi app pada Jenis barunya.
+        // Pemasukan yang jadi Transfer: Pocket-nya sisi "Ke", tempat uangnya masuk.
         let masuk =
             perluDicek.pengirim == dipilihMasuk
+            || perluDicek.jenis == .pemasukan && jenis == .transfer
             || perluDicek.jenis == .transfer && perluDicek.pengirim != nil
                 && perluDicek.pengirim == perluDicek.pocketTujuan?.id
         let milik =
             masuk || perluDicek.pengirim == dipilihKeluar
             ? (masuk && perluDicek.jenis == .transfer ? perluDicek.pocketTujuan : perluDicek.pocket)
-            : perluDicek.pocket ?? perluDicek.pocketTujuan
+            : jenis == .pemasukan
+                ? perluDicek.pocketTujuan ?? perluDicek.pocket : perluDicek.pocket ?? perluDicek.pocketTujuan
         let id = perluDicek.id
         if perluDicek.jenis == .transfer, jenis != .transfer {
             let sisi = (perluDicek.pocket?.id, perluDicek.pocketTujuan?.id)
@@ -704,7 +707,7 @@ public enum Pencatat {
             if bills.pemasukan {
                 // Refund, cashback, dan bunga bukan Pemasukan jadwal.
                 if perluDicek.sidikGambar?.hasPrefix(tandaBukanBayar) == true { return false }
-                // Selama "Sudah" belum dicocokkan: nama cocok berapa pun nominalnya, atau 50–200% dari perkiraan.
+                // Selama "Sudah" belum dicocokkan: nama cocok berapa pun nominalnya, atau minimal 50% dari perkiraan.
                 if t.jejakOtomatis == tandaLunas {
                     return dekat
                         && (perluDicek.namaTerbaca.map { KelolaBills.namaCocok(bills, $0) } == true

@@ -60,7 +60,8 @@ struct KartuSnippet: SnippetIntent {
                 menggantikan: try Pencatat.akanDiganti(hasil, context)?.judul, ringkas: true, tombolSistem: true,
                 subKategori: kategori.flatMap { $0.induk == nil ? nil : $0.nama }, adaSub: adaSub,
                 dariApp: hasil.sumber == .notifikasi ? hasil.namaApp : nil,
-                biaya: try Pencatat.biaya(hasil, context)?.nominal, nominalLama: ganti?.nominal,
+                // Jadi Pemasukan: biayanya tidak ikut tercatat (menunggu sendiri di Perlu dicek), jadi tidak disebut.
+                biaya: hasil.jenis == .pemasukan ? nil : try Pencatat.biaya(hasil, context)?.nominal, nominalLama: ganti?.nominal,
                 miripMenunggu: tercatat == nil
             ) { aksi, label in
                 switch aksi {
@@ -73,7 +74,7 @@ struct KartuSnippet: SnippetIntent {
                 case .nominal, .judul, .tanggal, .pengeluaranAsal: Button(intent: DiamIntent()) { label }
                 case .subKategori: Button(intent: BukaPilihanIntent(id: id, isian: .subKategori)) { label }
                 case .bedaSimpan: Button(intent: BedaSimpanIntent(id: id)) { label }
-                case .nanti, .konfirmasi, .samaGanti: label
+                case .nanti, .konfirmasi, .samaGanti, .jenis, .ubahDiRenzo: label
                 }
             }.pasPopup())
     }

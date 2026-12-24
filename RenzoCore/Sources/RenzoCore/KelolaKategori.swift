@@ -84,7 +84,12 @@ public enum KelolaKategori {
         let dibuang = [kategori] + kategori.subAktif
         for k in dibuang { k.dihapus = true }
         // Sesudah ditandai: penampung yang ikut dihapus tidak boleh terpilih, juga di salinan Undo.
-        let tujuan = try penampung(kategori.jenis, context)
+        let tujuan: Kategori?
+        do { tujuan = try penampung(kategori.jenis, context) } catch {
+            // Tanda `dihapus` di atas tidak boleh ikut tersimpan belakangan.
+            context.rollback()
+            throw error
+        }
         let urungan = Urungan.kategori(dibuang, tujuan: tujuan)
         for k in dibuang {
             if let budget = k.budget {

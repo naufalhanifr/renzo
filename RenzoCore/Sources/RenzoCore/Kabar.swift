@@ -3,7 +3,6 @@ import SwiftData
 
 /// Isi halaman Pemberitahuan dan jadwal Pengingat Bills.
 public enum Kabar {
-    /// Dipanggil saat app dibuka. Aman dipanggil berulang: satu kabar per jenis, sasaran, dan waktu kejadian.
     /// Titik merah hanya untuk yang masih perlu dilihat: tidak ada lagi tempo sampai besok yang belum dibayar.
     static func sudahDibayar(
         _ bills: Bills, _ context: ModelContext, hariIni: Date = .now, kalender: Calendar = .renzo
@@ -23,6 +22,7 @@ public enum Kabar {
         for k in baris ?? [] where [.billsTerlewat, .billsBesok].contains(k.jenis) { k.dibaca = true }
     }
 
+    /// Dipanggil saat app dibuka. Aman dipanggil berulang: satu kabar per jenis, sasaran, dan waktu kejadian.
     public static func perbarui(_ context: ModelContext, hariIni: Date = .now, kalender: Calendar = .renzo) throws {
         // Dikelompokkan per sasaran: menelusuri seluruh daftar untuk tiap Bills melambat kuadratis.
         var ada = Dictionary(grouping: try context.fetch(FetchDescriptor<Pemberitahuan>()), by: \.sasaran)
