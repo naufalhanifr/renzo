@@ -63,11 +63,9 @@ import UserNotifications
             isi: isi.isEmpty ? "Buka Renzo untuk melengkapinya." : isi, tersembunyi: "Transaksi perlu dicek")
     }
 
-    static func dilewati(_ pengenal: String) async {
-        let dari = hpTerkunci ? "kantong itu" : pengenal
+    static func dilewati() async {
         await kirim(
-            id: UUID(), judul: "Tidak Dicatat Lagi",
-            isi: "Transaksi dari \(dari) akan dilewati. Sambungkan ulang app di Pocket kalau berubah pikiran.",
+            id: UUID(), judul: "Tidak Dicatat Lagi", isi: PengenalPocket.isiKabarDilewati,
             tersembunyi: "Tidak Dicatat Lagi")
     }
 

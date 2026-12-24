@@ -148,10 +148,9 @@ struct TidakAdaIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult {
         BukaPilihanIntent.tutup(id)
         let context = try Penyimpanan.wadah().mainContext
-        guard let hasil = try cariHasilBaca(id, context),
-            let pengenal = try Pencatat.tidakAdaDiRenzo(hasil, context)
+        guard let hasil = try cariHasilBaca(id, context), try Pencatat.tidakAdaDiRenzo(hasil, context) != nil
         else { return .result() }
-        await KabarCatat.dilewati(pengenal)
+        await KabarCatat.dilewati()
         // Yang tersisa sebagai Pemasukan atau Pengeluaran tetap menunggu di popup yang sama.
         if try cariHasilBaca(id, context) == nil { tutupKartu?() }
         return .result()

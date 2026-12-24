@@ -32,6 +32,10 @@ public enum PengenalPocket {
 
     private static func baku(_ app: String) -> String { AplikasiDidukung.cocokkan(app) ?? app }
 
+    /// Tanpa nama kantong dan 4 angka: kabarnya bisa terbaca di layar kunci.
+    public static let isiKabarDilewati =
+        "Transaksi berikutnya dari sumber ini dilewati. Batalkan di More, Aplikasi Notifikasi."
+
     static func dilewatkan(_ pengenal: String, app: String) -> Bool { dilewati[baku(app)]?.contains(pengenal) == true }
 
     static func lewatkan(_ pengenal: String, app: String) {
