@@ -138,9 +138,9 @@ struct CatatManual: View, @MainActor Equatable {
             baris("Dari", pocket?.nama ?? "Pilih Pocket", .pocket)
             baris("Ke", tujuan?.nama ?? "Pilih Pocket", .tujuan)
         } else {
+            BarisTeks("Judul", contoh: "Otomatis bila kosong", teks: $judul, pemisah: true)
             baris("Pocket", pocket?.nama ?? "Pilih Pocket", .pocket)
             BarisKategori(kategori: kategori) { lembar = $0 ? .subKategori : .kategori }
-            BarisTeks("Judul", contoh: "Otomatis bila kosong", teks: $judul, pemisah: true)
         }
         baris("Tanggal", Tanggal.lengkap(tanggal), .tanggal, pemisah: false)
     }
