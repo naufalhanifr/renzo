@@ -136,6 +136,15 @@ import Testing
         #expect(try potret() == sebelum)
     }
 
+    @Test func undoHapusSubSesudahNamanyaDipakaiLagi() throws {
+        let buku = try KelolaKategori.buatSub(nama: "Uji Buku", di: kategori, ikon: "katLainnya", context)
+        try KelolaKategori.hapus(buku, context)
+        let urungan = try #require(Urungan.terakhir)
+        try KelolaKategori.ubah(sub, nama: "uji buku", ikon: "katLainnya", context)
+        #expect(throws: GalatUrungan.berubah) { try urungan.kembalikan(context) }
+        #expect(buku.dihapus)
+    }
+
     @Test func undoTransaksiSesudahKategorinyaDihapus() throws {
         let t = try bayar()
         let id = t.id

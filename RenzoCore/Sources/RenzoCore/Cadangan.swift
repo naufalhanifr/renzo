@@ -425,10 +425,13 @@ public enum Cadangan {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
         format.dateFormat = "yyyy-MM-dd HH:mm"
+        func nama(_ k: Kategori) -> String { k.dihapus ? "\(k.nama) (Dihapus)" : k.nama }
+        // Nama yang dihapus bisa dipakai lagi: ditandai supaya keduanya tidak tertukar.
+        func jalur(_ k: Kategori) -> String { k.induk.map { "\(nama($0)) › \(nama(k))" } ?? nama(k) }
         let baris = try context.fetch(FetchDescriptor<Transaksi>(sortBy: [SortDescriptor(\.tanggal)])).map { t in
             [
                 format.string(from: t.tanggal), t.jenis.rawValue, sel(t.judul), String(t.nominal),
-                sel(t.pocket?.nama ?? ""), sel(t.pocketTujuan?.nama ?? ""), sel(t.kategori?.jalur ?? ""),
+                sel(t.pocket?.nama ?? ""), sel(t.pocketTujuan?.nama ?? ""), sel(t.kategori.map(jalur) ?? ""),
                 t.sumber.rawValue,
             ].joined(separator: ",")
         }

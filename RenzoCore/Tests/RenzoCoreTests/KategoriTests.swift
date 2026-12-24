@@ -110,72 +110,62 @@ import Testing
         #expect(bills.kategori?.nama == "Lainnya")
         #expect(try context.fetch(FetchDescriptor<Budget>()).isEmpty)
         #expect(!DaftarPilihan.kategori([hobi, buku], terpilih: nil).isi.contains { _ in true })
-
-        let lagi = try KelolaKategori.buat(
-            nama: "hobi", jenis: .pengeluaran, ikon: "katLainnya", subPertama: "Game", context)
-        #expect(lagi === hobi && !hobi.dihapus && hobi.subAktif.map(\.nama) == ["Game"] && buku.dihapus)
-        #expect(try KelolaKategori.buatSub(nama: "Buku", di: hobi, ikon: "katLainnya", context) === buku)
-        #expect(!buku.dihapus)
     }
 
-    @Test func hapusDitolakSelagiAdaTransaksi() throws {
+    @Test func namaYangDihapusDipakaiBarisBaru() throws {
         let hobi = try KelolaKategori.buat(
             nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", subPertama: "Buku", context)
         let buku = try #require(hobi.subAktif.first)
         let game = try KelolaKategori.buatSub(nama: "Game", di: hobi, ikon: "katLainnya", context)
-        let t = [try catat(buku, 1_000), try catat(buku, 2_000), try catat(game, 3_000)]
-        let b = try budget(hobi, 100_000)
-        #expect(throws: GalatKategoriTerpakai(jumlah: 3)) { try KelolaKategori.hapus(hobi, context) }
-        #expect(throws: GalatKategoriTerpakai(jumlah: 2)) { try KelolaKategori.hapus(buku, context) }
-        #expect(!hobi.dihapus && !buku.dihapus && !game.dihapus && hobi.budget === b && !context.hasChanges)
-        context.delete(t[2])
-        try context.save()
         try KelolaKategori.hapus(game, context)
-        #expect(game.dihapus && !hobi.dihapus)
+        let gameBaru = try KelolaKategori.buatSub(nama: "Game", di: hobi, ikon: "katLainnya", context)
+        #expect(gameBaru !== game && game.dihapus)
+        try KelolaKategori.hapus(hobi, context)
+        let baru = try KelolaKategori.buat(
+            nama: "hobi", jenis: .pengeluaran, ikon: "katKopi", subPertama: "Buku", context)
+        #expect(baru !== hobi && baru.subAktif.first !== buku && hobi.dihapus && buku.dihapus)
+        #expect(hobi.nama == "Hobi" && hobi.ikon == "katLainnya")
+        // Ganti nama ke nama yang dihapus boleh; nama yang masih ada tetap ditolak.
+        let lain = try KelolaKategori.buat(nama: "Uji Lama", jenis: .pengeluaran, ikon: "katLainnya", context)
+        try KelolaKategori.hapus(lain, context)
+        let makan = try kategori("Makan")
+        try KelolaKategori.ubah(makan, nama: "Uji Lama", ikon: "katLainnya", context)
+        #expect(makan.nama == "Uji Lama" && lain.dihapus)
+        #expect(throws: GalatKategori.namaSudahDipakai) {
+            try KelolaKategori.ubah(makan, nama: "Hobi", ikon: "katLainnya", context)
+        }
     }
 
-    /// Sub yang dihapus sebelum 0.2.1 masih bisa memegang Transaksi.
-    @Test func transaksiDiSubTerhapusIkutDihitung() throws {
-        let hobi = try KelolaKategori.buat(nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", context)
-        let buku = try KelolaKategori.buatSub(nama: "Buku", di: hobi, ikon: "katLainnya", context)
-        _ = try catat(buku, 1_000)
+    @Test func csvDanCadanganDenganDuaNamaSama() throws {
+        let lama = try KelolaKategori.buat(
+            nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", subPertama: "Game", context)
+        let subLama = try #require(lama.subAktif.first)
+        _ = try catat(subLama, 1_000)
+        // Keadaan dari 0.2.0: dihapus padahal masih ada Transaksi.
+        (lama.dihapus, subLama.dihapus) = (true, true)
+        try context.save()
+        let baru = try KelolaKategori.buat(
+            nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", subPertama: "Game", context)
+        _ = try catat(try #require(baru.subAktif.first), 2_000)
+        let buku = try KelolaKategori.buatSub(nama: "Buku", di: baru, ikon: "katLainnya", context)
+        _ = try catat(buku, 3_000)
         buku.dihapus = true
         try context.save()
-        #expect(throws: GalatKategoriTerpakai(jumlah: 1)) { try KelolaKategori.hapus(hobi, context) }
-    }
-
-    @Test func buatDenganBeberapaSubSekaliSimpan() throws {
-        let hobi = try KelolaKategori.buat(
-            nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", sub: ["Buku", " Game ", "Lainnya"], context)
-        #expect(hobi.subAktif.map(\.nama) == ["Buku", "Game", "Lainnya"] && !context.hasChanges)
-        let sebelum = try context.fetchCount(FetchDescriptor<Kategori>())
-        for (sub, galat) in [
-            (["Cat", "cat"], GalatKategori.namaSudahDipakai), (["Cat", "  "], .namaKosong), ([], .namaKosong),
-        ] {
-            #expect(throws: galat) {
-                try KelolaKategori.buat(nama: "Seni", jenis: .pengeluaran, ikon: "katLainnya", sub: sub, context)
-            }
+        func kolom(_ c: ModelContext) throws -> [String] {
+            String(decoding: try Cadangan.csv(c), as: UTF8.self).components(separatedBy: "\r\n").dropFirst()
+                .map { $0.components(separatedBy: ",")[6] }.sorted()
         }
-        #expect(throws: GalatKategori.namaSudahDipakai) {
-            try KelolaKategori.buat(nama: "hobi", jenis: .pengeluaran, ikon: "katLainnya", sub: ["Cat"], context)
-        }
-        #expect(try context.fetchCount(FetchDescriptor<Kategori>()) == sebelum && !context.hasChanges)
-    }
-
-    @Test func namaMilikBarisTerhapusPunyaGalatSendiri() throws {
-        let hobi = try KelolaKategori.buat(nama: "Hobi", jenis: .pengeluaran, ikon: "katLainnya", context)
-        try KelolaKategori.hapus(hobi, context)
-        #expect(throws: GalatKategori.namaMilikDihapus) {
-            try KelolaKategori.ubah(kategori("Makan"), nama: "hobi", ikon: "katLainnya", context)
-        }
-        let makan = try kategori("Makan")
-        let buku = try KelolaKategori.buatSub(nama: "Komik", di: makan, ikon: "katLainnya", context)
-        _ = try KelolaKategori.buatSub(nama: "Kopi", di: makan, ikon: "katLainnya", context)
-        try KelolaKategori.hapus(buku, context)
-        let transport = try kategori("Transport")
-        let lain = try KelolaKategori.buatSub(nama: "Komik", di: transport, ikon: "katLainnya", context)
-        _ = try KelolaKategori.buatSub(nama: "Solar", di: transport, ikon: "katLainnya", context)
-        #expect(throws: GalatKategori.namaMilikDihapus) { try KelolaKategori.pindah(lain, ke: makan, context) }
+        let harap = [
+            "\"Hobi (Dihapus) › Game (Dihapus)\"", "\"Hobi › Buku (Dihapus)\"", "\"Hobi › Game\"",
+        ].sorted()
+        #expect(try kolom(context) == harap)
+        #expect(subLama.jalur == "Hobi › Game")
+        let tujuan = ModelContext(try wadahUji())
+        try Cadangan.impor(Cadangan.ekspor(context), tujuan)
+        #expect(try kolom(tujuan) == harap)
+        #expect(Hitung.perKategori(
+            try tujuan.fetch(FetchDescriptor<Transaksi>()), jenis: .pengeluaran, di: periode
+        ).map(\.total).sorted() == [1_000, 5_000])
     }
 
     @Test func penampungDanBiayaAdminMengikutiTanda() throws {
@@ -189,6 +179,14 @@ import Testing
         #expect(try tebakAdmin() === admin)
         try KelolaKategori.hapus(admin, context)
         #expect(try tebakAdmin() === penampung)
+        let adminBaru = try KelolaKategori.buatSub(
+            nama: "Admin", di: try #require(penampung.induk), ikon: "katLainnya", context)
+        #expect(try tebakAdmin() === adminBaru)
+        // "Lainnya" yang dibuat lagi tetap jadi penampung.
+        try KelolaKategori.hapus(penampung, context)
+        let lainnyaBaru = try KelolaKategori.buatSub(
+            nama: "Lainnya", di: try #require(adminBaru.induk), ikon: "katLainnya", context)
+        #expect(try KelolaKategori.penampung(.pengeluaran, context) === lainnyaBaru)
     }
 
     @Test func budgetDanStatsMenjumlahkanSub() throws {

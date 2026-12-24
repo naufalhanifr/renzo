@@ -31,8 +31,8 @@ extension Kategori {
     var iniLainnya: Bool { bawaan || tanda == "lainnya" && induk?.bawaan == true }
 }
 
-/// Jenis Kategori tidak bisa diubah setelah dibuat. Nama unik di antara saudaranya, termasuk yang sudah dihapus;
-/// membuat lagi nama yang dihapus menghidupkan baris lamanya.
+/// Jenis Kategori tidak bisa diubah setelah dibuat. Nama unik di antara saudaranya yang masih ada; nama yang sudah
+/// dihapus boleh dipakai lagi oleh baris baru, baris lamanya tidak disentuh.
 public enum KelolaKategori {
     /// Kategori baru langsung punya satu sub.
     @discardableResult
@@ -139,7 +139,8 @@ public enum KelolaKategori {
             let lainnya = try context.fetch(FetchDescriptor<Kategori>()).first(where: { $0.bawaan && $0.jenis == jenis })
         else { return nil }
         let sub = lainnya.subAktif
-        return sub.first { $0.tanda == "lainnya" } ?? sub.first ?? lainnya
+        return sub.first { $0.tanda == "lainnya" } ?? sub.first { NamaTeks.sama($0.nama, "Lainnya") }
+            ?? sub.first ?? lainnya
     }
 
     /// Belum menyimpan.
@@ -149,22 +150,18 @@ public enum KelolaKategori {
         let nama = NamaTeks.rapikan(nama)
         guard !nama.isEmpty else { throw GalatKategori.namaKosong }
         let saudara = try context.fetch(FetchDescriptor<Kategori>()).filter { $0.jenis == jenis && $0.induk === induk }
-        let lama = saudara.first { NamaTeks.sama($0.nama, nama) }
-        if let lama, !lama.dihapus { throw GalatKategori.namaSudahDipakai }
-        let kategori = lama ?? Kategori(nama: nama, jenis: jenis, ikon: ikon)
-        kategori.nama = nama
-        kategori.ikon = ikon
-        kategori.dihapus = false
-        kategori.urutan = (saudara.map(\.urutan).max() ?? -1) + 1
+        guard !saudara.contains(where: { !$0.dihapus && NamaTeks.sama($0.nama, nama) }) else {
+            throw GalatKategori.namaSudahDipakai
+        }
+        let kategori = Kategori(
+            nama: nama, jenis: jenis, ikon: ikon, urutan: (saudara.map(\.urutan).max() ?? -1) + 1)
         // "Lainnya" tetap paling akhir.
-        if let lainnya = saudara.first(where: { $0 !== kategori && !$0.dihapus && ($0.bawaan || $0.tanda == "lainnya") }) {
+        if let lainnya = saudara.first(where: { !$0.dihapus && ($0.bawaan || $0.tanda == "lainnya") }) {
             kategori.urutan = lainnya.urutan
             lainnya.urutan += 1
         }
-        if lama == nil {
-            context.insert(kategori)
-            kategori.induk = induk
-        }
+        context.insert(kategori)
+        kategori.induk = induk
         return kategori
     }
 
@@ -173,10 +170,10 @@ public enum KelolaKategori {
     ) throws -> String {
         let nama = NamaTeks.rapikan(nama)
         guard !nama.isEmpty else { throw GalatKategori.namaKosong }
-        let kembar = try context.fetch(FetchDescriptor<Kategori>())
-            .filter { $0 !== sendiri && $0.jenis == jenis && $0.induk === induk && NamaTeks.sama($0.nama, nama) }
-        guard kembar.allSatisfy(\.dihapus) else { throw GalatKategori.namaSudahDipakai }
-        guard kembar.isEmpty else { throw GalatKategori.namaMilikDihapus }
+        let kembar = try context.fetch(FetchDescriptor<Kategori>()).contains {
+            $0 !== sendiri && !$0.dihapus && $0.jenis == jenis && $0.induk === induk && NamaTeks.sama($0.nama, nama)
+        }
+        guard !kembar else { throw GalatKategori.namaSudahDipakai }
         return nama
     }
 }

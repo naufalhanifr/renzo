@@ -250,8 +250,14 @@ public struct Urungan {
             let kategori = try peta(Kategori.self, \.id, context)
             let petaBills = try peta(Bills.self, \.id, context)
             let petaDicek = try peta(PerluDicek.self, \.id, context)
-            // Yang dibuat lagi dengan nama sama sudah hidup.
+            // Namanya sudah dipakai lagi: menghidupkan yang lama membuat dua nama aktif yang sama.
             guard ids.allSatisfy({ kategori[$0]?.dihapus == true }),
+                ids.allSatisfy({ id in
+                    let k = kategori[id]!
+                    return !kategori.values.contains {
+                        !$0.dihapus && $0.jenis == k.jenis && $0.induk === k.induk && NamaTeks.sama($0.nama, k.nama)
+                    }
+                }),
                 ids.allSatisfy({ kategori[$0]!.induk.map { !$0.dihapus || ids.contains($0.id) } ?? true }),
                 budget.allSatisfy({ kategori[$0.0]!.budget == nil }),
                 bills.allSatisfy({ petaBills[$0.0].map { $0.kategori?.id == penampung } == true }),

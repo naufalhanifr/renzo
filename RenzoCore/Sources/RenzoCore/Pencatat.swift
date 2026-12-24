@@ -621,11 +621,11 @@ public enum Pencatat {
         }
         let semua = try context.fetch(FetchDescriptor<Kategori>()).filter { $0.jenis == jenis }
         // Biaya admin mengikuti tanda, walau sub-nya diganti nama atau dipindah.
-        if tebakan == "Admin", jenis == .pengeluaran {
-            let admin = semua.filter { $0.tanda == "admin" }
-            if !admin.isEmpty {
-                return try admin.first { !$0.dihapus } ?? KelolaKategori.penampung(jenis, context)
-            }
+        // Sub bertanda yang sudah dihapus tidak dihitung: "Admin" buatan baru dikenali dari namanya.
+        if tebakan == "Admin", jenis == .pengeluaran,
+            let admin = semua.first(where: { $0.tanda == "admin" && !$0.dihapus })
+        {
+            return admin
         }
         let cocok = semua.filter { k in !k.dihapus && tebakan.map { NamaTeks.sama(k.nama, $0) } == true }
         let tertebak = cocok.first { $0.induk != nil } ?? cocok.first
