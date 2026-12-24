@@ -26,6 +26,14 @@ import Testing
     (["Harga 50.000", "Biaya layanan 1.000", "Biaya penanganan 2.500", "Total 53.500"], 53_500, nil),
     (["Nominal Rp 50.000", "Biaya Admin Rp 2.500", "Total Transaksi Rp 52.500"], 50_000, 2_500),
     (["Total Belanja 70.000", "Voucher -10.000", "Total Bayar 62.000"], 62_000, nil),
+    (["Transfer Successful", "Admin fee Rp 2.500", "Total Amount Rp 52.500"], 52_500, nil),
+    (["Price Rp 60.000", "Total Paid Rp 62.000"], 62_000, nil),
+    (["Subtotal Rp 60.000", "Biaya layanan Rp 2.000", "Total Pesanan Rp 62.000"], 62_000, nil),
+    (["Price Rp 60.000", "Total Payment Rp 62.000"], 62_000, nil),
+    (["Price Rp 60.000", "Total (IDR) 62.000"], 62_000, nil),
+    (["Price Rp 60.000", "Total (3 item) Rp 62.000"], 62_000, nil),
+    (["Price Rp 60.000", "Total Harga Rp 62.000"], 62_000, nil),
+    (["Pembayaran Berhasil", "Rp 50.000", "Total pengeluaran Rp 900.000"], 50_000, nil),
 ] as [([String], Int, Int?)])
 func biayaDiGambar(baris: [String], nominal: Int, biaya: Int?) throws {
     let h = try #require(Pembaca.baca(baris: baris, diterima: .now))
@@ -35,6 +43,12 @@ func biayaDiGambar(baris: [String], nominal: Int, biaya: Int?) throws {
 @Test(arguments: [["Total saldo Rp 1.250.000"], ["Total poin", "Rp 900.000"]])
 func totalLainTidakJadiNominal(baris: [String]) {
     #expect(Pembaca.baca(baris: baris, diterima: .now)?.nominal == nil)
+}
+
+@Test func nominalKosongTanpaBiaya() throws {
+    let h = try #require(
+        Pembaca.baca(baris: ["Price Rp 60.000", "Biaya layanan Rp 2.000", "Ongkir Rp 5.000"], diterima: .now))
+    #expect(h.nominal == nil && h.biaya == nil)
 }
 
 @Test(arguments: ["Biaya admin Rp 0", "Biaya admin Gratis"])

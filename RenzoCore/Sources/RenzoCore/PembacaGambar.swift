@@ -48,10 +48,19 @@ extension Pembaca {
         let biaya = angkaBerlabel("biaya admin|biaya administrasi|biaya transfer|biaya layanan|admin fee|biaya")
         // Di bukti transfer, "Total" sudah termasuk biaya; di struk tidak ada "Nominal".
         let pokok = angkaBerlabel("nominal( transfer)?|jumlah( transfer)?|amount")
-        // Hanya total yang jelas dibayar; "Total saldo" dan sejenisnya bukan uang yang keluar.
-        let total =
+        // Hanya total yang jelas dibayar yang mengalahkan "Nominal".
+        let dibayar =
             angkaBerlabel("grand total|total bayar|total pembayaran")
-            ?? angkaBerlabel(#"total (belanja|transaksi|transfer|tagihan)|total(?=\s*($|:|rp|idr|\d))"#)
+            ?? angkaBerlabel(
+                #"total (belanja|transaksi|transfer|tagihan|pesanan|payment|paid|amount|due)|total(?=\s*($|:|rp|idr|\d))"#)
+        // Tanpa "Nominal", "Total ..." lain dipakai, kecuali yang jelas bukan uang keluar.
+        let total =
+            dibayar
+            ?? (pokok != nil
+                ? nil
+                : angkaBerlabel(
+                    #"total(?!\W*(saldo|balance|pengeluaran|pemasukan|diskon|discount|hemat|penghematan|saving|potongan|voucher|cashback|biaya|poin|point|qty|item|kembali))"#
+                ))
         var nominal = pokok ?? total
         // Yang tercatat harus sama dengan uang yang keluar: biaya terpisah hanya bila belum ada di nominalnya.
         var terpisah = biaya
@@ -124,7 +133,7 @@ extension Pembaca {
                     : semua.ganti(
                         #"\b(biaya (admin\w*|transfer|layanan|pengiriman|penanganan|lainnya)|admin fee)\b[^\n]*"#, ""),
                 jenis),
-            biaya: jenis == .pengeluaran ? terpisah : nil)
+            biaya: jenis == .pengeluaran && nominal != nil ? terpisah : nil)
     }
 
     /// Angka rupiah terakhir di baris, dengan atau tanpa "Rp". Tanpa "Rp" harus berpemisah ribuan.
