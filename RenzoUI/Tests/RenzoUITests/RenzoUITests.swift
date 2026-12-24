@@ -77,3 +77,11 @@ import UIKit
     #expect(kapan(tanggal(2026, 12, 20)) == "Terakhir 20 Des, 12.00")
     #expect(kapan(tanggal(2025, 12, 23)) == "Terakhir 23 Des 2025, 12.00")
 }
+
+@Test func irisanDonatDariJamDuaBelas() {
+    func kena(_ x: Double, _ y: Double) -> Int? { irisan(di: CGPoint(x: x, y: y), sisi: 120, nilai: [50, 25, 25]) }
+    #expect(kena(110, 60) == 0)
+    #expect(kena(30, 95) == 1)
+    #expect(kena(30, 25) == 2)
+    #expect(kena(60, 60) == nil)
+}

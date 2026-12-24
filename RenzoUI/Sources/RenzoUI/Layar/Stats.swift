@@ -168,12 +168,25 @@ extension Periode {
     }
 }
 
+/// Irisan donat di bawah ketukan; `nil` di lubang tengah. Irisan mulai dari jam 12, searah jarum jam.
+func irisan(di titik: CGPoint, sisi: CGFloat, nilai: [Int]) -> Int? {
+    let (x, y) = (titik.x - sisi / 2, titik.y - sisi / 2)
+    // Sedikit ke dalam lubang masih dihitung: cincinnya tipis untuk jari.
+    guard hypot(x, y) > sisi * 0.2 else { return nil }
+    let sudut = atan2(x, -y)
+    var sisa = (sudut < 0 ? sudut + 2 * .pi : sudut) / (2 * .pi) * Double(nilai.reduce(0, +))
+    return nilai.firstIndex { sisa -= Double($0); return sisa < 0 }
+}
+
 private struct RingkasanStats: View {
     @Environment(\.dynamicTypeSize) private var ukuranHuruf
     @Query private var transaksi: [Transaksi]
     @Query private var bills: [Bills]
     @Query private var perluDicek: [PerluDicek]
     @State private var tren = Arus.pengeluaran
+    /// Titik Tren dan irisan donat yang sedang diketuk.
+    @State private var titikDipilih: Periode?
+    @State private var irisanDipilih: Kategori.ID?
     @State private var kategori = Arus.pengeluaran
     @State private var cari: Kategori?
     /// Kategori yang lembar rincian sub-nya terbuka; `dituju` dibuka di Cari sesudah lembarnya tertutup.
@@ -257,7 +270,8 @@ private struct RingkasanStats: View {
         let rata = titik.reduce(0) { $0 + $1.nilai } / titik.count
         return kartu("Tren") {
             SegmentedControl(Arus.allCases, terpilih: $tren)
-            angkaKecil("Rata-Rata per Periode", Rupiah.teks(rata))
+            let dipilih = titik.first { $0.periode == titikDipilih }
+            angkaKecil(dipilih?.periode.pendek ?? "Rata-Rata per Periode", Rupiah.teks(dipilih?.nilai ?? rata))
             let dasar = batasGrafik(titik.map(\.nilai))
             Tumbuh("tren") { tumbuh in
                 Chart(Array(titik.enumerated()), id: \.offset) { i, t in
@@ -266,6 +280,15 @@ private struct RingkasanStats: View {
                         .foregroundStyle(Warna.teksPrimary)
                     PointMark(x: .value("Periode", i), y: .value("Nilai", nilai))
                         .foregroundStyle(t.periode == periode ? tren.warna : Warna.teksPrimary)
+                        .symbolSize(t.periode == titikDipilih ? 120 : 40)
+                }
+                .chartGesture { grafik in
+                    SpatialTapGesture().onEnded { ketuk in
+                        guard let x = grafik.value(atX: ketuk.location.x, as: Double.self) else { return }
+                        let p = titik[min(max(Int(x.rounded()), 0), titik.count - 1)].periode
+                        titikDipilih = p == titikDipilih ? nil : p
+                        Getar.pilih()
+                    }
                 }
                 .chartXScale(domain: -0.5...(Double(titik.count) - 0.5))
                 .chartYScale(domain: dasar, range: .plotDimension(padding: 4))
@@ -294,6 +317,7 @@ private struct RingkasanStats: View {
                 angkaKecil("Periode Ini", Rupiah.teks(titik.last!.nilai), tren.warna)
             }
         }
+        .onChange(of: periode) { titikDipilih = nil }
     }
 
     /// Semua Kategori, terbesar dulu; "Lainnya" lalu yang sudah dihapus di bawah.
@@ -311,6 +335,7 @@ private struct RingkasanStats: View {
         let persen = { (nilai: Int) in Int((Double(nilai) / Double(max(1, jumlah)) * 100).rounded()) }
         let perPocket = kategori.perPocket(transaksi, di: periode)
         let jumlahPocket = perPocket.reduce(0) { $0 + $1.nilai }
+        let dipilih = bagian.first { $0.kategori.id == irisanDipilih }
         return kartu("Kategori") {
             // Transfer tidak punya Kategori.
             SegmentedControl([Arus.pengeluaran, .pemasukan], terpilih: $kategori)
@@ -322,12 +347,22 @@ private struct RingkasanStats: View {
                         Chart(Array(bagian.enumerated()), id: \.offset) { i, b in
                             SectorMark(angle: .value(b.kategori.nama, b.nilai), innerRadius: .ratio(0.62), angularInset: 1)
                                 .foregroundStyle(warnaBagian[min(i, 5)])
+                                .opacity(dipilih == nil || dipilih?.kategori === b.kategori ? 1 : 0.35)
                         }
                         .animation(diam ? nil : Gerak.pindah, value: bagian.map(\.nilai))
                     }
                     .frame(width: 120, height: 120)
+                    .contentShape(.circle)
+                    .onTapGesture { titik in
+                        let id = irisan(di: titik, sisi: 120, nilai: bagian.map(\.nilai)).map { bagian[$0].kategori.id }
+                        irisanDipilih = id == irisanDipilih ? nil : id
+                        Getar.pilih()
+                    }
                     .accessibilityHidden(true)
-                    angkaBesar("Total \(kategori.rawValue)", Rupiah.teks(jumlah))
+                    angkaBesar(
+                        dipilih.map { "\($0.kategori.nama)\($0.kategori.dihapus ? " · Dihapus" : "") · \(persen($0.nilai))%" }
+                            ?? "Total \(kategori.rawValue)",
+                        Rupiah.teks(dipilih?.nilai ?? jumlah))
                 }
                 LazyVStack(spacing: 0) {
                     ForEach(Array(bagian.enumerated()), id: \.element.kategori.id) { i, b in
@@ -363,6 +398,7 @@ private struct RingkasanStats: View {
                 }
             }
         }
+        .onChange(of: periode) { irisanDipilih = nil }
         .navigationDestination(item: $cari) { Cari(kategori: $0, periode: periode) }
         .lembar(tampil: $rincianTampil, selesai: { (cari, dituju) = (dituju, nil) }) {
             if let rincian { rincianSub(rincian) }
