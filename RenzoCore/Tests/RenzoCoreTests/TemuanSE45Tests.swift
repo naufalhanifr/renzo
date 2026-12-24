@@ -60,4 +60,37 @@ import Testing
         let h = try #require(Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: .now))
         #expect(!(h.pasti && h.masuk))
     }
+
+    /// SE No 48: koreksi untuk kiriman dari orang lain tidak membalik pindahan ke rekening sendiri.
+    @Test(arguments: [(" di Mandiri", " di Seabank"), ("", "")])
+    func ingatanTidakMembalikPindahan(bankMasuk: String, bankTujuan: String) throws {
+        let context = context
+        try PengenalPocket.$suite.withValue(suite) {
+            let mandiri = try KelolaPocket.buat(
+                nama: "Mandiri", jenis: .bank, saldoAwal: 1_000_000, aplikasi: ["Livin' by Mandiri"], context)
+            let seabank = try KelolaPocket.buat(
+                nama: "Seabank", jenis: .bank, saldoAwal: 1_000_000, aplikasi: ["SeaBank"], context)
+            func popup(_ isi: String) throws -> (HasilBaca, PerluDicek) {
+                let h = try #require(
+                    Pembaca.baca(
+                        judul: "", isi: isi, app: "Livin' by Mandiri", diterima: .now,
+                        ingat: { Pencatat.ingatan($0, context) }))
+                let r = try Pencatat.catatOtomatis(h, judul: "", isi: isi, app: "Livin' by Mandiri", context)
+                switch try #require(r.first) {
+                case .butuhKartu(let p), .perluDicek(let p): return (h, p)
+                }
+            }
+            let (_, masuk) = try popup("Transfer Rp50.000 dari PT MANDIRI JAYA ke rekening Anda\(bankMasuk) berhasil")
+            try Pencatat.ubahJenis(masuk, menjadi: .pemasukan, context)
+            masuk.pocket = mandiri
+            try pilihLaluKonfirmasi(masuk, context)
+
+            let (h, p) = try popup("Transfer Rp110.000 dari Mandiri ke rekening Anda\(bankTujuan) berhasil")
+            #expect(!h.pasti)
+            if bankTujuan.isEmpty { return }
+            #expect(p.jenis == .transfer && p.pocket === mandiri && p.pocketTujuan === seabank)
+            try pilihLaluKonfirmasi(p, context)
+            #expect(Hitung.saldo(mandiri) == 940_000 && Hitung.saldo(seabank) == 1_110_000)
+        }
+    }
 }

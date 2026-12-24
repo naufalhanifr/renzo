@@ -136,9 +136,12 @@ public enum Pembaca {
             ragu ? nil : setorTunai ? true : tarikTunai ? false : arah(tanpaAngka, app: app, sendiri: sendiri, isiSaldo: isiSaldo, refund: refund)
         // Bacaan arah ikut disidik: pilihan untuk kalimat yang ragu tidak boleh menimpa kalimat yang arahnya jelas.
         let sidik = sidik(teks, app, arah: terbacaSendiri)
+        let keSendiri =
+            !ragu && !isiSaldo && terbacaSendiri == nil && teks.memuat(keRekening) && !adaPenerimaLain(teks)
+            && dariPemilik(teks, app: app, sendiri: sendiri)
         // Ingatan hanya untuk kalimat yang arahnya tidak terbaca: sidik tidak memuat nama, jadi satu koreksi akan
-        // ikut membalik kiriman orang lain.
-        let dipilih = terbacaSendiri == nil ? sidik.flatMap(ingat) : nil
+        // ikut membalik kiriman orang lain, atau pindahan ke rekening sendiri.
+        let dipilih = terbacaSendiri == nil && !keSendiri ? sidik.flatMap(ingat) : nil
         let terbaca: Bool? =
             switch dipilih {
             case .pemasukan, .refund: true
@@ -178,9 +181,6 @@ public enum Pembaca {
             (jenis, masuk, nama, judulBaru, tebakan) = (.pengeluaran, false, nil, judulBiaya, "Admin")
             pasti = !ragu
         }
-        let keSendiri =
-            !ragu && !isiSaldo && terbacaSendiri == nil && teks.memuat(keRekening) && !adaPenerimaLain(teks)
-            && dariPemilik(teks, app: app, sendiri: sendiri)
         // Lawannya bank tujuan; "ke rekeningmu" bukan nama.
         if keSendiri {
             nama = teks.semua(namaTujuanSendiri).first?.grup[0]
