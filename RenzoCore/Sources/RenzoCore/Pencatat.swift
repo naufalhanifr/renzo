@@ -124,11 +124,13 @@ public enum Pencatat {
         // Pindah antar kantong di app yang sama: kedua sisinya dikenali dari nama kantong.
         var kantong = hasil.pengenal
         var kantongLawan: String?
+        var (asalPindah, sampaiPindah): (String?, String?)
         let antarKantong =
             sumber == .notifikasi && !tersambung.isEmpty && hasil.pengenal?.hasPrefix("Kantong ") == true
             && hasil.pengenalLawan?.hasPrefix("Kantong ") == true
         if antarKantong, let sendiri = hasil.pengenal, let seberang = hasil.pengenalLawan {
             let (asal, sampai) = hasil.masuk ? (seberang, sendiri) : (sendiri, seberang)
+            (asalPindah, sampaiPindah) = (asal, sampai)
             let (lewatAsal, lewatSampai) = (
                 PengenalPocket.dilewatkan(asal, app: app), PengenalPocket.dilewatkan(sampai, app: app))
             if lewatAsal && lewatSampai { return (nil, nil) }
@@ -137,7 +139,15 @@ public enum Pencatat {
             if kePocket === dariPocket { kePocket = nil }
             nama = nil
             dilewati = false
-            if dariPocket != nil && kePocket != nil || dariPocket == nil && kePocket == nil && !lewatAsal && !lewatSampai {
+            // Satu sisi belum dikenal dan app ini masih punya Pocket lain: bisa jadi itu Pocket-nya, jadi ditanya.
+            let kenal = dariPocket ?? kePocket
+            let adaLain =
+                kenal != nil && !lewatAsal && !lewatSampai
+                && tersambung.contains { $0.pocket.map { $0 !== kenal && !$0.disembunyikan } == true }
+            if dariPocket != nil && kePocket == nil && adaLain {
+                // Yang kosong sisi penerima: pengenalnya yang ditunggu, jadi label dan "Tidak Ada di Renzo" di "Ke".
+                (jenis, pocket, lawan, masuk, kantong, kantongLawan) = (.transfer, nil, dariPocket, true, sampai, asal)
+            } else if dariPocket != nil && kePocket != nil || adaLain || kenal == nil && !lewatAsal && !lewatSampai {
                 (jenis, pocket, lawan, masuk, kantong, kantongLawan) = (.transfer, dariPocket, kePocket, false, asal, sampai)
             } else if dariPocket != nil || lewatSampai {
                 // Satu sisi saja: uang keluar dari sisi asal.
@@ -172,12 +182,14 @@ public enum Pencatat {
         }
 
         if let biaya = biayaBaca, jenis == .pengeluaran || jenis == .transfer {
+            // Uang masuk di sisi kosong: pengirimnya sisi yang dikenal.
+            let pengirim = antarKantong && jenis == .transfer && masuk ? lawan : pocket
             let admin = try kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Admin", context)
             let baris = PerluDicek(
                 sumber: sumber, nominal: biaya, jenis: .pengeluaran, judul: Pembaca.judulBiaya,
-                tanggal: tanggal, pocket: pocket, kategori: admin)
-            simpan(baris, app: app, pocket, context)
-            if !dilewati, tiapKali || ditanya, pocket == nil { baris.pengirim = dipilihKeluar }
+                tanggal: tanggal, pocket: pengirim, kategori: admin)
+            simpan(baris, app: app, pengirim, context)
+            if !dilewati, tiapKali || ditanya, pengirim == nil { baris.pengirim = dipilihKeluar }
             barisBiaya = baris
         }
         // Notifikasi app lain untuk Transfer yang sama sering tidak menyebut nama apa pun.
@@ -205,12 +217,16 @@ public enum Pencatat {
         // Pada pindah antar kantong, judul dari pembaca menyebut kantong seolah nama toko.
         var untukJudul = hasil
         if antarKantong { untukJudul.judul = nil }
+        let pindah = !antarKantong ? nil
+            : jenis == .pengeluaran ? sampaiPindah.map { "Pindah ke \($0)" }
+            : jenis == .pemasukan ? asalPindah.map { "Pindah dari \($0)" } : nil
         let dari = masuk && jenis == .transfer ? lawan : pocket
         let ke = jenis == .transfer ? (masuk ? pocket : lawan) : nil
         let perluDicek = PerluDicek(
             sumber: sumber, nominal: hasil.nominal, jenis: jenis,
-            judul: !hasil.pasti && jenis == .pengeluaran
-                ? nama ?? "" : judul(untukJudul, jenis, dari: dari, ke: ke, kategori),
+            judul: pindah
+                ?? (!hasil.pasti && jenis == .pengeluaran
+                    ? nama ?? "" : judul(untukJudul, jenis, dari: dari, ke: ke, kategori)),
             tanggal: tanggal, pocket: dari,
             pocketTujuan: ke, kategori: kategori, namaTerbaca: nama, refundDari: asal)
         simpan(perluDicek, app: app, pocket, context)
@@ -895,10 +911,14 @@ public enum Pencatat {
         transaksi.jejakOtomatis = tandaKartu + jejak(transaksi)
         try context.simpanAtauBatal()
         // Transfer antar kantong: nama kantong tujuan ikut diingat, supaya tidak ditanya lagi.
-        if let lawan = PengenalPocket.selesaiLawan(id), jenis == .transfer, let tujuan {
-            PengenalPocket.ingat(lawan.pengenal, app: lawan.app, tujuan)
+        let ditunggu = PengenalPocket.selesai(id)
+        // Lawannya di sisi seberang pengenal yang ditunggu.
+        if let lawan = PengenalPocket.selesaiLawan(id), jenis == .transfer,
+            let milik = ditunggu?.masuk == true ? pocket : tujuan
+        {
+            PengenalPocket.ingat(lawan.pengenal, app: lawan.app, milik)
         }
-        if let tunggu = PengenalPocket.selesai(id),
+        if let tunggu = ditunggu,
             let milik = tunggu.masuk && jenis == .transfer ? tujuan : pocket
         {
             PengenalPocket.ingat(tunggu.pengenal, app: tunggu.app, milik)
@@ -1033,7 +1053,10 @@ public enum Pencatat {
             perluDicek.pocketTujuan = nil
             perluDicek.kategori = kategori
             perluDicek.namaTerbaca = nil
-            perluDicek.judul = sisiMasuk ? "Bayar " + (kategori?.namaTampil ?? "Lainnya") : "Pemasukan"
+            perluDicek.judul =
+                PengenalPocket.pindahKantong(id)
+                ? "Pindah \(sisiMasuk ? "ke" : "dari") \(tunggu.pengenal)"
+                : sisiMasuk ? "Bayar " + (kategori?.namaTampil ?? "Lainnya") : "Pemasukan"
             perluDicek.pengirim = lain.id
         } else {
             urungan = Urungan.hasilBaca(

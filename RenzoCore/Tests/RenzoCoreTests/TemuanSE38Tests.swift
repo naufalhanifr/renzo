@@ -127,7 +127,56 @@ import Testing
         try PengenalPocket.$suite.withValue(suite) {
             _ = try pocket("Jago Utama", "Jago")
             let p = try popup("Kamu memindahkan Rp50.000 dari Kantong Liburan ke Kantong Utama")
-            #expect(p.jenis == .pemasukan && p.judul == "Pemasukan")
+            #expect(p.jenis == .pemasukan && p.judul == "Pindah dari Kantong Liburan")
+        }
+    }
+
+    /// Tiga kalimat, dua arah: Kantong Utama dikenal dari nama Pocket, Jajan belum, dan app masih punya Pocket lain.
+    @Test(arguments: [
+        ("Transfer Rp50.000 dari Kantong Utama ke Kantong Jajan berhasil", true),
+        ("Transfer Rp50.000 dari Kantong Jajan ke Kantong Utama berhasil", false),
+        ("Rp50.000 masuk ke Kantong Jajan dari Kantong Utama", true),
+        ("Rp50.000 masuk ke Kantong Utama dari Kantong Jajan", false),
+        ("Kamu memindahkan Rp50.000 dari Kantong Utama ke Kantong Jajan", true),
+        ("Kamu memindahkan Rp50.000 dari Kantong Jajan ke Kantong Utama", false),
+    ])
+    func no39SisiKosong(isi: String, kosongDiKe: Bool) throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            let utama = try pocket("Jago Utama", "Jago")
+            let tabungan = try pocket("Jago Tabungan", "Jago")
+            let p = try popup(isi)
+            #expect(p.jenis == .transfer)
+            #expect((kosongDiKe ? p.pocket : p.pocketTujuan) === utama)
+            #expect((kosongDiKe ? p.pocketTujuan : p.pocket) == nil)
+            #expect(Pencatat.pengenalSisi(untuk: p, tujuan: kosongDiKe) == "Kantong Jajan")
+            #expect(Pencatat.pengenalSisi(untuk: p, tujuan: !kosongDiKe) == nil)
+            if kosongDiKe { p.pocketTujuan = tabungan } else { p.pocket = tabungan }
+            try Pencatat.konfirmasi(p, context)
+            let lagi = try popup(isi.replacingOccurrences(of: "50.000", with: "70.000"), menit: 60)
+            #expect(lagi.jenis == .transfer)
+            #expect((kosongDiKe ? lagi.pocket : lagi.pocketTujuan) === utama)
+            #expect((kosongDiKe ? lagi.pocketTujuan : lagi.pocket) === tabungan)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func no39SisiKosongTidakAda(kosongDiKe: Bool) throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            let utama = try pocket("Jago Utama", "Jago")
+            _ = try pocket("Jago Tabungan", "Jago")
+            let isi =
+                kosongDiKe
+                ? "Transfer Rp50.000 dari Kantong Utama ke Kantong Jajan berhasil"
+                : "Transfer Rp50.000 dari Kantong Jajan ke Kantong Utama berhasil"
+            let judul = kosongDiKe ? "Pindah ke Kantong Jajan" : "Pindah dari Kantong Jajan"
+            let jenis: JenisTransaksi = kosongDiKe ? .pengeluaran : .pemasukan
+            let p = try popup(isi)
+            try Pencatat.tidakAdaDiRenzo(p, context)
+            #expect(p.jenis == jenis && p.pocket === utama && p.pocketTujuan == nil && p.judul == judul)
+            p.kategori = try KelolaKategori.penampung(kosongDiKe ? .pengeluaran : .pemasukan, context)
+            try Pencatat.konfirmasi(p, context)
+            let lagi = try popup(isi.replacingOccurrences(of: "50.000", with: "70.000"), menit: 60)
+            #expect(lagi.jenis == jenis && lagi.pocket === utama && lagi.judul == judul)
         }
     }
 

@@ -126,6 +126,8 @@ public enum PengenalPocket {
         set { simpan.set(newValue, forKey: kunciLawan) }
     }
 
+    static func pindahKantong(_ hasil: UUID) -> Bool { lawanMenunggu[hasil.uuidString] != nil }
+
     static func selesaiLawan(_ hasil: UUID) -> (app: String, pengenal: String)? {
         var semua = lawanMenunggu
         guard let isi = semua.removeValue(forKey: hasil.uuidString), isi.count == 2 else { return nil }
