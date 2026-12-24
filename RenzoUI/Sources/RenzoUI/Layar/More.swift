@@ -340,6 +340,9 @@ private struct HalamanAplikasi: View {
 
     /// Di `UserDefaults`, tidak teramati: disalin ke sini supaya sakelarnya ikut bergerak.
     @State private var popup = PopupKonfirmasi.menyala
+    @State private var dilewati: [(app: String, pengenal: String)] = []
+    @State private var pesan: PesanToast?
+    @Environment(\.scenePhase) private var fase
 
     var body: some View {
         HalamanIsian("Aplikasi Notifikasi", kembali: { tutup() }) {
@@ -354,7 +357,39 @@ private struct HalamanAplikasi: View {
                     .gaya(.label, Warna.teksSecondary)
                     .padding(.horizontal, Spasi.s12)
             }
+            if !dilewati.isEmpty { tidakDicatat }
             AplikasiLangsung()
+        }
+        .toast($pesan)
+        // Kantong bisa dilewati dari popup iOS selagi layar ini terbuka.
+        .onAppear(perform: baca)
+        .onChange(of: fase) { if fase == .active { baca() } }
+    }
+
+    private func baca() { dilewati = PengenalPocket.daftarDilewati() }
+
+    @ViewBuilder private var tidakDicatat: some View {
+        JudulBagian("Tidak Dicatat")
+        KartuBaris {
+            ForEach(Array(dilewati.enumerated()), id: \.offset) { i, item in
+                Tumpuk(jarak: Spasi.s12) {
+                    VStack(alignment: .leading, spacing: Spasi.s2) {
+                        Text(item.pengenal).gaya(.body)
+                        Text(item.app).gaya(.label, Warna.teksSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    Button("Catat Lagi") {
+                        PengenalPocket.catatLagi(item.pengenal, app: item.app)
+                        baca()
+                        pesan = PesanToast("Transaksi berikutnya akan ditanyakan lagi")
+                    }
+                    .buttonStyle(.ketiga)
+                    .accessibilityLabel("Catat lagi, \(item.pengenal), \(item.app)")
+                }
+                .padding(Spasi.s12)
+                if i < dilewati.count - 1 { Garis() }
+            }
         }
     }
 }
