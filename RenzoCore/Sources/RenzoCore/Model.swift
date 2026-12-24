@@ -15,7 +15,7 @@ public enum Ulang: String, Codable, CaseIterable, Sendable {
     var perTanggal: Bool { self == .harian || self == .mingguan }
 }
 public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
-    case perluDicek, billsBesok, billsTerlewat, tidakTerbaca
+    case perluDicek, billsBesok, billsTerlewat, tidakTerbaca, tercatat, lunas, dilewati
 }
 
 @Model public final class Pocket {
@@ -264,7 +264,8 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     public var isi: String
     public var tanggal: Date
     public var dibaca: Bool
-    /// `PerluDicek.id` atau `Bills.id` yang dibuka saat barisnya ditekan. Sasarannya bisa sudah tidak ada.
+    /// Yang dibuka saat barisnya ditekan: `Transaksi.id` (tercatat, lunas), `PerluDicek.id` (perluDicek), atau
+    /// `Bills.id` (billsBesok, billsTerlewat). Kosong untuk tidakTerbaca dan dilewati. Sasarannya bisa sudah tidak ada.
     public var sasaran: UUID? = nil
 
     public init(jenis: JenisPemberitahuan, judul: String, isi: String, tanggal: Date) {

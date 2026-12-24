@@ -212,6 +212,7 @@ public enum KelolaPocket {
 
 extension ModelContext {
     func simpanAtauBatal() throws {
+        Kabar.tandaiSelesai(self)
         do { try save() } catch {
             rollback()
             throw error

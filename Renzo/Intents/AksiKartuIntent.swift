@@ -150,7 +150,7 @@ struct TidakAdaIntent: AppIntent {
         let context = try Penyimpanan.wadah().mainContext
         guard let hasil = try cariHasilBaca(id, context), try Pencatat.tidakAdaDiRenzo(hasil, context) != nil
         else { return .result() }
-        await KabarCatat.dilewati()
+        await KabarCatat.dilewati(context)
         // Yang tersisa sebagai Pemasukan atau Pengeluaran tetap menunggu di popup yang sama.
         if try cariHasilBaca(id, context) == nil { tutupKartu?() }
         return .result()

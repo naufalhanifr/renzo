@@ -914,6 +914,7 @@ public enum Pencatat {
         }
         // Tercatat lewat kartu: ditandai juga, supaya editan pemilik sesudahnya dikenali.
         transaksi.jejakOtomatis = tandaKartu + jejak(transaksi)
+        if let digantikan { Kabar.gantiBaris(digantikan, ke: transaksi, context) }
         try context.simpanAtauBatal()
         // Transfer antar kantong: nama kantong tujuan ikut diingat, supaya tidak ditanya lagi.
         let ditunggu = PengenalPocket.selesai(id)

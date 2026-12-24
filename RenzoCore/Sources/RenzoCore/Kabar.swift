@@ -68,10 +68,20 @@ public enum Kabar {
         // Hasil baca yang tidak diselesaikan di kartu.
         let batas = hariIni - Pencatat.selangMirip
         for p in Pencatat.tampil(try context.fetch(FetchDescriptor<PerluDicek>())) where p.dibuat < batas {
-            let isi = [p.judul, p.nominal.map(Rupiah.teks) ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
-            tambah(.perluDicek, "Transaksi Perlu Dicek", isi, sasaran: p.id, tanggal: p.tanggal)
+            // Satu baris per hasil baca, juga bila barisnya sudah dibuat saat notifikasinya dikirim di hari lain.
+            guard ada[p.id]?.contains(where: { $0.jenis == .perluDicek }) != true else { continue }
+            tambah(.perluDicek, "Transaksi Perlu Dicek", isiPerluDicek(p), sasaran: p.id, tanggal: p.tanggal)
+        }
+        // Transaksinya tetap ada; barisnya saja yang dibersihkan.
+        let usang = kalender.date(byAdding: .day, value: -30, to: hariIni)!
+        for k in ada.values.joined() where [.tercatat, .lunas].contains(k.jenis) && k.tanggal < usang {
+            context.delete(k)
         }
         try context.simpanAtauBatal()
+    }
+
+    static func isiPerluDicek(_ p: PerluDicek) -> String {
+        [p.judul, p.nominal.map(Rupiah.teks) ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// Jatuh tempo yang dimaksud kabar Bills: waktunya selalu sehari sebelum atau sesudah tempo itu.

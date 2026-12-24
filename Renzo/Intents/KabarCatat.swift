@@ -12,16 +12,13 @@ import UserNotifications
             pusat.removePendingNotificationRequests(withIdentifiers: [lama.uuidString])
             pusat.removeDeliveredNotifications(withIdentifiers: [lama.uuidString])
         }
-        let isi = (try? Pencatat.ringkasanHasil(t, context)) ?? Pencatat.ringkasan(t)
+        let baris = Kabar.tercatat(t, context)
         // Terkunci: tanpa nominal, Judul, dan Pocket.
-        let lunas = Pencatat.lunasLewatKartu(t) ? t.bills?.nama : nil
         await kirim(
             id: t.id, kunci: "transaksi",
-            judul: hpTerkunci
-                ? (lunas == nil ? "Transaksi Tercatat" : "Bills Lunas")
-                : lunas.map { "\($0) Lunas" } ?? "Pencatatan \(t.judul) Berhasil",
-            isi: hpTerkunci ? "Buka Renzo untuk melihatnya." : isi,
-            tersembunyi: lunas == nil ? "Transaksi tercatat" : "Bills Lunas")
+            judul: hpTerkunci ? (baris.lunas ? "Bills Lunas" : "Transaksi Tercatat") : baris.judul,
+            isi: hpTerkunci ? "Buka Renzo untuk melihatnya." : baris.isi,
+            tersembunyi: baris.lunas ? "Bills Lunas" : "Transaksi tercatat")
         // Lunas: pengingat dan pertanyaan tempo itu ditarik.
         if t.bills != nil { try? await PengingatBills.jadwalkan(context, mintaIzin: false) }
     }
@@ -47,7 +44,10 @@ import UserNotifications
     }
 
     /// Sesudah "Sudah" yang tidak mencatat: diketuk membuka app di Bills itu.
-    static func susulan(_ nama: String, _ isi: String, _ lanjut: String, _ bills: UUID, _ tempo: Date) async {
+    static func susulan(
+        _ nama: String, _ isi: String, _ lanjut: String, _ bills: UUID, _ tempo: Date, _ context: ModelContext
+    ) async {
+        Kabar.susulan(nama, isi, bills: bills, tempo: tempo, context)
         var info = PengingatBills.info(bills, tempo)
         info["lanjut"] = lanjut
         await kirim(
@@ -56,14 +56,15 @@ import UserNotifications
     }
 
     static func perluDicek(_ p: PerluDicek) async {
-        let isi = hpTerkunci
-            ? "" : [p.judul, p.nominal.map(Rupiah.teks) ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        let baris = p.modelContext.map { Kabar.perluDicek(p, $0) } ?? ""
+        let isi = hpTerkunci ? "" : baris
         await kirim(
             id: p.id, kunci: "perluDicek", judul: "Transaksi Perlu Dicek",
             isi: isi.isEmpty ? "Buka Renzo untuk melengkapinya." : isi, tersembunyi: "Transaksi perlu dicek")
     }
 
-    static func dilewati() async {
+    static func dilewati(_ context: ModelContext) async {
+        Kabar.dilewati(context)
         await kirim(
             id: UUID(), judul: "Tidak Dicatat Lagi", isi: PengenalPocket.isiKabarDilewati,
             tersembunyi: "Tidak Dicatat Lagi")
@@ -72,6 +73,7 @@ import UserNotifications
     /// Popup app chat yang direm: satu notifikasi per app, diperbarui jumlahnya.
     static func direm(_ p: PerluDicek, ke: Int) async {
         let app = p.namaApp ?? ""
+        if let context = p.modelContext { Kabar.perluDicek(p, context) }
         await kirim(
             id: p.id, pengenal: "rem-\(app)", kunci: "perluDicek", judul: "Transaksi Perlu Dicek",
             isi: "\(ke) dari \(app) menunggu di Perlu Dicek.", tersembunyi: "Transaksi perlu dicek")

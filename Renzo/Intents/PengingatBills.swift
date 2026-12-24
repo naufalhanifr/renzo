@@ -66,15 +66,15 @@ enum PengingatBills {
                 switch try Kabar.jawabSudah(id, tempo: tempo, context) {
                 case .tercatat(let t): await KabarCatat.tercatat(t, menggantikan: nil, context)
                 case .adaMirip(let bills):
-                    await KabarCatat.susulan(bills.nama, "Udah ada catatan yang mirip. Ketuk buat pilih.", "mirip", id, tempo)
+                    await KabarCatat.susulan(bills.nama, "Udah ada catatan yang mirip. Ketuk buat pilih.", "mirip", id, tempo, context)
                 case .tanyaSaldo(let bills):
-                    await KabarCatat.susulan(bills.nama, "\(bills.nama) belum dicatat. Ketuk buat lanjut.", "saldo", id, tempo)
+                    await KabarCatat.susulan(bills.nama, "\(bills.nama) belum dicatat. Ketuk buat lanjut.", "saldo", id, tempo, context)
                 case .basi: break
                 }
             } catch {
                 // Pocket atau Kategori Bills kosong, atau gagal menyimpan: tidak diam.
                 if let bills = try? Kabar.masihDitanya(id, tempo: tempo, context) {
-                    await KabarCatat.susulan(bills.nama, "\(bills.nama) belum dicatat. Ketuk buat lanjut.", "lanjut", id, tempo)
+                    await KabarCatat.susulan(bills.nama, "\(bills.nama) belum dicatat. Ketuk buat lanjut.", "lanjut", id, tempo, context)
                 }
             }
         }
