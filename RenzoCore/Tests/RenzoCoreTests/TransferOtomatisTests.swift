@@ -53,11 +53,6 @@ import Testing
             (keluarPolos, masuk),
             (keluar, masukPolos),
             (keluarPolos, masukPolos),
-            ("Transfer Rp150.000 ke BCA TABUNGAN berhasil", masuk),
-            (keluar, "Transfer masuk Rp150.000 dari KANTOR HARIAN berhasil"),
-            (keluar, "Transfer masuk Rp150.000 dari ORANG KARANGAN berhasil"),
-            ("Transfer Rp150.000 ke WARUNG KARANGAN berhasil", "Transfer masuk Rp150.000 dari ORANG MANDIRI berhasil"),
-            ("Transfer Rp150.000 ke ADI berhasil", "Transfer masuk Rp150.000 dari ADINDA PALSU berhasil"),
         ], [true, false])
     func selaluKartu(isi: (String, String), keluarDulu: Bool) throws {
         let hasil = try pasang(isi.0, isi.1, keluarDulu: keluarDulu)
@@ -74,7 +69,21 @@ import Testing
         #expect(Hitung.saldo(asal) == 850_000 && Hitung.saldo(tujuan) == 1_150_000)
     }
 
-    nonisolated static let namaLain = "Transfer masuk Rp150.000 dari ORANG KARANGAN berhasil"
+    /// Dua nama tanpa satu kata pun yang sama: tidak dipasangkan (SE No 41).
+    @Test(
+        arguments: [
+            ("Transfer Rp150.000 ke BCA TABUNGAN berhasil", masuk),
+            (keluar, "Transfer masuk Rp150.000 dari KANTOR HARIAN berhasil"),
+            (keluar, "Transfer masuk Rp150.000 dari ORANG KARANGAN berhasil"),
+            ("Transfer Rp150.000 ke WARUNG KARANGAN berhasil", "Transfer masuk Rp150.000 dari ORANG MANDIRI berhasil"),
+            ("Transfer Rp150.000 ke ADI berhasil", "Transfer masuk Rp150.000 dari ADINDA PALSU berhasil"),
+        ], [true, false])
+    func namaBedaTidakDipasangkan(isi: (String, String), keluarDulu: Bool) throws {
+        let hasil = try pasang(isi.0, isi.1, keluarDulu: keluarDulu)
+        #expect(!hasil.contains { if case .butuhKartu(let p) = $0 { p.jenis == .transfer } else { false } })
+    }
+
+    nonisolated static let namaLain = "Transfer masuk Rp150.000 dari KARANGAN UJI berhasil"
 
     @Test(arguments: [true, false])
     func kartuDilewatiCatatanPertamaTetap(keluarDulu: Bool) throws {

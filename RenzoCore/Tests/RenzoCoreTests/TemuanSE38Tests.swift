@@ -32,6 +32,17 @@ import Testing
 
     private let pindah = "Transfer Rp50.000 dari Kantong Utama ke Kantong Jajan berhasil"
 
+    @Test(arguments: [("ANI CONTOH", false), ("BUD UJI", true)])
+    func no41NamaBerbedaTidakDipasangkan(pengirim: String, dipasangkan: Bool) throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            _ = try pocket("Jago Utama", "Jago")
+            _ = try pocket("Mandiri Gaji", "Livin' by Mandiri")
+            _ = try popup("Transfer Rp100.000 ke BUDI UJI berhasil")
+            let p = try popup("Transfer masuk Rp100.000 dari \(pengirim) berhasil", app: "Livin' by Mandiri", menit: 4)
+            #expect((p.jenis == .transfer) == dipasangkan)
+        }
+    }
+
     @Test func no42KabarTanpaNamaDanAngka() {
         #expect(
             PengenalPocket.isiKabarDilewati

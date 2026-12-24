@@ -1224,6 +1224,11 @@ public enum Pencatat {
                 calon.append((t.id, lain, t.namaTerbaca))
             }
         }
+        // Dua nama yang terbaca tanpa satu kata pun yang sama adalah dua orang. Nama terpotong tetap berbagi kata.
+        calon.removeAll { satu in
+            guard let nama, let lain = satu.nama else { return false }
+            return Set(NamaTeks.kata(nama)).isDisjoint(with: NamaTeks.kata(lain))
+        }
         guard calon.count == 1, let satu = calon.first else { return nil }
         // Uang keluar dengan nama Bills adalah pembayaran, bukan pindahan.
         if let keluar = arah == .pemasukan ? nama : satu.nama,

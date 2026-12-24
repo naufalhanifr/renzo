@@ -352,8 +352,8 @@ extension PencatatTests {
         _ = try jago()
         _ = try terima(keluar, app: "Livin' by Mandiri")
         let p = try #require(try terima("Kamu menerima Rp200.000 dari Andi Karangan.", app: "Jago", menit: 1))
-        // Kartu Transfer; tidak digabung tanpa pemilik (lihat TransferOtomatisTests).
-        #expect(p.jenis == .transfer)
+        // Nama tujuan dan pengirim tidak berbagi satu kata pun: dua orang (SE No 41).
+        #expect(p.jenis == .pemasukan)
     }
 }
 
