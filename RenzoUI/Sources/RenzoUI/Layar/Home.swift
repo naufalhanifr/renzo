@@ -150,7 +150,7 @@ public struct Home: View {
 
     private var pintasan: some View {
         HStack(alignment: .top, spacing: 0) {
-            TilePintasan(ikon: "bills", label: "Bills") { bills = true }
+            TilePintasan(ikon: "bills", label: "Jadwal") { bills = true }
             Spacer(minLength: 0)
             TilePintasan(ikon: "budget", label: "Budget") { budget = true }
             Spacer(minLength: 0)

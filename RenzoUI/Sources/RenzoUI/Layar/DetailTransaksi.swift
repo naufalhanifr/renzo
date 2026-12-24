@@ -57,6 +57,7 @@ private struct AlurDetail: ViewModifier {
 }
 
 let teksPenyeimbang = "Penyesuaian ini mengikuti pembayaran Bills. Ubah atau hapus pembayarannya."
+private let teksPenyeimbangMasuk = "Penyesuaian ini mengikuti pemasukan terjadwal. Ubah atau hapus pemasukannya."
 
 struct DetailTransaksi: View {
     @Environment(\.dismiss) private var tutup
@@ -101,10 +102,10 @@ struct DetailTransaksi: View {
                 }
                 baris("Cara Catat", caraCatat)
                 baris("Tanggal", Tanggal.lengkap(t.tanggal), pemisah: bills != nil)
-                if let bills { baris("Bills", bills.nama, pemisah: false) }
+                if let bills { baris(bills.pemasukan ? "Jadwal" : "Bills", bills.nama, pemisah: false) }
             }
             if pembayaran != nil {
-                Text(teksPenyeimbang).gaya(.label, Warna.teksSecondary).frame(maxWidth: .infinity, alignment: .leading)
+                Text(bills?.pemasukan == true ? teksPenyeimbangMasuk : teksPenyeimbang).gaya(.label, Warna.teksSecondary).frame(maxWidth: .infinity, alignment: .leading)
             }
         } kanan: {
             // Refund dan Penyesuaian dibuat ulang, bukan diubah.
@@ -113,13 +114,17 @@ struct DetailTransaksi: View {
             }
             if pembayaran == nil { TombolIkon(ikon: "trash", label: "Hapus transaksi") { dialog = true } }
         } aksi: {
-            if t.bills != nil { Button("Lepas dari Bills") { lepas = true }.buttonStyle(.kedua) }
+            if let b = t.bills {
+                Button(b.pemasukan ? "Lepas dari Jadwal" : "Lepas dari Bills") { lepas = true }.buttonStyle(.kedua)
+            }
         }
         .lapisan(lepas) {
-            if let nama = t.bills?.nama {
+            if let b = t.bills {
                 Dialog(
-                    "Lepas dari \(nama)?",
-                    isi: "Transaksi ini tetap ada. \(nama) kembali belum lunas, nominalnya kembali seperti sebelumnya, dan nama dari notifikasinya dilupakan."
+                    "Lepas dari \(b.nama)?",
+                    isi: "Transaksi ini tetap ada. \(b.nama) kembali "
+                        + (b.pemasukan ? "belum masuk" : "belum lunas, nominalnya kembali seperti sebelumnya,")
+                        + " dan nama dari notifikasinya dilupakan."
                 ) {
                     Button("Batal") { lepas = false }.buttonStyle(.kedua)
                     Button("Lepas", action: lepaskan).buttonStyle(.utama)

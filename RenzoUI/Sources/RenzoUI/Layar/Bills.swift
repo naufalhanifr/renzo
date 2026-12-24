@@ -18,11 +18,11 @@ extension Bills {
 }
 
 extension StatusBills {
-    fileprivate var lencana: Lencana {
+    fileprivate func lencana(_ pemasukan: Bool) -> Lencana {
         switch self {
         case .akanDatang: Lencana(teks: "Akan datang", nada: .info, ikon: "info")
-        case .terlewat: Lencana(teks: "Terlewat", nada: .bahaya, ikon: "danger")
-        case .lunas: Lencana(teks: "Lunas", nada: .sukses, ikon: "success")
+        case .terlewat: Lencana(teks: pemasukan ? "Terlambat" : "Terlewat", nada: .bahaya, ikon: "danger")
+        case .lunas: Lencana(teks: pemasukan ? "Sudah masuk" : "Lunas", nada: .sukses, ikon: "success")
         }
     }
 
@@ -37,9 +37,15 @@ extension StatusBills {
     fileprivate var urutan: Int { self == .terlewat ? 0 : self == .akanDatang ? 1 : 2 }
 }
 
-/// "12 dari 36"; `nil` bila Bills tidak berakhir.
+/// "Sekali" disimpan sebagai berakhir sesudah 1 kali.
+private func sekali(_ bills: Bills) -> Bool { bills.berakhirSetelah == 1 }
+
+/// "Sekali", "Tiap bulan", "Tiap 2 minggu".
+private func teksUlang(_ bills: Bills) -> String { sekali(bills) ? "Sekali" : bills.ulang.nama(bills.setiap) }
+
+/// "12 dari 36"; `nil` bila tidak berakhir atau "Sekali".
 private func hitungan(_ bills: Bills) -> String? {
-    bills.berakhirSetelah.map { "\(Hitung.jumlahDibayar(bills)) dari \($0)" }
+    sekali(bills) ? nil : bills.berakhirSetelah.map { "\(Hitung.jumlahDibayar(bills)) dari \($0)" }
 }
 
 /// Satu jatuh tempo satu Bills: baris daftar, sekaligus yang dibuka di Detail.
@@ -92,19 +98,22 @@ private func keteranganTempo(_ b: BarisTempo) -> String {
     let tanggal = Tanggal.pendek(b.item.tempo)
     if b.jumlah > 1 {
         switch b.status {
-        case .terlewat: return "\(b.jumlah) kali terlewat"
+        case .terlewat: return "\(b.jumlah) kali \(bills.pemasukan ? "terlambat" : "terlewat")"
         case .akanDatang: return "\(tanggal)\n+\(b.jumlah - 1) lagi"
-        case .lunas: return "\(b.jumlah) lunas"
+        case .lunas: return "\(b.jumlah) \(bills.pemasukan ? "sudah masuk" : "lunas")"
         }
     }
     if let hitungan = hitungan(bills) { return "\(tanggal)\n\(hitungan)" }
+    if sekali(bills) || bills.pemasukan { return "\(tanggal) · \(teksUlang(bills))" }
     return bills.setiap > 1 ? "\(tanggal)\n\(bills.ulang.nama(bills.setiap))" : tanggal
 }
 
 /// Akan datang menampilkan nominal sekali bayar; Terlewat dan Lunas jumlahnya.
 private func nominalBaris(_ b: BarisTempo) -> Int { b.status == .akanDatang ? b.item.bills.nominal : b.total }
 
-/// "Bills": tagihan, cicilan, dan langganan.
+private enum TabJadwal: String, CaseIterable { case bills = "Bills", pemasukan = "Pemasukan" }
+
+/// "Jadwal": Bills (tagihan, cicilan, langganan) dan Pemasukan.
 struct DaftarBills: View {
     @Environment(\.dismiss) private var tutup
     @Query(sort: \Bills.nama) private var semua: [Bills]
@@ -116,24 +125,33 @@ struct DaftarBills: View {
     @State private var dibuka: TempoBills?
     @State private var tambah = false
     @State private var pesan: PesanToast?
+    @State private var tab = TabJadwal.bills
 
     var hariIni = Date.now
 
     var body: some View {
         let _ = bayaran.count
         let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
-        let baris = urutTagihan(semua, periode: periode, hariIni: hariIni, berikutnya: true)
-        let selesai = semua.filter(Hitung.selesai)
-        HalamanIsian("Bills", kembali: { tutup() }) {
-            if semua.isEmpty {
+        let masuk = tab == .pemasukan
+        let jadwal = masuk ? semua.jadwalPemasukan : semua.tagihan
+        let baris = urutTagihan(jadwal, periode: periode, hariIni: hariIni, berikutnya: true)
+        let selesai = jadwal.filter(Hitung.selesai)
+        HalamanIsian("Jadwal", kembali: { tutup() }) {
+            SegmentedControl(TabJadwal.allCases, terpilih: $tab)
+            if jadwal.isEmpty {
                 EmptyState(
-                    ikon: "bills", judul: "Belum Ada Bills",
-                    isi: "Tambahkan tagihan, cicilan, atau langganan supaya diingatkan sebelum jatuh tempo.")
-                .containerRelativeFrame(.vertical) { tinggi, _ in tinggi * 0.8 }
+                    ikon: "bills", judul: masuk ? "Belum Ada Pemasukan" : "Belum Ada Bills",
+                    isi: masuk
+                        ? "Tambahkan gaji atau pemasukan lain yang ditunggu supaya ditanya kalau belum masuk."
+                        : "Tambahkan tagihan, cicilan, atau langganan supaya diingatkan sebelum jatuh tempo.")
+                .containerRelativeFrame(.vertical) { tinggi, _ in tinggi * 0.7 }
             } else {
                 KartuRingkasan(
-                    label: "Belum Dibayar Periode Ini",
-                    nilai: Rupiah.teks(Hitung.billsBelumLunas(semua, di: periode, hariIni: hariIni)),
+                    label: masuk ? "Belum Masuk Periode Ini" : "Belum Dibayar Periode Ini",
+                    nilai: Rupiah.teks(
+                        masuk
+                            ? Hitung.belumMasuk(semua, di: periode, hariIni: hariIni)
+                            : Hitung.billsBelumLunas(semua, di: periode, hariIni: hariIni)),
                     keterangan: periode.label)
                 if !baris.isEmpty {
                     LazyVStack(spacing: 0) {
@@ -149,10 +167,12 @@ struct DaftarBills: View {
                 if !selesai.isEmpty { bagianSelesai(selesai) }
             }
         } aksi: {
-            Button("Tambah Bills") { tambah = true }.buttonStyle(.utama)
+            Button("Tambah \(tab.rawValue)") { tambah = true }.buttonStyle(.utama)
         }
         .detailBills($dibuka, hariIni: hariIni)
-        .navigationDestination(isPresented: $tambah) { FormBills(hariIni: hariIni) { pesan = $0 } }
+        .navigationDestination(isPresented: $tambah) {
+            FormBills(pemasukan: tab == .pemasukan, hariIni: hariIni) { pesan = $0 }
+        }
         .toast($pesan)
     }
 
@@ -164,7 +184,10 @@ struct DaftarBills: View {
                     let terakhir = b.pembayaranTerakhir ?? b.jatuhTempoPertama
                     Button { dibuka = TempoBills(bills: b, tempo: terakhir) } label: {
                         baris(
-                            b, [Tanggal.pendek(terakhir), hitungan(b)].compactMap(\.self).joined(separator: "\n"),
+                            b,
+                            sekali(b)
+                                ? "\(Tanggal.pendek(terakhir)) · Sekali"
+                                : [Tanggal.pendek(terakhir), hitungan(b)].compactMap(\.self).joined(separator: "\n"),
                             nominal: b.nominal, status: .lunas, pemisah: b !== selesai.last)
                     }
                     .buttonStyle(.baris)
@@ -184,7 +207,7 @@ struct DaftarBills: View {
         var baris = BarisTransaksi(
             ikon: bills.ikon, judul: bills.nama, subjudul: keterangan, nominal: Rupiah.teks(nominal),
             warna: Warna.teksPrimary, pemisah: pemisah)
-        baris.lencana = status.lencana
+        baris.lencana = status.lencana(bills.pemasukan)
         return baris
     }
 }
@@ -228,10 +251,11 @@ private struct AlurBills: ViewModifier {
     _ bills: Bills, _ context: ModelContext, _ billsBerubah: @escaping @MainActor () -> Void,
     tampil: @escaping @MainActor (PesanToast?) -> Void
 ) -> PesanToast {
+    let judul = bills.pemasukan ? "Pemasukan dihapus" : "Bills dihapus"
     do {
         try KelolaBills.hapus(bills, context)
         billsBerubah()
-        return toastHapus("Bills dihapus", context, tampil: tampil, sesudah: billsBerubah)
+        return toastHapus(judul, context, tampil: tampil, sesudah: billsBerubah)
     } catch {
         return PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
     }
@@ -281,10 +305,12 @@ struct DetailBills: View {
                 return !ditagih.contains { Calendar.renzo.isDate($0, inSameDayAs: dibayar) }
             }
             .sorted { $0.tanggal > $1.tanggal }
-        HalamanIsian("Detail Bills", kembali: { tutup() }) {
+        let masuk = bills.pemasukan
+        let jenis = masuk ? "Pemasukan" : "Bills"
+        HalamanIsian("Detail \(jenis)", kembali: { tutup() }) {
             VStack(spacing: Spasi.s2) {
                 Text(bills.nama).gaya(.label, Warna.teksSecondary).multilineTextAlignment(.center)
-                Text(Rupiah.teks(bills.nominal)).gaya(.display, Warna.pengeluaran)
+                Text(Rupiah.teks(bills.nominal)).gaya(.display, masuk ? Warna.pemasukan : Warna.pengeluaran)
                     .lineLimit(1).minimumScaleFactor(0.4)
             }
             .frame(maxWidth: .infinity)
@@ -293,32 +319,32 @@ struct DetailBills: View {
             .accessibilityElement(children: .combine)
             KartuBaris {
                 if selesai {
-                    baris("Terakhir Dibayar", bills.pembayaranTerakhir.map(Tanggal.tanpaHari))
+                    baris(masuk ? "Terakhir Masuk" : "Terakhir Dibayar", bills.pembayaranTerakhir.map(Tanggal.tanpaHari))
                 } else if banyak {
                     baris("Mulai Tanggal", Tanggal.tanpaHari(bills.jatuhTempoPertama))
                 } else {
-                    baris("Jatuh Tempo", Tanggal.tanpaHari(tempo))
+                    baris(masuk ? "Tanggal Masuk" : "Jatuh Tempo", Tanggal.tanpaHari(tempo))
                 }
-                baris("Ulang", bills.ulang.nama(bills.setiap))
-                if let hitungan = hitungan(bills) { baris("Sudah Dibayar", hitungan) }
-                baris("Pocket Pembayar", bills.pocket?.nama)
+                baris("Ulang", teksUlang(bills))
+                if let hitungan = hitungan(bills) { baris(masuk ? "Sudah Masuk" : "Sudah Dibayar", hitungan) }
+                baris(masuk ? "Masuk ke Pocket" : "Pocket Pembayar", bills.pocket?.nama)
                 baris("Kategori", bills.kategori?.utama.nama)
                 if let sub = bills.kategori, sub.induk != nil { baris("Sub Kategori", sub.nama) }
                 if selesai {
                     baris("Status", "Selesai")
                 } else {
-                    if !banyak { baris("Status", status.lencana.teks) }
-                    BarisSakelar("Pengingat H-1", nyala: Binding(get: { bills.pengingat }, set: ingatkan))
+                    if !banyak { baris("Status", status.lencana(masuk).teks) }
+                    BarisSakelar(masuk ? "Tanya Kalau Belum Masuk" : "Pengingat H-1", nyala: Binding(get: { bills.pengingat }, set: ingatkan))
                 }
             }
             if banyak, !selesai { jatuhTempoPeriode(daftar) }
             // Disembunyikan bila semua pembayarannya sudah tampil di daftar jatuh tempo.
             if !riwayat.isEmpty || bills.pembayaran.isEmpty {
-                Text("Riwayat Pembayaran").gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
+                Text(masuk ? "Riwayat Masuk" : "Riwayat Pembayaran").gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
                 LazyVStack(spacing: 0) {
                     if riwayat.isEmpty {
-                        Text("Belum Ada Pembayaran").gaya(.body, Warna.teksSecondary)
+                        Text(masuk ? "Belum Ada yang Masuk" : "Belum Ada Pembayaran").gaya(.body, Warna.teksSecondary)
                             .frame(maxWidth: .infinity, minHeight: 62)
                     }
                     ForEach(riwayat) { t in
@@ -337,18 +363,19 @@ struct DetailBills: View {
                 .permukaan(Warna.card, elevasi: .satu)
             }
         } kanan: {
-            TombolIkon(ikon: "edit", label: "Edit Bills") { edit = true }
-            TombolIkon(ikon: "trash", label: "Hapus Bills") { dialog = true }
+            TombolIkon(ikon: "edit", label: "Edit \(jenis)") { edit = true }
+            TombolIkon(ikon: "trash", label: "Hapus \(jenis)") { dialog = true }
         } aksi: {
             if let bayar {
-                Button(banyak ? "Tandai lunas \(Tanggal.pendek(bayar))" : "Tandai lunas") { lunas(bayar) }
+                let label = masuk ? "Tandai Sudah Masuk" : "Tandai lunas"
+                Button(banyak ? "\(label) \(Tanggal.pendek(bayar))" : label) { lunas(bayar) }
                     .buttonStyle(.utama)
             }
         }
         .lapisan(dialog) {
             Dialog(
                 "Hapus \(bills.nama)?",
-                isi: "Bills ini tidak diingatkan lagi. Transaksi yang sudah tercatat tetap ada.",
+                isi: "\(jenis) ini tidak \(masuk ? "ditanyakan" : "diingatkan") lagi. Transaksi yang sudah tercatat tetap ada.",
                 bahaya: true
             ) {
                 Button("Batal") { dialog = false }.buttonStyle(.kedua)
@@ -364,7 +391,7 @@ struct DetailBills: View {
         }
         .detailTransaksi($dilihat)
         .lembar(item: $tanya) { t in
-            LembarSudahTercatat(calon: t.calon, dariKabar: t.dariKabar) {
+            LembarSudahTercatat(calon: t.calon, pemasukan: masuk, dariKabar: t.dariKabar) {
                 tanya = nil
                 // Lembarnya ditutup dulu; dialog saldo tampil di layar ini.
                 bayarkan(t.tempo)
@@ -377,7 +404,7 @@ struct DetailBills: View {
             if let t = tanyaSaldo {
                 Dialog(
                     "Udah Termasuk di Saldo?",
-                    isi: "Saldo \(bills.pocket?.nama ?? "") disesuaikan \(Tanggal.pendek(t.disesuaikan)), sesudah tagihan ini jatuh tempo. Kalau udah termasuk, Saldo ga dikurangi lagi."
+                    isi: "Saldo \(bills.pocket?.nama ?? "") disesuaikan \(Tanggal.pendek(t.disesuaikan)), sesudah \(masuk ? "tanggal masuknya" : "tagihan ini jatuh tempo"). Kalau udah termasuk, Saldo ga \(masuk ? "ditambah" : "dikurangi") lagi."
                 ) {
                     Button("Belum") {
                         tanyaSaldo = nil
@@ -394,13 +421,13 @@ struct DetailBills: View {
     }
 
     @ViewBuilder private func jatuhTempoPeriode(_ daftar: [(tempo: Date, status: StatusBills)]) -> some View {
-        Text("Jatuh Tempo Periode Ini").gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
+        Text(bills.pemasukan ? "Tanggal Masuk Periode Ini" : "Jatuh Tempo Periode Ini").gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
         LazyVStack(spacing: 0) {
             ForEach(daftar, id: \.tempo) { d in
                 Tumpuk {
                     Text(Tanggal.tanpaHari(d.tempo)).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
-                    Text(d.status.lencana.teks).gaya(.labelMedium, d.status.warna)
+                    Text(d.status.lencana(bills.pemasukan).teks).gaya(.labelMedium, d.status.warna)
                 }
                 .frame(minHeight: 48)
                 .overlay(alignment: .bottom) {
@@ -477,21 +504,24 @@ struct DetailBills: View {
             }
             terakhirLunas = .now
             billsBerubah()
-            pesan = PesanToast("Bills ditandai lunas")
+            pesan = PesanToast(teksTercatat)
         } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
         }
     }
 
+    private var teksTercatat: String { bills.pemasukan ? "Pemasukan ditandai masuk" : "Bills ditandai lunas" }
+
     private func catat(_ tempo: Date, termasukDiSaldo: Bool = false) {
         // Sesudah berhasil, tombolnya langsung berganti ke tempo berikutnya; ketukan ganda tidak boleh ikut membayarnya.
         guard Date.now.timeIntervalSince(terakhirLunas) > 1 else { return }
         do {
+            let tanggal = bills.pemasukan ? Kabar.tanggalSudah(bills, tempo: tempo, sekarang: Jam.sekarang()) : Jam.sekarang()
             try KelolaBills.tandaiLunas(
-                bills, jatuhTempo: tempo, tanggal: Jam.sekarang(), termasukDiSaldo: termasukDiSaldo, context)
+                bills, jatuhTempo: tempo, tanggal: tanggal, termasukDiSaldo: termasukDiSaldo, context)
             terakhirLunas = .now
             billsBerubah()
-            pesan = PesanToast("Bills ditandai lunas")
+            pesan = PesanToast(teksTercatat)
         } catch {
             // Pocket atau Kategori-nya sudah dihapus: isi lagi lewat Edit.
             if error is GalatBills { edit = true } else {
@@ -514,6 +544,7 @@ private struct TanyaLunas: Equatable {
 /// "Sudah Tercatat?": satu calon tanpa radio; beberapa calon harus dipilih dulu.
 private struct LembarSudahTercatat: View {
     let calon: [Transaksi]
+    let pemasukan: Bool
     var dariKabar = false
     let baru: () -> Void
     let pakai: (Transaksi) -> Void
@@ -526,7 +557,7 @@ private struct LembarSudahTercatat: View {
         let terpilih = calon.count == 1 ? calon.first : dipilih.flatMap { $0.terhapus ? nil : $0 }
         VStack(spacing: Spasi.s12) {
             LembarDaftar(judul: "Sudah Tercatat?", batas: ukuranHuruf.isAccessibilitySize ? 300 : 400) {
-                Text((dariKabar ? "Belum ada yang dicatat. " : "") + "\"Pakai yang ini\" menandai lunas tanpa mencatat pengeluaran baru.")
+                Text((dariKabar ? "Belum ada yang dicatat. " : "") + "\"Pakai yang ini\" menandai \(pemasukan ? "sudah masuk" : "lunas") tanpa mencatat \(pemasukan ? "pemasukan" : "pengeluaran") baru.")
                     .gaya(.label, Warna.teksSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, Spasi.s12)
@@ -590,6 +621,8 @@ extension Ulang {
 }
 
 struct FormBills: View {
+    private enum PilihUlang: Hashable { case sekali, tiap(Ulang), custom }
+
     private enum Lembar: Int, Identifiable {
         case tanggal, pocket, kategori, subKategori
         var id: Int { rawValue }
@@ -604,6 +637,7 @@ struct FormBills: View {
     @State private var ulang: Ulang
     /// "Custom": `setiap` angka kali satuan `ulang`.
     @State private var custom: Bool
+    @State private var sekali: Bool
     @State private var setiap: String
     /// Sakelar yang sudah diketuk tidak diubah lagi oleh pilihan Ulang.
     @State private var pengingatDipilih = false
@@ -619,17 +653,21 @@ struct FormBills: View {
     @State private var sudahDibayar: String
 
     let ubah: Bills?
+    let pemasukan: Bool
     /// Disimpan sebagai state: hari atau Periode bisa berganti selagi form terbuka.
     @State private var tempoAwal: Date
     let tersimpan: (PesanToast) -> Void
 
     init(
-        ubah: Bills? = nil, tempo: Date? = nil, hariIni: Date,
+        ubah: Bills? = nil, pemasukan: Bool = false, tempo: Date? = nil, hariIni: Date,
         tersimpan: @escaping (PesanToast) -> Void
     ) {
         self.ubah = ubah
-        _berakhir = State(initialValue: ubah?.berakhirSetelah != nil)
-        _jumlahBayar = State(initialValue: ubah?.berakhirSetelah.map(String.init) ?? "")
+        self.pemasukan = ubah?.pemasukan ?? pemasukan
+        let sekali = ubah?.berakhirSetelah == 1
+        _sekali = State(initialValue: sekali)
+        _berakhir = State(initialValue: !sekali && ubah?.berakhirSetelah != nil)
+        _jumlahBayar = State(initialValue: sekali ? "" : ubah?.berakhirSetelah.map(String.init) ?? "")
         _sudahDibayar = State(initialValue: ubah.map { String($0.sudahDibayarAwal) } ?? "0")
         _tempoAwal = State(initialValue: tempo ?? hariIni)
         self.tersimpan = tersimpan
@@ -637,7 +675,7 @@ struct FormBills: View {
         _nominal = State(initialValue: ubah?.nominal)
         _tempo = State(initialValue: tempo ?? hariIni)
         _ulang = State(initialValue: ubah?.ulang ?? .bulanan)
-        _custom = State(initialValue: (ubah?.setiap ?? 1) > 1)
+        _custom = State(initialValue: !sekali && (ubah?.setiap ?? 1) > 1)
         _setiap = State(initialValue: String(ubah?.setiap ?? 1))
         _pocket = State(initialValue: ubah?.pocket)
         _kategori = State(initialValue: ubah?.kategori)
@@ -647,38 +685,50 @@ struct FormBills: View {
     var body: some View { SelamaAda(data: ubah) { formulir } }
 
     private var formulir: some View {
-        HalamanIsian(ubah == nil ? "Tambah Bills" : "Edit Bills", kembali: { tutup() }) {
-            JudulBagian("Tagihan")
+        let jenis = pemasukan ? "Pemasukan" : "Bills"
+        return HalamanIsian(ubah == nil ? "Tambah \(jenis)" : "Edit \(jenis)", kembali: { tutup() }) {
+            JudulBagian(pemasukan ? "Pemasukan" : "Tagihan")
             KartuBaris {
                 BarisTeks("Nama", contoh: "Nama", teks: $nama, pemisah: true, galat: galat == .namaKosong)
-                BarisNominal("Nominal", nilai: $nominal, pemisah: true)
+                BarisNominal(pemasukan ? "Perkiraan Nominal" : "Nominal", nilai: $nominal, pemisah: true)
                 BarisKategori(kategori: kategori) { lembar = $0 ? .subKategori : .kategori }
-                tombol("Pocket Pembayar", pocket?.nama ?? "Pilih Pocket", .pocket, pemisah: false)
+                tombol(pemasukan ? "Masuk ke Pocket" : "Pocket Pembayar", pocket?.nama ?? "Pilih Pocket", .pocket, pemisah: false)
             }
             JudulBagian("Jadwal")
             KartuBaris {
-                tombol(custom ? "Mulai Tanggal" : "Jatuh Tempo", Tanggal.tanpaHari(tempo), .tanggal)
-                // `nil` adalah "Custom".
+                tombol(
+                    custom ? "Mulai Tanggal" : pemasukan ? "Tanggal Masuk" : "Jatuh Tempo", Tanggal.tanpaHari(tempo),
+                    .tanggal)
                 BarisPilih(
-                    "Ulang", pilihan: Ulang.allCases.map(Optional.some) + [nil],
+                    "Ulang", pilihan: [.sekali] + Ulang.allCases.map(PilihUlang.tiap) + [.custom],
                     nilai: Binding(
-                        get: { custom ? nil : ulang },
+                        get: { sekali ? .sekali : custom ? .custom : .tiap(ulang) },
                         set: {
-                            custom = $0 == nil
-                            if let baru = $0 { ulang = baru }
+                            (sekali, custom) = ($0 == .sekali, $0 == .custom)
+                            if case .tiap(let baru) = $0 { ulang = baru }
+                            // Satuannya tidak dipakai "Sekali"; bulanan supaya bawaan sakelarnya menyala.
+                            if sekali { ulang = .bulanan }
                         }),
                     pemisah: true
-                ) { $0?.nama(1) ?? "Custom" }
-                if custom { barisSetiap }
-                BarisPilih("Berakhir", pilihan: [false, true], nilai: $berakhir, pemisah: true) {
-                    $0 ? "Setelah Sekian Kali" : "Ga Ada"
+                ) {
+                    switch $0 {
+                    case .sekali: "Sekali"
+                    case .tiap(let u): u.nama(1)
+                    case .custom: "Custom"
+                    }
                 }
-                if berakhir {
-                    barisKali("Jumlah Bayar", $jumlahBayar)
-                    barisKali("Sudah Dibayar", $sudahDibayar)
+                if custom { barisSetiap }
+                if !sekali {
+                    BarisPilih("Berakhir", pilihan: [false, true], nilai: $berakhir, pemisah: true) {
+                        $0 ? "Setelah Sekian Kali" : "Ga Ada"
+                    }
+                    if berakhir {
+                        barisKali(pemasukan ? "Jumlah Masuk" : "Jumlah Bayar", $jumlahBayar)
+                        barisKali(pemasukan ? "Sudah Masuk" : "Sudah Dibayar", $sudahDibayar)
+                    }
                 }
                 BarisSakelar(
-                    "Pengingat H-1",
+                    pemasukan ? "Tanya Kalau Belum Masuk" : "Pengingat H-1",
                     nyala: Binding(get: { pengingat }, set: { (pengingat, pengingatDipilih) = ($0, true) }))
             }
         } aksi: {
@@ -755,29 +805,32 @@ struct FormBills: View {
             LembarPocket(terpilih: pocket) { pocket = $0; lembar = nil }
         case .kategori, .subKategori:
             LembarKategori(
-                jenis: .pengeluaran, terpilih: kategori, induk: lembarnya == .subKategori ? kategori?.utama : nil
+                jenis: pemasukan ? .pemasukan : .pengeluaran, terpilih: kategori, induk: lembarnya == .subKategori ? kategori?.utama : nil
             ) { kategori = $0; lembar = nil }
         }
     }
 
     private var kurang: String? {
         if nama.trimmingCharacters(in: .whitespaces).isEmpty { return "Isi Nama dulu." }
-        if (nominal ?? 0) == 0 { return "Isi Nominal dulu." }
+        if (nominal ?? 0) == 0 { return pemasukan ? "Isi Perkiraan Nominal dulu." : "Isi Nominal dulu." }
         if kategori == nil { return "Pilih Kategori dulu." }
         if pocket == nil { return "Pilih Pocket dulu." }
         if jarak == nil { return "Setiap harus 1 sampai 365." }
-        return berakhir && (Int(jumlahBayar) ?? 0) == 0 ? "Isi Jumlah Bayar dulu." : nil
+        guard !sekali, berakhir, (Int(jumlahBayar) ?? 0) == 0 else { return nil }
+        return pemasukan ? "Isi Jumlah Masuk dulu." : "Isi Jumlah Bayar dulu."
     }
 
     private func simpan() {
+        let berhitung = berakhir && !sekali
         let isian = IsianBills(
-            jenis: ubah?.jenis ?? .bills, nama: nama, nominal: nominal ?? 0, jatuhTempoPertama: tempo, ulang: ulang,
+            jenis: ubah?.jenis ?? (pemasukan ? .pemasukan : .bills), nama: nama, nominal: nominal ?? 0, jatuhTempoPertama: tempo, ulang: ulang,
             setiap: jarak ?? 0, pocket: pocket, kategori: kategori, pengingat: pengingat,
-            berakhirSetelah: berakhir ? Int(jumlahBayar) : nil, sudahDibayarAwal: berakhir ? Int(sudahDibayar) ?? 0 : 0)
+            berakhirSetelah: sekali ? 1 : berhitung ? Int(jumlahBayar) : nil,
+            sudahDibayarAwal: berhitung ? Int(sudahDibayar) ?? 0 : 0)
         do {
             try KelolaBills.simpan(isian, ke: ubah, tempoDiedit: tempoAwal, context)
             billsBerubah()
-            tersimpan(PesanToast("Bills tersimpan"))
+            tersimpan(PesanToast(pemasukan ? "Pemasukan tersimpan" : "Bills tersimpan"))
             tutup()
         } catch let salah as GalatBills {
             galat = salah
@@ -787,8 +840,18 @@ struct FormBills: View {
             case .pocketKosong: lembar = .pocket
             case .kategoriKosong: lembar = .kategori
             case .setiapTidakSah: pesan = PesanToast("Setiap harus 1 sampai 365.", nada: .bahaya)
-            case .jumlahBayarTidakSah: pesan = PesanToast("Jumlah Bayar kurang dari yang sudah dibayar.", nada: .bahaya)
-            case .sudahDibayarTidakSah: pesan = PesanToast("Sudah Dibayar harus kurang dari Jumlah Bayar.", nada: .bahaya)
+            case .jumlahBayarTidakSah:
+                pesan = PesanToast(
+                    sekali
+                        ? "Sudah \(pemasukan ? "masuk" : "dibayar") lebih dari sekali, jadi tidak bisa Sekali."
+                        : pemasukan
+                            ? "Jumlah Masuk kurang dari yang sudah masuk." : "Jumlah Bayar kurang dari yang sudah dibayar.",
+                    nada: .bahaya)
+            case .sudahDibayarTidakSah:
+                pesan = PesanToast(
+                    pemasukan
+                        ? "Sudah Masuk harus kurang dari Jumlah Masuk." : "Sudah Dibayar harus kurang dari Jumlah Bayar.",
+                    nada: .bahaya)
             }
         } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
@@ -796,7 +859,7 @@ struct FormBills: View {
     }
 }
 
-/// Tab "Bills" di Stats.
+/// Tab "Jadwal" di Stats: Bills saja.
 struct BillsStats: View {
     @Query private var semua: [Bills]
     /// Status Lunas dibaca `Hitung` lewat query sendiri; ini yang membuat layar digambar ulang.
@@ -812,14 +875,15 @@ struct BillsStats: View {
 
     var body: some View {
         let _ = bayaran.count
-        let baris = urutTagihan(semua, periode: periode, hariIni: hariIni, berikutnya: false)
+        let tagihan = semua.tagihan
+        let baris = urutTagihan(tagihan, periode: periode, hariIni: hariIni, berikutnya: false)
         VStack(spacing: Spasi.s8) {
             Text("Bills").gaya(.subtitle).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
             if baris.isEmpty {
                 EmptyState(
-                    ikon: "bills", judul: semua.isEmpty ? "Belum Ada Bills" : "Tidak Ada Bills",
-                    isi: semua.isEmpty
+                    ikon: "bills", judul: tagihan.isEmpty ? "Belum Ada Bills" : "Tidak Ada Bills",
+                    isi: tagihan.isEmpty
                         ? "Tambahkan tagihan rutin supaya diingatkan sehari sebelum jatuh tempo."
                         : "Tidak ada yang jatuh tempo di Periode ini.")
             }

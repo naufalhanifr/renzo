@@ -42,7 +42,7 @@ public struct More: View {
                     KartuMenu {
                         baris(
                             "bell", "Pengingat Bills",
-                            semuaBills.isEmpty ? nil : "\(semuaBills.filter(\.pengingat).count) dari \(semuaBills.count) aktif", .pengingat)
+                            semuaBills.tagihan.isEmpty ? nil : "\(semuaBills.tagihan.filter(\.pengingat).count) dari \(semuaBills.tagihan.count) aktif", .pengingat)
                         baris(
                             "faceid20", "Face ID", pengaturan.first?.faceID == true ? "Aktif" : "Nonaktif", .faceID,
                             pemisah: false)
@@ -419,7 +419,7 @@ private struct PengaturanPengingat: View {
     var body: some View {
         let _ = bayaran.count
         let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
-        let daftar = urutBills(semua, periode: periode, hariIni: hariIni)
+        let daftar = urutBills(semua.tagihan, periode: periode, hariIni: hariIni)
         HalamanIsian("Pengingat Bills", kembali: { tutup() }) {
             if ditolak {
                 Banner("Notifikasi Belum Diizinkan", pesan: "Pengingat tidak bisa dikirim.", nada: .peringatan)

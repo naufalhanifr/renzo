@@ -75,7 +75,7 @@ private struct KartuAlur: ViewModifier {
         // Sudah dicatat lewat "Sudah"/"Tandai lunas" dengan nominal lain: notifikasinya menawarkan penggantian.
         let lama = (try? Pencatat.nominalDiganti(p, context)) ?? nil
         return KartuKonfirmasi(
-            nominal: p.nominal, jenis: p.jenis, judul: lama?.bills.map { "Bills: \($0.nama)" } ?? p.judul, kategori: p.kategori?.utama.nama, pocket: p.pocket?.nama,
+            nominal: p.nominal, jenis: p.jenis, judul: lama?.bills.map { $0.pemasukan ? $0.nama : "Bills: \($0.nama)" } ?? p.judul, kategori: p.kategori?.utama.nama, pocket: p.pocket?.nama,
             tanggal: p.tanggal, pocketTujuan: p.pocketTujuan?.nama,
             pengeluaranAsal: p.refundDari.map { ($0.tanggal, $0.nominal) },
             mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) }, menggantikan: diganti?.judul, belumPasti: p.belumPasti,
@@ -217,7 +217,7 @@ private struct KartuAlur: ViewModifier {
         } catch GalatCatat.pasanganTerikat {
             pesan = PesanToast("Catatan pertama punya Refund atau Bills. Ubah Jenisnya jadi Pemasukan atau Pengeluaran.", nada: .bahaya)
         } catch GalatCatat.miripBills {
-            pesan = PesanToast("Bills ini sudah dicatat. Periksa dulu, lalu Konfirmasi lagi.", nada: .bahaya)
+            pesan = PesanToast("\(p.jenis == .pemasukan ? "Pemasukan" : "Bills") ini sudah dicatat. Periksa dulu, lalu Konfirmasi lagi.", nada: .bahaya)
         } catch GalatCatat.kategoriKosong {
             pesan = PesanToast("Pilih Kategori dulu.", nada: .bahaya)
         } catch {

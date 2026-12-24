@@ -297,7 +297,7 @@ private struct FormKategori: View {
     if jumlah > 0, let jenis = dibuang.first?.jenis,
         let tujuan = (try? KelolaKategori.penampung(jenis, context)) ?? nil
     {
-        akibat.append("\(jumlah) Bills pindah ke \(tujuan.jalur).")
+        akibat.append("\(jumlah) \(jenis == .pemasukan ? "jadwal Pemasukan" : "Bills") pindah ke \(tujuan.jalur).")
     }
     let dicek = Pencatat.tampil(perluDicek).filter { p in dibuang.contains { p.kategori === $0 } }.count
     if dicek > 0 { akibat.append("\(dicek) Perlu Dicek perlu dipilih Kategorinya lagi.") }

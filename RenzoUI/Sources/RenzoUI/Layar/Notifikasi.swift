@@ -82,7 +82,7 @@ private struct DaftarNotifikasi: View {
             detail = Kabar.jatuhTempo(p).flatMap { tempo in
                 bills.first { $0.id == p.sasaran }.map { TempoBills(bills: $0, tempo: tempo) }
             }
-            if detail == nil { pesan = PesanToast("Bills ini sudah dihapus.", nada: .info) }
+            if detail == nil { pesan = PesanToast("\(p.judul.hasPrefix("Pemasukan") ? "Pemasukan" : "Bills") ini sudah dihapus.", nada: .info) }
         case .tidakTerbaca, .dilewati:
             break
         }

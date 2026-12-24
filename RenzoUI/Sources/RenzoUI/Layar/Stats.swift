@@ -3,7 +3,7 @@ import RenzoCore
 import SwiftData
 import SwiftUI
 
-public enum BagianStats: String, CaseIterable, Sendable { case ringkasan = "Ringkasan", bills = "Bills" }
+public enum BagianStats: String, CaseIterable, Sendable { case ringkasan = "Ringkasan", bills = "Jadwal" }
 
 /// Pilihan di kartu Tren dan Kategori.
 private enum Arus: String, CaseIterable {
