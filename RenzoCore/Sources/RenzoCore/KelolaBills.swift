@@ -112,6 +112,8 @@ public enum KelolaBills {
             isian.setiap == bills.setiap,
             kalender.isDate(baru, equalTo: tempoDiedit, toGranularity: .month)
         else { return baru }
+        // Menjadi "Sekali": satu-satunya tempo adalah tanggal yang tampil di form.
+        if isian.berakhirSetelah == 1, bills.berakhirSetelah != 1 { return baru }
         if kalender.isDate(baru, inSameDayAs: tempoDiedit) { return bills.jatuhTempoPertama }
         if bills.ulang.perTanggal { return baru }
         let pertama = bills.jatuhTempoPertama

@@ -76,6 +76,20 @@ import Testing
         }
     }
 
+    @Test(arguments: [JenisBills.pemasukan, .bills])
+    func diubahJadiSekaliMemakaiTanggalDiForm(jenis: JenisBills) throws {
+        let awal = geser(-70)
+        let b = try jadwal("Uji", 100_000, awal, jenis: jenis)
+        let kalender = Calendar.renzo
+        let tampil = try #require(kalender.date(byAdding: .month, value: 2, to: awal))
+        try KelolaBills.simpan(
+            IsianBills(
+                jenis: jenis, nama: "Uji", nominal: 100_000, jatuhTempoPertama: tampil, pocket: bank, kategori: b.kategori,
+                berakhirSetelah: 1),
+            ke: b, tempoDiedit: tampil, context)
+        #expect(kalender.isDate(b.jatuhTempoPertama, inSameDayAs: tampil))
+    }
+
     private func angka() throws -> [String] {
         let semua = try context.fetch(FetchDescriptor<Transaksi>())
         let bills = try context.fetch(FetchDescriptor<Bills>())
