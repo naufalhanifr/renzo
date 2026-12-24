@@ -60,7 +60,8 @@ public enum Pembaca {
             // Nama yang dipotong atau disamarkan bank tetap bertanda, supaya tidak dianggap utuh.
             if let nama = h.namaTerbaca,
                 inti.range(
-                    of: NSRegularExpression.escapedPattern(for: nama) + #" ?(\*|•|…|\.\.|x{3})"#,
+                    // "NAMA ****1234" itu nomor rekening di belakang nama utuh, bukan potongan.
+                    of: NSRegularExpression.escapedPattern(for: nama) + #"(?! [*•x]+ ?\d) ?(\*|•|…|\.\.|x{3})"#,
                     options: [.regularExpression, .caseInsensitive]) != nil
             {
                 h.namaTerbaca = nama + "…"

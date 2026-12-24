@@ -35,6 +35,11 @@ import Testing
         try kartu("Pembayaran Rp\(nominal) ke \(nama) berhasil.", menit: menit)
     }
 
+    /// SE No 62.
+    @Test func nomorRekeningSesudahNamaBukanPotongan() throws {
+        #expect(try keluar("PEMILIK UJI ****1234").namaTerbaca == "Pemilik Uji")
+    }
+
     /// SE No 61.
     @Test(arguments: ["PEMILIK U***", "PEMILIK U..."])
     func namaTerpotongTetapBertanda(nama: String) throws {
