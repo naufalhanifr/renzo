@@ -173,7 +173,8 @@ import UIKit
         menggantikan: isi == "transfer" ? "Bayar Warung Contoh" : nil,
         ringkas: true, tombolSistem: true, subKategori: "Jajan", adaSub: isi != "transfer", dariApp: "Bank Contoh",
         biaya: isi == "biaya" ? 2_500 : nil, nominalLama: isi == "berubah" ? 200_000 : nil
-    ) { _, label in label }
+    // Tombol sungguhan seperti di popup: tanpa `Button`, gaya tombolnya (tinggi 44) tidak ikut terukur.
+    ) { _, label in Button {} label: { label } }
     let tinggi = UIHostingController(rootView: kartu.environment(\.dynamicTypeSize, .large))
         .sizeThatFits(in: CGSize(width: 320, height: 2000)).height
     print("tinggi popup \(isi): \(tinggi)")
