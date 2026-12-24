@@ -63,7 +63,8 @@ public struct More: View {
                     }
                 }
                 .padding(.horizontal, Spasi.s16)
-                .padding(.vertical, Spasi.s12)
+                .padding(.top, Spasi.s12)
+                .padding(.bottom, Spasi.s24)
             }
             .scrollBounceBehavior(.basedOnSize)
             .geserTab()

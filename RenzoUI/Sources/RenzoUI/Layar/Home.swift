@@ -20,6 +20,7 @@ public struct Home: View {
     @State private var pilihPeriode = false
     /// Awal Periode yang dipilih; `nil` berarti Periode berjalan.
     @State private var dipilih: Date?
+    @State private var gulir = ScrollPosition()
     @State private var diketuk: Date?
     @State private var dilihat: Transaksi?
     @State private var buatPocket = false
@@ -99,6 +100,9 @@ public struct Home: View {
                 // Hanya saat ada yang ditambah, dikonfirmasi, atau dihapus, bukan saat ganti Periode.
                 .animation(diam ? nil : Gerak.pindah, value: [transaksi.count, perluDicek.count])
             }
+            .scrollPosition($gulir)
+            // Posisi gulir lama bisa melewati ujung isi Periode baru, lalu layarnya berhenti setengah kosong.
+            .onChange(of: dipilih) { gulir.scrollTo(edge: .top) }
             .geserTab()
         }
         .background(Warna.page)
