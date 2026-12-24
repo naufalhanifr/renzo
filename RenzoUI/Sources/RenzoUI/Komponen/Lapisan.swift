@@ -82,8 +82,6 @@ extension View {
                     }
                 }
             }
-            // Selagi meluncur keluar, ketukan sudah sampai ke layar di bawahnya: bisa langsung dibuka lagi.
-            .allowsHitTesting(tampil)
             .accessibilityAddTraits(tampil ? .isModal : [])
             .animation(letak == .bottom && !UIAccessibility.isReduceMotionEnabled ? Gerak.pindah : Gerak.pudar, value: tampil)
         }

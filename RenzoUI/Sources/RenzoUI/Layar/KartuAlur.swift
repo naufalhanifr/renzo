@@ -15,6 +15,18 @@ private struct KartuAlur: ViewModifier {
     @State private var ubah: Ubah?
     @State private var mauHapus = false
     @State private var pesan: PesanToast?
+    /// Saat kartu yang sedang tampil muncul, atau saat terakhir ketukan terlalu dini diabaikan.
+    @State private var tampilSejak = ContinuousClock.now
+
+    /// Ketukan beruntun dari kartu sebelumnya tidak boleh mencatat yang baru muncul, sebelum sempat dibaca.
+    private func sesudahDibaca(_ aksi: () -> Void) {
+        if UIAccessibility.isVoiceOverRunning || tampilSejak.duration(to: .now) >= .seconds(0.6) {
+            aksi()
+        } else {
+            // Selama ketukannya masih beruntun, hitungannya diulang.
+            tampilSejak = .now
+        }
+    }
 
     func body(content: Content) -> some View {
         content
@@ -41,6 +53,9 @@ private struct KartuAlur: ViewModifier {
                 }
             }
             .toast($pesan)
+            .onChange(of: kartu?.persistentModelID) { _, id in
+                if id != nil { tampilSejak = .now }
+            }
             // Sudah dikonfirmasi atau dilewati dari kartu iOS: kartu di app ikut tertutup.
             .onChange(of: antrean.map(\.persistentModelID)) { _, masih in
                 if let id = kartu?.persistentModelID, !masih.contains(id) {
@@ -79,9 +94,9 @@ private struct KartuAlur: ViewModifier {
                 case .pengeluaranAsal: ubah = .pengeluaranAsal
                 case .tanggal: ubah = .tanggal
                 case .nanti: kartu = nil
-                case .konfirmasi, .bedaSimpan: konfirmasi(p)
-                case .samaLewati: lewati(p)
-                case .samaGanti: ganti(p)
+                case .konfirmasi, .bedaSimpan: sesudahDibaca { konfirmasi(p) }
+                case .samaLewati: sesudahDibaca { lewati(p) }
+                case .samaGanti: sesudahDibaca { ganti(p) }
                 }
             } label: {
                 label
