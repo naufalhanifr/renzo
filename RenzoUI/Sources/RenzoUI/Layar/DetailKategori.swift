@@ -74,6 +74,8 @@ struct DetailKategori: View {
                     }
                 }
             }
+            // Tanpa Transaksi tidak ada isi yang melebarkan kartunya.
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Spasi.s12)
             .permukaan(Warna.card, elevasi: .satu)
             ForEach(pilihan.map { [$0] } ?? kelompok) { k in
