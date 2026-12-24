@@ -26,7 +26,7 @@ extension Kategori {
     /// "Makan › Makan di Luar", untuk Detail dan ekspor.
     public var jalur: String { induk.map { "\($0.nama) › \(nama)" } ?? nama }
     /// Pilihan "Lainnya" yang selalu paling bawah.
-    var iniLainnya: Bool { bawaan || tanda == "lainnya" && induk?.bawaan == true }
+    var iniLainnya: Bool { bawaan || induk?.bawaan == true && (tanda == "lainnya" || NamaTeks.sama(nama, "Lainnya")) }
 }
 
 /// Jenis Kategori tidak bisa diubah setelah dibuat. Nama unik di antara saudaranya yang masih ada; nama yang sudah

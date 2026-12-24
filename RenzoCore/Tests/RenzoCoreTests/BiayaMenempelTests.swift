@@ -106,4 +106,36 @@ import Testing
         #expect(try semua(Transaksi.self).count == 2)
         #expect(Pencatat.tampil(try semua(PerluDicek.self)).map(\.id) == [p.biaya.id])
     }
+
+    /// SE No 49: "Admin" yang dibuat lagi tidak bertanda, tetapi catatannya tetap menahan biaya.
+    @Test func adminBuatanBaruMenahanBiaya() throws {
+        let lama = try #require(try semua(Kategori.self).first { $0.tanda == "admin" })
+        let induk = try #require(lama.induk)
+        try KelolaKategori.hapus(lama, context)
+        let baru = try KelolaKategori.buatSub(nama: "Admin", di: induk, ikon: "katLainnya", context)
+        context.insert(
+            Transaksi(
+                jenis: .pengeluaran, nominal: 2_500, judul: "Biaya Transfer", tanggal: tgl(2026, 12, 19),
+                pocket: pocket, kategori: baru))
+        try context.save()
+        let p = try pasang()
+        p.utama.pocket = pocket
+        try Pencatat.konfirmasi(p.utama, context)
+        #expect(try semua(Transaksi.self).filter { $0.nominal == 2_500 }.count == 1)
+    }
+
+    /// "Lainnya" yang dibuat lagi di Kategori "Lainnya" tetap paling bawah.
+    @Test func lainnyaBuatanBaruTetapPalingBawah() throws {
+        let lama = try #require(try KelolaKategori.penampung(.pengeluaran, context))
+        let induk = try #require(lama.induk)
+        try KelolaKategori.hapus(lama, context)
+        let baru = try KelolaKategori.buatSub(nama: "Lainnya", di: induk, ikon: "katLainnya", context)
+        _ = try KelolaKategori.buatSub(nama: "Uji Bawah", di: induk, ikon: "katLainnya", context)
+        context.insert(
+            Transaksi(
+                jenis: .pengeluaran, nominal: 1_000, judul: "Uji", tanggal: tgl(2026, 12, 19), pocket: pocket,
+                kategori: baru))
+        try context.save()
+        #expect(DaftarPilihan.kategori(induk.subAktif, terpilih: nil).isi.last === baru)
+    }
 }

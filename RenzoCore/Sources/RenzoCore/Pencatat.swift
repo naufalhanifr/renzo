@@ -946,7 +946,9 @@ public enum Pencatat {
     {
         try transaksi(nominal, dekat: tanggal, context).contains {
             $0.jenis == .pengeluaran && $0.pocket === pocket && $0.sidikGambar?.hasPrefix(tandaBiaya) != true
-                && ($0.kategori?.tanda == "admin" || $0.judul == Pembaca.judulBiaya)
+                // Sub "Admin" yang dibuat lagi tidak bertanda: dikenali dari namanya, sama dengan `kategoriDisarankan`.
+                && ($0.kategori?.tanda == "admin" || $0.kategori.map { NamaTeks.sama($0.nama, "Admin") } == true
+                    || $0.judul == Pembaca.judulBiaya)
         }
     }
 
