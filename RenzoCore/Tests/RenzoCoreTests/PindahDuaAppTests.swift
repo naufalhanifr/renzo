@@ -227,6 +227,25 @@ import Testing
         #expect(Hitung.saldo(jago) == 80_000 && Hitung.saldo(mandiri) == 20_000)
     }
 
+    /// "•••• 1234" hanya ada di notifikasi Mandiri: diingat di urutan mana pun, hanya untuk Pocket app itu.
+    @Test(arguments: [(true, true), (false, true), (true, false), (false, false)])
+    func pengenalSisiLawanDiingat(keluarDulu: Bool, tersambung: Bool) throws {
+        try PengenalPocket.$suite.withValue("uji-lawan-\(UUID().uuidString)") {
+            try sambung(1)
+            let ke = tersambung ? mandiri : mandiri2
+            try kirim(keluarDulu, 0)
+            try kirim(!keluarDulu, 10)
+            let p = try #require(Pencatat.tampil(try menunggu()).first)
+            (p.pocket, p.pocketTujuan) = (jago, ke)
+            try Pencatat.konfirmasi(p, context)
+            // Ke Pocket di luar app Mandiri: kartunya bisa tetap menunggu.
+            if tersambung { #expect(try menunggu().isEmpty) }
+            // Kartu Mandiri yang dikonfirmasi sendiri mengingat pilihan pemilik seperti biasa.
+            let diingat = tersambung || keluarDulu
+            #expect(PengenalPocket.daftar(ke).map(\.pengenal) == (diingat ? ["•••• 1234"] : []))
+        }
+    }
+
     /// Dua calon: tidak ditebak.
     @Test func duaKeluarSatuMasukTidakDipasangkan() throws {
         try sambung(2)

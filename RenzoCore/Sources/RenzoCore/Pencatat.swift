@@ -830,9 +830,11 @@ public enum Pencatat {
             try KelolaBills.hubungkan(transaksi, chat: perluDicek.namaApp.map(punyaChat) == true, context)
         }
         var digantikan: UUID?
+        var pasangan: UUID?
         if jenis == .transfer, let diganti = perluDicek.gantikan, let tujuan,
             try masihPasangan(diganti, nominal, pocket, tujuan, context)
         {
+            pasangan = diganti
             try hapus(diganti, context)
             transaksi.notifikasiDibuang = true
             digantikan = diganti
@@ -842,6 +844,7 @@ public enum Pencatat {
             let kartu = try pasanganDiPerluDicek(
                 nominal, transaksi.tanggal, pengirim: transaksi.pengirim, pocket, tujuan, kecuali: perluDicek, context)
         {
+            pasangan = kartu.id
             context.delete(kartu)
             transaksi.notifikasiDibuang = true
         }
@@ -849,6 +852,7 @@ public enum Pencatat {
         if jenis == .transfer, !transaksi.notifikasiDibuang, let tujuan,
             let kartu = try kartuSisiLain(perluDicek, transaksi, pocket, tujuan, context)
         {
+            pasangan = kartu.id
             context.delete(kartu)
             transaksi.notifikasiDibuang = true
         }
@@ -862,6 +866,13 @@ public enum Pencatat {
         try context.simpanAtauBatal()
         if let tunggu = PengenalPocket.selesai(id),
             let milik = tunggu.masuk && jenis == .transfer ? tujuan : pocket
+        {
+            PengenalPocket.ingat(tunggu.pengenal, app: tunggu.app, milik)
+        }
+        // Pengenal kartu pasangan yang ikut dibersihkan, supaya tidak ditanya lagi. Hanya bila Pocket di sisinya
+        // memang tersambung ke app kartu itu.
+        if let pasangan, let tunggu = PengenalPocket.selesai(pasangan), let milik = tunggu.masuk ? tujuan : pocket,
+            try sambungan(tunggu.app, context).contains(where: { $0.pocket === milik })
         {
             PengenalPocket.ingat(tunggu.pengenal, app: tunggu.app, milik)
         }
