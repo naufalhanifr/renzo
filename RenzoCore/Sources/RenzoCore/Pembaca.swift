@@ -136,7 +136,9 @@ public enum Pembaca {
             ragu ? nil : setorTunai ? true : tarikTunai ? false : arah(tanpaAngka, app: app, sendiri: sendiri, isiSaldo: isiSaldo, refund: refund)
         // Bacaan arah ikut disidik: pilihan untuk kalimat yang ragu tidak boleh menimpa kalimat yang arahnya jelas.
         let sidik = sidik(teks, app, arah: terbacaSendiri)
-        let dipilih = sidik.flatMap(ingat)
+        // Ingatan hanya untuk kalimat yang arahnya tidak terbaca: sidik tidak memuat nama, jadi satu koreksi akan
+        // ikut membalik kiriman orang lain.
+        let dipilih = terbacaSendiri == nil ? sidik.flatMap(ingat) : nil
         let terbaca: Bool? =
             switch dipilih {
             case .pemasukan, .refund: true

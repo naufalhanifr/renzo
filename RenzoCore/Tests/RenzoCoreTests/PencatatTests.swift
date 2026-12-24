@@ -435,4 +435,25 @@ extension PencatatTests {
         let jelas = try baca("Transaksi Rp25.000 dengan Kantin Uji berhasil dipotong")
         #expect(jelas.jenis == .pengeluaran && !jelas.masuk)
     }
+
+    /// Ingatan lama di HP dan di cadangan bisa berisi koreksi untuk kalimat yang arahnya jelas.
+    @Test(arguments: [
+        ("Kamu menerima transfer Rp50.000 dari %@", JenisTransaksi.pengeluaran),
+        ("Transfer dari %@ Rp50.000", JenisTransaksi.transfer),
+        ("Kamu menerima transfer Rp50.000 dari %@", JenisTransaksi.refund),
+    ])
+    func ingatanTidakMembalikKalimatYangJelas(pola: String, koreksi: JenisTransaksi) throws {
+        func baca(_ nama: String, ingat: JenisTransaksi?) throws -> HasilBaca {
+            try #require(
+                Pembaca.baca(
+                    judul: "", isi: pola.replacingOccurrences(of: "%@", with: nama), app: "GoPay", diterima: .now,
+                    ingat: { _ in ingat }))
+        }
+        let asli = try baca("ANI CONTOH", ingat: nil)
+        let diingat = try baca("ANI CONTOH", ingat: koreksi)
+        #expect(asli.pasti && asli.masuk && asli.jenis == .pemasukan)
+        #expect(
+            diingat.jenis == asli.jenis && diingat.masuk == asli.masuk && diingat.pasti == asli.pasti
+                && diingat.judul == asli.judul)
+    }
 }
