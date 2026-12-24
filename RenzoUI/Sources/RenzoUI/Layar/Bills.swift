@@ -288,8 +288,8 @@ struct DetailBills: View {
                     .lineLimit(1).minimumScaleFactor(0.4)
             }
             .frame(maxWidth: .infinity)
-            // Di atas jarak wadah 12: header ke nama dan nominal ke kartu jadi 24.
-            .padding(.vertical, Spasi.s12)
+            // Di atas jarak wadah 12: nominal ke kartu jadi 24.
+            .padding(.bottom, Spasi.s12)
             .accessibilityElement(children: .combine)
             KartuBaris {
                 if selesai {
