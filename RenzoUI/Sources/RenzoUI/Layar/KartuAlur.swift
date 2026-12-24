@@ -67,7 +67,7 @@ struct KartuAlur: ViewModifier {
                 }
             }
             .lapisan(tanyaNama != nil && kartu != nil) {
-                Dialog("Ini nama kamu sendiri?", isi: "\(tanyaNama ?? ""). Kalau ya, kiriman berikutnya dari nama ini langsung Transfer.") {
+                Dialog("Ini nama kamu sendiri?", isi: "\(tanyaNama ?? ""). Kalau ya, kiriman berikutnya dari nama ini terisi sebagai Transfer.") {
                     Button("Bukan") { jawabNama(ya: false) }.buttonStyle(.kedua)
                     Button("Ya") { jawabNama(ya: true) }.buttonStyle(.utama)
                 }

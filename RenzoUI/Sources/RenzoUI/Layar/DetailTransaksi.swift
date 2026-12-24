@@ -73,7 +73,9 @@ struct DetailTransaksi: View {
     private var akibatHapus: String {
         let refund = Pencatat.totalRefund(transaksi)
         let ikut = refund > 0 ? "Refund \(Rupiah.teks(refund)) ikut terhapus. " : ""
-        return "Saldo Pocket dihitung ulang. \(ikut)".rpUtuh
+        let biaya = (try? Pencatat.biayaTercatat(transaksi, context)).flatMap { $0 }
+        let admin = biaya.map { "Biaya admin \(Rupiah.teks($0.nominal)) ikut terhapus." } ?? ""
+        return "Saldo Pocket dihitung ulang. \(ikut)\(admin)".rpUtuh
     }
 
     var body: some View { SelamaAda(data: transaksi) { rincian } }

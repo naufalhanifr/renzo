@@ -188,7 +188,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
             Text("Biaya admin \(Rupiah.teks(biaya))").gaya(.bodyMedium)
         }
         if lebihBesar, !biayaSebaris {
-            Text("Lebih besar dari biasanya").gaya(.label, Warna.peringatan)
+            Text("Lebih besar dari biasanya").gaya(.label, Warna.peringatan).multilineTextAlignment(.center)
         }
         if transferTerikat {
             Banner(

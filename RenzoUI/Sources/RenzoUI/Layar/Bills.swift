@@ -843,7 +843,7 @@ struct FormBills: View {
             case .jumlahBayarTidakSah:
                 pesan = PesanToast(
                     sekali
-                        ? "Sudah \(pemasukan ? "masuk" : "dibayar") lebih dari sekali, jadi tidak bisa Sekali."
+                        ? "Sudah pernah \(pemasukan ? "masuk" : "dibayar"), jadi tidak bisa Sekali."
                         : pemasukan
                             ? "Jumlah Masuk kurang dari yang sudah masuk." : "Jumlah Bayar kurang dari yang sudah dibayar.",
                     nada: .bahaya)
