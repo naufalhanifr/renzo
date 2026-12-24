@@ -134,7 +134,8 @@ public struct Urungan {
 
     /// Dipanggil sebelum "Sama, lewati" atau hapus dari Perlu dicek. `mirip`: catatan yang ikut ditandai.
     static func hasilBaca(
-        _ daftar: [PerluDicek], mirip: Transaksi?, tunggu: (app: String, pengenal: String, masuk: Bool)?
+        _ daftar: [PerluDicek], mirip: Transaksi?, tunggu: (app: String, pengenal: String, masuk: Bool)?,
+        dilewatkan: Bool = false
     ) -> Urungan {
         let baris = daftar.map { p in
             let s = PerluDicek(
@@ -169,9 +170,36 @@ public struct Urungan {
                     b.p.refundDari = b.asal.flatMap { trx[$0] }
                 }
                 if let catatan { trx[catatan.id]?.jejakOtomatis = catatan.jejak }
+                if dilewatkan, let tunggu { PengenalPocket.batalLewatkan(tunggu.pengenal, app: tunggu.app) }
                 if let tunggu, let utama {
                     try? PengenalPocket.tunggu(utama, app: tunggu.app, pengenal: tunggu.pengenal, masuk: tunggu.masuk, context)
                 }
+            }
+        }
+    }
+
+    /// Dipanggil sebelum kartu Transfer dijadikan satu sisi oleh "Tidak Ada di Renzo".
+    static func satuSisi(
+        _ p: PerluDicek, biaya: Urungan?, tunggu: (app: String, pengenal: String, masuk: Bool)
+    ) -> Urungan {
+        let (id, jenis, judul, nama, pengirim) = (p.id, p.jenis, p.judul, p.namaTerbaca, p.pengirim)
+        let (pocketId, tujuanId, kategoriId) = (p.pocket?.id, p.pocketTujuan?.id, p.kategori?.id)
+        return Urungan { context in
+            let pocket = try peta(Pocket.self, \.id, context)
+            let kategori = try peta(Kategori.self, \.id, context)
+            guard let kartu = try peta(PerluDicek.self, \.id, context)[id], ada(pocketId, pocket), ada(tujuanId, pocket),
+                ada(kategoriId, kategori)
+            else { return nil }
+            let pasangBiaya = try biaya.map { try $0.siapkan(context) }
+            if case .some(nil) = pasangBiaya { return nil }
+            return {
+                (kartu.jenis, kartu.judul, kartu.namaTerbaca, kartu.pengirim) = (jenis, judul, nama, pengirim)
+                kartu.pocket = pocketId.flatMap { pocket[$0] }
+                kartu.pocketTujuan = tujuanId.flatMap { pocket[$0] }
+                kartu.kategori = kategoriId.flatMap { kategori[$0] }
+                pasangBiaya??()
+                PengenalPocket.batalLewatkan(tunggu.pengenal, app: tunggu.app)
+                try? PengenalPocket.tunggu(id, app: tunggu.app, pengenal: tunggu.pengenal, masuk: tunggu.masuk, context)
             }
         }
     }

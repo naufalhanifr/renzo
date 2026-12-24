@@ -10,6 +10,7 @@ public enum PengenalPocket {
 
     private static let kunciIngatan = "pengenalPocket"
     private static let kunciMenunggu = "pengenalMenunggu"
+    private static let kunciDilewati = "pengenalDilewati"
 
     /// app: pengenal: id Pocket.
     private static var ingatan: [String: [String: [String]]] {
@@ -23,6 +24,25 @@ public enum PengenalPocket {
         set { simpan.set(newValue, forKey: kunciMenunggu) }
     }
 
+    /// app: pengenal yang pemiliknya bilang "Tidak Ada di Renzo".
+    private static var dilewati: [String: [String]] {
+        get { simpan.dictionary(forKey: kunciDilewati) as? [String: [String]] ?? [:] }
+        set { simpan.set(newValue, forKey: kunciDilewati) }
+    }
+
+    private static func baku(_ app: String) -> String { AplikasiDidukung.cocokkan(app) ?? app }
+
+    static func dilewatkan(_ pengenal: String, app: String) -> Bool { dilewati[baku(app)]?.contains(pengenal) == true }
+
+    static func lewatkan(_ pengenal: String, app: String) {
+        if !dilewatkan(pengenal, app: app) { dilewati[baku(app), default: []].append(pengenal) }
+    }
+
+    static func batalLewatkan(_ pengenal: String, app: String) { dilewati[baku(app)]?.removeAll { $0 == pengenal } }
+
+    /// App itu disambungkan atau diatur ulang di Pocket: semua pengenalnya ditanya lagi.
+    static func lupakanDilewati(app: String) { dilewati[baku(app)] = nil }
+
     /// Untuk Detail Pocket.
     public static func daftar(_ pocket: Pocket) -> [(app: String, pengenal: String)] {
         let id = pocket.id.uuidString
@@ -35,6 +55,7 @@ public enum PengenalPocket {
         var semua = ingatan
         if semua[app]?[pengenal]?.contains(id) != true { semua[app, default: [:]][pengenal, default: []].append(id) }
         ingatan = semua
+        batalLewatkan(pengenal, app: app)
     }
 
     public static func hapus(_ pengenal: String, app: String, _ pocket: Pocket) {
@@ -51,6 +72,7 @@ public enum PengenalPocket {
     static func bersihkan() {
         simpan.removeObject(forKey: kunciIngatan)
         simpan.removeObject(forKey: kunciMenunggu)
+        simpan.removeObject(forKey: kunciDilewati)
     }
 
     /// Pocket yang masih ada dan tampil untuk pengenal ini. Lebih dari satu berarti ditanya lagi.
@@ -77,6 +99,11 @@ public enum PengenalPocket {
         var semua = menunggu.filter { ada.contains($0.key) }
         semua[hasil.uuidString] = [app, pengenal, masuk ? "masuk" : "keluar"]
         menunggu = semua
+    }
+
+    static func ditunggu(_ hasil: UUID) -> (app: String, pengenal: String, masuk: Bool)? {
+        guard let isi = menunggu[hasil.uuidString], isi.count == 3 else { return nil }
+        return (isi[0], isi[1], isi[2] == "masuk")
     }
 
     /// Mengambil dan membuang catatan tunggu milik satu hasil baca.

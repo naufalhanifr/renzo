@@ -42,7 +42,8 @@ import Testing
     @Test func diingatDariPilihanPemilikLaluDitanyaLagiBilaDua() throws {
         try PengenalPocket.$suite.withValue(suite) {
             let pertama = try terima("20.000")
-            #expect(pertama.pocket === utama)
+            // Satu Pocket tersambung, tetapi namanya bukan "Jajan": tidak diisi.
+            #expect(pertama.pocket == nil)
             pertama.pocket = jajan
             try pilihLaluKonfirmasi(pertama, context)
             #expect(PengenalPocket.daftar(jajan).map(\.pengenal) == ["Kantong Jajan"])

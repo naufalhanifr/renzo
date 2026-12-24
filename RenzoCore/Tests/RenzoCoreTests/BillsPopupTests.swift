@@ -55,6 +55,12 @@ import Testing
     func popupTerisiLaluLunasSesudahKonfirmasi(isi: String) throws {
         let b = try bills()
         let p = try #require(popup(try kirim(isi)))
+        // 4 angka yang belum diingat tidak ditebak: pemilik memilih Pocket, lalu Bills-nya terisi.
+        if isi.contains("****") {
+            #expect(p.pocket == nil)
+            p.pocket = bank
+            try Pencatat.isiDariBills(p, context)
+        }
         #expect(p.kategori === b.kategori && p.pocket === bank && p.judul == "Bayar Listrik Uji")
         #expect(try transaksi().isEmpty && Hitung.saldo(bank) == 1_000_000)
         #expect(Hitung.statusBills(b, jatuhTempo: jam, hariIni: jam) != .lunas)

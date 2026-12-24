@@ -46,19 +46,30 @@ public enum Pencatat {
         let tersambung = try sambungan(app, context)
         let tiapKali = tersambung.count > 1
         // Pocket belum dipilih, jadi jenisnya dari nama app; app di luar daftar, dari semua Pocket-nya.
-        let appEwallet =
-            tiapKali
-            && (AplikasiDidukung.daftar(.ewallet).contains(tersambung[0].app)
-                || tersambung.allSatisfy { $0.pocket?.jenis == .ewallet })
         var pocket = try pocket(app: app, context) ?? (tiapKali ? nil : pocketCadangan)
         // Ingatan dari pilihan pemilik mendahului sambungan app. Cocok ke dua Pocket: ditanya lagi.
         var ditanya = false
+        var dilewati = false
         if sumber == .notifikasi, let pengenal = hasil.pengenal {
             let cocok = try PengenalPocket.cocok(pengenal, app: app, context)
                 .filter { p in !tiapKali || tersambung.contains { $0.pocket === p } }
-            if cocok.count == 1 { pocket = cocok[0] }
-            if cocok.count > 1 { (pocket, ditanya) = (nil, true) }
+            dilewati = PengenalPocket.dilewatkan(pengenal, app: app)
+            if dilewati {
+                pocket = nil
+            } else if cocok.count == 1 {
+                pocket = cocok[0]
+            } else if cocok.count > 1 {
+                (pocket, ditanya) = (nil, true)
+            } else if !tersambung.isEmpty {
+                // Kantong yang belum diingat tidak dianggap Pocket yang tersambung, walau hanya satu.
+                pocket = pocketBernama(pengenal, tersambung)
+                ditanya = pocket == nil
+            }
         }
+        let appEwallet =
+            (tiapKali || ditanya || dilewati) && !tersambung.isEmpty
+            && (AplikasiDidukung.daftar(.ewallet).contains(tersambung[0].app)
+                || tersambung.allSatisfy { $0.pocket?.jenis == .ewallet })
         // Screenshot dan struk diminta pemilik sendiri, jadi selalu disimpan walau app-nya tidak dikenali.
         if pocket == nil, sumber == .notifikasi, app.isEmpty { return (nil, nil) }
 
@@ -79,7 +90,7 @@ public enum Pencatat {
         {
             nama = nil
         }
-        if jenis != .refund, pocket != nil || tiapKali, let n = nama {
+        if jenis != .refund, pocket != nil || tiapKali || ditanya || dilewati, let n = nama {
             let lain = try pocketAktif(context).filter { $0 !== pocket }
             // Tarik dan setor tunai mencari Pocket berjenis tunai, apa pun namanya.
             if jenis == .transfer, n == "Tunai" {
@@ -109,9 +120,17 @@ public enum Pencatat {
             jenis = masuk ? .pemasukan : .pengeluaran
         }
 
+        var biayaBaca = hasil.biaya
+        if dilewati {
+            // Hanya uang ke atau dari Pocket terdaftar yang tetap ditanyakan, di sisi Pocket itu saja.
+            guard jenis == .transfer, lawan != nil || lawanRagu else { return (nil, nil) }
+            if !masuk { biayaBaca = nil }
+            (jenis, pocket, lawan, nama, masuk) = (masuk ? .pengeluaran : .pemasukan, lawan, nil, nil, !masuk)
+        }
+
         // Transfer antar rekening sendiri: uang keluar dari satu Pocket, masuk ke Pocket lain.
         var gantikan: UUID?
-        if sumber == .notifikasi, lawan == nil, let nominal = hasil.nominal, hasil.pasti,
+        if sumber == .notifikasi, !dilewati, lawan == nil, let nominal = hasil.nominal, hasil.pasti,
             jenis == .pengeluaran || jenis == .pemasukan, hasil.judul != Pembaca.judulBiaya, bolehPasang(sidikSumber),
             try pocket.flatMap({ try transferMenunggu(nominal, $0, masuk: jenis == .pemasukan, tanggal, context) }) == nil,
             // Autodebet yang cocok dengan Bills belum lunas adalah pembayarannya, bukan pindahan.
@@ -126,13 +145,13 @@ public enum Pencatat {
             gantikan = pasangan.id
         }
 
-        if let biaya = hasil.biaya, jenis == .pengeluaran || jenis == .transfer {
+        if let biaya = biayaBaca, jenis == .pengeluaran || jenis == .transfer {
             let admin = try kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Admin", context)
             let baris = PerluDicek(
                 sumber: sumber, nominal: biaya, jenis: .pengeluaran, judul: Pembaca.judulBiaya,
                 tanggal: tanggal, pocket: pocket, kategori: admin)
             simpan(baris, app: app, pocket, context)
-            if tiapKali || ditanya, pocket == nil { baris.pengirim = dipilihKeluar }
+            if !dilewati, tiapKali || ditanya, pocket == nil { baris.pengirim = dipilihKeluar }
             barisBiaya = baris
         }
         // Notifikasi app lain untuk Transfer yang sama sering tidak menyebut nama apa pun.
@@ -168,8 +187,8 @@ public enum Pencatat {
         simpan(perluDicek, app: app, pocket, context)
         perluDicek.gantikan = gantikan
         // Sisi pengirim baru diketahui setelah Pocket dipilih di kartu.
-        if tiapKali || ditanya, pocket == nil { perluDicek.pengirim = masuk ? dipilihMasuk : dipilihKeluar }
-        if sumber == .notifikasi, let pengenal = hasil.pengenal {
+        if !dilewati, tiapKali || ditanya, pocket == nil { perluDicek.pengirim = masuk ? dipilihMasuk : dipilihKeluar }
+        if sumber == .notifikasi, !dilewati, let pengenal = hasil.pengenal {
             try PengenalPocket.tunggu(perluDicek.id, app: app, pengenal: pengenal, masuk: masuk, context)
         }
         perluDicek.belumPasti = !hasil.pasti && jenis == .pengeluaran
@@ -926,6 +945,57 @@ public enum Pencatat {
         Urungan.terakhir = urungan
     }
 
+    // MARK: Tidak Ada di Renzo
+
+    /// Ditawarkan di baris Pocket sisi itu bila nama kantong atau 4 angkanya terbaca dari notifikasi.
+    public static func bolehTidakAda(untuk perluDicek: PerluDicek, tujuan: Bool) -> Bool {
+        guard perluDicek.sumber == .notifikasi, let tunggu = PengenalPocket.ditunggu(perluDicek.id) else { return false }
+        return tujuan == (tunggu.masuk && perluDicek.jenis == .transfer)
+    }
+
+    /// Kantong itu dilewati mulai sekarang. Hasil bacanya dibuang bersama biaya adminnya; Transfer ke atau dari
+    /// Pocket terdaftar menjadi Pemasukan atau Pengeluaran di Pocket itu. Bisa diurungkan.
+    /// Mengembalikan pengenalnya, atau `nil` bila tidak ada.
+    @discardableResult
+    public static func tidakAdaDiRenzo(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> String? {
+        let id = perluDicek.id
+        guard perluDicek.sumber == .notifikasi, let tunggu = PengenalPocket.ditunggu(id) else { return nil }
+        let sisiMasuk = tunggu.masuk && perluDicek.jenis == .transfer
+        // Dari dua notifikasi (`gantikan`), sisi lain sudah punya hasil bacanya sendiri.
+        let lain =
+            perluDicek.jenis == .transfer && perluDicek.gantikan == nil
+            ? (sisiMasuk ? perluDicek.pocket : perluDicek.pocketTujuan) : nil
+        let anak = try biaya(perluDicek, context)
+        let urungan: Urungan
+        if let lain {
+            // Biaya admin milik pengirim: ikut dibuang hanya bila kantong itu pengirimnya.
+            let buang = sisiMasuk ? nil : anak
+            urungan = Urungan.satuSisi(
+                perluDicek, biaya: buang.map { Urungan.hasilBaca([$0], mirip: nil, tunggu: nil) }, tunggu: tunggu)
+            if let buang { context.delete(buang) }
+            let jenis: JenisTransaksi = sisiMasuk ? .pengeluaran : .pemasukan
+            let kategori = try kategoriDisarankan(
+                nama: nil, jenis: sisiMasuk ? .pengeluaran : .pemasukan, tebakan: nil, context)
+            perluDicek.jenis = jenis
+            perluDicek.pocket = lain
+            perluDicek.pocketTujuan = nil
+            perluDicek.kategori = kategori
+            perluDicek.namaTerbaca = nil
+            perluDicek.judul = sisiMasuk ? "Bayar " + (kategori?.namaTampil ?? "Lainnya") : "Pemasukan"
+            perluDicek.pengirim = lain.id
+        } else {
+            urungan = Urungan.hasilBaca(
+                [perluDicek] + [anak].compactMap { $0 }, mirip: nil, tunggu: tunggu, dilewatkan: true)
+            if let anak { context.delete(anak) }
+            context.delete(perluDicek)
+        }
+        try context.simpanAtauBatal()
+        PengenalPocket.selesai(id)
+        PengenalPocket.lewatkan(tunggu.pengenal, app: tunggu.app)
+        Urungan.terakhir = urungan
+        return tunggu.pengenal
+    }
+
     // MARK: Pasangan Transfer
 
     /// Catatan tanpa nama yang tercatat otomatis, belum diedit, di salah satu sisi Transfer selain sisi pengirimnya:
@@ -1224,6 +1294,16 @@ public enum Pencatat {
             || !pocketAktif(context).contains { NamaTeks.sama($0.nama, nama) }
     }
 
+    /// "Kantong Jajan" cocok dengan Pocket "Jago Jajan". Tepat satu, atau tidak diisi; 4 angka tidak pernah ditebak.
+    private static func pocketBernama(_ pengenal: String, _ tersambung: [AplikasiNotifikasi]) -> Pocket? {
+        guard pengenal.hasPrefix("Kantong ") else { return nil }
+        let kata = Set(NamaTeks.kata(pengenal).dropFirst())
+        let calon = tersambung.compactMap(\.pocket).filter {
+            !$0.disembunyikan && !kata.isEmpty && kata.isSubset(of: NamaTeks.kata($0.nama))
+        }
+        return calon.count == 1 ? calon[0] : nil
+    }
+
     private static func sambungan(_ app: String, _ context: ModelContext) throws -> [AplikasiNotifikasi] {
         let tercentang = try context.fetch(FetchDescriptor<AplikasiNotifikasi>())
         let nama = AplikasiDidukung.cocokkan(app, tambahan: tercentang.map(\.app))
@@ -1254,13 +1334,14 @@ public enum Pencatat {
             lain.pocket == nil, tujuan == (lain.jenis == .pemasukan), let app = lain.namaApp
         {
             let boleh = try sambungan(app, context).compactMap(\.pocket).sorted { $0.urutan < $1.urutan }
-            if !boleh.isEmpty { return boleh }
+            if !boleh.isEmpty, boleh.count > 1 || PengenalPocket.ditunggu(lain.id) == nil { return boleh }
         }
         guard masuk || perluDicek.pengirim == dipilihKeluar, let app = perluDicek.namaApp,
             tujuan == (masuk && perluDicek.jenis == .transfer)
         else { return nil }
         let boleh = try sambungan(app, context).compactMap(\.pocket).sorted { $0.urutan < $1.urutan }
-        return boleh.isEmpty ? nil : boleh
+        // Satu Pocket saja tidak membatasi kantong yang belum dikenal: bisa milik Pocket lain.
+        return boleh.count > 1 || !boleh.isEmpty && PengenalPocket.ditunggu(perluDicek.id) == nil ? boleh : nil
     }
 
     /// Penanda `pengirim` untuk app dengan beberapa Pocket: sisi yang dipilih pemilik, uang keluar atau masuk.

@@ -49,6 +49,7 @@ import Testing
         return nil
     }
 
+    private func jumlahSambungan() throws -> Int { try context.fetchCount(FetchDescriptor<AplikasiNotifikasi>()) }
     private func menunggu() throws -> [PerluDicek] { try context.fetch(FetchDescriptor<PerluDicek>()) }
     private func transaksi() throws -> [Transaksi] { try context.fetch(FetchDescriptor<Transaksi>()) }
     private func saldoBenar() -> Bool {
@@ -58,7 +59,9 @@ import Testing
         for (tujuan, biasa) in [(false, jago), (true, mandiri)] {
             let boleh = try Pencatat.pocketBoleh(untuk: p, tujuan: tujuan, context)
             if (tujuan ? p.pocketTujuan : p.pocket) == nil {
-                #expect(try #require(boleh).map(\.id).contains(biasa.id) && boleh?.count == 2)
+                // Satu Pocket saja: 4 angka yang belum dikenal boleh dipilih ke Pocket mana pun.
+                let satuPerApp = try jumlahSambungan() == 2
+                #expect(boleh.map { $0.count == 2 && $0.map(\.id).contains(biasa.id) } ?? satuPerApp)
                 if tujuan { p.pocketTujuan = biasa } else { p.pocket = biasa }
             }
         }

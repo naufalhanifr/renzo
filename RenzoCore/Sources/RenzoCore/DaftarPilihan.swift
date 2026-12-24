@@ -39,10 +39,11 @@ public enum DaftarPilihan {
     }
 
     /// Kartu iOS tidak bisa digulir: sampai enam tampil semua, selain itu lima per halaman lalu "Lain", berputar.
-    public static func halaman<T>(_ daftar: [T], ke: Int) -> (isi: [T], adaLain: Bool) {
-        guard daftar.count > 6 else { return (daftar, false) }
-        let jumlah = (daftar.count + 4) / 5
-        return (Array(daftar.dropFirst(ke % jumlah * 5).prefix(5)), true)
+    public static func halaman<T>(_ daftar: [T], ke: Int, muat: Int = 6) -> (isi: [T], adaLain: Bool) {
+        guard daftar.count > muat else { return (daftar, false) }
+        let per = muat - 1
+        let jumlah = (daftar.count + per - 1) / per
+        return (Array(daftar.dropFirst(ke % jumlah * per).prefix(per)), true)
     }
 
     private static func susun<T: AnyObject>(

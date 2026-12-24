@@ -167,6 +167,7 @@ public enum KelolaPocket {
 
     private static func pasang(_ aplikasi: Set<String>, ke pocket: Pocket, _ context: ModelContext) {
         let lama = Set(pocket.aplikasi.map(\.app))
+        for app in lama.symmetricDifference(aplikasi) { PengenalPocket.lupakanDilewati(app: app) }
         for baris in pocket.aplikasi where !aplikasi.contains(baris.app) { context.delete(baris) }
         var terpakai = Set(((try? context.fetch(FetchDescriptor<AplikasiNotifikasi>())) ?? []).map(\.namaApp))
         for app in aplikasi.subtracting(lama) {

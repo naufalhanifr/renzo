@@ -37,6 +37,7 @@ import UserNotifications
         let daftar = [
             ("Transaksi tercatat", "Transaksi tercatat", []), ("Transaksi perlu dicek", "Transaksi perlu dicek", []),
             ("Bills Lunas", "Bills Lunas", []),
+            ("Tidak Dicatat Lagi", "Tidak Dicatat Lagi", []),
             (PengingatBills.kategoriIngat, "Pengingat Bills", []), (PengingatBills.kategoriTanya, "Pengingat Bills", tombol),
         ].map { id, umum, aksi in
             UNNotificationCategory(
@@ -60,6 +61,14 @@ import UserNotifications
         await kirim(
             id: p.id, kunci: "perluDicek", judul: "Transaksi Perlu Dicek",
             isi: isi.isEmpty ? "Buka Renzo untuk melengkapinya." : isi, tersembunyi: "Transaksi perlu dicek")
+    }
+
+    static func dilewati(_ pengenal: String) async {
+        let dari = hpTerkunci ? "kantong itu" : pengenal
+        await kirim(
+            id: UUID(), judul: "Tidak Dicatat Lagi",
+            isi: "Transaksi dari \(dari) akan dilewati. Sambungkan ulang app di Pocket kalau berubah pikiran.",
+            tersembunyi: "Tidak Dicatat Lagi")
     }
 
     /// Popup app chat yang direm: satu notifikasi per app, diperbarui jumlahnya.

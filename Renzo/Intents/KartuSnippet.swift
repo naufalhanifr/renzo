@@ -25,7 +25,9 @@ struct KartuSnippet: SnippetIntent {
         // App dengan beberapa Pocket: kartunya terbuka di pilihan Pocket sampai sisinya terisi.
         for (isian, tujuan) in [(IsianPilihan.pocket, false), (.pocketTujuan, true)]
         where BukaPilihanIntent.terbuka[id] == nil && (tujuan ? hasil.pocketTujuan : hasil.pocket) == nil {
-            if try Pencatat.pocketBoleh(untuk: hasil, tujuan: tujuan, context) != nil {
+            if try Pencatat.pocketBoleh(untuk: hasil, tujuan: tujuan, context) != nil
+                || Pencatat.bolehTidakAda(untuk: hasil, tujuan: tujuan)
+            {
                 BukaPilihanIntent.terbuka[id] = isian
             }
         }
@@ -111,17 +113,40 @@ struct KartuSnippet: SnippetIntent {
         let boleh = try Pencatat.pocketBoleh(untuk: hasil, tujuan: tujuan, context)
         let semua = try (boleh ?? context.fetch(FetchDescriptor<Pocket>()))
             .filter { !$0.disembunyikan && $0.id != kecuali }
-        let halaman = DaftarPilihan.halaman(DaftarPilihan.urutPocket(semua), ke: BukaPilihanIntent.halaman[id] ?? 0)
-        return KartuPilihPocket(
+        let tidakAda = Pencatat.bolehTidakAda(untuk: hasil, tujuan: tujuan)
+        // Baris aksi di bawah mengurangi jatah Pocket, supaya popup tidak lebih tinggi.
+        let halaman = DaftarPilihan.halaman(
+            DaftarPilihan.urutPocket(semua), ke: BukaPilihanIntent.halaman[id] ?? 0, muat: tidakAda ? 4 : 5)
+        let daftar = KartuPilihPocket(
             nominal: hasil.nominal, jenis: hasil.jenis, judul: hasil.judul,
             pilihan: halaman.isi.map { ($0.id, $0.nama) },
             terpilih: terpilih,
             // Sama dengan syarat pembuka otomatis di `perform`: selama sisi ini kosong, "Kembali" membukanya lagi.
-            kembali: boleh == nil || (tujuan ? hasil.pocketTujuan : hasil.pocket) != nil, tujuan: tujuan,
+            kembali: boleh == nil && !tidakAda || (tujuan ? hasil.pocketTujuan : hasil.pocket) != nil, tujuan: tujuan,
             lain: halaman.adaLain ? lain("Pocket Lain") : nil
         ) { dipilih, label in
             Button(intent: PilihIntent(id: id, pilihan: dipilih)) { label }
         }
+        return VStack(spacing: Spasi.s8) {
+            daftar
+            VStack(spacing: 0) {
+                Button(intent: LewatiIntent(id: id)) { aksi("Jangan Dicatat") }
+                if tidakAda {
+                    Rectangle().fill(Warna.garisSubtle).frame(height: 1)
+                    Button(intent: TidakAdaIntent(id: id)) { aksi("Tidak Ada di Renzo") }
+                }
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, Spasi.s8)
+            .permukaan(Warna.card, garis: Warna.garisSubtle)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        }
+    }
+
+    @MainActor private func aksi(_ teks: String) -> some View {
+        Text(teks).gaya(.bodyMedium, Warna.peringatan)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(.rect)
     }
 }
 

@@ -134,6 +134,30 @@ struct LewatiIntent: AppIntent {
     }
 }
 
+/// "Tidak Ada di Renzo" di pemilih Pocket: kantong itu dilewati, juga di notifikasi berikutnya.
+struct TidakAdaIntent: AppIntent {
+    static let title: LocalizedStringResource = "Tidak ada di Renzo"
+    static let isDiscoverable = false
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @Parameter(title: "Hasil baca") var id: String
+
+    init() {}
+    init(id: String) { self.id = id }
+
+    @MainActor func perform() async throws -> some IntentResult {
+        BukaPilihanIntent.tutup(id)
+        let context = try Penyimpanan.wadah().mainContext
+        guard let hasil = try cariHasilBaca(id, context),
+            let pengenal = try Pencatat.tidakAdaDiRenzo(hasil, context)
+        else { return .result() }
+        await KabarCatat.dilewati(pengenal)
+        // Yang tersisa sebagai Pemasukan atau Pengeluaran tetap menunggu di popup yang sama.
+        if try cariHasilBaca(id, context) == nil { tutupKartu?() }
+        return .result()
+    }
+}
+
 /// "Beda, simpan" di kartu saat tombol sistemnya "Sama, ganti".
 struct BedaSimpanIntent: AppIntent {
     static let title: LocalizedStringResource = "Simpan sebagai transaksi lain"
