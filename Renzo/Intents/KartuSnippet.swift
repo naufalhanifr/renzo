@@ -33,7 +33,7 @@ struct KartuSnippet: SnippetIntent {
         }
         if let isian = BukaPilihanIntent.terbuka[id] {
             // Tanpa izin notifikasi, kabar "Tidak Dicatat Lagi" tidak sampai: pilihannya tidak ditawarkan di popup.
-            return .result(view: try daftarPilihan(isian, hasil, bolehLewati: await KabarCatat.diizinkan(), context))
+            return .result(view: try daftarPilihan(isian, hasil, bolehLewati: await KabarCatat.diizinkan(), context).pasPopup())
         }
         // Jadi Mirip selagi popup tampil (Pocket baru dipilih): tanpa banner; ditekan, popup muncul lagi dengan tombol
         // yang benar dan bannernya, sebelum apa pun tercatat.
@@ -75,7 +75,7 @@ struct KartuSnippet: SnippetIntent {
                 case .bedaSimpan: Button(intent: BedaSimpanIntent(id: id)) { label }
                 case .nanti, .konfirmasi, .samaGanti: label
                 }
-            })
+            }.pasPopup())
     }
 
     @MainActor private func daftarPilihan(
