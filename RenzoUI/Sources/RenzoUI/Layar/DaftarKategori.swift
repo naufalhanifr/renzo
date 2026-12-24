@@ -89,14 +89,16 @@ private struct BarisIkon: View {
     }
 }
 
-private func teksGalat(_ galat: GalatKategori, sebutan: String) -> String? {
+private func teksGalat(_ galat: GalatKategori) -> String? {
     switch galat {
     case .namaKosong: "Isi nama dulu."
     case .namaSudahDipakai: "Nama ini sudah dipakai."
-    case .namaMilikDihapus:
-        "Nama ini milik \(sebutan) yang sudah dihapus. Tambah \(sebutan) dengan nama ini buat memakainya lagi."
-    case .bawaan, .subTerakhir, .tujuanTidakSah: nil
+    default: nil
     }
+}
+
+private func teksTerpakai(_ nama: String, _ jumlah: Int) -> String {
+    "\(nama) masih dipakai \(jumlah) transaksi, jadi belum bisa dihapus."
 }
 
 /// "Tambah Kategori" dan "Edit Kategori".
@@ -111,7 +113,7 @@ private struct FormKategori: View {
     @State private var dialog = false
     @State private var pilihIkon = false
     @State private var pesan: PesanToast?
-    @State private var subPertama = "Lainnya"
+    @State private var subBaru = ["Lainnya"]
     @State private var subDibuka: Kategori?
     @State private var tambahSub = false
     @Query private var bills: [Bills]
@@ -139,7 +141,7 @@ private struct FormKategori: View {
                 if milik?.bawaan == true {
                     BarisIsian("Nama", nilai: nama, pemisah: true, panah: false, redup: true)
                 } else {
-                    BarisTeks("Nama", contoh: "Isi nama", teks: $nama, pemisah: true, galat: galat != nil)
+                    BarisTeks("Nama", contoh: "Isi nama", teks: $nama, pemisah: true, galat: galat != nil && !subKembar)
                 }
                 if milik == nil {
                     BarisPilih(
@@ -150,22 +152,24 @@ private struct FormKategori: View {
                 }
                 BarisIkon(ikon: ikon) { pilihIkon = true }
             }
-            // Core hanya bisa menolak nama Kategori: sub yang kosong sudah ditahan tombol Simpan.
-            if let teks = galat.flatMap({ teksGalat($0, sebutan: "Kategori") }) {
-                Text(teks).gaya(.label, Warna.bahaya)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .transition(.opacity.animation(Gerak.pudar))
-            }
+            // Core hanya bisa menolak nama: baris sub yang kosong dibuang sebelum disimpan.
+            if !subKembar { teksDitolak }
             if milik == nil {
                 JudulBagian("Sub Kategori")
                 KartuBaris {
-                    BarisTeks("Nama", contoh: "Isi nama", teks: $subPertama, suara: "Nama Sub Kategori")
+                    ForEach(subBaru.indices, id: \.self) { i in
+                        BarisTeks(
+                            "Nama", contoh: "Isi nama", teks: $subBaru[i], pemisah: i < subBaru.count - 1,
+                            suara: "Nama Sub Kategori")
+                    }
                 }
+                if subKembar { teksDitolak }
+                Button("Tambah Sub") { subBaru.append("") }.buttonStyle(.kedua)
             }
             if let milik, !milik.terhapus { daftarSub(milik) }
         } kanan: {
             if let milik, !milik.bawaan {
-                TombolIkon(ikon: "trash", label: "Hapus Kategori") { dialog = true }
+                TombolIkon(ikon: "trash", label: "Hapus Kategori") { mintaHapus(milik) }
             }
         } aksi: {
             Button("Simpan", action: simpan)
@@ -173,6 +177,7 @@ private struct FormKategori: View {
                 .tunggu(kurang)
         }
         .onChange(of: nama) { galat = nil }
+        .onChange(of: subBaru) { galat = nil }
         .onChange(of: galat) { if galat != nil { Getar.galat() } }
         .geserGalat(galat)
         .navigationDestination(isPresented: $pilihIkon) { PilihIkon(terpilih: $ikon) }
@@ -184,8 +189,24 @@ private struct FormKategori: View {
 
     private var kurang: String? {
         if nama.trimmingCharacters(in: .whitespaces).isEmpty { return "Isi Nama dulu." }
-        let subKosong = milik == nil && subPertama.trimmingCharacters(in: .whitespaces).isEmpty
-        return subKosong ? "Isi nama Sub Kategori dulu." : nil
+        return milik == nil && subTerisi.isEmpty ? "Isi nama Sub Kategori dulu." : nil
+    }
+
+    private var subTerisi: [String] { subBaru.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
+    /// Pesan "sudah dipakai" ditaruh di dekat daftar sub bila yang kembar ada di sana.
+    private var subKembar: Bool { Set(subTerisi.map { $0.lowercased() }).count < subTerisi.count }
+
+    @ViewBuilder private var teksDitolak: some View {
+        if let teks = galat.flatMap(teksGalat) {
+            Text(teks).gaya(.label, Warna.bahaya)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .transition(.opacity.animation(Gerak.pudar))
+        }
+    }
+
+    private func mintaHapus(_ kategori: Kategori) {
+        let jumlah = ([kategori] + kategori.sub).reduce(0) { $0 + $1.transaksi.count }
+        if jumlah > 0 { pesan = PesanToast(teksTerpakai(kategori.nama, jumlah), nada: .bahaya) } else { dialog = true }
     }
 
     @ViewBuilder private func daftarSub(_ milik: Kategori) -> some View {
@@ -220,9 +241,6 @@ private struct FormKategori: View {
         let sub = kategori.subAktif
         let semuanya = [kategori] + sub
         var akibat: [String] = []
-        if semuanya.contains(where: { !$0.transaksi.isEmpty }) {
-            akibat.append("Transaksi lama tetap di \(kategori.nama).")
-        }
         if !sub.isEmpty { akibat.append("Sub-nya ikut terhapus.") }
         let budgetSub = sub.contains { $0.budget != nil }
         if kategori.budget != nil {
@@ -238,6 +256,7 @@ private struct FormKategori: View {
         dialog = false
         // Ditutup dulu, supaya layar ini tidak membaca Kategori yang sudah dihapus.
         tutup()
+        let nama = kategori.nama
         let context = context
         let billsBerubah = billsBerubah
         Task {
@@ -245,6 +264,9 @@ private struct FormKategori: View {
             do {
                 try KelolaKategori.hapus(kategori, context)
                 dihapus(toastHapus("Kategori dihapus", context, tampil: dihapus, sesudah: billsBerubah))
+            } catch let galat as GalatKategoriTerpakai {
+                // Transaksinya masuk sesudah dialog dibuka.
+                dihapus(PesanToast(teksTerpakai(nama, galat.jumlah), nada: .bahaya))
             } catch {
                 dihapus(PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya))
             }
@@ -256,7 +278,7 @@ private struct FormKategori: View {
             if let milik {
                 try KelolaKategori.ubah(milik, nama: nama, ikon: ikon, context)
             } else {
-                _ = try KelolaKategori.buat(nama: nama, jenis: jenis, ikon: ikon, subPertama: subPertama, context)
+                _ = try KelolaKategori.buat(nama: nama, jenis: jenis, ikon: ikon, sub: subTerisi, context)
             }
             tutup()
         } catch let error as GalatKategori {
@@ -288,23 +310,21 @@ private struct FormSub: View {
     @Environment(\.billsBerubah) private var billsBerubah
     @Environment(\.dismiss) private var tutup
     @State private var nama: String
-    @State private var induk: Kategori
     @State private var ikon: String
     @State private var galat: GalatKategori?
     @State private var dialog = false
     @State private var pilihIkon = false
-    @State private var pindah = false
     @State private var pesan: PesanToast?
     @Query private var bills: [Bills]
     @Query private var perluDicek: [PerluDicek]
-    @Query private var semua: [Kategori]
     let milik: Kategori?
+    let induk: Kategori
     let dihapus: @MainActor (PesanToast?) -> Void
 
     init(_ milik: Kategori?, di induk: Kategori, dihapus: @escaping @MainActor (PesanToast?) -> Void = { _ in }) {
         self.milik = milik
         self.dihapus = dihapus
-        _induk = State(initialValue: induk)
+        self.induk = induk
         _nama = State(initialValue: milik?.nama ?? "")
         _ikon = State(initialValue: milik?.ikon ?? induk.ikon)
     }
@@ -320,32 +340,21 @@ private struct FormSub: View {
                 } else {
                     BarisIsian("Nama", nilai: nama, pemisah: true, panah: false, redup: true)
                 }
-                if milik == nil {
-                    BarisPilih(
-                        "Kategori",
-                        pilihan: semua.filter { $0.jenis == induk.jenis && $0.induk == nil && !$0.dihapus }.urutPilihan,
-                        nilai: $induk, pemisah: true, nama: \.nama)
-                } else if satuSatunya || !bisaDiubah {
-                    BarisIsian("Kategori", nilai: induk.nama, pemisah: true, panah: false, redup: true)
-                } else {
-                    Button { pindah = true } label: { BarisIsian("Kategori", nilai: induk.nama, pemisah: true) }
-                        .buttonStyle(.baris)
-                }
                 BarisIkon(ikon: ikon) { pilihIkon = true }
             }
-            if let teks = galat.flatMap({ teksGalat($0, sebutan: "Sub Kategori") }) {
+            if let teks = galat.flatMap(teksGalat) {
                 Text(teks).gaya(.label, Warna.bahaya)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .transition(.opacity.animation(Gerak.pudar))
             }
             if satuSatunya, let asal = milik?.induk {
-                Text("Ini satu-satunya sub di \(asal.nama), jadi tidak bisa dihapus atau dipindah. Tambah sub lain dulu.")
+                Text("Ini satu-satunya sub di \(asal.nama), jadi tidak bisa dihapus. Tambah sub lain dulu.")
                     .gaya(.label, Warna.teksSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         } kanan: {
             if milik != nil, bisaDiubah, !satuSatunya {
-                TombolIkon(ikon: "trash", label: "Hapus Sub Kategori") { dialog = true }
+                TombolIkon(ikon: "trash", label: "Hapus Sub Kategori") { mintaHapus() }
             }
         } aksi: {
             Button("Simpan", action: simpan)
@@ -353,16 +362,9 @@ private struct FormSub: View {
                 .tunggu(nama.trimmingCharacters(in: .whitespaces).isEmpty ? "Isi Nama dulu." : nil)
         }
         .onChange(of: nama) { galat = nil }
-        .onChange(of: induk) { galat = nil }
         .onChange(of: galat) { if galat != nil { Getar.galat() } }
         .geserGalat(galat)
         .navigationDestination(isPresented: $pilihIkon) { PilihIkon(terpilih: $ikon) }
-        .lembar(tampil: $pindah) {
-            LembarKategori(jenis: induk.jenis, terpilih: induk, tanpaSub: true) {
-                induk = $0
-                pindah = false
-            }
-        }
         .lapisan(dialog) { konfirmasi }
         .toast($pesan)
     }
@@ -379,9 +381,15 @@ private struct FormSub: View {
         }
     }
 
+    private func mintaHapus() {
+        guard let milik else { return }
+        if milik.transaksi.isEmpty { dialog = true } else {
+            pesan = PesanToast(teksTerpakai(milik.nama, milik.transaksi.count), nada: .bahaya)
+        }
+    }
+
     private func akibatHapus(_ sub: Kategori) -> String {
         var akibat: [String] = []
-        if !sub.transaksi.isEmpty { akibat.append("Transaksi lama tetap di \(sub.jalur).") }
         if sub.budget != nil { akibat.append("Budget \(sub.nama) terhapus.") }
         akibat += akibatPindah([sub], bills, perluDicek, context)
         return akibat.isEmpty ? "Sub Kategori ini belum dipakai." : akibat.joined(separator: " ")
@@ -391,6 +399,7 @@ private struct FormSub: View {
         dialog = false
         // Ditutup dulu, supaya layar ini tidak membaca sub yang sudah dihapus.
         tutup()
+        let nama = sub.nama
         let context = context
         let billsBerubah = billsBerubah
         Task {
@@ -398,6 +407,8 @@ private struct FormSub: View {
             do {
                 try KelolaKategori.hapus(sub, context)
                 dihapus(toastHapus("Sub Kategori dihapus", context, tampil: dihapus, sesudah: billsBerubah))
+            } catch let galat as GalatKategoriTerpakai {
+                dihapus(PesanToast(teksTerpakai(nama, galat.jumlah), nada: .bahaya))
             } catch {
                 dihapus(PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya))
             }
@@ -407,7 +418,7 @@ private struct FormSub: View {
     private func simpan() {
         do {
             if let milik {
-                try KelolaKategori.ubah(milik, nama: nama, ikon: ikon, ke: induk, context)
+                try KelolaKategori.ubah(milik, nama: nama, ikon: ikon, context)
             } else {
                 _ = try KelolaKategori.buatSub(nama: nama, di: induk, ikon: ikon, context)
             }

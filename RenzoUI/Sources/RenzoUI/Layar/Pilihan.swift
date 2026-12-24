@@ -93,7 +93,7 @@ struct BarisKategori: View {
 }
 
 /// "Pilih Kategori": urut nama, yang disarankan ditandai di ujung kanan. Kategori yang punya sub membuka
-/// daftar sub-nya, kecuali bila sub-nya hanya satu (langsung terisi) atau yang dicari Kategori-nya.
+/// daftar sub-nya, kecuali bila sub-nya hanya satu (langsung terisi).
 struct LembarKategori: View {
     @Query private var semua: [Kategori]
     var judul = "Pilih Kategori"
@@ -102,7 +102,6 @@ struct LembarKategori: View {
     /// Tebakan untuk transaksi ini, bukan pilihan user sendiri.
     var saran: Kategori?
     var sertakan: (Kategori) -> Bool = { _ in true }
-    var tanpaSub = false
     /// Mode Budget: Kategori bersub selalu membuka daftarnya, dengan "Semua <Kategori>" bila ini `true`.
     var utuh: ((Kategori) -> Bool)?
     /// Kategori yang daftar sub-nya sedang terbuka.
@@ -139,7 +138,7 @@ struct LembarKategori: View {
 
     private func buka(_ k: Kategori) {
         let sub = k.subAktif
-        if tanpaSub || induk != nil || sub.isEmpty { return pilih(k) }
+        if induk != nil || sub.isEmpty { return pilih(k) }
         if sub.count == 1, utuh == nil { return pilih(sub[0]) }
         induk = k
     }
