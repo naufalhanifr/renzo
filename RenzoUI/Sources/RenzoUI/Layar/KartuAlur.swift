@@ -11,6 +11,8 @@ private struct KartuAlur: ViewModifier {
 
     @Environment(\.modelContext) private var context
     @Binding var kartu: PerluDicek?
+    /// Sesudah satu diputuskan, kartu berikutnya langsung terbuka (hanya di Perlu Dicek).
+    let lanjut: Bool
     @Query private var antrean: [PerluDicek]
     @State private var ubah: Ubah?
     @State private var mauHapus = false
@@ -33,6 +35,7 @@ private struct KartuAlur: ViewModifier {
             .lapisan(kartu != nil, letak: .bottom) {
                 if let kartu, !kartu.terhapus {
                     tampilan(kartu)
+                        .id(kartu.persistentModelID)
                         .accessibilityAction(.escape) { self.kartu = nil }
                         .lembar(item: $ubah) { bagian in
                             // Dikonfirmasi lewat popup selagi lembarnya terbuka.
@@ -196,9 +199,10 @@ private struct KartuAlur: ViewModifier {
 
     private func konfirmasi(_ p: PerluDicek) {
         if p.terhapus { return }
+        let (id, urutan) = (p.id, daftarTampil().map(\.id))
         do {
             try Pencatat.konfirmasi(p, context)
-            kartu = nil
+            buka(sesudah: id, urutan)
             // Biaya yang tidak ikut tercatat menunggu di Perlu dicek.
             pesan = (try? Pencatat.biaya(p, context)) != nil
                 ? PesanToast("Biaya admin perlu dicek", nada: .info) : PesanToast("Transaksi tersimpan")
@@ -223,21 +227,37 @@ private struct KartuAlur: ViewModifier {
 
     private func ganti(_ p: PerluDicek) {
         if p.terhapus { return }
+        let (id, urutan) = (p.id, daftarTampil().map(\.id))
         do {
             // `nil`: keadaannya sudah berubah, kartunya digambar ulang.
             guard try Pencatat.gantiNominal(p, context) != nil else { return }
-            kartu = nil
+            buka(sesudah: id, urutan)
             pesan = PesanToast("Transaksi tersimpan")
         } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
         }
     }
 
+    /// Urutan yang sama dengan daftar Perlu Dicek.
+    private func daftarTampil() -> [PerluDicek] {
+        let semua = FetchDescriptor<PerluDicek>(sortBy: [SortDescriptor(\.tanggal, order: .reverse)])
+        return Pencatat.tampil((try? context.fetch(semua)) ?? [])
+    }
+
+    private func buka(sesudah id: UUID, _ urutan: [UUID]) {
+        let sisa = lanjut ? daftarTampil() : []
+        let pilihan = berikutnya(sesudah: id, di: urutan, sisa: sisa.map(\.id))
+        kartu = sisa.first { $0.id == pilihan }
+    }
+
     private func lewati(_ p: PerluDicek, dihapus: Bool = false) {
         if p.terhapus { return }
+        let (id, urutan) = (p.id, daftarTampil().map(\.id))
         kartu = nil
         do {
             try Pencatat.lewati(p, context)
+            // Sesudah hapus tidak lanjut, supaya "Undo" tidak tertutup kartu berikutnya.
+            if !dihapus { buka(sesudah: id, urutan) }
             pesan = dihapus ? toastHapus("Transaksi dihapus", context, tampil: { pesan = $0 }) : nil
         } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
@@ -248,8 +268,17 @@ private struct KartuAlur: ViewModifier {
 extension View {
     /// Menampilkan Kartu Konfirmasi untuk `kartu` di atas layar ini.
     public func kartuKonfirmasi(_ kartu: Binding<PerluDicek?>) -> some View {
-        modifier(KartuAlur(kartu: kartu))
+        modifier(KartuAlur(kartu: kartu, lanjut: false))
     }
+
+    func kartuKonfirmasi(_ kartu: Binding<PerluDicek?>, lanjut: Bool) -> some View {
+        modifier(KartuAlur(kartu: kartu, lanjut: lanjut))
+    }
+}
+
+/// Yang tepat di bawah `id` pada `urutan` dan masih menunggu; bila tidak ada, yang paling atas.
+func berikutnya(sesudah id: UUID, di urutan: [UUID], sisa: [UUID]) -> UUID? {
+    urutan.drop { $0 != id }.dropFirst().first(where: sisa.contains) ?? sisa.first
 }
 
 private struct UbahNominal: View {

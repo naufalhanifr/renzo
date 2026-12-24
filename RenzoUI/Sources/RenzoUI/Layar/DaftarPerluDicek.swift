@@ -38,6 +38,6 @@ struct DaftarPerluDicek: View {
                 .animation(diam ? nil : Gerak.pindah, value: daftar.map(\.id))
             }
         }
-        .kartuKonfirmasi($kartu)
+        .kartuKonfirmasi($kartu, lanjut: true)
     }
 }

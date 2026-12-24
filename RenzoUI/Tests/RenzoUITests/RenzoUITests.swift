@@ -137,3 +137,12 @@ import UIKit
         .sizeThatFits(in: CGSize(width: 343, height: 2000))
     #expect(ukuran.height <= 340)
 }
+
+@Test func kartuBerikutnyaDiPerluDicek() {
+    let id = (0..<4).map { _ in UUID() }
+    #expect(berikutnya(sesudah: id[1], di: id, sisa: [id[0], id[2], id[3]]) == id[2])
+    // Pasangannya ikut hilang, atau yang dikonfirmasi paling bawah.
+    #expect(berikutnya(sesudah: id[1], di: id, sisa: [id[0], id[3]]) == id[3])
+    #expect(berikutnya(sesudah: id[3], di: id, sisa: [id[0], id[1]]) == id[0])
+    #expect(berikutnya(sesudah: id[0], di: id, sisa: []) == nil)
+}
