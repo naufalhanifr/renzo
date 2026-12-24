@@ -101,8 +101,7 @@ struct KartuAlur: ViewModifier {
             hapus: { mauHapus = true }, menempel: true,
             subKategori: p.kategori?.induk == nil ? nil : p.kategori?.nama,
             adaSub: p.kategori.map { !$0.utama.subAktif.isEmpty } ?? false,
-            // Biayanya hanya ikut tercatat pada Pengeluaran dan Transfer.
-            biaya: p.jenis == .pengeluaran || p.jenis == .transfer ? (try? Pencatat.biaya(p, context))?.nominal : nil,
+            biaya: (try? Pencatat.biaya(p, context))?.nominal,
             nominalLama: lama?.nominal, transferTerikat: terikat != nil,
             lebihBesar: (try? Kebiasaan.lebihBesar(p, context)) ?? false,
             // Digeser ke bawah sama dengan "Nanti": kartunya tetap menunggu di Perlu dicek.

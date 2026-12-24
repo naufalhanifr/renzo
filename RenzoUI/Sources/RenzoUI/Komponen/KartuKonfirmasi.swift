@@ -86,7 +86,8 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         self.subKategori = subKategori
         self.adaSub = adaSub
         self.dariApp = dariApp
-        self.biaya = biaya
+        // Satu aturan untuk popup dan kartu app: biaya hanya ikut tercatat pada Pengeluaran dan Transfer.
+        self.biaya = jenis == .pengeluaran || jenis == .transfer ? biaya : nil
         self.nominalLama = nominalLama
         self.miripMenunggu = miripMenunggu
         self.transferTerikat = transferTerikat

@@ -60,8 +60,7 @@ struct KartuSnippet: SnippetIntent {
                 menggantikan: try Pencatat.akanDiganti(hasil, context).map(Pencatat.barisDiganti), ringkas: true, tombolSistem: true,
                 subKategori: kategori.flatMap { $0.induk == nil ? nil : $0.nama }, adaSub: adaSub,
                 dariApp: hasil.sumber == .notifikasi ? hasil.namaApp : nil,
-                // Jadi Pemasukan: biayanya tidak ikut tercatat (menunggu sendiri di Perlu dicek), jadi tidak disebut.
-                biaya: hasil.jenis == .pemasukan ? nil : try Pencatat.biaya(hasil, context)?.nominal, nominalLama: ganti?.nominal,
+                biaya: try Pencatat.biaya(hasil, context)?.nominal, nominalLama: ganti?.nominal,
                 miripMenunggu: tercatat == nil, lebihBesar: try Kebiasaan.lebihBesar(hasil, context)
             ) { aksi, label in
                 switch aksi {
