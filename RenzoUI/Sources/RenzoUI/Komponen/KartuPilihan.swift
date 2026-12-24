@@ -58,11 +58,13 @@ public struct KartuPilihPocket<Tombol: View>: View {
     /// Sisi yang sedang dipilih, untuk Transfer.
     let tujuan: Bool
     let lain: Lain?
+    /// Nama kantong dari notifikasi untuk sisi ini.
+    let pengenal: String?
     let tombol: (UUID?, AnyView) -> Tombol
 
     public init(
         nominal: Int?, jenis: JenisTransaksi, judul: String, pilihan: [Pilihan], terpilih: UUID?,
-        catatan: String? = nil, kembali: Bool, tujuan: Bool = false, lain: Lain? = nil,
+        catatan: String? = nil, kembali: Bool, tujuan: Bool = false, lain: Lain? = nil, pengenal: String? = nil,
         @ViewBuilder tombol: @escaping (UUID?, AnyView) -> Tombol
     ) {
         self.nominal = nominal
@@ -74,13 +76,15 @@ public struct KartuPilihPocket<Tombol: View>: View {
         self.kembali = kembali
         self.tujuan = tujuan
         self.lain = lain
+        self.pengenal = pengenal
         self.tombol = tombol
     }
 
     public var body: some View {
         DaftarKartu(
             ringkasan: [judul, nominal.map(jenis.teks) ?? ""].filter { !$0.isEmpty }.joined(separator: " · "),
-            judul: jenis != .transfer ? "Pilih Pocket" : tujuan ? "Ke" : "Dari", peringatan: false, catatan: catatan,
+            judul: [jenis != .transfer ? "Pilih Pocket" : tujuan ? "Ke" : "Dari", pengenal ?? ""]
+                .filter { !$0.isEmpty }.joined(separator: " · "), peringatan: false, catatan: catatan,
             pilihan: pilihan.map { ($0.id, $0.nama, nil) }, terpilih: terpilih, lain: lain, kembali: kembali,
             tombol: tombol)
     }
@@ -105,6 +109,8 @@ private struct DaftarKartu<Tombol: View>: View {
             }
             HStack(alignment: .bottom) {
                 Text(judul).gaya(.bodyMedium, peringatan ? Nada.peringatan.warna : Warna.teksSecondary)
+                    // Nama kantong yang panjang tidak boleh meninggikan popup.
+                    .lineLimit(1).truncationMode(.middle)
                     .accessibilityAddTraits(.isHeader)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if kembali {
