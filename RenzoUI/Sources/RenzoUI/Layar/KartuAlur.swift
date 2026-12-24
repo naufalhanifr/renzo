@@ -21,6 +21,7 @@ private struct KartuAlur: ViewModifier {
             .lapisan(kartu != nil, letak: .bottom) {
                 if let kartu, !kartu.terhapus {
                     tampilan(kartu)
+                        .accessibilityAction(.escape) { self.kartu = nil }
                         .lembar(item: $ubah) { bagian in
                             // Dikonfirmasi lewat popup selagi lembarnya terbuka.
                             if !kartu.terhapus { lembar(bagian, kartu) }
@@ -63,7 +64,9 @@ private struct KartuAlur: ViewModifier {
             ubahJenis: { ubah = .jenis },
             hapus: { mauHapus = true }, menempel: true,
             subKategori: p.kategori?.induk == nil ? nil : p.kategori?.nama,
-            adaSub: p.kategori.map { !$0.utama.subAktif.isEmpty } ?? false, nominalLama: lama?.nominal, transferTerikat: terikat != nil
+            adaSub: p.kategori.map { !$0.utama.subAktif.isEmpty } ?? false, nominalLama: lama?.nominal, transferTerikat: terikat != nil,
+            // Digeser ke bawah sama dengan "Nanti": kartunya tetap menunggu di Perlu dicek.
+            tutup: { kartu = nil }
         ) { aksi, label in
             Button {
                 switch aksi {

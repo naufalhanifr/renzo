@@ -48,6 +48,8 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     let miripMenunggu: Bool
     /// Hanya kartu di app: catatan pasangannya punya Refund atau Bills, jadi Transfer tidak bisa disimpan.
     let transferTerikat: Bool
+    /// Hanya kartu di app: digeser ke bawah untuk menutup.
+    let tutup: (() -> Void)?
     let tombol: (AksiKartu, AnyView) -> Tombol
 
     public init(
@@ -56,7 +58,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         menggantikan: String? = nil, ringkas: Bool = false, tombolSistem: Bool = false, belumPasti: Bool = false, ubahJenis: (() -> Void)? = nil,
         hapus: (() -> Void)? = nil, menempel: Bool = false,
         subKategori: String? = nil, adaSub: Bool = false, dariApp: String? = nil, biaya: Int? = nil, nominalLama: Int? = nil,
-        miripMenunggu: Bool = false, transferTerikat: Bool = false,
+        miripMenunggu: Bool = false, transferTerikat: Bool = false, tutup: (() -> Void)? = nil,
         @ViewBuilder tombol: @escaping (AksiKartu, AnyView) -> Tombol
     ) {
         self.nominal = nominal
@@ -82,6 +84,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         self.nominalLama = nominalLama
         self.miripMenunggu = miripMenunggu
         self.transferTerikat = transferTerikat
+        self.tutup = tutup
         self.tombol = tombol
     }
 
@@ -111,9 +114,10 @@ public struct KartuKonfirmasi<Tombol: View>: View {
             }
         }
         .padding(.horizontal, tepi)
-        .padding(.top, tegak)
+        // Ruang untuk garis geser.
+        .padding(.top, tutup == nil ? tegak : Spasi.s24)
         .padding(.bottom, menempel && !tombolSistem ? 0 : tegak)
-        .modifier(AlasKartu(menempel: menempel, bayangan: tombolSistem ? nil : .tiga))
+        .modifier(AlasKartu(menempel: menempel, bayangan: tombolSistem ? nil : .tiga, tutup: tutup))
         // shortcut: kartu iOS dibatasi tingginya oleh sistem, jadi hurufnya dibatasi; ukur ulang di SE bila isinya bertambah.
         .dynamicTypeSize(...(tombolSistem ? DynamicTypeSize.xxLarge : .accessibility5))
     }
@@ -289,10 +293,19 @@ extension JenisTransaksi {
     }
 }
 
+private struct Geser: ViewModifier {
+    let tutup: (() -> Void)?
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let tutup { content.tarikTutup(latar: Warna.card, tutup: tutup) } else { content }
+    }
+}
+
 private struct AlasKartu: ViewModifier {
     let menempel: Bool
     /// `nil` di kartu iOS: sistem memotong bayangannya jadi sudut abu-abu tajam di bawah kartu.
     let bayangan: Elevasi?
+    let tutup: (() -> Void)?
 
     @ViewBuilder func body(content: Content) -> some View {
         if menempel {
@@ -301,6 +314,8 @@ private struct AlasKartu: ViewModifier {
                     UnevenRoundedRectangle(topLeadingRadius: Radius.lembar, topTrailingRadius: Radius.lembar)
                         .fill(Warna.card).ignoresSafeArea()
                 }
+                // Sebelum `sampaiDasar`, supaya garisnya menempel di tepi atas kartu.
+                .modifier(Geser(tutup: tutup))
                 .sampaiDasar()
         } else {
             content.permukaan(Warna.card, garis: Warna.garisSubtle, elevasi: bayangan)

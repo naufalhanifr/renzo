@@ -153,8 +153,6 @@ private struct PanelLembar<Isi: View>: View {
     let tutup: () -> Void
     @ViewBuilder let isi: Isi
     @State private var tinggi: CGFloat = 0
-    @State private var tarik: CGFloat = 0
-    @State private var tergulir = false
     @State private var berarea = false
     @State private var abu = false
     @Environment(\.accessibilityReduceMotion) private var diam
@@ -177,34 +175,54 @@ private struct PanelLembar<Isi: View>: View {
                     }
                     .scrollBounceBehavior(.basedOnSize)
                     .frame(height: min(tinggi, batas))
-                    .overlay(alignment: .top) {
-                        Capsule().fill(Warna.garisStrong).frame(width: 40, height: 4).padding(.top, Spasi.s8)
-                            .frame(maxWidth: .infinity, minHeight: Spasi.s24, alignment: .top)
-                            // Isi yang digulir lewat di belakang garis, tidak menimpanya.
-                            .background(
-                                abu ? Warna.page : Warna.card,
-                                in: UnevenRoundedRectangle(topLeadingRadius: Radius.lembar, topTrailingRadius: Radius.lembar))
-                            .contentShape(.rect)
-                            .gesture(geser)
-                            .accessibilityHidden(true)
-                    }
                     .background {
                         UnevenRoundedRectangle(topLeadingRadius: Radius.lembar, topTrailingRadius: Radius.lembar)
                             .fill(abu ? Warna.page : Warna.card).ignoresSafeArea()
                     }
-                    // Isi yang muat bisa ditarik dari mana saja; isi yang digulir hanya dari garisnya.
-                    .highPriorityGesture(geser, isEnabled: tinggi <= batas && !tergulir)
-                    .onPreferenceChange(DaftarTergulir.self) { tergulir = $0 }
+                    .tarikTutup(latar: abu ? Warna.page : Warna.card, muat: tinggi <= batas, tutup: tutup)
                     .onPreferenceChange(AdaAreaBawah.self) { berarea = $0 }
                     .onPreferenceChange(LembarAbu.self) { abu = $0 }
                     .ignoresSafeArea(.container, edges: berarea ? .bottom : [])
-                    .offset(y: tarik)
                     .transition(diam ? .opacity : .move(edge: .bottom))
                 }
             }
         }
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape, tutup)
+    }
+}
+
+extension View {
+    /// Garis di tengah atas, dan geser ke bawah untuk menutup. Isi perlu ruang 24 pt di atasnya untuk garisnya.
+    /// `muat`: isinya tidak digulir, jadi bisa ditarik dari mana saja.
+    func tarikTutup(latar: Color, muat: Bool = true, tutup: @escaping () -> Void) -> some View {
+        modifier(TarikTutup(latar: latar, muat: muat, tutup: tutup))
+    }
+}
+
+private struct TarikTutup: ViewModifier {
+    let latar: Color
+    let muat: Bool
+    let tutup: () -> Void
+    @State private var tarik: CGFloat = 0
+    @State private var tergulir = false
+    @Environment(\.accessibilityReduceMotion) private var diam
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .top) {
+                Capsule().fill(Warna.garisStrong).frame(width: 40, height: 4).padding(.top, Spasi.s8)
+                    .frame(maxWidth: .infinity, minHeight: Spasi.s24, alignment: .top)
+                    // Isi yang digulir lewat di belakang garis, tidak menimpanya.
+                    .background(latar, in: UnevenRoundedRectangle(topLeadingRadius: Radius.lembar, topTrailingRadius: Radius.lembar))
+                    .contentShape(.rect)
+                    .gesture(geser)
+                    .accessibilityHidden(true)
+            }
+            // Isi yang muat bisa ditarik dari mana saja; isi yang digulir hanya dari garisnya.
+            .highPriorityGesture(geser, isEnabled: muat && !tergulir)
+            .onPreferenceChange(DaftarTergulir.self) { tergulir = $0 }
+            .offset(y: tarik)
     }
 
     private var geser: some Gesture {
