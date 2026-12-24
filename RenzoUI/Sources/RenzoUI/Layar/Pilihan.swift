@@ -101,6 +101,8 @@ struct LembarKategori: View {
     let terpilih: Kategori?
     /// Tebakan untuk transaksi ini, bukan pilihan user sendiri.
     var saran: Kategori?
+    /// Ditaruh paling atas; tidak mengisi apa pun.
+    var atas: [Kategori] = []
     var sertakan: (Kategori) -> Bool = { _ in true }
     /// Mode Budget: Kategori bersub selalu membuka daftarnya, dengan "Semua <Kategori>" bila ini `true`.
     var utuh: ((Kategori) -> Bool)?
@@ -109,8 +111,10 @@ struct LembarKategori: View {
     let pilih: (Kategori) -> Void
 
     var body: some View {
-        let daftar = (induk?.subAktif.filter(sertakan) ?? semua.filter { $0.jenis == jenis && $0.induk == nil && !$0.dihapus && sertakan($0) })
+        let urut = (induk?.subAktif.filter(sertakan) ?? semua.filter { $0.jenis == jenis && $0.induk == nil && !$0.dihapus && sertakan($0) })
             .urutPilihan
+        let depan = atas.filter { a in urut.contains { $0 === a } }
+        let daftar = depan + urut.filter { k in !depan.contains { $0 === k } }
         LembarDaftar(judul: induk?.nama ?? judul, sasaran: (induk == nil ? terpilih?.utama : terpilih)?.id) {
             if let induk, utuh?(induk) == true {
                 BarisLembar(terakhir: daftar.isEmpty) { pilih(induk) } isi: { Text("Semua \(induk.nama)").gaya(.body) }

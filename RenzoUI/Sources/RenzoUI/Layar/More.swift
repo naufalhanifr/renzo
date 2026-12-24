@@ -342,6 +342,8 @@ private struct HalamanAplikasi: View {
     /// Di `UserDefaults`, tidak teramati: disalin ke sini supaya sakelarnya ikut bergerak.
     @State private var popup = PopupKonfirmasi.menyala
     @State private var dilewati: [(app: String, pengenal: String)] = []
+    @State private var diingat: [Ingatan] = []
+    @Environment(\.modelContext) private var context
     @State private var pesan: PesanToast?
     @Environment(\.scenePhase) private var fase
 
@@ -360,6 +362,7 @@ private struct HalamanAplikasi: View {
             }
             if !dilewati.isEmpty { tidakDicatat }
             AplikasiLangsung()
+            if !diingat.isEmpty { yangDiingat }
         }
         .toast($pesan)
         // Kantong bisa dilewati dari popup iOS selagi layar ini terbuka.
@@ -367,7 +370,42 @@ private struct HalamanAplikasi: View {
         .onChange(of: fase) { if fase == .active { baca() } }
     }
 
-    private func baca() { dilewati = PengenalPocket.daftarDilewati() }
+    private func baca() {
+        dilewati = PengenalPocket.daftarDilewati()
+        diingat = (try? Kebiasaan.diingat(context)) ?? []
+    }
+
+    @ViewBuilder private var yangDiingat: some View {
+        JudulBagian("Yang Diingat Renzo")
+        KartuBaris {
+            ForEach(diingat) { item in
+                let keterangan = item.sendiri
+                    ? "Nama kamu sendiri · Transfer"
+                    : "\(item.masuk == true ? "Uang masuk" : "Uang keluar") · \(item.jenis.nama)"
+                Tumpuk(jarak: Spasi.s12) {
+                    VStack(alignment: .leading, spacing: Spasi.s2) {
+                        Text(item.nama).gaya(.body)
+                        Text(keterangan).gaya(.label, Warna.teksSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    Button {
+                        do { try Kebiasaan.lupakan(item.id, context) } catch {
+                            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+                        }
+                        baca()
+                    } label: {
+                        Text("Hapus").gaya(.bodyMedium).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+                    }
+                    .buttonStyle(.kartu)
+                    .padding(.trailing, Spasi.s4)
+                    .accessibilityLabel("Hapus, \(item.nama), \(keterangan)")
+                }
+                .padding(Spasi.s12)
+                if item != diingat.last { Garis() }
+            }
+        }
+    }
 
     @ViewBuilder private var tidakDicatat: some View {
         JudulBagian("Tidak Dicatat")

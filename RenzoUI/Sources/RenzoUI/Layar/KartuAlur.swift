@@ -20,6 +20,10 @@ struct KartuAlur: ViewModifier {
     @State private var ubah: Ubah?
     @State private var mauHapus = false
     @State private var pesan: PesanToast?
+    /// Nama yang sedang ditanyakan "Ini nama kamu sendiri?".
+    @State private var tanyaNama: String?
+    /// Kategori yang paling mungkin, dihitung sekali per kartu supaya urutannya tidak berubah.
+    @State private var mungkin: [Kategori]?
     /// Saat kartu yang sedang tampil muncul, atau saat terakhir ketukan terlalu dini diabaikan.
     @State private var tampilSejak = ContinuousClock.now
 
@@ -36,7 +40,9 @@ struct KartuAlur: ViewModifier {
     func body(content: Content) -> some View {
         content
             .lapisan(kartu != nil, letak: .bottom) {
+                // Dibaca di sini, bukan di dalam isi lembar, supaya lembarnya memakai nilai terbaru.
                 if let kartu, !kartu.terhapus {
+                    let atas = mungkin ?? []
                     tampilan(kartu)
                         // Disembunyikan, bukan dibuang: tidak dua kartu bertumpuk, dan lembar isiannya tetap.
                         .opacity(!diAtas && JendelaKartu.bersama.tampil ? 0 : 1)
@@ -44,7 +50,7 @@ struct KartuAlur: ViewModifier {
                         .accessibilityAction(.escape) { self.kartu = nil }
                         .lembar(item: $ubah) { bagian in
                             // Dikonfirmasi lewat popup selagi lembarnya terbuka.
-                            if !kartu.terhapus { lembar(bagian, kartu) }
+                            if !kartu.terhapus { lembar(bagian, kartu, atas: atas) }
                         }
                 }
             }
@@ -60,8 +66,15 @@ struct KartuAlur: ViewModifier {
                     .buttonStyle(.utama)
                 }
             }
+            .lapisan(tanyaNama != nil && kartu != nil) {
+                Dialog("Ini nama kamu sendiri?", isi: "\(tanyaNama ?? ""). Kalau ya, kiriman berikutnya dari nama ini langsung Transfer.") {
+                    Button("Bukan") { jawabNama(ya: false) }.buttonStyle(.kedua)
+                    Button("Ya") { jawabNama(ya: true) }.buttonStyle(.utama)
+                }
+            }
             .toast($pesan)
             .onChange(of: kartu?.persistentModelID) { _, id in
+                (tanyaNama, mungkin) = (nil, nil)
                 if id != nil { tampilSejak = .now } else { selesai?(pesan) }
             }
             // Sudah dikonfirmasi atau dilewati dari kartu iOS: kartu di app ikut tertutup.
@@ -96,7 +109,9 @@ struct KartuAlur: ViewModifier {
                 switch aksi {
                 case .nominal: ubah = .nominal
                 case .judul: ubah = .judul
-                case .kategori: ubah = .kategori
+                case .kategori:
+                    mungkin = mungkin ?? (try? Kebiasaan.kategoriMungkin(p, context))
+                    ubah = .kategori
                 case .subKategori: ubah = .subKategori
                 case .pocket: ubah = .pocket
                 case .pocketTujuan: ubah = .pocketTujuan
@@ -127,13 +142,25 @@ struct KartuAlur: ViewModifier {
     }
 
     private func gantiJenis(_ p: PerluDicek, _ jenis: JenisTransaksi) {
-        do { try Pencatat.ubahJenis(p, menjadi: jenis, context) } catch {
+        do {
+            try Pencatat.ubahJenis(p, menjadi: jenis, context)
+            mungkin = nil
+            tanyaNama = try Kebiasaan.namaDitanyakan(p, context)
+        } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
         }
         ubah = nil
     }
 
-    @ViewBuilder private func lembar(_ bagian: Ubah, _ p: PerluDicek) -> some View {
+    private func jawabNama(ya: Bool) {
+        tanyaNama = nil
+        guard let p = kartu, !p.terhapus else { return }
+        do { try Kebiasaan.jawabNamaSendiri(p, ya: ya, context) } catch {
+            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+        }
+    }
+
+    @ViewBuilder private func lembar(_ bagian: Ubah, _ p: PerluDicek, atas: [Kategori]) -> some View {
         switch bagian {
         case .nominal:
             UbahNominal(jenis: p.belumPasti ? nil : p.jenis, nominal: p.nominal) { jenis, nominal in
@@ -147,7 +174,7 @@ struct KartuAlur: ViewModifier {
         case .kategori, .subKategori:
             LembarKategori(
                 jenis: p.jenis == .pemasukan ? .pemasukan : .pengeluaran, terpilih: p.kategori, saran: p.kategori,
-                induk: bagian == .subKategori ? p.kategori?.utama : nil
+                atas: atas, induk: bagian == .subKategori ? p.kategori?.utama : nil
             ) {
                 do { try Pencatat.pilihKategori($0, untuk: p, context) } catch {
                     pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
