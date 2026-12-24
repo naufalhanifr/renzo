@@ -23,6 +23,11 @@ public enum AplikasiDidukung {
 
     public static var semua: [String] { Kelompok.allCases.flatMap(daftar) }
 
+    /// App bank atau bank digital.
+    static func bank(_ app: String) -> Bool {
+        cocokkan(app).map((daftar(.bank) + daftar(.bankDigital)).contains) == true
+    }
+
     /// Bundle ID app yang didukung, untuk nama app dari Shortcuts.
     private static let idKeNama: [String: String] = [
         "com.bca.mybca.omni": "myBCA", "com.bca.bcamobile": "BCA mobile", "id.bmri.livin": "Livin' by Mandiri",

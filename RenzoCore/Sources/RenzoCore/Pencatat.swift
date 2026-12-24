@@ -250,7 +250,8 @@ public enum Pencatat {
             // Pasangan dari dua notifikasi tidak pernah digabung diam-diam: pemilik yang memutuskan.
             // Tanpa popup hanya Transfer yang kedua Pocket-nya disebut jelas oleh satu notifikasi bank.
             if p.jenis == .pengeluaran {
-                guard p === baca.utama, baca.pocketPasti, izinKabar, otomatis, appBank(app), sudahDibayar(teks),
+                // E-wallet meneruskan teks buatan orang lain (nama, pesan), jadi Bills dari sana selalu lewat popup.
+                guard p === baca.utama, baca.pocketPasti, izinKabar, otomatis, AplikasiDidukung.bank(app), sudahDibayar(teks),
                     try billsPasti(p, context)
                 else { return .butuhKartu(p) }
             } else {
@@ -383,12 +384,6 @@ public enum Pencatat {
 
     private static func punyaChat(_ app: String) -> Bool {
         ["Gojek", "Shopee"].contains(AplikasiDidukung.cocokkan(app))
-    }
-
-    /// E-wallet meneruskan teks buatan orang lain (nama, pesan), jadi Bills dari sana selalu lewat popup.
-    private static func appBank(_ app: String) -> Bool {
-        guard let nama = AplikasiDidukung.cocokkan(app) else { return false }
-        return (AplikasiDidukung.daftar(.bank) + AplikasiDidukung.daftar(.bankDigital)).contains(nama)
     }
 
     /// Transaksi tercatat yang akan dihapus bila `perluDicek` dikonfirmasi dengan Jenis dan Pocket sekarang.

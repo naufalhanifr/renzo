@@ -68,7 +68,9 @@ public enum Pembaca {
         // Jenis, arah, dan nama diambil dari judul dan kalimat yang memuat nominal. Kalimat lain baru dipakai
         // bila kalimat itu tidak menentukan arah, atau hanya untuk melengkapi nama.
         let fokus = kalimatBernominal(inti)
-        guard fokus != inti, let dekat = urai(fokus), dekat.pasti else { return lengkapi(urai(inti)) }
+        // Tanda uang keluar di kalimat lain tetap dihitung untuk rekening tersamar.
+        let kirimKeLuar = inti.memuat(#"\bmasuk ke (rekening|rek\.?) ?[*•x]"#) && inti.memuat(tandaKirim)
+        guard !kirimKeLuar, fokus != inti, let dekat = urai(fokus), dekat.pasti else { return lengkapi(urai(inti)) }
         if dekat.namaTerbaca == nil, let utuh = urai(inti), utuh.namaTerbaca != nil,
             (utuh.jenis, utuh.masuk) == (dekat.jenis, dekat.masuk)
         {
@@ -122,7 +124,7 @@ public enum Pembaca {
         let tanpaAngka = tanpaNominal.ganti(#"(?<![A-Za-z0-9])(?=[x-]*[\d*•])[\dx*•-]{4,}"#, "¤")
         let tunai = tarikTunai || setorTunai
         let terbacaSendiri: Bool? =
-            ragu ? nil : setorTunai ? true : tarikTunai ? false : arah(tanpaAngka, isiSaldo: isiSaldo, refund: refund)
+            ragu ? nil : setorTunai ? true : tarikTunai ? false : arah(tanpaAngka, app: app, isiSaldo: isiSaldo, refund: refund)
         // Bacaan arah ikut disidik: pilihan untuk kalimat yang ragu tidak boleh menimpa kalimat yang arahnya jelas.
         let sidik = sidik(teks, app, arah: terbacaSendiri)
         let dipilih = sidik.flatMap(ingat)
@@ -494,9 +496,12 @@ public enum Pembaca {
     /// "Bisa langsung dipakai" bukan tanda uang sudah dipakai.
     private static let terpakai = #"(?<!bisa )(?<!langsung )\b(terpakai|kepakai|dipakai|digunakan)\b"#
 
+    private static let tandaKirim =
+        #"\b(transfer|trf|kirim\p{L}*|mengirim\p{L}*|tujuan|penerima)\b|\bdari (rek|rekening|kantong|saldo|kamu|anda)\b"#
+
     /// `true` masuk, `false` keluar, `nil` tidak jelas. Salah arah jauh lebih buruk daripada bertanya, jadi
     /// pasti hanya bila tandanya kuat dan tidak ada tanda lawan.
-    private static func arah(_ teks: String, isiSaldo: Bool, refund: Bool) -> Bool? {
+    private static func arah(_ teks: String, app: String, isiSaldo: Bool, refund: Bool) -> Bool? {
         if teks.memuat(#"\b(mengirim(kan)?|mentransfer|nransfer|ngirim|kirim(kan)?)\b[^\n]{0,60}\b(ke|kepada|untuk)\b[^\n]{0,30}\b(kamu|anda)\b|\bsent you\b|"# + dibayarKeKamu) {
             return true
         }
@@ -512,6 +517,12 @@ public enum Pembaca {
                 ? nil : true
         }
         if teks.memuat(#"\b(kembali|batal|pembatalan|dibatalkan|koreksi|void|reversal)\b"#) { return nil }
+        // Bank menyebut rekening pemilik yang disamarkan, tanpa "kamu". Hanya susunan persis ini, dari app bank, tanpa
+        // tanda uang keluar; "masuk ke rekening" orang lain sesudah transfer tetap ditanya.
+        if teks.memuat(#"\bmasuk ke (rekening|rek\.?) ¤"#) {
+            let jelas = teks.memuat(#"(^|\n|[.!?] )dana (sebesar )?¤ masuk ke (rekening|rek\.?) ¤"#)
+            return jelas && AplikasiDidukung.bank(app) && !teks.memuat(tandaKirim) ? true : nil
+        }
         if teks.memuat(#"\bmasuk ke (rekening|rek|saldo|akun|"# + bank + #")(\s+\p{L}+)?\s*(kamu|anda|mu)\b"#) { return true }
         if teks.memuat(#"\b(kamu|anda) (baru saja |telah |sudah |udah )?(mengirim(kan)?|mentransfer|transfer|kirim|membayar|bayar|membeli|beli)\b"#) {
             return false
