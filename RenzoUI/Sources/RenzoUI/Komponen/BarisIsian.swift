@@ -224,11 +224,13 @@ public struct BarisTeks: View {
     var angka = false
     var pemisah = false
     var galat = false
+    /// Label VoiceOver, bila `label` yang terlihat dipakai juga oleh baris lain.
+    var suara: String?
     @FocusState private var fokus: Bool
 
     public init(
         _ label: String, contoh: String, teks: Binding<String>, angka: Bool = false, pemisah: Bool = false,
-        galat: Bool = false
+        galat: Bool = false, suara: String? = nil
     ) {
         self.label = label
         self.contoh = contoh
@@ -236,6 +238,7 @@ public struct BarisTeks: View {
         self.angka = angka
         self.pemisah = pemisah
         self.galat = galat
+        self.suara = suara
     }
 
     public var body: some View {
@@ -253,7 +256,7 @@ public struct BarisTeks: View {
                 .autocorrectionDisabled()
                 .submitLabel(.done)
                 .focused($fokus)
-                .accessibilityLabel(label)
+                .accessibilityLabel(suara ?? label)
         }
         .animation(Gerak.pudar, value: galat)
         .padding(Spasi.s12)

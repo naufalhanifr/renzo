@@ -134,6 +134,7 @@ private struct FormKategori: View {
 
     var body: some View {
         HalamanIsian(milik == nil ? "Tambah Kategori" : "Edit Kategori", kembali: { tutup() }) {
+            JudulBagian("Kategori")
             KartuBaris {
                 if milik?.bawaan == true {
                     BarisIsian("Nama", nilai: nama, pemisah: true, panah: false, redup: true)
@@ -144,16 +145,22 @@ private struct FormKategori: View {
                     BarisPilih(
                         "Jenis", pilihan: [JenisKategori.pengeluaran, .pemasukan], nilai: $jenis, pemisah: true,
                         nama: label)
-                    BarisTeks("Sub Pertama", contoh: "Isi nama", teks: $subPertama, pemisah: true)
                 } else {
                     BarisIsian("Jenis", nilai: label(jenis), pemisah: true, panah: false, redup: true)
                 }
                 BarisIkon(ikon: ikon) { pilihIkon = true }
             }
+            // Core hanya bisa menolak nama Kategori: sub yang kosong sudah ditahan tombol Simpan.
             if let teks = galat.flatMap({ teksGalat($0, sebutan: "Kategori") }) {
                 Text(teks).gaya(.label, Warna.bahaya)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .transition(.opacity.animation(Gerak.pudar))
+            }
+            if milik == nil {
+                JudulBagian("Sub Kategori")
+                KartuBaris {
+                    BarisTeks("Nama", contoh: "Isi nama", teks: $subPertama, suara: "Nama Sub Kategori")
+                }
             }
             if let milik, !milik.terhapus { daftarSub(milik) }
         } kanan: {
@@ -163,9 +170,7 @@ private struct FormKategori: View {
         } aksi: {
             Button("Simpan", action: simpan)
                 .buttonStyle(.utama)
-                .tunggu(
-                    nama.trimmingCharacters(in: .whitespaces).isEmpty
-                        || milik == nil && subPertama.trimmingCharacters(in: .whitespaces).isEmpty ? "Isi Nama dulu." : nil)
+                .tunggu(kurang)
         }
         .onChange(of: nama) { galat = nil }
         .onChange(of: galat) { if galat != nil { Getar.galat() } }
@@ -177,10 +182,15 @@ private struct FormKategori: View {
         .toast($pesan)
     }
 
+    private var kurang: String? {
+        if nama.trimmingCharacters(in: .whitespaces).isEmpty { return "Isi Nama dulu." }
+        let subKosong = milik == nil && subPertama.trimmingCharacters(in: .whitespaces).isEmpty
+        return subKosong ? "Isi nama Sub Kategori dulu." : nil
+    }
+
     @ViewBuilder private func daftarSub(_ milik: Kategori) -> some View {
         let sub = semua.filter { $0.induk === milik && !$0.dihapus }.urutPilihan
-        Text("Sub Kategori").gaya(.label, Warna.teksSecondary).accessibilityAddTraits(.isHeader)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        JudulBagian("Sub Kategori")
         if !sub.isEmpty {
             VStack(spacing: 0) {
                 ForEach(sub) { k in
