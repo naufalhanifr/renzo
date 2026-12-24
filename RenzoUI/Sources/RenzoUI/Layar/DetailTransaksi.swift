@@ -84,7 +84,7 @@ struct DetailTransaksi: View {
         let bills = (pembayaran ?? t).bills
         HalamanIsian("Detail Transaksi", kembali: { tutup() }) {
             Text(t.jenis.teks(t.nominal)).gaya(.display, t.jenis.warna).lineLimit(1).minimumScaleFactor(0.4)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity)
             KartuBaris {
                 baris("Nama", t.judul)
                 if t.jenis == .transfer {
