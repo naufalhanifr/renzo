@@ -8,6 +8,8 @@ public struct BarisTransaksi: View {
     let warna: Color
     var perluDicek = false
     var pemisah = true
+    /// Awal subjudul; bila sebaris tidak muat, dia yang dipotong lebih dulu.
+    var pocket: String?
     /// Ujung subjudul; tidak pernah dipotong.
     var jam: String?
     var ringkas = true
@@ -18,7 +20,7 @@ public struct BarisTransaksi: View {
 
     public init(
         ikon: String, judul: String, subjudul: String, nominal: String, warna: Color,
-        perluDicek: Bool = false, pemisah: Bool = true, jam: String? = nil
+        perluDicek: Bool = false, pemisah: Bool = true, jam: String? = nil, pocket: String? = nil
     ) {
         self.ikon = ikon
         self.judul = judul
@@ -28,6 +30,7 @@ public struct BarisTransaksi: View {
         self.perluDicek = perluDicek
         self.pemisah = pemisah
         self.jam = jam
+        self.pocket = pocket
     }
 
     /// Untuk baris yang tidak membuka halaman berisi Judul lengkap: teksnya turun baris, tidak dipotong.
@@ -73,11 +76,16 @@ public struct BarisTransaksi: View {
         let jam = jam ?? ""
         if satuBaris {
             HStack(spacing: 0) {
-                Text(subjudul).lineLimit(1)
-                if !jam.isEmpty { Text(subjudul.isEmpty ? jam : " · \(jam)").lineLimit(1).fixedSize() }
+                if let pocket { Text(pocket).lineLimit(1) }
+                if !subjudul.isEmpty {
+                    Text(pocket == nil ? subjudul : " · \(subjudul)").lineLimit(1).layoutPriority(1)
+                }
+                if !jam.isEmpty {
+                    Text(pocket == nil && subjudul.isEmpty ? jam : " · \(jam)").lineLimit(1).fixedSize()
+                }
             }
         } else {
-            let bagian = [subjudul, jam].filter { !$0.isEmpty }
+            let bagian = [pocket ?? "", subjudul, jam].filter { !$0.isEmpty }
             // Tidak muat sebaris: jam turun utuh, tanpa titik pemisah menggantung di ujung baris.
             ViewThatFits(in: .horizontal) {
                 Text(bagian.joined(separator: " · ")).lineLimit(1)

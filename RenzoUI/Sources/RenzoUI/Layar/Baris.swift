@@ -15,9 +15,16 @@ extension BarisTransaksi {
         let pocket = t.jenis == .transfer ? nil : t.pocket?.nama
         self.init(
             ikon: t.jenis == .penyesuaian ? "edit20" : t.jenis == .transfer ? "transfer" : t.kategori?.ikon ?? "katLainnya", judul: t.judul,
-            subjudul: [pocket, golongan].compactMap(\.self).joined(separator: " · "),
+            subjudul: golongan ?? "", nominal: t.jenis.teks(t.nominal), warna: t.jenis.warna, pemisah: pemisah,
+            jam: denganTanggal ? Tanggal.tanpaHari(t.tanggal) : Tanggal.jam(t.tanggal), pocket: pocket)
+    }
+
+    /// Di Detail Kategori sub-nya sudah jadi judul kelompok: cukup "Pocket · tanggal".
+    init(diSub t: Transaksi, pemisah: Bool) {
+        self.init(
+            ikon: t.kategori?.ikon ?? t.refundDari?.kategori?.ikon ?? "katLainnya", judul: t.judul, subjudul: "",
             nominal: t.jenis.teks(t.nominal), warna: t.jenis.warna, pemisah: pemisah,
-            jam: denganTanggal ? Tanggal.tanpaHari(t.tanggal) : Tanggal.jam(t.tanggal))
+            jam: Tanggal.pendek(t.tanggal), pocket: t.pocket?.nama)
     }
 
     /// `denganTanggal`: daftar yang tidak dikelompokkan per hari.
