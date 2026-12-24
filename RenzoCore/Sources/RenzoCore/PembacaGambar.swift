@@ -49,10 +49,14 @@ extension Pembaca {
         let jelasDibayar = #"grand total|total (yang |harus |sudah |telah )*(di)?bayar|total pembayaran|total akhir"#
         let dibayar = angkaBerlabel(jelasDibayar)
         // Tanpa yang jelas bukan uang keluar.
-        let semuaTotal = dibayar + angkaBerlabel(
+        let lainnya = angkaBerlabel(
             #"total(?!\W*(saldo|balance|pengeluaran|pemasukan|diskon|discount|hemat|penghematan|saving|potongan|voucher|cashback|biaya|poin|point|qty|item|kembali))"#)
-            // "Total Biaya" hanya bila tidak ada total lain.
-            + angkaBerlabel("total biaya")
+        // "Total Biaya" bisa uang keluar, bisa hanya jumlah biayanya: jauh lebih kecil dari total lain berarti biaya.
+        // shortcut: batas "lebih dari setengah" itu tebakan; ganti bila ada bukti bayar asli yang salah terbaca.
+        let totalBiaya = angkaBerlabel("total biaya").filter { b in
+            lainnya.first.map { b.baris > $0.baris && b.nilai > $0.nilai / 2 } ?? true
+        }
+        let semuaTotal = dibayar + totalBiaya + lainnya
         var nominal: Int?, terpisah: Int?
         if let p = pokok {
             // Nominal + biaya = total: terpisah. Total = nominal: biayanya sudah termasuk.
