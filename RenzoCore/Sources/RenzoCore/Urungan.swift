@@ -146,7 +146,7 @@ public struct Urungan {
             (s.belumPasti, s.jenisDipilih, s.pengirim) = (p.belumPasti, p.jenisDipilih, p.pengirim)
             return (p: s, pocket: p.pocket?.id, tujuan: p.pocketTujuan?.id, kategori: p.kategori?.id, asal: p.refundDari?.id)
         }
-        let catatan = mirip.map { (id: $0.id, jejak: $0.jejakOtomatis) }
+        let catatan = mirip.map { (id: $0.id, jejak: $0.jejakOtomatis, dibuang: $0.notifikasiDibuang) }
         let utama = daftar.first?.id
         return Urungan { context in
             let pocket = try peta(Pocket.self, \.id, context)
@@ -169,7 +169,10 @@ public struct Urungan {
                     b.p.kategori = b.kategori.flatMap { kategori[$0] }
                     b.p.refundDari = b.asal.flatMap { trx[$0] }
                 }
-                if let catatan { trx[catatan.id]?.jejakOtomatis = catatan.jejak }
+                if let catatan {
+                    trx[catatan.id]?.jejakOtomatis = catatan.jejak
+                    trx[catatan.id]?.notifikasiDibuang = catatan.dibuang
+                }
                 if dilewatkan, let tunggu { PengenalPocket.batalLewatkan(tunggu.pengenal, app: tunggu.app) }
                 if let tunggu, let utama {
                     try? PengenalPocket.tunggu(utama, app: tunggu.app, pengenal: tunggu.pengenal, masuk: tunggu.masuk, context)

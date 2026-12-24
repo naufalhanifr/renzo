@@ -96,7 +96,7 @@ struct KartuAlur: ViewModifier {
             nominal: p.nominal, jenis: p.jenis, judul: lama?.bills.map { $0.pemasukan ? $0.nama : "Bills: \($0.nama)" } ?? p.judul, kategori: p.kategori?.utama.nama, pocket: p.pocket?.nama,
             tanggal: p.tanggal, pocketTujuan: p.pocketTujuan?.nama,
             pengeluaranAsal: p.refundDari.map { ($0.tanggal, $0.nominal) },
-            mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) }, menggantikan: diganti?.judul, belumPasti: p.belumPasti,
+            mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) }, menggantikan: diganti.map(Pencatat.barisDiganti), belumPasti: p.belumPasti,
             ubahJenis: { ubah = .jenis },
             hapus: { mauHapus = true }, menempel: true,
             subKategori: p.kategori?.induk == nil ? nil : p.kategori?.nama,

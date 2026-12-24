@@ -57,6 +57,14 @@ public enum Pembaca {
         let inti = tanpaEkor(teks)
         func lengkapi(_ h: HasilBaca?) -> HasilBaca? {
             guard var h else { return nil }
+            // Nama yang dipotong atau disamarkan bank tetap bertanda, supaya tidak dianggap utuh.
+            if let nama = h.namaTerbaca,
+                inti.range(
+                    of: NSRegularExpression.escapedPattern(for: nama) + #" ?(\*|•|…|\.\.|x{3})"#,
+                    options: [.regularExpression, .caseInsensitive]) != nil
+            {
+                h.namaTerbaca = nama + "…"
+            }
             h.pengenal = pengenal(inti, masuk: h.masuk)
             h.pengenalLawan = pengenal(inti, masuk: !h.masuk).flatMap { $0 == h.pengenal ? nil : $0 }
             // "dari Kantong A" dan "ke Kantong B" yang sudah terjadi: arahnya jelas, dan namanya bukan nama toko.

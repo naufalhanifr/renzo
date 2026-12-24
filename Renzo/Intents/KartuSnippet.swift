@@ -57,7 +57,7 @@ struct KartuSnippet: SnippetIntent {
                 pocket: hasil.pocket?.nama, tanggal: hasil.tanggal, pocketTujuan: hasil.pocketTujuan?.nama,
                 pengeluaranAsal: hasil.refundDari.map { ($0.tanggal, $0.nominal) },
                 mirip: mirip,
-                menggantikan: try Pencatat.akanDiganti(hasil, context)?.judul, ringkas: true, tombolSistem: true,
+                menggantikan: try Pencatat.akanDiganti(hasil, context).map(Pencatat.barisDiganti), ringkas: true, tombolSistem: true,
                 subKategori: kategori.flatMap { $0.induk == nil ? nil : $0.nama }, adaSub: adaSub,
                 dariApp: hasil.sumber == .notifikasi ? hasil.namaApp : nil,
                 // Jadi Pemasukan: biayanya tidak ikut tercatat (menunggu sendiri di Perlu dicek), jadi tidak disebut.

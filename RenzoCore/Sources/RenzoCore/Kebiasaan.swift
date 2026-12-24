@@ -25,6 +25,13 @@ public enum Kebiasaan {
         sidik.map { awalanJelas + (masuk ? "masuk:" : "keluar:") + $0 }
     }
 
+    /// Ditambahkan bila Jenis Transfer-nya berasal dari ingatan, bukan dari kalimatnya.
+    static let tandaDipakai = "ingat:"
+
+    static func dariIngatan(_ sidik: String?) -> Bool {
+        sidik.map { arah($0) != nil && $0.contains(":" + tandaDipakai) } == true
+    }
+
     /// Arah uang dari tandanya; `nil` bila kalimatnya tidak jelas atau tanpa nama.
     static func arah(_ sidik: String?) -> Bool? {
         guard let sidik, sidik.hasPrefix(awalanJelas) else { return nil }
@@ -32,7 +39,7 @@ public enum Kebiasaan {
     }
 
     /// Nama yang dipotong atau disamarkan bank tidak pernah diingat.
-    private static func utuh(_ nama: String) -> Bool {
+    static func utuh(_ nama: String) -> Bool {
         !NamaTeks.kata(nama).isEmpty && nama.range(of: #"[*•…]|\.\.|[xX]{3}"#, options: .regularExpression) == nil
     }
 
@@ -71,6 +78,17 @@ public enum Kebiasaan {
         try context.fetch(FetchDescriptor<IngatanJenis>()).first {
             $0.sidik.hasPrefix(awalanSendiri) && NamaTeks.sama(String($0.sidik.dropFirst(awalanSendiri.count)), nama)
         }
+    }
+
+    static func namaSendiri(_ nama: String, _ context: ModelContext) throws -> Bool {
+        try sendiri(nama, context)?.jenis == .transfer
+    }
+
+    /// Nama sendiri, nama yang dikoreksi jadi Transfer, atau nama yang terpotong.
+    static func mungkinSendiri(_ nama: String, _ context: ModelContext) throws -> Bool {
+        if !utuh(nama) { return true }
+        if try sendiri(nama, context)?.jenis == .transfer { return true }
+        return try [true, false].contains { try koreksiNama(nama, masuk: $0, context).first?.jenis == .transfer }
     }
 
     private static func koreksiNama(_ nama: String, masuk: Bool, _ context: ModelContext) throws -> [IngatanJenis] {

@@ -35,6 +35,67 @@ import Testing
         try kartu("Pembayaran Rp\(nominal) ke \(nama) berhasil.", menit: menit)
     }
 
+    /// SE No 61.
+    @Test(arguments: ["PEMILIK U***", "PEMILIK U..."])
+    func namaTerpotongTetapBertanda(nama: String) throws {
+        let p = try masuk(nama)
+        #expect(p.namaTerbaca?.hasSuffix("…") == true)
+        try Pencatat.ubahJenis(p, menjadi: .transfer, context)
+        #expect(try Kebiasaan.namaDitanyakan(p, context) == nil)
+    }
+
+    /// SE No 58: dua kabar berselang lebih dari 5 menit tidak boleh mengubah Saldo dua kali tanpa peringatan.
+    @Test(arguments: [
+        "Dana masuk Rp45.000 ke rekening kamu berhasil.",
+        // Nama sama di kedua kabar, belum diingat sebagai nama sendiri.
+        "Transfer masuk Rp45.000 dari PEMILIK UJI ke rekening kamu berhasil.",
+    ])
+    func transferPilihanPemilikMenggantikan(isi: String) throws {
+        let asal = try KelolaPocket.buat(
+            nama: "Mandiri", jenis: .bank, saldoAwal: 1_000_000, aplikasi: ["Livin' by Mandiri"], context)
+        let pertama = try kartu(isi)
+        _ = try pilihLaluKonfirmasi(pertama, context)
+        let p = try kartu("Transfer Rp45.000 ke PEMILIK UJI berhasil.", app: "Livin' by Mandiri", menit: 10)
+        try Pencatat.ubahJenis(p, menjadi: .transfer, context)
+        p.pocket = asal
+        p.pocketTujuan = bank
+        #expect(try Pencatat.akanDiganti(p, context) != nil)
+        _ = try Pencatat.konfirmasi(p, context)
+        #expect(Hitung.saldo(asal) == 955_000 && Hitung.saldo(bank) == 1_045_000)
+    }
+
+    /// Uang dari orang lain tidak pernah terhapus oleh Transfer yang senominal.
+    @Test(arguments: ["BUDI SANTOSO", "BUDI UJI"])
+    func uangOrangLainTidakDigantikan(nama: String) throws {
+        let asal = try KelolaPocket.buat(
+            nama: "Mandiri", jenis: .bank, saldoAwal: 1_000_000, aplikasi: ["Livin' by Mandiri"], context)
+        context.insert(IngatanJenis(sidik: "sendiri:Pemilik Uji", jenis: .transfer))
+        _ = try pilihLaluKonfirmasi(try masuk(nama), context)
+        let p = try kartu("Transfer Rp45.000 ke PEMILIK UJI berhasil.", app: "Livin' by Mandiri", menit: 360)
+        p.pocket = asal
+        p.pocketTujuan = bank
+        #expect(try Pencatat.akanDiganti(p, context) == nil && Pencatat.mirip(p, context) == nil)
+    }
+
+    /// SE No 58: nama sendiri sudah diingat, lalu kedua bank mengabarkan Transfer yang sama.
+    @Test(arguments: [true, false])
+    func namaSendiriTidakMencatatDuaKali(keluarDulu: Bool) throws {
+        let asal = try KelolaPocket.buat(
+            nama: "Mandiri", jenis: .bank, saldoAwal: 1_000_000, aplikasi: ["Livin' by Mandiri"], context)
+        context.insert(IngatanJenis(sidik: "sendiri:Pemilik Uji", jenis: .transfer))
+        func dariAsal(_ menit: Double) throws -> PerluDicek {
+            try kartu("Transfer Rp45.000 ke PEMILIK UJI berhasil.", app: "Livin' by Mandiri", menit: menit)
+        }
+        let pertama = try keluarDulu ? dariAsal(0) : masuk("PEMILIK UJI")
+        #expect(pertama.jenis == .transfer)
+        _ = try keluarDulu ? masuk("PEMILIK UJI", menit: 1) : dariAsal(1)
+        let tampil = Pencatat.tampil(try context.fetch(FetchDescriptor<PerluDicek>()))
+        let p = try #require(tampil.first)
+        #expect(tampil.count == 1 && p.jenis == .transfer && p.pocket === asal && p.pocketTujuan === bank)
+        _ = try pilihLaluKonfirmasi(p, context)
+        #expect(Hitung.saldo(asal) == 955_000 && Hitung.saldo(bank) == 1_045_000)
+    }
+
     @Test func koreksiHanyaUntukNamaItuDanTidakMembalikArah() throws {
         let p = try masuk("Orang Satu")
         try Pencatat.ubahJenis(p, menjadi: .transfer, context)
