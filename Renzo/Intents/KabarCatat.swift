@@ -20,6 +20,7 @@ import UserNotifications
         kabar.title = "Perlu Dicek"
         kabar.body = isi
         kabar.sound = .default
+        kabar.userInfo = ["perluDicek": id]
         // Id sama: jadwal lama diganti.
         try? await pusat.add(
             UNNotificationRequest(

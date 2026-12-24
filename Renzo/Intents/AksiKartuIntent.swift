@@ -15,7 +15,7 @@ enum IsianPilihan: String, AppEnum {
 
     /// Jawaban "Ini nama kamu sendiri?", juga dengan id tetap.
     static let pilihanSendiri: [(id: UUID, ya: Bool, nama: String)] = [
-        (UUID(uuid: (2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)), true, "Ya, nama gue"),
+        (UUID(uuid: (2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)), true, "Ya"),
         (UUID(uuid: (2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2)), false, "Bukan"),
     ]
 
