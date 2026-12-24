@@ -282,12 +282,12 @@ struct DetailBills: View {
             }
             .sorted { $0.tanggal > $1.tanggal }
         HalamanIsian("Detail Bills", kembali: { tutup() }) {
-            VStack(alignment: .leading, spacing: Spasi.s2) {
-                Text(bills.nama).gaya(.label, Warna.teksSecondary)
+            VStack(spacing: Spasi.s2) {
+                Text(bills.nama).gaya(.label, Warna.teksSecondary).multilineTextAlignment(.center)
                 Text(Rupiah.teks(bills.nominal)).gaya(.display, Warna.pengeluaran)
                     .lineLimit(1).minimumScaleFactor(0.4)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
             KartuBaris {
                 if selesai {
