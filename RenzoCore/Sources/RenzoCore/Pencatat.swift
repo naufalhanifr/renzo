@@ -96,7 +96,7 @@ public enum Pencatat {
             if jenis == .transfer, n == "Tunai" {
                 lawan = lain.first { $0.jenis == .tunai }
             } else if jenis == .transfer || hasil.keSendiri {
-                let calon = try calonLawan(n, lain, context)
+                let calon = try calonLawan(n, lain, sebutanBank: hasil.keSendiri, context)
                 (lawan, lawanRagu) = (!calon.ragu && calon.calon.count == 1 ? calon.calon[0] : nil, calon.ragu)
             } else {
                 // Di luar transfer, namanya bisa nama toko: hanya nama Pocket persis.
@@ -1343,14 +1343,18 @@ public enum Pencatat {
     /// tersambung. Tingkat pertama yang ada isinya dipakai; lebih dari satu berarti tidak ditebak. Untuk merek app,
     /// awal nama hanya sah bila Pocket-nya tersambung ke app itu: "DANA" bukan "Dana Darurat". Dua Pocket berawalan
     /// sama tetap dipilih pemilik. `ragu`: tetap Transfer.
-    private static func calonLawan(_ nama: String, _ lain: [Pocket], _ context: ModelContext) throws
+    private static func calonLawan(_ nama: String, _ lain: [Pocket], sebutanBank: Bool, _ context: ModelContext) throws
         -> (calon: [Pocket], ragu: Bool)
     {
         let persis = lain.filter { NamaTeks.sama($0.nama, nama) }
         let kata = NamaTeks.kata(nama)
         if !persis.isEmpty || kata.isEmpty { return (persis, persis.count > 1) }
         let dicari = " " + kata.joined(separator: " ") + " "
-        func memuat(_ app: String) -> Bool { (" " + NamaTeks.kata(app).joined(separator: " ") + " ").contains(dicari) }
+        // Sebutan bank hanya untuk tujuan rekening pemilik: "Transfer ke BRI" bisa rekening orang lain.
+        func memuat(_ app: String) -> Bool {
+            (" " + NamaTeks.kata(app).joined(separator: " ") + " ").contains(dicari)
+                || sebutanBank && AplikasiDidukung.sebutanBank[app]?.contains { NamaTeks.sama($0, nama) } == true
+        }
         let apps = try context.fetch(FetchDescriptor<AplikasiNotifikasi>())
         var tersambung = Set(apps.filter { memuat($0.app) }.compactMap { $0.pocket?.id })
         // Dompet GoPay sering hanya tersambung ke app Gojek, ShopeePay ke app Shopee.

@@ -23,6 +23,21 @@ public enum AplikasiDidukung {
 
     public static var semua: [String] { Kelompok.allCases.flatMap(daftar) }
 
+    /// Cara teks bank menyebut rekening sebuah app, bila beda dari nama app-nya.
+    static let sebutanBank: [String: [String]] = [
+        "myBCA": ["BCA", "Bank Central Asia"], "BCA mobile": ["BCA", "Bank Central Asia"],
+        "Livin' by Mandiri": ["Mandiri"], "BRImo": ["BRI", "Bank Rakyat Indonesia", "Britama"],
+        "wondr by BNI": ["BNI", "Bank Negara Indonesia", "Taplus"], "BYOND by BSI": ["BSI", "Bank Syariah Indonesia"],
+        "OCTO": ["CIMB", "CIMB Niaga"], "Permata ME": ["Permata", "PermataBank"], "D-Bank PRO": ["Danamon", "D-Bank"],
+        "SeaBank": ["Sea Bank"], "blu": ["BCA Digital"], "Jenius": ["BTPN", "SMBC"], "neobank": ["Neo"],
+        "Allo Bank": ["Allo"],
+    ]
+
+    /// Kata nama tanpa "PT" dan "Bank" di depannya: "Bank Jago" sama dengan "Jago", dan "Bank" saja kosong.
+    static func inti(_ nama: String) -> [String] {
+        Array(NamaTeks.kata(nama).drop { $0 == "pt" || $0 == "bank" })
+    }
+
     /// App bank atau bank digital.
     static func bank(_ app: String) -> Bool {
         cocokkan(app).map((daftar(.bank) + daftar(.bankDigital)).contains) == true

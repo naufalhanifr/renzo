@@ -181,7 +181,7 @@ public enum Pembaca {
             && dariPemilik(teks, app: app, sendiri: sendiri)
         // Lawannya bank tujuan; "ke rekeningmu" bukan nama.
         if keSendiri {
-            nama = teks.semua(#"(?:\b(?:di|to your) |\bke rekening )(?!(?:kamu|anda|account|mu)\b)(\p{L}+)"#).first?.grup[0]
+            nama = teks.semua(namaTujuanSendiri).first?.grup[0]
             judulBaru = nil
         }
         return HasilBaca(
@@ -524,6 +524,14 @@ public enum Pembaca {
 
     /// `true` masuk, `false` keluar, `nil` tidak jelas. Salah arah jauh lebih buruk daripada bertanya, jadi
     /// pasti hanya bila tandanya kuat dan tidak ada tanda lawan.
+    /// Bank tujuan sesudah "di", "to your", atau "ke rekening": nama terpanjang dulu, "Bank" di depannya dilewati.
+    private static let namaTujuanSendiri: String = {
+        let dikenal = (AplikasiDidukung.semua + AplikasiDidukung.sebutanBank.values.flatMap { $0 })
+            .sorted { $0.count > $1.count }.map(NSRegularExpression.escapedPattern).joined(separator: "|")
+        return #"(?:\b(?:di|to your) |\bke rekening )(?!(?:kamu|anda|account|mu)\b)(?:(?:pt|bank) )*?("#
+            + dikenal + #"|(?!(?:pt|bank)\b)\p{L}+)\b"#
+    }()
+
     private static let keRekening =
         #"\bke (rekening|rek\.?)( ?mu|( \p{L}+)? (kamu|anda))\b|\bto your( \p{L}+)? account\b"#
 
@@ -535,16 +543,38 @@ public enum Pembaca {
 
     /// Pengirim bernama app ini atau Pocket yang tersambung kepadanya adalah pemilik sendiri.
     private static func dariPemilik(_ teks: String, app: String, sendiri: [String]) -> Bool {
-        let kataApp = NamaTeks.kata(app)
-        return teks.semua(#"\b(?:dari|from) ([^\n]{1,60})"#).contains { cocok in
-            let kata = NamaTeks.kata(cocok.grup[0] ?? "")
-            return kata.first.map(kataApp.contains) == true
-                || sendiri.map(NamaTeks.kata).contains { !$0.isEmpty && kata.starts(with: $0) }
+        // Kata umum di nama app ("D-Bank PRO", "BCA mobile") bukan sebutannya.
+        let kataApp = Set(NamaTeks.kata(app)).subtracting(["bank", "mobile", "pro", "me", "by", "d"])
+        let nama = AplikasiDidukung.cocokkan(app) ?? app
+        // GoPay dibuka juga dari Gojek, ShopeePay dari Shopee.
+        let induk = ["Gojek": ["GoPay"], "Shopee": ["ShopeePay"]][nama] ?? []
+        let milik = ([nama] + (AplikasiDidukung.sebutanBank[nama] ?? []) + induk + sendiri)
+            .map(AplikasiDidukung.inti).filter { !$0.isEmpty }
+        let sesudahDari = teks.semua(#"\b(?:dari|from) ([^\n]{1,60})"#).contains { cocok in
+            let kata = AplikasiDidukung.inti(cocok.grup[0] ?? "")
+            return kata.first.map(kataApp.contains) == true || milik.contains { kata.starts(with: $0) }
         }
+        // "Jago mengirim …": di awal kalimat namanya harus persis, supaya "Dana masuk, transfer …" tidak ikut.
+        return sesudahDari
+            || teks.semua(
+                #"(?:^|\n|[.!?] )((?:[\p{L}'-]+ ){1,4}?)(?:telah |sudah |udah )?(?:mengirim\p{L}*|mentransfer|kirim|transfer)\b"#
+            ).contains { cocok in
+                let kata = AplikasiDidukung.inti(cocok.grup[0] ?? "")
+                return milik.contains(kata) || kata.count == 1 && kataApp.contains(kata[0])
+            }
     }
 
     private static func arah(_ teks: String, app: String, sendiri: [String], isiSaldo: Bool, refund: Bool) -> Bool? {
-        if teks.memuat(#"\b(mengirim(kan)?|mentransfer|nransfer|ngirim|kirim(kan)?)\b[^\n]{0,60}\b(ke|kepada|untuk)\b[^\n]{0,30}\b(kamu|anda)\b|\bsent you\b|"# + dibayarKeKamu) {
+        // Dari pemilik sendiri ke rekeningnya: arahnya ditentukan `Pencatat`, bukan "mengirim ke kamu".
+        if !isiSaldo, !refund, teks.memuat(keRekening), !adaPenerimaLain(teks), dariPemilik(teks, app: app, sendiri: sendiri) {
+            return nil
+        }
+        // "Kamu mengirim … bayar kos Anda": pelakunya pemilik, jadi bukan kiriman untuknya.
+        let pemilikMengirim = teks.memuat(
+            #"\b(kamu|anda) (baru saja |telah |sudah |udah |berhasil )?(mengirim(kan)?|mentransfer|nransfer|ngirim|kirim(kan)?)\b"#)
+        if !pemilikMengirim,
+            teks.memuat(#"\b(mengirim(kan)?|mentransfer|nransfer|ngirim|kirim(kan)?)\b[^\n]{0,60}\b(ke|kepada|untuk)\b[^\n]{0,30}\b(kamu|anda)\b|\bsent you\b|"# + dibayarKeKamu)
+        {
             return true
         }
         // "Sudah kami terima" diucapkan penerima uang, bukan pemilik.
