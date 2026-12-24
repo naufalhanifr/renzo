@@ -180,6 +180,23 @@ import Testing
         }
     }
 
+    @Test(arguments: [false, true])
+    func no43KantongAsalBukanMilikTujuan(kosongDiKe: Bool) throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            _ = try pocket("Jago Utama", "Jago")
+            _ = try pocket("Jago Dua", "Jago")
+            let tunai = try KelolaPocket.buat(nama: "Tunai Uji", jenis: .tunai, saldoAwal: 0, context)
+            let p = try popup(
+                kosongDiKe
+                    ? "Transfer Rp50.000 dari Kantong Utama ke Kantong Jajan berhasil"
+                    : "Transfer Rp50.000 dari Kantong Jajan ke Kantong Utama berhasil")
+            try Pencatat.tidakAdaDiRenzo(p, context)
+            (p.jenis, p.pocketTujuan, p.kategori) = (.transfer, tunai, nil)
+            try Pencatat.konfirmasi(p, context)
+            #expect(PengenalPocket.daftar(tunai).isEmpty)
+        }
+    }
+
     @Test func no42KabarTanpaNamaDanAngka() {
         #expect(
             PengenalPocket.isiKabarDilewati

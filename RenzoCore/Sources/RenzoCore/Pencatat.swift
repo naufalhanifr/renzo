@@ -915,8 +915,8 @@ public enum Pencatat {
         // Transfer antar kantong: nama kantong tujuan ikut diingat, supaya tidak ditanya lagi.
         let ditunggu = PengenalPocket.selesai(id)
         // Lawannya di sisi seberang pengenal yang ditunggu.
-        if let lawan = PengenalPocket.selesaiLawan(id), jenis == .transfer,
-            let milik = ditunggu?.masuk == true ? pocket : tujuan
+        if let lawan = PengenalPocket.selesaiLawan(id), let ditunggu, jenis == .transfer,
+            let milik = ditunggu.masuk ? pocket : tujuan
         {
             PengenalPocket.ingat(lawan.pengenal, app: lawan.app, milik)
         }
