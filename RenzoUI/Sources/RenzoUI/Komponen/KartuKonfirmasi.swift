@@ -215,7 +215,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
             if adaSub {
                 if kategori == nil {
                     // Belum bisa diketuk sebelum Kategori dipilih.
-                    BarisIsian("Sub Kategori", nilai: "Pilih Sub Kategori", pemisah: true, panah: false, ringkas: barisRingkas)
+                    BarisIsian("Sub Kategori", nilai: "Pilih Sub Kategori", pemisah: true, panah: false, ringkas: barisRingkas, satuBaris: tombolSistem)
                 } else {
                     baris(.subKategori, "Sub Kategori", subKategori ?? "Pilih Sub Kategori")
                 }
@@ -230,7 +230,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
 
     @ViewBuilder private var barisMenggantikan: some View {
         if let menggantikan {
-            BarisIsian("Menggantikan", nilai: menggantikan, pemisah: true, panah: false, ringkas: barisRingkas)
+            BarisIsian("Menggantikan", nilai: menggantikan, pemisah: true, panah: false, ringkas: barisRingkas, satuBaris: tombolSistem)
                 .lineLimit(1)
         }
     }
@@ -272,7 +272,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
 
     private func baris(_ aksi: AksiKartu, _ label: String, _ nilai: String, panah: Bool = true) -> some View {
         isian(aksi) {
-            BarisIsian(label, nilai: nilai, pemisah: true, panah: panah, ringkas: barisRingkas)
+            BarisIsian(label, nilai: nilai, pemisah: true, panah: panah, ringkas: barisRingkas, satuBaris: tombolSistem)
         }
     }
 

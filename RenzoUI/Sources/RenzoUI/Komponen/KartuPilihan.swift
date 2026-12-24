@@ -101,6 +101,7 @@ private struct DaftarKartu<Tombol: View>: View {
     let lain: (label: String, tombol: (AnyView) -> AnyView)?
     let kembali: Bool
     let tombol: (UUID?, AnyView) -> Tombol
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
     var body: some View {
         VStack(spacing: 0) {
@@ -143,10 +144,11 @@ private struct DaftarKartu<Tombol: View>: View {
             }
         }
         .padding(.horizontal, Spasi.s8)
-        .padding(.top, Spasi.s4)
+        // Huruf besar: jarak atas dilepas supaya enam baris tetap di bawah 340 pt, batas tinggi popup iOS.
+        .padding(.top, ukuranHuruf > .large ? 0 : Spasi.s4)
         // Tanpa bayangan: di kartu iOS sistem memotongnya jadi sudut abu-abu tajam.
         .permukaan(Warna.card, garis: Warna.garisSubtle)
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     private func baris(_ nama: String, ikon: String?, ekor: String?, garis: Bool) -> some View {

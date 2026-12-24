@@ -13,14 +13,18 @@ public struct BarisIsian: View {
     var ringkas = false
     /// Nilai yang tidak bisa diubah di form.
     var redup = false
+    /// Untuk kartu popup iOS: nilai mengecil, tidak turun ke baris kedua.
+    var satuBaris = false
     /// Baris dropdown: panah ke bawah, berbalik selagi terbuka. `nil` berarti panah kanan.
     var terbuka: Bool?
     @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
     public init(
         _ label: String, nilai: String, menonjol: Bool = false, pemisah: Bool = false, panah: Bool = true,
-        galat: Bool = false, ringkas: Bool = false, redup: Bool = false, terbuka: Bool? = nil
+        galat: Bool = false, ringkas: Bool = false, redup: Bool = false, terbuka: Bool? = nil,
+        satuBaris: Bool = false
     ) {
+        self.satuBaris = satuBaris
         self.terbuka = terbuka
         self.redup = redup
         self.ringkas = ringkas
@@ -46,6 +50,10 @@ public struct BarisIsian: View {
                 Text(nilai)
                     .gaya(menonjol ? .bodyMedium : .body, redup ? Warna.teksSecondary : Warna.teksPrimary)
                     .multilineTextAlignment(bertumpuk ? .leading : .trailing)
+                    .lineLimit(satuBaris ? 1 : nil)
+                    .minimumScaleFactor(satuBaris ? 0.7 : 1)
+                    // Tanpa ini tinggi minimum baris ikut mengecilkan teks yang sebenarnya muat.
+                    .fixedSize(horizontal: false, vertical: satuBaris)
                     .frame(maxWidth: .infinity, alignment: bertumpuk ? .leading : .trailing)
             }
             if let terbuka {
