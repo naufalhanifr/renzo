@@ -85,6 +85,8 @@ struct DetailTransaksi: View {
         HalamanIsian("Detail Transaksi", kembali: { tutup() }) {
             Text(t.jenis.teks(t.nominal)).gaya(.display, t.jenis.warna).lineLimit(1).minimumScaleFactor(0.4)
                 .frame(maxWidth: .infinity)
+                // Di atas jarak wadah 12: header ke nominal dan nominal ke kartu jadi 24.
+                .padding(.vertical, Spasi.s12)
             KartuBaris {
                 baris("Nama", t.judul)
                 if t.jenis == .transfer {
