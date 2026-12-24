@@ -168,7 +168,7 @@ private struct KartuAlur: ViewModifier {
             guard try Pencatat.tidakAdaDiRenzo(p, context) != nil else { return }
             // Transfer dengan sisi lain yang terdaftar tidak hilang: jadi Pemasukan atau Pengeluaran, kartunya tetap.
             if p.terhapus { kartu = nil }
-            pesan = toastHapus("Transaksi dilewati", context, tampil: { pesan = $0 })
+            pesan = toastHapus("Kantong ini dilewati mulai sekarang", context, tampil: { pesan = $0 })
         } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
         }

@@ -66,7 +66,7 @@ public struct Pembukaan: View {
             susunan(tengah: true) {
                 AnimasiOnboarding()
                 Text("Renzo").gaya(.display)
-                Text("Uangmu, tercatat sendiri.").gaya(.body, Warna.teksSecondary)
+                Text("Uangmu, tercatat tanpa ngetik.").gaya(.body, Warna.teksSecondary).multilineTextAlignment(.center)
             }
             .task {
                 try? await Task.sleep(for: .seconds(1.5))

@@ -8,8 +8,8 @@ public let yangBaru: [(versi: String, perubahan: [String])] = [
     (
         "0.2.0",
         [
-            "Bills yang cocok langsung terisi di popup, tinggal konfirmasi.",
-            "Renzo mengenali kantong dan rekening di app yang sama.",
+            "Semua transaksi dari notifikasi kamu konfirmasi dulu, termasuk Bills.",
+            "Satu bank dengan beberapa Pocket dikenali dari nama kantongnya.",
             "Form Bills dibagi jadi Tagihan dan Jadwal.",
             "Kategori dan Sub Kategori jadi dua baris di form.",
             "Bagian Tentang di More.",
