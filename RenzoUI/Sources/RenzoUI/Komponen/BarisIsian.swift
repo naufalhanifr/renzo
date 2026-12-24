@@ -235,6 +235,7 @@ public struct BarisTeks: View {
     /// Label VoiceOver, bila `label` yang terlihat dipakai juga oleh baris lain.
     var suara: String?
     @FocusState private var fokus: Bool
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
     public init(
         _ label: String, contoh: String, teks: Binding<String>, angka: Bool = false, pemisah: Bool = false,
@@ -250,7 +251,12 @@ public struct BarisTeks: View {
     }
 
     public var body: some View {
-        HStack(spacing: Spasi.s12) {
+        // Seperti `BarisIsian`: huruf aksesibilitas menumpuk, supaya label panjang tidak patah di tengah kata.
+        let bertumpuk = ukuranHuruf.isAccessibilitySize
+        let susunan = bertumpuk
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spasi.s2))
+            : AnyLayout(HStackLayout(spacing: Spasi.s12))
+        susunan {
             Text(label).gaya(.body, galat ? Warna.bahaya : Warna.teksSecondary).accessibilityHidden(true)
             // Judul panjang turun ke baris kedua, tidak tersembunyi di satu baris.
             TextField(
@@ -259,7 +265,7 @@ public struct BarisTeks: View {
             )
                 .lineLimit(1...2)
                 .gaya(.body)
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(bertumpuk ? .leading : .trailing)
                 .keyboardType(angka ? .numberPad : .default)
                 .autocorrectionDisabled()
                 .submitLabel(.done)
@@ -268,7 +274,7 @@ public struct BarisTeks: View {
         }
         .animation(Gerak.pudar, value: galat)
         .padding(Spasi.s12)
-        .frame(minHeight: 44)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .overlay(alignment: .bottom) {
             if pemisah { Garis() }
         }
