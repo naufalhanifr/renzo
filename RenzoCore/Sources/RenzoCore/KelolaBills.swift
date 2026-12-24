@@ -180,6 +180,7 @@ public enum KelolaBills {
         transaksi.bills = bills
         transaksi.jatuhTempoDibayar = Calendar.renzo.siang(jatuhTempo)
         ingat(transaksi.namaTerbaca, bills)
+        Kabar.sudahDibayar(bills, context)
         try context.simpanAtauBatal()
         return true
     }
@@ -288,6 +289,7 @@ public enum KelolaBills {
             context.insert(penyeimbang)
             transaksi.kompensasi = penyeimbang.id
         }
+        Kabar.sudahDibayar(bills, context)
         try context.simpanAtauBatal()
         return transaksi
     }
@@ -412,6 +414,7 @@ public enum KelolaBills {
             bills.nominal = transaksi.nominal
         }
         if !chat { ingat(transaksi.namaTerbaca, bills) }
+        Kabar.sudahDibayar(bills, context)
     }
 
     /// "Lepas dari Bills": Transaksinya tetap, Bills kembali belum lunas.

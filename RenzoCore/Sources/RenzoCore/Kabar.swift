@@ -4,6 +4,25 @@ import SwiftData
 /// Isi halaman Pemberitahuan dan jadwal Pengingat Bills.
 public enum Kabar {
     /// Dipanggil saat app dibuka. Aman dipanggil berulang: satu kabar per jenis, sasaran, dan waktu kejadian.
+    /// Titik merah hanya untuk yang masih perlu dilihat: tidak ada lagi tempo sampai besok yang belum dibayar.
+    static func sudahDibayar(
+        _ bills: Bills, _ context: ModelContext, hariIni: Date = .now, kalender: Calendar = .renzo
+    ) {
+        guard let tanggalMulai = try? RenzoStore.pengaturan(context).tanggalMulaiPeriode else { return }
+        let besok = kalender.date(byAdding: .day, value: 1, to: kalender.startOfDay(for: hariIni))!
+        let periode = Periode(tanggalMulai: tanggalMulai, memuat: hariIni, kalender: kalender)
+        var tempo = Hitung.jatuhTempoDitagih(bills, di: periode, hariIni: hariIni, kalender: kalender)
+        let periodeBesok = Periode(tanggalMulai: tanggalMulai, memuat: besok, kalender: kalender)
+        if periodeBesok != periode, Hitung.jatuhTempo(bills, di: periodeBesok, kalender: kalender).contains(besok) {
+            tempo.append(besok)
+        }
+        tempo.removeAll { $0 > besok }
+        guard Hitung.belumLunas(bills, tempo, kalender).isEmpty else { return }
+        let id: UUID? = bills.id
+        let baris = try? context.fetch(FetchDescriptor<Pemberitahuan>(predicate: #Predicate { $0.sasaran == id }))
+        for k in baris ?? [] where [.billsTerlewat, .billsBesok].contains(k.jenis) { k.dibaca = true }
+    }
+
     public static func perbarui(_ context: ModelContext, hariIni: Date = .now, kalender: Calendar = .renzo) throws {
         // Dikelompokkan per sasaran: menelusuri seluruh daftar untuk tiap Bills melambat kuadratis.
         var ada = Dictionary(grouping: try context.fetch(FetchDescriptor<Pemberitahuan>()), by: \.sasaran)

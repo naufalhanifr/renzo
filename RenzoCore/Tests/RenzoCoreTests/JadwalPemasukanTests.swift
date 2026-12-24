@@ -20,9 +20,9 @@ import Testing
         kategori = try #require(try KelolaKategori.penampung(.pemasukan, context))
     }
 
-    private func geser(_ hari: Int) -> Date { Calendar.renzo.date(byAdding: .day, value: hari, to: hariIni)! }
+    fileprivate func geser(_ hari: Int) -> Date { Calendar.renzo.date(byAdding: .day, value: hari, to: hariIni)! }
 
-    private func jadwal(
+    fileprivate func jadwal(
         _ nama: String = "Gaji Uji", _ nominal: Int = 5_000_000, _ tanggal: Date? = nil,
         jenis: JenisBills = .pemasukan
     ) throws -> Bills {
@@ -284,5 +284,21 @@ import Testing
         #expect(try versi() == 4)
         _ = try jadwal()
         #expect(try versi() == 5)
+    }
+}
+
+extension JadwalPemasukanTests {
+    @Test func barisTerlewatTerbacaSesudahDibayar() throws {
+        try Kabar.$suite.withValue(suite) {
+            for jenis in [JenisBills.bills, .pemasukan] {
+                let b = try jadwal("Baris \(jenis)", 100_000, geser(-1), jenis: jenis)
+                try Kabar.perbarui(context)
+                let id = b.id
+                let baris = { try context.fetch(FetchDescriptor<Pemberitahuan>()).filter { $0.sasaran == id } }
+                #expect(try !baris().isEmpty && baris().allSatisfy { !$0.dibaca })
+                _ = try KelolaBills.tandaiLunas(b, jatuhTempo: geser(-1), context)
+                #expect(try baris().allSatisfy(\.dibaca))
+            }
+        }
     }
 }
