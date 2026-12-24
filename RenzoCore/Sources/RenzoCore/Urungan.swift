@@ -223,7 +223,11 @@ public struct Urungan {
             return {
                 context.insert(s)
                 s.pocket = pocketId.flatMap { pocket[$0] }
-                s.kategori = kategoriId.flatMap { kategori[$0] }
+                // Kategorinya dihapus sesudah Bills ini: ke penampung, sama seperti Bills yang ada waktu itu.
+                let milik = kategoriId.flatMap { kategori[$0] }
+                s.kategori = milik.flatMap { k in
+                    k.dihapus ? (try? KelolaKategori.penampung(k.jenis, context)) ?? k : k
+                }
                 for id in bayaran { trx[id]?.bills = s }
             }
         }

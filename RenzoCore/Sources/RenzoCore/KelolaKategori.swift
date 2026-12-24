@@ -82,15 +82,16 @@ public enum KelolaKategori {
         let jumlah = ([kategori] + kategori.sub).reduce(0) { $0 + $1.transaksi.count }
         guard jumlah == 0 else { throw GalatKategoriTerpakai(jumlah: jumlah) }
         let dibuang = [kategori] + kategori.subAktif
-        let urungan = Urungan.kategori(dibuang, tujuan: try penampung(kategori.jenis, context))
+        for k in dibuang { k.dihapus = true }
+        // Sesudah ditandai: penampung yang ikut dihapus tidak boleh terpilih, juga di salinan Undo.
+        let tujuan = try penampung(kategori.jenis, context)
+        let urungan = Urungan.kategori(dibuang, tujuan: tujuan)
         for k in dibuang {
-            k.dihapus = true
             if let budget = k.budget {
                 k.budget = nil
                 context.delete(budget)
             }
         }
-        let tujuan = try penampung(kategori.jenis, context)
         for k in dibuang {
             for b in Array(k.bills) { b.kategori = tujuan }
             for p in Array(k.perluDicek) { p.kategori = nil }

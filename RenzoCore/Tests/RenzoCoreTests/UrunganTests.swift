@@ -145,6 +145,30 @@ import Testing
         #expect(buku.dihapus)
     }
 
+    /// SE No 50.
+    @Test func undoBillsSesudahKategorinyaDihapus() throws {
+        let b = try bills()
+        let id = b.id
+        try KelolaBills.hapus(b, context)
+        let urungan = try #require(Urungan.terakhir)
+        try KelolaKategori.hapus(kategori, context)
+        try urungan.kembalikan(context)
+        let kembali = try #require(try context.fetch(FetchDescriptor<Bills>()).first { $0.id == id })
+        #expect(kembali.kategori === (try KelolaKategori.penampung(.pengeluaran, context)))
+    }
+
+    /// SE No 50.
+    @Test func undoHapusSubPenampungYangPunyaBills() throws {
+        let penampung = try #require(try KelolaKategori.penampung(.pengeluaran, context))
+        let b = try bills()
+        b.kategori = penampung
+        try context.save()
+        try bulatBalik {
+            try KelolaKategori.hapus(penampung, context)
+            #expect(b.kategori !== penampung && b.kategori?.dihapus == false)
+        }
+    }
+
     @Test func undoTransaksiSesudahKategorinyaDihapus() throws {
         let t = try bayar()
         let id = t.id
