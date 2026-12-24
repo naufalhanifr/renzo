@@ -86,7 +86,7 @@ struct DetailTransaksi: View {
             Text(t.jenis.teks(t.nominal)).gaya(.display, t.jenis.warna).lineLimit(1).minimumScaleFactor(0.4)
                 .frame(maxWidth: .infinity, alignment: .leading)
             KartuBaris {
-                baris("Judul", t.judul)
+                baris("Nama", t.judul)
                 if t.jenis == .transfer {
                     baris("Dari", t.pocket?.nama)
                     baris("Ke", t.pocketTujuan?.nama)

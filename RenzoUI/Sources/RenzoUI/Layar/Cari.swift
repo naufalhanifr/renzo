@@ -28,7 +28,7 @@ struct Cari: View {
             kata == k.jalur ? Hitung.milik(k, di: dalam) : nil
         } ?? Hitung.cari(kata, di: dalam)
         HalamanIsian("Cari", kembali: { tutup() }) {
-            Input(periode.map { "\($0.pendek) \(Calendar.renzo.component(.year, from: $0.selesai))" } ?? "Semua Periode", contoh: "Judul, Kategori, Pocket, nominal", nilai: $kata)
+            Input(periode.map { "\($0.pendek) \(Calendar.renzo.component(.year, from: $0.selesai))" } ?? "Semua Periode", contoh: "Nama, Kategori, Pocket, nominal", nilai: $kata)
                 .autocorrectionDisabled()
             if !hasil.isEmpty {
                 LazyVStack(spacing: 0) {
@@ -46,7 +46,7 @@ struct Cari: View {
             } else if !kata.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 EmptyState(
                     ikon: "search32", judul: "Tidak Ada Hasil",
-                    isi: "Coba Judul, Kategori, Pocket, atau nominal lain.")
+                    isi: "Coba Nama, Kategori, Pocket, atau nominal lain.")
             }
         }
         .detailTransaksi($dilihat)

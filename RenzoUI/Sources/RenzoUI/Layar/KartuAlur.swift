@@ -260,12 +260,12 @@ private struct UbahJudul: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spasi.s12) {
-            Text("Ubah Judul").gaya(.subtitle).accessibilityAddTraits(.isHeader)
-            Input("Judul", nilai: $judul)
+            Text("Ubah Nama").gaya(.subtitle).accessibilityAddTraits(.isHeader)
+            Input("Nama", nilai: $judul)
             AreaBawah(luber: Spasi.s16) {
                 Button("Simpan") { simpan(judul.trimmingCharacters(in: .whitespacesAndNewlines)) }
                     .buttonStyle(.utama)
-                    .tunggu(judul.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Isi Judul dulu." : nil)
+                    .tunggu(judul.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Isi Nama dulu." : nil)
             }
         }
     }
