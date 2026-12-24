@@ -34,10 +34,15 @@ private enum Arus: String, CaseIterable {
     }
 }
 
-let warnaBagian: [Color] = [
-    Warna.teksPrimary, Warna.teksSecondary, Color(hex: 0x50545F), Warna.teksTertiary, Warna.teksDisabled,
-    Warna.garisStrong,
-]
+/// Warna bagian ke-`i` dari `jumlah` bagian, untuk donat, titik, dan batang.
+func warnaBagian(_ i: Int, dari jumlah: Int) -> Color {
+    let semua = [
+        Warna.teksPrimary, Warna.teksSecondary, Color(hex: 0x50545F), Warna.teksTertiary, Warna.teksDisabled,
+        Warna.garisStrong,
+    ]
+    // Warna yang bersebelahan hampir sama: bila cukup tiga, dipakai yang berjauhan.
+    return semua[jumlah <= 3 ? [0, 3, 5][min(i, 2)] : min(i, semua.count - 1)]
+}
 
 public struct Stats: View {
     @Query private var transaksi: [Transaksi]
@@ -168,11 +173,15 @@ extension Periode {
     }
 }
 
+private let sisiDonat: CGFloat = 220
+/// Jari-jari lubang dibanding jari-jari donat.
+private let lubangDonat = 0.8
+
 /// Irisan donat di bawah ketukan; `nil` di lubang tengah. Irisan mulai dari jam 12, searah jarum jam.
 func irisan(di titik: CGPoint, sisi: CGFloat, nilai: [Int]) -> Int? {
     let (x, y) = (titik.x - sisi / 2, titik.y - sisi / 2)
     // Sedikit ke dalam lubang masih dihitung: cincinnya tipis untuk jari.
-    guard hypot(x, y) > sisi * 0.2 else { return nil }
+    guard hypot(x, y) > sisi / 2 * lubangDonat - 8 else { return nil }
     let sudut = atan2(x, -y)
     var sisa = (sudut < 0 ? sudut + 2 * .pi : sudut) / (2 * .pi) * Double(nilai.reduce(0, +))
     return nilai.firstIndex { sisa -= Double($0); return sisa < 0 }
@@ -182,14 +191,13 @@ func irisan(di titik: CGPoint, sisi: CGFloat, nilai: [Int]) -> Int? {
 struct BatangBagian: View {
     let nilai: [Int]
     var terpilih: Int?
-    var warna = warnaBagian
 
     var body: some View {
         let jumlah = CGFloat(max(1, nilai.reduce(0, +)))
         GeometryReader { ruang in
             HStack(spacing: 0) {
                 ForEach(Array(nilai.enumerated()), id: \.offset) { i, n in
-                    warna[min(i, warna.count - 1)].frame(width: ruang.size.width * CGFloat(n) / jumlah)
+                    warnaBagian(i, dari: nilai.count).frame(width: ruang.size.width * CGFloat(n) / jumlah)
                         .opacity(terpilih == nil || terpilih == i ? 1 : 0.35)
                 }
             }
@@ -361,35 +369,47 @@ private struct RingkasanStats: View {
             if bagian.isEmpty {
                 Text("Belum Ada Transaksi").gaya(.body, Warna.teksSecondary).frame(maxWidth: .infinity, minHeight: 62)
             } else {
-                HStack(spacing: Spasi.s16) {
-                    Tumbuh("donat", pudarSaja: true) { _ in
-                        Chart(Array(bagian.enumerated()), id: \.offset) { i, b in
-                            SectorMark(angle: .value(b.kategori.nama, b.nilai), innerRadius: .ratio(0.62), angularInset: 1)
-                                .foregroundStyle(warnaBagian[min(i, 5)])
-                                .opacity(dipilih == nil || dipilih?.kategori === b.kategori ? 1 : 0.35)
-                        }
-                        .animation(diam ? nil : Gerak.pindah, value: bagian.map(\.nilai))
+                let angka = angkaTengah(
+                    dipilih?.kategori.nama ?? "Total \(kategori.rawValue)",
+                    akhiran: dipilih.map { "\($0.kategori.dihapus ? " · Dihapus" : "") · \(persen($0.nilai))%" } ?? "",
+                    Rupiah.teks(dipilih?.nilai ?? jumlah))
+                let donat = Tumbuh("donat", pudarSaja: true) { _ in
+                    Chart(Array(bagian.enumerated()), id: \.offset) { i, b in
+                        SectorMark(
+                            angle: .value(b.kategori.nama, b.nilai), innerRadius: .ratio(lubangDonat), angularInset: 1
+                        )
+                        .foregroundStyle(warnaBagian(i, dari: bagian.count))
+                        .opacity(dipilih == nil || dipilih?.kategori === b.kategori ? 1 : 0.35)
                     }
-                    .frame(width: 120, height: 120)
-                    .contentShape(.circle)
-                    .onTapGesture { titik in
-                        let id = irisan(di: titik, sisi: 120, nilai: bagian.map(\.nilai)).map { bagian[$0].kategori.id }
-                        irisanDipilih = id == irisanDipilih ? nil : id
-                        Getar.pilih()
-                    }
-                    .accessibilityHidden(true)
-                    angkaBesar(
-                        dipilih.map { "\($0.kategori.nama)\($0.kategori.dihapus ? " · Dihapus" : "") · \(persen($0.nilai))%" }
-                            ?? "Total \(kategori.rawValue)",
-                        Rupiah.teks(dipilih?.nilai ?? jumlah))
+                    .animation(diam ? nil : Gerak.pindah, value: bagian.map(\.nilai))
                 }
+                .frame(width: sisiDonat, height: sisiDonat)
+                .accessibilityHidden(true)
+                // Huruf aksesibilitas tidak muat di lubang: teksnya di bawah donat.
+                VStack(spacing: Spasi.s12) {
+                    donat
+                        .overlay {
+                            if !ukuranHuruf.isAccessibilitySize {
+                                angka.frame(width: sisiDonat * lubangDonat - Spasi.s16)
+                            }
+                        }
+                        .contentShape(.circle)
+                        .onTapGesture { titik in
+                            let id = irisan(di: titik, sisi: sisiDonat, nilai: bagian.map(\.nilai))
+                                .map { bagian[$0].kategori.id }
+                            irisanDipilih = id == irisanDipilih ? nil : id
+                            Getar.pilih()
+                        }
+                    if ukuranHuruf.isAccessibilitySize { angka }
+                }
+                .frame(maxWidth: .infinity)
                 LazyVStack(spacing: 0) {
                     ForEach(Array(bagian.enumerated()), id: \.element.kategori.id) { i, b in
                         Button {
                             rincian = b.kategori
                         } label: {
                             HStack(spacing: Spasi.s8) {
-                                Circle().fill(warnaBagian[min(i, 5)]).frame(width: 8, height: 8)
+                                Circle().fill(warnaBagian(i, dari: bagian.count)).frame(width: 8, height: 8)
                                     .accessibilityHidden(true)
                                 barisAngka(b.kategori, b.nilai, persen(b.nilai))
                             }
@@ -401,6 +421,8 @@ private struct RingkasanStats: View {
                         .buttonStyle(.baris)
                     }
                 }
+                // Sampai ke tepi kartu; jarak bawahnya menyamai ruang di dalam baris Kategori di atasnya.
+                Warna.pemisah.frame(height: 1).padding(.horizontal, -Spasi.s12).padding(.bottom, Spasi.s12)
                 Text("Per Pocket").gaya(.body).accessibilityAddTraits(.isHeader)
                 BatangBagian(nilai: perPocket.map(\.nilai))
                 LazyVStack(spacing: 0) {
@@ -435,12 +457,21 @@ private struct RingkasanStats: View {
         }
     }
 
-    private func angkaBesar(_ label: String, _ nilai: String) -> some View {
-        VStack(alignment: .leading, spacing: Spasi.s2) {
-            Text(label).gaya(.label, Warna.teksSecondary)
+    /// `akhiran` tidak ikut terpotong bila nama Kategorinya panjang.
+    private func angkaTengah(_ label: String, akhiran: String, _ nilai: String) -> some View {
+        VStack(spacing: Spasi.s2) {
+            if ukuranHuruf.isAccessibilitySize {
+                Text(label + akhiran).gaya(.label, Warna.teksSecondary)
+            } else {
+                HStack(spacing: 0) {
+                    Text(label).gaya(.label, Warna.teksSecondary)
+                    Text(akhiran).gaya(.label, Warna.teksSecondary).fixedSize()
+                }
+                .lineLimit(1)
+            }
             Text(nilai).gaya(.title).lineLimit(1).minimumScaleFactor(0.5).angkaBergerak(nilai)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(.center)
         .accessibilityElement(children: .combine)
     }
 

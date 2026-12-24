@@ -80,11 +80,20 @@ import UIKit
 }
 
 @Test func irisanDonatDariJamDuaBelas() {
-    func kena(_ x: Double, _ y: Double) -> Int? { irisan(di: CGPoint(x: x, y: y), sisi: 120, nilai: [50, 25, 25]) }
-    #expect(kena(110, 60) == 0)
-    #expect(kena(30, 95) == 1)
-    #expect(kena(30, 25) == 2)
-    #expect(kena(60, 60) == nil)
+    func kena(_ x: Double, _ y: Double) -> Int? { irisan(di: CGPoint(x: x, y: y), sisi: 220, nilai: [50, 25, 25]) }
+    #expect(kena(210, 110) == 0)
+    #expect(kena(40, 180) == 1)
+    #expect(kena(40, 40) == 2)
+    // Tengah dan tempat nominal di dalam lubang.
+    #expect(kena(110, 110) == nil)
+    #expect(kena(185, 110) == nil)
+}
+
+@Test func warnaBagianBerjauhanBilaSedikit() {
+    let empat = (0..<4).map { warnaBagian($0, dari: 4) }
+    #expect((0..<3).map { warnaBagian($0, dari: 3) } == [empat[0], empat[3], warnaBagian(5, dari: 6)])
+    #expect(warnaBagian(1, dari: 2) == empat[3])
+    #expect(warnaBagian(9, dari: 7) == warnaBagian(5, dari: 7))
 }
 
 @MainActor @Test func kelompokSubSamaDenganStats() throws {

@@ -48,8 +48,6 @@ struct DetailKategori: View {
         let persen = { (nilai: Int) in Int((Double(nilai) / Double(max(1, jumlah)) * 100).rounded()) }
         // Sub yang dipilih bisa jadi kosong sesudah Transaksinya diubah atau dihapus: kembali ke semua.
         let pilihan = kelompok.first { $0.id == dipilih }
-        // Dua warna pertama hampir sama: bila cukup tiga, dipakai yang berjauhan.
-        let warna = kelompok.count <= 3 ? [warnaBagian[0], warnaBagian[3], warnaBagian[5]] : warnaBagian
         HalamanIsian(nama(induk), kembali: { tutup() }) {
             Text("\(periode.pendek) \(String(Calendar.renzo.component(.year, from: periode.selesai)))")
                 .gaya(.label, Warna.teksSecondary)
@@ -67,10 +65,10 @@ struct DetailKategori: View {
                 if !kelompok.isEmpty {
                     BatangBagian(
                         nilai: kelompok.map(\.total),
-                        terpilih: kelompok.firstIndex { $0.id == pilihan?.id }, warna: warna)
+                        terpilih: kelompok.firstIndex { $0.id == pilihan?.id })
                     VStack(spacing: 0) {
                         ForEach(Array(kelompok.enumerated()), id: \.element.id) { i, k in
-                            barisSub(k, warna: warna[min(i, warna.count - 1)], persen: persen(k.total), terpilih: k.id == pilihan?.id)
+                            barisSub(k, warna: warnaBagian(i, dari: kelompok.count), persen: persen(k.total), terpilih: k.id == pilihan?.id)
                                 .overlay(alignment: .bottom) { if i < kelompok.count - 1 { Warna.pemisah.frame(height: 1) } }
                         }
                     }
