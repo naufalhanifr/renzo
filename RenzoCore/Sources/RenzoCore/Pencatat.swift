@@ -658,7 +658,9 @@ public enum Pencatat {
         let pocket = [perluDicek.pocket, perluDicek.pocketTujuan].compactMap { $0?.id }
         // Transaksi yang berasal dari hasil baca ini sendiri bukan Mirip.
         let sendiri = perluDicek.id
-        let diganti = try akanDiganti(perluDicek, context)?.id
+        // Selagi satu sisinya kosong, `akanDiganti` belum bisa menjawab: pasangannya sudah bukan Mirip.
+        let belumLengkap = perluDicek.jenis == .transfer && (perluDicek.pocket == nil || perluDicek.pocketTujuan == nil)
+        let diganti = try akanDiganti(perluDicek, context)?.id ?? (belumLengkap ? perluDicek.gantikan : nil)
         let dekat = try transaksi(nominal, dekat: perluDicek.tanggal, context).first { t in
             t.id != sendiri && t.id != diganti && t.jenis != .penyesuaian && [t.pocket, t.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true }
         }

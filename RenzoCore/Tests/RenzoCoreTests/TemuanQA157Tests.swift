@@ -1,0 +1,70 @@
+import Foundation
+import SwiftData
+import Testing
+
+@testable import RenzoCore
+
+/// QA No 157, transfer keluar tanpa tujuan, dan pasangan yang diawali uang masuk.
+@MainActor struct TemuanQA157Tests {
+    let suite = "uji-qa157-\(UUID().uuidString)"
+    let wadah = try! wadahUji()
+    var context: ModelContext { wadah.mainContext }
+
+    init() throws { try RenzoStore.isiAwal(context) }
+
+    private func pocket(_ nama: String, _ app: String) throws -> Pocket {
+        try KelolaPocket.buat(nama: nama, jenis: .bank, saldoAwal: 1_000_000, aplikasi: [app], context)
+    }
+
+    private func popup(_ isi: String, app: String, menit: Double = 0) throws -> PerluDicek {
+        let waktu = tgl(2026, 12, 19) + menit * 60
+        let hasil = try #require(Pembaca.baca(judul: "", isi: isi, app: app, diterima: waktu))
+        guard case .butuhKartu(let p) = try Pencatat.catatOtomatis(hasil, judul: "", isi: isi, app: app, context).first
+        else {
+            Issue.record("bukan popup: \(isi)")
+            throw GalatCatat.nominalKosong
+        }
+        return p
+    }
+
+    private let keluar = "Transfer Rp110.000 ke ANI UJI berhasil"
+    private let masuk = "Dana Rp110.000 masuk ke rekening ****1234"
+
+    @Test(arguments: [false, true])
+    func no157YangDigantikanBukanMirip(adaYangLain: Bool) throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            let jago = try pocket("Jago Utama", "Jago")
+            let mandiri = try pocket("Mandiri Gaji", "Livin' by Mandiri")
+            let lama = try popup(keluar, app: "Jago")
+            lama.kategori = try KelolaKategori.penampung(.pengeluaran, context)
+            try Pencatat.konfirmasi(lama, context)
+            if adaYangLain {
+                context.insert(Transaksi(jenis: .pengeluaran, nominal: 110_000, judul: "Lain", tanggal: lama.tanggal, pocket: jago))
+                try context.save()
+            }
+            let p = try popup(masuk, app: "Livin' by Mandiri", menit: 1)
+            #expect(p.jenis == .transfer && p.pocket === jago && p.pocketTujuan == nil)
+            #expect((try Pencatat.mirip(p, context)?.judul) == (adaYangLain ? "Lain" : nil))
+            p.pocketTujuan = mandiri
+            #expect((try Pencatat.mirip(p, context)?.judul) == (adaYangLain ? "Lain" : nil))
+            try Pencatat.konfirmasi(p, context)
+            #expect(try context.fetchCount(FetchDescriptor<Transaksi>()) == (adaYangLain ? 2 : 1))
+        }
+    }
+
+    @Test func no157UrutanSebaliknya() throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            _ = try pocket("Jago Utama", "Jago")
+            let mandiri = try pocket("Mandiri Gaji", "Livin' by Mandiri")
+            let lama = try popup(masuk, app: "Livin' by Mandiri")
+            lama.pocket = mandiri
+            lama.kategori = try KelolaKategori.penampung(.pemasukan, context)
+            try Pencatat.konfirmasi(lama, context)
+            let p = try popup(keluar, app: "Jago", menit: 1)
+            #expect(try Pencatat.mirip(p, context) == nil)
+            p.pocketTujuan = mandiri
+            try Pencatat.konfirmasi(p, context)
+            #expect(try context.fetchCount(FetchDescriptor<Transaksi>()) == 1)
+        }
+    }
+}
