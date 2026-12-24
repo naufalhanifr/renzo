@@ -7,12 +7,15 @@ public enum Kabar {
     public static func perbarui(_ context: ModelContext, hariIni: Date = .now, kalender: Calendar = .renzo) throws {
         // Dikelompokkan per sasaran: menelusuri seluruh daftar untuk tiap Bills melambat kuadratis.
         var ada = Dictionary(grouping: try context.fetch(FetchDescriptor<Pemberitahuan>()), by: \.sasaran)
-        func tambah(_ jenis: JenisPemberitahuan, _ judul: String, _ isi: String, sasaran: UUID, tanggal: Date) {
+        func tambah(
+            _ jenis: JenisPemberitahuan, _ judul: String, _ isi: String, sasaran: UUID, tanggal: Date,
+            dibaca: Bool = false
+        ) {
             guard ada[sasaran]?.contains(where: {
                 $0.jenis == jenis && kalender.isDate($0.tanggal, inSameDayAs: tanggal)
             }) != true else { return }
             let kabar = Pemberitahuan(jenis: jenis, judul: judul, isi: isi, tanggal: tanggal)
-            kabar.sasaran = sasaran
+            (kabar.sasaran, kabar.dibaca) = (sasaran, dibaca)
             context.insert(kabar)
             ada[sasaran, default: []].append(kabar)
         }
@@ -65,6 +68,23 @@ public enum Kabar {
                 }
             }
         }
+        // Notifikasi terjadwal yang sudah lewat waktunya. Sesudah yang di atas, supaya barisnya tidak dobel.
+        let terjadwal = terjadwal()
+        let semuaBills = Dictionary(
+            try context.fetch(FetchDescriptor<Bills>()).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        for j in terjadwal where j.waktu <= hariIni {
+            guard let bills = semuaBills[j.bills] else { continue }
+            let lunas = Hitung.belumLunas(bills, [j.tempo], kalender).isEmpty
+            if j.tanya {
+                tambah(
+                    .billsTerlewat, j.judul, j.isi, sasaran: j.bills, tanggal: jamSembilan(j.tempo, geser: 1),
+                    dibaca: lunas)
+            } else if bills.ulang == .harian {
+                perbaruiSatu(.billsBesok, j.judul, j.isi, sasaran: j.bills, tanggal: j.waktu, belumDibaca: false)
+            } else {
+                tambah(.billsBesok, j.judul, j.isi, sasaran: j.bills, tanggal: j.waktu, dibaca: lunas)
+            }
+        }
         // Hasil baca yang tidak diselesaikan di kartu.
         let batas = hariIni - Pencatat.selangMirip
         for p in Pencatat.tampil(try context.fetch(FetchDescriptor<PerluDicek>())) where p.dibuat < batas {
@@ -78,6 +98,8 @@ public enum Kabar {
             context.delete(k)
         }
         try context.simpanAtauBatal()
+        // Sesudah tersimpan: gagal berarti dicoba lagi saat dibuka berikutnya.
+        simpanTerjadwal(terjadwal.filter { $0.waktu > hariIni })
     }
 
     static func isiPerluDicek(_ p: PerluDicek) -> String {
@@ -107,6 +129,8 @@ public enum Kabar {
         /// Hanya pertanyaan "udah dibayar?": sasaran tombol "Sudah" dan "Belum".
         public let bills: UUID?
         public let tempo: Date?
+        /// Hanya pengingat H-1: Bills yang digabung di dalamnya.
+        var untuk: [UUID] = []
     }
 
     /// iOS menampung 64 notifikasi terjadwal; sisanya dipakai notifikasi hasil catat.
@@ -165,9 +189,49 @@ public enum Kabar {
             daftar.append(
                 Pengingat(
                     id: "bills-\(Int(waktu.timeIntervalSince1970))", waktu: waktu, judul: "Bills Jatuh Tempo Besok",
-                    isi: teks, bills: nil, tempo: nil))
+                    isi: teks, bills: nil, tempo: nil, untuk: isi.map(\.id)))
         }
         return Array(daftar.sorted { ($0.waktu, $0.id) < ($1.waktu, $1.id) }.prefix(pengingatMaksimum))
+    }
+
+    // MARK: Jadwal yang sudah dipasang
+
+    /// Satu notifikasi Bills yang dipasang, per Bills: barisnya dibuat `perbarui` sesudah waktunya lewat.
+    private struct Terjadwal: Codable {
+        let waktu: Date
+        let bills: UUID
+        let tempo: Date
+        let tanya: Bool
+        let judul, isi: String
+    }
+
+    /// Dipanggil setiap jadwal diganti, juga bila izin notifikasi mati. Yang belum lewat diganti seluruhnya, jadi
+    /// yang ditarik (Bills lunas atau dihapus) tidak pernah jadi baris.
+    public static func catatJadwal(
+        _ daftar: [Pengingat], _ bills: [Bills], sekarang: Date = .now, kalender: Calendar = .renzo
+    ) {
+        let baru = daftar.flatMap { p -> [Terjadwal] in
+            if let id = p.bills, let tempo = p.tempo {
+                return [Terjadwal(waktu: p.waktu, bills: id, tempo: tempo, tanya: true, judul: p.judul, isi: p.isi)]
+            }
+            let tempo = kalender.date(byAdding: .day, value: 1, to: kalender.startOfDay(for: p.waktu))!
+            return bills.filter { p.untuk.contains($0.id) }.map {
+                Terjadwal(
+                    waktu: p.waktu, bills: $0.id, tempo: tempo, tanya: false, judul: p.judul,
+                    isi: "\($0.nama) · \(Rupiah.teks($0.nominal))")
+            }
+        }
+        simpanTerjadwal(terjadwal().filter { $0.waktu <= sekarang } + baru)
+    }
+
+    private static let kunciJadwal = "billsTerjadwal"
+
+    private static func terjadwal() -> [Terjadwal] {
+        simpan.data(forKey: kunciJadwal).flatMap { try? JSONDecoder().decode([Terjadwal].self, from: $0) } ?? []
+    }
+
+    private static func simpanTerjadwal(_ daftar: [Terjadwal]) {
+        simpan.set(try? JSONEncoder().encode(daftar), forKey: kunciJadwal)
     }
 
     // MARK: "Sudah" dan "Belum"
@@ -223,7 +287,10 @@ public enum Kabar {
     }
 
     /// Sesudah cadangan dipulihkan: jawaban itu milik data yang lama.
-    static func lupakanBelum() { simpan.removeObject(forKey: kunciSimpan) }
+    static func lupakanBelum() {
+        simpan.removeObject(forKey: kunciSimpan)
+        simpan.removeObject(forKey: kunciJadwal)
+    }
 
     /// Diisi tes, supaya tidak memakai penyimpanan app.
     @TaskLocal public static var suite: String?

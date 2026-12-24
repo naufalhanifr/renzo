@@ -14,7 +14,9 @@ enum PengingatBills {
     /// Mengganti seluruh jadwal lama dan menarik pertanyaan yang sudah terjawab. Izin notifikasi diminta hanya bila ada
     /// yang perlu dijadwalkan, dan tidak pernah dari latar belakang (`mintaIzin: false`).
     @MainActor static func jadwalkan(_ context: ModelContext, mintaIzin: Bool = true) async throws {
-        let daftar = Kabar.jadwal(try context.fetch(FetchDescriptor<Bills>()))
+        let bills = try context.fetch(FetchDescriptor<Bills>())
+        let daftar = Kabar.jadwal(bills)
+        Kabar.catatJadwal(daftar, bills)
         let pusat = UNUserNotificationCenter.current()
         let basi = await pusat.deliveredNotifications().filter { n in
             guard let (id, tempo) = sasaran(n.request.content.userInfo) else { return false }
