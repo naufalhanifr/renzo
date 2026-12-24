@@ -38,6 +38,8 @@ extension AppIntent {
         // Kartu dari notifikasi yang berakhir tanpa tercatat (juga "Nanti", diusap, diputus iOS, atau tidak sempat
         // tampil) dikabarkan satu kali. "Sama, lewati" sudah menghapus hasil bacanya.
         func kabari(tampil: Bool) async {
+            // Sedang diubah di Renzo: bukan popup yang dilewatkan.
+            if UbahDiRenzoIntent.dipindah.remove(id) != nil { return }
             guard dariNotifikasi, let sisa = try? cariHasilBaca(id, context) else { return }
             if tampil { RemPopup.tutup(app: app) }
             await KabarCatat.perluDicek(sisa)

@@ -1,15 +1,49 @@
 import AppIntents
 import RenzoCore
+import RenzoUI
 import SwiftData
 
 /// Isian yang pilihannya tampil di dalam kartu snippet.
 enum IsianPilihan: String, AppEnum {
-    case kategori, subKategori, pocket, pocketTujuan
+    case kategori, subKategori, pocket, pocketTujuan, jenis
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Isian"
     static let caseDisplayRepresentations: [IsianPilihan: DisplayRepresentation] = [
-        .kategori: "Kategori", .subKategori: "Sub Kategori", .pocket: "Pocket", .pocketTujuan: "Pocket tujuan",
+        .kategori: "Kategori", .subKategori: "Sub Kategori", .pocket: "Pocket", .pocketTujuan: "Pocket tujuan", .jenis: "Jenis",
     ]
+
+    /// Daftar "Jenis" di popup. Id-nya tetap, karena tombol pilihan hanya membawa UUID.
+    static let pilihanJenis: [(id: UUID, jenis: JenisTransaksi, nama: String)] = [
+        (UUID(uuid: (1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)), .pengeluaran, "Pengeluaran"),
+        (UUID(uuid: (1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2)), .pemasukan, "Pemasukan"),
+        (UUID(uuid: (1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3)), .transfer, "Transfer"),
+    ]
+}
+
+/// "Ubah di Renzo": popup ditutup, Renzo terbuka di kartu Konfirmasi transaksi yang sama. Hanya id yang dibawa; isian
+/// yang sudah diganti di popup sudah tersimpan.
+struct UbahDiRenzoIntent: AppIntent {
+    static let title: LocalizedStringResource = "Ubah di Renzo"
+    static let isDiscoverable = false
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    static let supportedModes: IntentModes = .foreground(.immediate)
+
+    /// Yang dipindah ke Renzo: popup-nya berakhir tanpa kabar "Perlu dicek".
+    @MainActor static var dipindah: Set<String> = []
+
+    @Parameter(title: "Hasil baca") var id: String
+
+    init() {}
+    init(id: String) { self.id = id }
+
+    @MainActor func perform() async throws -> some IntentResult {
+        guard let uuid = UUID(uuidString: id) else { return .result() }
+        Self.dipindah.insert(id)
+        BukaPilihanIntent.tutup(id)
+        KabarDiketuk.bersama.buka(kartu: uuid)
+        tutupKartu?()
+        return .result()
+    }
 }
 
 /// Mengganti isi kartu jadi daftar pilihan.
@@ -98,7 +132,15 @@ struct PilihIntent: AppIntent {
         case .pocket:
             hasil.pocket = try context.fetch(FetchDescriptor<Pocket>()).first { $0.id == dipilih }
             try Pencatat.isiDariBills(hasil, context)
+            if hasil.jenis == .transfer, hasil.pocketTujuan == nil { BukaPilihanIntent.minta(.pocketTujuan, id) }
         case .pocketTujuan: hasil.pocketTujuan = try context.fetch(FetchDescriptor<Pocket>()).first { $0.id == dipilih }
+        case .jenis:
+            guard let baru = IsianPilihan.pilihanJenis.first(where: { $0.id == dipilih })?.jenis else { break }
+            try Pencatat.ubahJenis(hasil, menjadi: baru, context)
+            try Pencatat.isiDariBills(hasil, context)
+            // Transfer baru: sisi yang kosong langsung membuka daftarnya.
+            if baru == .transfer, hasil.pocket == nil { BukaPilihanIntent.minta(.pocket, id) }
+            else if baru == .transfer, hasil.pocketTujuan == nil { BukaPilihanIntent.minta(.pocketTujuan, id) }
         case nil: break
         }
         try context.save()

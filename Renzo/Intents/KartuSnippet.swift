@@ -70,11 +70,13 @@ struct KartuSnippet: SnippetIntent {
                 case .pocketTujuan: Button(intent: BukaPilihanIntent(id: id, isian: .pocketTujuan)) { label }
                 case .samaLewati: Button(intent: LewatiIntent(id: id)) { label }
                 // Tombol disediakan sistem di bawah kartu. Nominal, Judul, Tanggal, dan Pengeluaran asal tidak bisa
-                // diisi di snippet, dan kartu sistem tidak bisa ditutup dari kode: ubahnya lewat Nanti, Perlu dicek.
+                // diisi di snippet: ubahnya lewat "Ubah di Renzo", atau Nanti lalu Perlu dicek.
                 case .nominal, .judul, .tanggal, .pengeluaranAsal: Button(intent: DiamIntent()) { label }
                 case .subKategori: Button(intent: BukaPilihanIntent(id: id, isian: .subKategori)) { label }
                 case .bedaSimpan: Button(intent: BedaSimpanIntent(id: id)) { label }
-                case .nanti, .konfirmasi, .samaGanti, .jenis, .ubahDiRenzo: label
+                case .jenis: Button(intent: BukaPilihanIntent(id: id, isian: .jenis)) { label }
+                case .ubahDiRenzo: Button(intent: UbahDiRenzoIntent(id: id)) { label }
+                case .nanti, .konfirmasi, .samaGanti: label
                 }
             }.pasPopup())
     }
@@ -83,6 +85,17 @@ struct KartuSnippet: SnippetIntent {
         _ isian: IsianPilihan, _ hasil: PerluDicek, bolehLewati: Bool, _ context: ModelContext
     ) throws -> some View
     {
+        if isian == .jenis {
+            return AnyView(
+                KartuPilihan(
+                    judul: "Pilih Jenis", pilihan: IsianPilihan.pilihanJenis.map { ($0.id, $0.nama, nil) },
+                    terpilih: IsianPilihan.pilihanJenis.first { $0.jenis == hasil.jenis }?.id,
+                    ringkasan: [hasil.judul, hasil.nominal.map(Rupiah.teks) ?? ""].filter { !$0.isEmpty }
+                        .joined(separator: " · ")
+                ) { dipilih, label in
+                    Button(intent: PilihIntent(id: id, pilihan: dipilih)) { label }
+                })
+        }
         if isian == .pocket || isian == .pocketTujuan {
             return AnyView(try daftarPocket(tujuan: isian == .pocketTujuan, hasil, bolehLewati: bolehLewati, context))
         }
