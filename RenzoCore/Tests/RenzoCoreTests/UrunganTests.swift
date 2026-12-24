@@ -136,6 +136,18 @@ import Testing
         #expect(try potret() == sebelum)
     }
 
+    @Test func undoTransaksiSesudahKategorinyaDihapus() throws {
+        let t = try bayar()
+        let id = t.id
+        _ = try Pencatat.hapusTransaksi(t, context)
+        let urungan = try #require(Urungan.terakhir)
+        let lama = sub
+        try KelolaKategori.hapus(kategori, context)
+        try urungan.kembalikan(context)
+        let kembali = try #require(try context.fetch(FetchDescriptor<Transaksi>()).first { $0.id == id })
+        #expect(kembali.kategori === lama && lama.dihapus && kategori.dihapus)
+    }
+
     @Test func pocketDihapusAtauDisembunyikan() throws {
         let lain = try KelolaPocket.buat(nama: "Dompet Uji", jenis: .ewallet, saldoAwal: 0, context)
         try KelolaPocket.aturAplikasi(["DANA"], untuk: lain, context)

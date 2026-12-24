@@ -13,6 +13,12 @@ public enum GalatKategori: Error, Equatable {
     case tujuanTidakSah
 }
 
+/// Hapus ditolak: masih ada `jumlah` Transaksi di Kategori, sub-nya, atau Sub itu.
+public struct GalatKategoriTerpakai: Error, Equatable {
+    public let jumlah: Int
+    public init(jumlah: Int) { self.jumlah = jumlah }
+}
+
 extension Kategori {
     public var subAktif: [Kategori] { sub.filter { !$0.dihapus }.sorted { $0.urutan < $1.urutan } }
     /// Sub, atau Kategori yang belum punya sub.
@@ -28,14 +34,28 @@ extension Kategori {
 /// Jenis Kategori tidak bisa diubah setelah dibuat. Nama unik di antara saudaranya, termasuk yang sudah dihapus;
 /// membuat lagi nama yang dihapus menghidupkan baris lamanya.
 public enum KelolaKategori {
-    /// Kategori baru langsung punya satu sub. Sub lama Kategori yang dihidupkan lagi tidak ikut hidup.
+    /// Kategori baru langsung punya satu sub.
     @discardableResult
     public static func buat(
         nama: String, jenis: JenisKategori, ikon: String, subPertama: String = "Lainnya", _ context: ModelContext
     ) throws -> Kategori {
-        guard !NamaTeks.rapikan(subPertama).isEmpty else { throw GalatKategori.namaKosong }
+        try buat(nama: nama, jenis: jenis, ikon: ikon, sub: [subPertama], context)
+    }
+
+    /// Kategori beserta sub-nya, urut seperti `sub`, dalam sekali simpan. Satu nama ditolak berarti tidak ada yang
+    /// tersimpan.
+    @discardableResult
+    public static func buat(
+        nama: String, jenis: JenisKategori, ikon: String, sub: [String], _ context: ModelContext
+    ) throws -> Kategori {
+        // Diperiksa sebelum ada yang disisipkan.
+        let sub = sub.map(NamaTeks.rapikan)
+        guard !sub.isEmpty, !sub.contains("") else { throw GalatKategori.namaKosong }
+        guard sub.indices.allSatisfy({ i in !sub[..<i].contains { NamaTeks.sama($0, sub[i]) } }) else {
+            throw GalatKategori.namaSudahDipakai
+        }
         let kategori = try tambah(nama, jenis, ikon, induk: nil, context)
-        if kategori.subAktif.isEmpty { _ = try tambah(subPertama, jenis, ikon, induk: kategori, context) }
+        for satu in sub { _ = try tambah(satu, jenis, ikon, induk: kategori, context) }
         try context.simpanAtauBatal()
         return kategori
     }
@@ -87,11 +107,14 @@ public enum KelolaKategori {
         sub.induk = tujuan
     }
 
-    /// Transaksi tetap di Kategori yang dihapus. Budget-nya terhapus, Bills pindah ke penampung, dan Kategori
-    /// di Perlu dicek dikosongkan supaya dipilih lagi. Menghapus Kategori ikut menghapus sub-nya.
+    /// Ditolak bila masih ada Transaksi. Budget-nya terhapus, Bills pindah ke penampung, dan Kategori di Perlu
+    /// dicek dikosongkan supaya dipilih lagi. Menghapus Kategori ikut menghapus sub-nya.
     public static func hapus(_ kategori: Kategori, _ context: ModelContext) throws {
         guard !kategori.bawaan else { throw GalatKategori.bawaan }
         if let induk = kategori.induk, induk.subAktif.count <= 1 { throw GalatKategori.subTerakhir }
+        // Sub yang sudah dihapus ikut dihitung: Transaksinya masih di bawah Kategori ini.
+        let jumlah = ([kategori] + kategori.sub).reduce(0) { $0 + $1.transaksi.count }
+        guard jumlah == 0 else { throw GalatKategoriTerpakai(jumlah: jumlah) }
         let dibuang = [kategori] + kategori.subAktif
         let urungan = Urungan.kategori(dibuang, tujuan: try penampung(kategori.jenis, context))
         for k in dibuang {
