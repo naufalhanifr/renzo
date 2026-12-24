@@ -5,7 +5,7 @@ import RenzoCore
 /// Dipanggil automation Shortcuts setiap ada notifikasi dari app bank atau e-wallet.
 struct CatatNotifikasiIntent: AppIntent {
     static let title: LocalizedStringResource = "Catat notifikasi"
-    static let description = IntentDescription("Membaca notifikasi bank atau e-wallet, lalu mencatatnya.")
+    static let description = IntentDescription("Membaca notifikasi bank atau e-wallet, lalu menanyakan konfirmasimu.")
     static let supportedModes: IntentModes = .background
     static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
 
