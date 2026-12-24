@@ -90,6 +90,13 @@ import Testing
         #expect(kalender.isDate(b.jatuhTempoPertama, inSameDayAs: tampil))
     }
 
+    @Test func pilihKategoriUangMasukTidakMemakaiBayar() throws {
+        _ = try jadwal()
+        let p = try kartu(5_000_000, .pemasukan, nama: "Gaji Uji")
+        try Pencatat.pilihKategori(kategori, untuk: p, context)
+        #expect(p.judul == "Gaji Uji")
+    }
+
     private func angka() throws -> [String] {
         let semua = try context.fetch(FetchDescriptor<Transaksi>())
         let bills = try context.fetch(FetchDescriptor<Bills>())

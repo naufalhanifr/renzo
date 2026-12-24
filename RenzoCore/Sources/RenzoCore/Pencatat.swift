@@ -544,7 +544,7 @@ public enum Pencatat {
         }
         perluDicek.kategori = dipilih
         if let bills = try billsCocok(perluDicek, context) {
-            perluDicek.judul = "Bayar " + bills.nama
+            perluDicek.judul = KelolaBills.judul(bills)
         } else {
             try lepasJudulBills(perluDicek, context)
         }
