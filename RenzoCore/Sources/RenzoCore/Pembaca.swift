@@ -184,7 +184,9 @@ public enum Pembaca {
             }
         }
         var pasti = dipilih != nil || terbaca != nil
-        var tebakan = tebakKategori(nama, biaya == nil ? teks : teks.ganti(#"\bbiaya[^.\n]*"#, ""), jenis)
+        let sudahTermasuk = teks.memuat(#"\b(termasuk|include[ds]?|including|total (bayar|pembayaran))\b"#)
+        var tebakan = tebakKategori(
+            nama, biaya == nil && !sudahTermasuk ? teks : teks.ganti(#"\bbiaya[^.\n]*"#, ""), jenis)
         if dipilih == nil, !refund, biayaSaja(teks, keluar: terbacaSendiri == false), terbacaSendiri != true {
             (jenis, masuk, nama, judulBaru, tebakan) = (.pengeluaran, false, nil, judulBiaya, "Admin")
             pasti = !ragu
@@ -334,8 +336,14 @@ public enum Pembaca {
         let pokok = dibayar.isEmpty ? calon.filter { !sampingan($0.sebelum) } : dibayar
         let nilai = Set((pokok.isEmpty ? calon : pokok).map(\.nilai))
         let nominal = nilai.count == 1 ? nilai.first! : nil
-        let biaya = pokok.isEmpty
-            ? nil : calon.first { sampingan($0.sebelum) && berlabel($0.sebelum, "biaya|admin|fee") }?.nilai
+        // "Total pembayaran" atau "termasuk biaya": biayanya sudah ada di nominal.
+        let adaTotal = calon.contains { $0.sebelum.memuat(#"\btotal (bayar|pembayaran)\b[^.!?\n]{0,12}$"#) }
+        let biaya = pokok.isEmpty || adaTotal
+            ? nil
+            : calon.first {
+                sampingan($0.sebelum) && berlabel($0.sebelum, "biaya|admin|fee")
+                    && !berlabel($0.sebelum, "(?<!belum |tidak )(termasuk|include[ds]?|including)")
+            }?.nilai
         return (nominal, biaya ?? nil)
     }
 

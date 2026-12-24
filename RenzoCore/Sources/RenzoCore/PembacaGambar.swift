@@ -45,12 +45,19 @@ extension Pembaca {
         }
         let biaya = angkaBerlabel("biaya admin|biaya administrasi|biaya transfer|biaya layanan|admin fee|biaya")
         // Di bukti transfer, "Total" sudah termasuk biaya; di struk tidak ada "Nominal".
-        var nominal =
-            angkaBerlabel("nominal( transfer)?|jumlah( transfer)?|amount")
-            ?? angkaBerlabel("grand total|total bayar|total pembayaran|total belanja|total")
-        if nominal == nil {
+        let pokok = angkaBerlabel("nominal( transfer)?|jumlah( transfer)?|amount")
+        let total =
+            angkaBerlabel("grand total|total bayar|total pembayaran")
+            ?? angkaBerlabel("total belanja|total(?! (diskon|hemat|potongan|cashback|biaya|item|qty|poin))")
+        var nominal = pokok ?? total
+        // Yang tercatat harus sama dengan uang yang keluar: biaya terpisah hanya bila belum ada di nominalnya.
+        var terpisah = biaya
+        if let total {
+            if pokok.flatMap({ p in biaya.map { p + $0 } }) != total { (nominal, terpisah) = (total, nil) }
+        } else if pokok == nil {
             let berRupiah = Set(baris.filter { $0.memuat(#"\b(rp|idr)\b|\brp\.?\s?\d"#) }.compactMap(angkaBaris))
             nominal = berRupiah.count == 1 ? berRupiah.first : nil
+            if nominal == biaya { terpisah = nil }
         }
 
         let masuk = semua.memuat(#"\b(dana masuk|uang masuk|diterima dari|transfer masuk|received from)\b"#)
@@ -100,7 +107,10 @@ extension Pembaca {
         return HasilBaca(
             nominal: nominal, jenis: jenis, masuk: masuk, namaTerbaca: nama, judul: judul,
             tanggal: terbacaTanggal ?? diterima,
-            tebakanKategori: tebakKategori(nama, semua, jenis), biaya: jenis == .pengeluaran ? biaya : nil)
+            // Baris biaya di samping belanjanya bukan petunjuk Kategori.
+            tebakanKategori: tebakKategori(
+                nama, biaya == nil || biaya == nominal ? semua : semua.ganti(#"\bbiaya[^\n]*"#, ""), jenis),
+            biaya: jenis == .pengeluaran ? terpisah : nil)
     }
 
     /// Angka rupiah terakhir di baris, dengan atau tanpa "Rp". Tanpa "Rp" harus berpemisah ribuan.
