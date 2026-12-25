@@ -336,3 +336,24 @@ extension NamaLayarTests {
         #expect(ditarik.withLock { $0 }.contains(id))
     }
 }
+
+@Test(arguments: [
+    ("10:15\nPembayaran Berhasil\n09:05 WIB, 23 Des 2026", 9, 5),
+    ("10:15\nPembayaran Berhasil\n23 Des 2026\nWaktu\n09:05", 9, 5),
+    ("08:00 23/12/2026 09:05", 9, 5),
+])
+func jamPalingDekatTanggal(_ teks: String, jam: Int, menit: Int) throws {
+    let waktu = try #require(Pembaca.tanggal(teks, .renzo))
+    let k = Calendar.renzo.dateComponents([.hour, .minute], from: waktu)
+    #expect(k.hour == jam && k.minute == menit)
+}
+
+extension NamaLayarTests {
+    /// Jam status bar (saat screenshot dibuka) di baris pertama, jam struk di samping tanggalnya.
+    @Test(arguments: [(0.0, 0.0, true), (0, -1800, false), (600, 0, true)])
+    func jamStatusBarBukanJamStruk(_ dibuka: Double, _ struk: Double, _ kena: Bool) throws {
+        let p = try kartu()
+        let jamBar = String(cap(p.tanggal + dibuka).suffix(5))
+        #expect(try (lengkapi([jamBar] + bukti + [cap(p.tanggal + struk)]) != nil) == kena)
+    }
+}

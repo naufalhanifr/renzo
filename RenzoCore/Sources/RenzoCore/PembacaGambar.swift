@@ -156,15 +156,28 @@ extension Pembaca {
         let bulan = ["jan", "feb", "mar", "apr", "mei", "jun", "jul", "agu", "sep", "okt", "nov", "des"]
         let lain = ["may": 5, "aug": 8, "oct": 10, "dec": 12]
         var k = DateComponents()
+        let letak: Range<String.Index>
         if let c = teks.semua(#"\b(\d{1,2})[ -](jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)[a-z]*[ -](20\d\d)\b"#).first {
             let nama = c.grup[1]!.lowercased()
             (k.day, k.month, k.year) = (Int(c.grup[0]!), bulan.firstIndex(of: nama).map { $0 + 1 } ?? lain[nama], Int(c.grup[2]!))
+            letak = c.range
         } else if let c = teks.semua(#"\b(\d{1,2})/(\d{1,2})/(20\d\d)\b"#).first {
             (k.day, k.month, k.year) = (Int(c.grup[0]!), Int(c.grup[1]!), Int(c.grup[2]!))
+            letak = c.range
         } else {
             return nil
         }
-        if let jam = teks.semua(#"\b([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d.,])"#).first {
+        // Jam yang paling dekat dengan tanggalnya: yang pertama di potret layar milik status bar, bukan milik struknya.
+        let jam = teks.semua(#"\b([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d.,])"#)
+        let sebelum = jam.last { $0.range.upperBound <= letak.lowerBound }
+        let sesudah = jam.first { $0.range.lowerBound >= letak.upperBound }
+        let dekat = [sesudah, sebelum].compactMap { $0 }.min {
+            func jarak(_ r: Range<String.Index>) -> Int {
+                teks[min(r.upperBound, letak.upperBound)..<max(r.lowerBound, letak.lowerBound)].count
+            }
+            return jarak($0.range) < jarak($1.range)
+        }
+        if let jam = dekat {
             (k.hour, k.minute) = (Int(jam.grup[0]!), Int(jam.grup[1]!))
         }
         return k.isValidDate(in: kalender) ? kalender.date(from: k) : nil
