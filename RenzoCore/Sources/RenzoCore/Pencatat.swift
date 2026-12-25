@@ -1062,6 +1062,8 @@ public enum Pencatat {
         if jenis == .pengeluaran || jenis == .transfer, let anak = try biaya(perluDicek, context),
             let n = anak.nominal, n > 0, n <= Rupiah.maksimum
         {
+            // `jenisDipilih` pada biaya: dipindahkan dari kartu yang dilewati, Pocket pembayarnya tetap.
+            let pocket = anak.jenisDipilih ? anak.pocket ?? pocket : pocket
             anak.pocket = pocket
             if try !biayaSudahTercatat(n, pocket, anak.tanggal, context) { try catatBiaya(anak, n, pocket, context) }
         }
@@ -1233,14 +1235,20 @@ public enum Pencatat {
     }
 
     /// "Sama, lewati" di kartu Mirip transaksi, atau hapus dari Perlu dicek.
-    public static func lewati(_ perluDicek: PerluDicek, _ context: ModelContext) throws {
+    public static func lewati(_ perluDicek: PerluDicek, dihapus: Bool = false, _ context: ModelContext) throws {
         // "Sama, lewati" pada catatan "Tandai lunas": sudah dicocokkan, notifikasi berikutnya tidak ditahan lagi.
         let mirip = try mirip(perluDicek, context)
-        // Dihapus pemilik: biayanya ikut. Pada "Sama, lewati" biayanya dibiarkan, karena belum tentu sudah tercatat.
-        let anak = mirip == nil ? try biaya(perluDicek, context) : nil
+        // Dihapus pemilik: biayanya ikut. Pada "Sama, lewati" atas catatan, biayanya dibiarkan karena belum tentu
+        // sudah tercatat; atas kartu yang masih menunggu, biayanya pindah ke kartu itu bila ia belum punya.
+        var anak = mirip == nil ? try biaya(perluDicek, context) : nil
+        var pindah: (anak: PerluDicek, ke: UUID)?
+        if !dihapus, let a = anak, let kembar = try miripMenunggu(perluDicek, context), try biaya(kembar, context) == nil {
+            (anak, pindah) = (nil, (a, kembar.id))
+        }
         let id = perluDicek.id
         let tunggu = PengenalPocket.selesai(id)
-        let urungan = Urungan.hasilBaca([perluDicek] + [anak].compactMap { $0 }, mirip: mirip, tunggu: tunggu)
+        let urungan = Urungan.hasilBaca([perluDicek] + [anak].compactMap { $0 }, mirip: mirip, tunggu: tunggu, pindah: pindah?.anak)
+        if let pindah { (pindah.anak.indukBiaya, pindah.anak.jenisDipilih) = (pindah.ke, true) }
         if let mirip, lunasBelumDicocokkan(mirip) { mirip.jejakOtomatis = dicocokkan }
         // Kedua sisinya sudah berkabar: tidak menandai lagi. Kabar ulang dari app yang sama bukan sisi lainnya.
         if let mirip, mirip.jenis == .transfer, perluDicek.sumber == .notifikasi, let sisi = pengirim(perluDicek),

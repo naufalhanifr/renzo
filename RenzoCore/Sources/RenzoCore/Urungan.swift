@@ -135,7 +135,7 @@ public struct Urungan {
     /// Dipanggil sebelum "Sama, lewati" atau hapus dari Perlu dicek. `mirip`: catatan yang ikut ditandai.
     static func hasilBaca(
         _ daftar: [PerluDicek], mirip: Transaksi?, tunggu: (app: String, pengenal: String, masuk: Bool)?,
-        dilewatkan: Bool = false
+        dilewatkan: Bool = false, pindah: PerluDicek? = nil
     ) -> Urungan {
         let baris = daftar.map { p in
             let s = PerluDicek(
@@ -148,6 +148,8 @@ public struct Urungan {
         }
         let catatan = mirip.map { (id: $0.id, jejak: $0.jejakOtomatis, dibuang: $0.notifikasiDibuang) }
         let utama = daftar.first?.id
+        // Biaya yang pindah ke kartu kembaran: dikembalikan ke induk asalnya.
+        let asalPindah = pindah.map { (id: $0.id, induk: $0.indukBiaya, pinned: $0.jenisDipilih) }
         return Urungan { context in
             let pocket = try peta(Pocket.self, \.id, context)
             let kategori = try peta(Kategori.self, \.id, context)
@@ -160,8 +162,11 @@ public struct Urungan {
                         !dicek.contains { $0.sidikGambar == sidik } && !trx.values.contains { $0.sidikGambar == sidik }
                     } ?? true)
             }
-            guard cocok else { return nil }
+            guard cocok, asalPindah.map({ a in dicek.contains { $0.id == a.id } }) ?? true else { return nil }
             return {
+                if let a = asalPindah, let biaya = dicek.first(where: { $0.id == a.id }) {
+                    (biaya.indukBiaya, biaya.jenisDipilih) = (a.induk, a.pinned)
+                }
                 for b in baris {
                     context.insert(b.p)
                     b.p.pocket = b.pocket.flatMap { pocket[$0] }

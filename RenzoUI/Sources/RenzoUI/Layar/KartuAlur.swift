@@ -308,7 +308,7 @@ struct KartuAlur: ViewModifier {
         let (id, urutan) = (p.id, daftarTampil().map(\.id))
         kartu = nil
         do {
-            try Pencatat.lewati(p, context)
+            try Pencatat.lewati(p, dihapus: dihapus, context)
             // Sesudah hapus tidak lanjut, supaya "Undo" tidak tertutup kartu berikutnya.
             if !dihapus { buka(sesudah: id, urutan) }
             pesan = dihapus ? toastHapus("Transaksi dihapus", context, tampil: {
