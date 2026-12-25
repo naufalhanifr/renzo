@@ -79,6 +79,16 @@ func masukanTerburukCepat(atas: String, isi: String) {
     #expect(h?.nominal == 52_500 || h?.pasti == false)
 }
 
+/// "Rp16.000" tanpa spasi juga angka di baris sendiri: labelnya di baris atasnya.
+@Test func rupiahRapatDiBarisSendiri() {
+    let baris = [
+        "Berhasil", "Total Transaksi", "Rp515.000", "Biaya Admin", "Rp16.000", "Diskon", "-Rp1.000", "Total Biaya",
+        "Rp15.000",
+    ]
+    let h = Pembaca.baca(baris: baris, diterima: .now)
+    #expect(h?.nominal == 515_000 || h?.pasti == false)
+}
+
 /// Satu huruf bisa memuat ratusan tanda, jadi baris dipotong per skalar.
 @Test func hurufBertumpukCepat() {
     let tumpuk = String(repeating: "a" + String(repeating: "\u{301}", count: 200), count: 200)

@@ -114,7 +114,7 @@ extension Pembaca {
             #"\b(diskon|discount|disc|potongan|voucher|kupon|promo|cashback|koin|coins?|poin|points?|hemat|subsidi|gratis|bonus|reward|dp|uang muka)\b|[-−–]\s*(rp\.?|idr)?\s*\d{1,3}[.,]\d{3}"#)
         // Angka di baris sendiri: labelnya di baris atasnya.
         func labelBaris(_ i: Int) -> String {
-            i > 0 && baris[i].memuat(#"^\W*(rp\b|idr\b)?[^\p{L}]*$"#) ? baris[i - 1] : baris[i]
+            i > 0 && baris[i].memuat(#"^\W*(rp|idr)?[^\p{L}]*$"#) ? baris[i - 1] : baris[i]
         }
         func angkaLainBaris(_ i: Int) -> Bool {
             guard baris[i].memuat(#"\d[.,]\d{3}"#) else { return false }
