@@ -356,4 +356,24 @@ extension NamaLayarTests {
         let jamBar = String(cap(p.tanggal + dibuka).suffix(5))
         #expect(try (lengkapi([jamBar] + bukti + [cap(p.tanggal + struk)]) != nil) == kena)
     }
+
+    @Test func statusBarTidakDianggapJamStruk() throws {
+        let p = try kartu()
+        let bar = String(cap(p.tanggal).suffix(5))
+        func bagian(_ waktu: Date) -> (tanggal: String, jam: String) {
+            let c = cap(waktu).split(separator: " ")
+            return (String(c[0]), String(c[1]))
+        }
+        let (lama, ini) = (bagian(p.tanggal - 1800), bagian(p.tanggal))
+        #expect(try lengkapi([bar] + bukti + [ini.tanggal]) == nil)
+        // Tanggal tepat di bawah status bar, jam struknya berlabel beberapa baris kemudian.
+        #expect(try lengkapi([bar, lama.tanggal] + bukti + ["Waktu", lama.jam]) == nil)
+        #expect(try lengkapi([bar, ini.tanggal] + bukti + ["Waktu", ini.jam]) != nil)
+    }
+
+    @Test func barisPertamaBertanggalTidakDibuang() throws {
+        let p = try kartu()
+        let c = cap(p.tanggal).split(separator: " ")
+        #expect(try lengkapi(["\(c[1]) WIB, \(c[0])"] + bukti) != nil)
+    }
 }

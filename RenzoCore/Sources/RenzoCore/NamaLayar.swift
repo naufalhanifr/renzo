@@ -96,7 +96,7 @@ extension Pencatat {
         // Juga untuk nama dari pembaca gambar, bukan hanya `namaDariLayar`.
         guard hasil.jenis == .pengeluaran, let nominal = hasil.nominal, Pembaca.halamanHasil(baris),
             // Tanpa tanggal terbaca, gambar lama dianggap baru saja: pembayaran lain bisa tertelan.
-            let waktu = Pembaca.tanggal(baris.map(Pembaca.rapikan).joined(separator: "\n"), .renzo),
+            let waktu = Pembaca.tanggal(tanpaStatusBar(baris).joined(separator: "\n"), .renzo),
             let nama = Pembaca.namaDariLayar(baris: baris, nominal: nominal) ?? hasil.namaTerbaca, try !bukanToko(nama, context)
         else { return nil }
         // Pocket-nya disebut gambar, atau salah satu Pocket app yang disebut gambar. App dengan beberapa Pocket
@@ -153,6 +153,14 @@ extension Pencatat {
             p.sidik = Kebiasaan.tandai(p.sidik, masuk: false)
         }
         if kosong { try isiDariBills(p, context) } else { try context.simpanAtauBatal() }
+    }
+
+    /// Jam di status bar adalah jam memotret, bukan jam bayar: struk lama yang baru dibuka tampak baru.
+    private static func tanpaStatusBar(_ baris: [String]) -> [String] {
+        let baris = baris.map(Pembaca.rapikan).filter { !$0.isEmpty }
+        guard let awal = baris.first, awal.memuat(#"^\W*([01]?\d|2[0-3])[:.][0-5]\d(?![\d.,])"#), Pembaca.tanggal(awal, .renzo) == nil
+        else { return baris }
+        return Array(baris.dropFirst())
     }
 
     /// Pindahan ke rekening sendiri: tanpa nama, supaya tetap dipasangkan jadi Transfer.
