@@ -128,6 +128,8 @@ struct AplikasiLangsung: View {
         .onChange(of: tersambung(app)) { lama, baru in centang.formUnion(baru.subtracting(lama)) }
         .toast($pesan)
         .halaman(tampil: $tambahPocket) { _ in TambahPocket(aplikasiAwal: [app]) }
+        // Centang yang belum disimpan, atau Pocket baru yang sedang diisi.
+        .preference(key: IsianBelumDisimpan.self, value: tambahPocket || centang != tersambung(app))
     }
 
     private func tersambung(_ app: String) -> Set<UUID> { Set(aplikasi.pocket(app: app).map(\.id)) }

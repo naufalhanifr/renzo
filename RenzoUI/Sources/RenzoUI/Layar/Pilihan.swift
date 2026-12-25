@@ -31,6 +31,8 @@ struct LembarPocket: View {
             }
         }
         .halaman(tampil: $tambah) { _ in TambahPocket() }
+        // Pocket baru sedang diisi di atas lembar ini.
+        .preference(key: IsianBelumDisimpan.self, value: tambah)
     }
 }
 
@@ -124,10 +126,14 @@ struct LembarKategori: View {
                 BarisLembar(terpilih: dipilih, terakhir: k === daftar.last) { buka(k) } isi: {
                     HStack(spacing: Spasi.s12) {
                         Ubin(ikon: k.ikon, ukuran: .baris).accessibilityHidden(true)
-                        Text(k.nama).gaya(dipilih ? .bodyMedium : .body)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        if k === saran || induk == nil && k === saran?.utama {
-                            Text("Rekomendasi").gaya(.label, Warna.teksSecondary).fixedSize()
+                        // Huruf sangat besar: labelnya turun ke bawah nama, tidak mendesaknya.
+                        Tumpuk(jarak: Spasi.s12) {
+                            Text(k.nama).gaya(dipilih ? .bodyMedium : .body)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            if k === saran || induk == nil && k === saran?.utama {
+                                Text("Rekomendasi").gaya(.label, Warna.teksSecondary)
+                                    .lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
+                            }
                         }
                     }
                 }
@@ -151,6 +157,7 @@ struct LembarKategori: View {
 /// Pemilih tanggal dan jam bawaan iOS.
 struct LembarTanggal: View {
     @State private var tanggal: Date
+    @State private var awal: Date
     let simpan: (Date) -> Void
 
     var komponen: DatePickerComponents = [.date, .hourAndMinute]
@@ -158,6 +165,7 @@ struct LembarTanggal: View {
     init(_ tanggal: Date, hanyaTanggal: Bool = false, simpan: @escaping (Date) -> Void) {
         if hanyaTanggal { komponen = .date }
         _tanggal = State(initialValue: tanggal)
+        _awal = State(initialValue: tanggal)
         self.simpan = simpan
     }
 
@@ -174,6 +182,7 @@ struct LembarTanggal: View {
                 .environment(\.locale, Locale(identifier: "id_ID"))
             AreaBawah(luber: Spasi.s16) { Button("Simpan") { simpan(tanggal) }.buttonStyle(.utama) }
         }
+        .preference(key: IsianBelumDisimpan.self, value: tanggal != awal)
     }
 }
 

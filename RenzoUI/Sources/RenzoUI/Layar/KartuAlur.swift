@@ -31,7 +31,7 @@ struct KartuAlur: ViewModifier {
 
     /// Ketukan beruntun dari kartu sebelumnya tidak boleh mencatat yang baru muncul, sebelum sempat dibaca.
     private func sesudahDibaca(_ aksi: () -> Void) {
-        if UIAccessibility.isVoiceOverRunning || tampilSejak.duration(to: .now) >= .seconds(0.6) {
+        if UIAccessibility.isVoiceOverRunning || tampilSejak.duration(to: .now) >= .seconds(1.2) {
             aksi()
         } else {
             // Selama ketukannya masih beruntun, hitungannya diulang.
@@ -95,7 +95,9 @@ struct KartuAlur: ViewModifier {
 
     private func tampilan(_ p: PerluDicek) -> some View {
         let terikat = pasanganTerikat(p)
-        let mirip = terikat == nil ? (try? Pencatat.mirip(p, context)) ?? nil : nil
+        let tercatat = terikat == nil ? (try? Pencatat.mirip(p, context)) ?? nil : nil
+        // Sama dengan popup: kembarannya yang masih menunggu juga diperingatkan.
+        let menunggu = terikat == nil && tercatat == nil ? (try? Pencatat.miripMenunggu(p, context)) ?? nil : nil
         let diganti = terikat ?? (try? Pencatat.akanDiganti(p, context)) ?? nil
         // Sudah dicatat lewat "Sudah"/"Tandai lunas" dengan nominal lain: notifikasinya menawarkan penggantian.
         let lama = (try? Pencatat.nominalDiganti(p, context)) ?? nil
@@ -103,13 +105,14 @@ struct KartuAlur: ViewModifier {
             nominal: p.nominal, jenis: p.jenis, judul: lama?.bills.map { $0.pemasukan ? $0.nama : "Bills: \($0.nama)" } ?? p.judul, kategori: p.kategori?.utama.nama, pocket: p.pocket?.nama,
             tanggal: p.tanggal, pocketTujuan: p.pocketTujuan?.nama,
             pengeluaranAsal: p.refundDari.map { ($0.tanggal, $0.nominal) },
-            mirip: mirip.map { ($0.judul, $0.nominal, $0.tanggal) }, menggantikan: diganti.map(Pencatat.barisDiganti), belumPasti: p.belumPasti,
+            mirip: tercatat.map { ($0.judul, $0.nominal, $0.tanggal) }
+                ?? menunggu.flatMap { m in m.nominal.map { (m.judul, $0, m.tanggal) } }, menggantikan: diganti.map(Pencatat.barisDiganti), belumPasti: p.belumPasti,
             ubahJenis: { ubah = .jenis },
             hapus: { mauHapus = true }, menempel: true,
             subKategori: p.kategori?.induk == nil ? nil : p.kategori?.nama,
             adaSub: p.kategori.map { !$0.utama.subAktif.isEmpty } ?? false,
             biaya: (try? Pencatat.biaya(p, context))?.nominal,
-            nominalLama: lama?.nominal, transferTerikat: terikat != nil,
+            nominalLama: lama?.nominal, miripMenunggu: menunggu != nil, transferTerikat: terikat != nil,
             lebihBesar: (try? Kebiasaan.lebihBesar(p, context)) ?? false,
             // Digeser ke bawah sama dengan "Nanti": kartunya tetap menunggu di Perlu dicek.
             tutup: { kartu = nil }
@@ -179,7 +182,7 @@ struct KartuAlur: ViewModifier {
         case .jenis:
             LembarJenis(terpilih: p.belumPasti ? nil : p.jenis) { gantiJenis(p, $0) }
         case .judul:
-            UbahJudul(judul: p.judul, langsungKetik: ubahNama) {
+            UbahJudul(judul: p.judul, awal: p.judul, langsungKetik: ubahNama) {
                 // Lewat sini supaya yang diketik tidak ditimpa Kategori, Jenis, Bills, atau nama dari layar.
                 do { try Pencatat.ketikNama($0, untuk: p, context) } catch {
                     pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
@@ -336,9 +339,17 @@ func berikutnya(sesudah id: UUID, di urutan: [UUID], sisa: [UUID]) -> UUID? {
 
 private struct UbahNominal: View {
     /// `nil` selama belum dipilih; menyimpan nominal tidak boleh ikut memilihkan jenis.
-    @State var jenis: JenisTransaksi?
-    @State var nominal: Int?
+    @State private var jenis: JenisTransaksi?
+    @State private var nominal: Int?
+    private let awal: (jenis: JenisTransaksi?, nominal: Int?)
     let simpan: (JenisTransaksi?, Int) -> Void
+
+    init(jenis: JenisTransaksi?, nominal: Int?, simpan: @escaping (JenisTransaksi?, Int) -> Void) {
+        _jenis = State(initialValue: jenis)
+        _nominal = State(initialValue: nominal)
+        awal = (jenis, nominal)
+        self.simpan = simpan
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spasi.s12) {
@@ -353,6 +364,7 @@ private struct UbahNominal: View {
             }
         }
         .preference(key: LembarAbu.self, value: true)
+        .preference(key: IsianBelumDisimpan.self, value: jenis != awal.jenis || nominal != awal.nominal)
     }
 }
 
@@ -385,6 +397,8 @@ private struct LembarJenis: View {
 
 private struct UbahJudul: View {
     @State var judul: String
+    /// Nama saat lembarnya dibuka; `@State` supaya tidak ikut berubah saat kartunya digambar ulang.
+    @State var awal: String
     let langsungKetik: Bool
     let simpan: (String) -> Void
 
@@ -398,6 +412,7 @@ private struct UbahJudul: View {
                     .tunggu(judul.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Isi Nama dulu." : nil)
             }
         }
+        .preference(key: IsianBelumDisimpan.self, value: judul != awal)
     }
 }
 

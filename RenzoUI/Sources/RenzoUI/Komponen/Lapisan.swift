@@ -48,7 +48,9 @@ public struct Dialog<Aksi: View>: View {
                     .accessibilityHidden(true)
             }
             VStack(spacing: Spasi.s8) {
+                // Judulnya dibatasi, supaya kata panjang tidak patah di tengah pada huruf terbesar.
                 Text(judul).gaya(.subtitle).accessibilityAddTraits(.isHeader)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 Text(isi).gaya(.body, Warna.teksSecondary)
             }
             .multilineTextAlignment(.center)
@@ -117,10 +119,15 @@ private struct AlurLembar<Nilai: Equatable, Isi: View>: ViewModifier {
     /// Disimpan selama panel meluncur turun, saat `nilai` sudah `nil`.
     @State private var terakhir: Nilai?
     @State private var naik = false
+    @State private var berisian = false
     @Environment(\.accessibilityReduceMotion) private var diam
 
     func body(content: Content) -> some View {
         content
+            // Notifikasi diketuk: lembarnya menyingkir supaya layar tujuannya tampil, kecuali isiannya akan hilang.
+            .onChange(of: KabarDiketuk.bersama.tujuan) { _, tujuan in
+                if tujuan != nil, !berisian { nilai = nil }
+            }
             .onChange(of: nilai, initial: true) {
                 if let nilai {
                     terakhir = nilai
@@ -141,6 +148,8 @@ private struct AlurLembar<Nilai: Equatable, Isi: View>: ViewModifier {
                 PanelLembar(naik: naik, tutup: { nilai = nil }) {
                     if let n = nilai ?? terakhir { isi(n) }
                 }
+                .onPreferenceChange(IsianBelumDisimpan.self) { berisian = $0 }
+                .onDisappear { berisian = false }
                 .onAppear { withAnimation(diam ? Gerak.pudar : Gerak.pindah) { naik = true } }
                 .presentationBackground(.clear)
             }
@@ -151,6 +160,12 @@ private struct AlurLembar<Nilai: Equatable, Isi: View>: ViewModifier {
         tanpa.disablesAnimations = true
         withTransaction(tanpa) { terpasang = ya }
     }
+}
+
+/// `true`: ada isian di lembar ini yang hilang bila ditutup sendiri.
+struct IsianBelumDisimpan: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
 /// Lembar setinggi isinya, menempel ke kiri, kanan, dan bawah.

@@ -212,9 +212,10 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         } else if let mirip {
             Banner(
                 "Mirip Transaksi Lain",
-                pesan: ringkas
-                    ? "\(Rupiah.teks(mirip.nominal)) sudah tercatat jam \(Tanggal.jam(mirip.tanggal))."
-                    : "\(mirip.judul) \(Rupiah.teks(mirip.nominal)) sudah tercatat jam \(Tanggal.jam(mirip.tanggal)).",
+                pesan: "\(ringkas ? "" : mirip.judul + " ")\(Rupiah.teks(mirip.nominal)) "
+                    + (miripMenunggu
+                        ? "jam \(Tanggal.jam(mirip.tanggal)), belum dikonfirmasi."
+                        : "sudah tercatat jam \(Tanggal.jam(mirip.tanggal))."),
                 nada: .peringatan, radius: Radius.isi, jarak: ringkas ? Spasi.s8 : 13)
         }
         if transferTerikat { barisMenggantikan }
