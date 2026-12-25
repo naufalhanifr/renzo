@@ -295,60 +295,77 @@ extension Pembaca {
         let lain = ["may": 5, "aug": 8, "oct": 10, "dec": 12]
         var k = DateComponents()
         let letak: Range<String.Index>
-        if let c = teks.semua(#"\b(\d{1,2})[ -](jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)[a-z]*[ -](20\d\d)\b"#).first {
+        let baris = teks.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        // Semuanya dihitung sekali jalan atau sekali per baris: gambar bisa memuat ribuan angka mirip jam.
+        func bernomor(_ cocok: [Cocok]) -> [(cocok: Cocok, baris: Int)] {
+            var (nomor, sampai) = (0, teks.startIndex)
+            return cocok.map { c in
+                nomor += teks.utf8[sampai..<c.range.lowerBound].reduce(0) { $1 == 10 ? $0 + 1 : $0 }
+                sampai = c.range.lowerBound
+                return (c, nomor)
+            }
+        }
+        // Masa berlaku dan rencana bukan waktu transaksi. Labelnya sebaris, atau sendirian di baris atasnya.
+        let rencana = baris.map {
+            $0.memuat(#"\b(berlaku (sampai|hingga|s/d|sd)|valid (until|till|thru)|kedaluwarsa|kadaluarsa|expired?|exp|jatuh tempo|estimasi)\b"#)
+        }
+        let bukanTransaksi = baris.indices.map { i in
+            rencana[i] || i > 0 && rencana[i - 1] && !baris[i - 1].contains(where: \.isNumber)
+        }
+        func pertama(_ pola: String) -> (cocok: Cocok, baris: Int)? {
+            bernomor(teks.semua(pola)).first { !bukanTransaksi[$0.baris] }
+        }
+        let barisTanggal: Int
+        if let (c, i) = pertama(#"\b(\d{1,2})[ -](jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)[a-z]*[ -](20\d\d)\b"#) {
             let nama = c.grup[1]!.lowercased()
             (k.day, k.month, k.year) = (Int(c.grup[0]!), bulan.firstIndex(of: nama).map { $0 + 1 } ?? lain[nama], Int(c.grup[2]!))
-            letak = c.range
-        } else if let c = teks.semua(#"\b(\d{1,2})/(\d{1,2})/(20\d\d)\b"#).first {
+            (letak, barisTanggal) = (c.range, i)
+        } else if let (c, i) = pertama(#"\b(\d{1,2})/(\d{1,2})/(20\d\d)\b"#) {
             (k.day, k.month, k.year) = (Int(c.grup[0]!), Int(c.grup[1]!), Int(c.grup[2]!))
-            letak = c.range
+            (letak, barisTanggal) = (c.range, i)
         } else {
             return nil
         }
         // Detik ikut dibaca: tanpa itu "14.05.33" terbaca 05.33.
         let polaJam = #"\b([01]?\d|2[0-3])[:.]([0-5]\d)(?:[:.][0-5]\d)?(?!\d|[.:,]\d)(?: ?([ap])\.?m\b)?"#
-        let semuaJam = teks.semua(polaJam)
-        let baris = teks.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        func nomor(_ i: String.Index) -> Int { teks[..<i].reduce(0) { $1 == "\n" ? $0 + 1 : $0 } }
-        let barisTanggal = nomor(letak.lowerBound)
+        let semuaJam = bernomor(teks.semua(polaJam))
         func antara(_ r: Range<String.Index>) -> Int {
             r.lowerBound >= letak.upperBound
-                ? teks.distance(from: letak.upperBound, to: r.lowerBound) : teks.distance(from: r.upperBound, to: letak.lowerBound)
+                ? teks.utf8.distance(from: letak.upperBound, to: r.lowerBound)
+                : teks.utf8.distance(from: r.upperBound, to: letak.lowerBound)
         }
         /// Jam buka toko atau rentang jam: tidak pernah jam transaksi.
-        func rentang(_ i: Int) -> Bool {
-            baris[i].memuat(#"\b(buka|tutup|operasional|open|closed?)\b|\d[:.]\d\d\s*[-–—]\s*\d{1,2}[:.]\d\d"#)
+        let rentang = baris.indices.map {
+            bukanTransaksi[$0] || baris[$0].memuat(#"\b(buka|tutup|operasional|open|closed?)\b|\d[:.]\d\d\s*[-–—]\s*\d{1,2}[:.]\d\d"#)
         }
         /// Barisnya tanpa jam dan zona waktunya.
-        func sisaBaris(_ i: Int) -> String { baris[i].ganti(polaJam, "").ganti(#"\b(wib|wita|wit)\b"#, "") }
+        let sisaBaris = baris.map { $0.ganti(polaJam, "").ganti(#"\b(wib|wita|wit)\b"#, "") }
         /// Makin kecil makin pasti; `nil`: tidak pasti.
-        func tingkat(_ r: Range<String.Index>) -> Int? {
-            let i = nomor(r.lowerBound)
-            guard !rentang(i) else { return nil }
+        func tingkat(_ i: Int) -> Int? {
+            guard !rentang[i] else { return nil }
             if i == barisTanggal { return 0 }
             // Di luar baris tanggal, barisnya hanya boleh berisi jam, dengan atau tanpa label waktu transaksi.
             // "Waktu cetak 18:20", "Estimasi tiba 18:30", "Jarak 1.20 km", dan "Pajak 10.00%" bukan jam bayar.
-            let sisa = sisaBaris(i)
+            let sisa = sisaBaris[i]
             if sisa.memuat(#"^\W*(waktu|jam|pukul|pkl|time)( (transaksi|pembayaran|transfer|bayar))?\W*$"#) { return 1 }
             guard !sisa.memuat(#"[\p{L}\p{N}%]"#) else { return nil }
             if i > 0, baris[i - 1].memuat(#"^\W*(waktu|jam|pukul|pkl|time)( (transaksi|pembayaran|transfer|bayar))?\W*$"#) { return 1 }
             // Dua baris teratas milik status bar.
             return i > 1 && abs(i - barisTanggal) == 1 ? 2 : nil
         }
-        let calon = semuaJam.compactMap { c in tingkat(c.range).map { (jam: c, tingkat: $0) } }
+        let tingkatBaris = Dictionary(uniqueKeysWithValues: Set(semuaJam.map(\.baris)).compactMap { i in tingkat(i).map { (i, $0) } })
+        let calon = semuaJam.compactMap { c in tingkatBaris[c.baris].map { (jam: c.cocok, tingkat: $0) } }
         let pasti = calon.min {
             ($0.tingkat, $0.jam.range.lowerBound >= letak.upperBound ? 0 : 1, antara($0.jam.range))
                 < ($1.tingkat, $1.jam.range.lowerBound >= letak.upperBound ? 0 : 1, antara($1.jam.range))
         }?.jam
         // Tanpa yang pasti, hanya perkiraan: baris berisi jam saja, di luar status bar dulu. Baris berlabel lain dan
         // rentang jam tidak pernah dipakai.
-        let telanjang = semuaJam.filter {
-            let i = nomor($0.range.lowerBound)
-            return !rentang(i) && !sisaBaris(i).memuat(#"[\p{L}\p{N}%]"#)
-        }
-        let kira = telanjang.first { nomor($0.range.lowerBound) > 1 } ?? telanjang.first
+        let barisTelanjang = baris.indices.map { !rentang[$0] && !sisaBaris[$0].memuat(#"[\p{L}\p{N}%]"#) }
+        let telanjang = semuaJam.filter { barisTelanjang[$0.baris] }
+        let kira = (telanjang.first { $0.baris > 1 } ?? telanjang.first
             // Status bar sering bertulisan lain di sampingnya ("10:15 5G").
-            ?? semuaJam.first { nomor($0.range.lowerBound) == 0 && !rentang(0) }
+            ?? semuaJam.first { $0.baris == 0 && !rentang[0] })?.cocok
         if let c = pasti ?? kira, let j = Int(c.grup[0]!) {
             let sore = c.grup[2]?.lowercased()
             (k.hour, k.minute) = (sore == nil || j > 12 ? j : j % 12 + (sore == "p" ? 12 : 0), Int(c.grup[1]!))
