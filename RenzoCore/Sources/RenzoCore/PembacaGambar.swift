@@ -104,7 +104,8 @@ extension Pembaca {
             nama = baris.first { $0.memuat(#"\p{L}{3}"#) && !$0.memuat(#"\b(struk|receipt|bukti)\b"#) }
         }
         if tunai { nama = "Tunai" }
-        let terbacaTanggal = tanggal(semua, kalender)
+        let terbaca = waktu(semua, kalender)
+        let terbacaTanggal = terbaca?.tanggal
         // "Tidak terbaca" hanya bila tidak ada satu pun isian; nominal saja yang kosong diisi pemilik.
         guard nominal != nil || nama != nil || terbacaTanggal != nil
                 || baris.contains(where: { angkaBaris($0) != nil })
@@ -132,7 +133,7 @@ extension Pembaca {
                     : semua.ganti(
                         #"\b(biaya (admin\w*|transfer|layanan|pengiriman|penanganan|lainnya)|admin fee)\b[^\n]*"#, ""),
                 jenis),
-            biaya: jenis == .pengeluaran && nominal != nil ? terpisah : nil)
+            biaya: jenis == .pengeluaran && nominal != nil ? terpisah : nil, jamPasti: terbaca?.pasti == true)
     }
 
     static func keOrang(_ semua: String) -> Bool {
@@ -152,7 +153,11 @@ extension Pembaca {
     }
 
     /// "19 Des 2026" atau "19/12/2026", dengan jam bila ada.
-    static func tanggal(_ teks: String, _ kalender: Calendar) -> Date? {
+    static func tanggal(_ teks: String, _ kalender: Calendar) -> Date? { waktu(teks, kalender)?.tanggal }
+
+    /// `pasti`: jamnya milik tanggal itu (sebaris, berlabel, atau tepat di baris sebelahnya), bukan jam status bar
+    /// atau jam buka toko.
+    static func waktu(_ teks: String, _ kalender: Calendar) -> (tanggal: Date, pasti: Bool)? {
         let bulan = ["jan", "feb", "mar", "apr", "mei", "jun", "jul", "agu", "sep", "okt", "nov", "des"]
         let lain = ["may": 5, "aug": 8, "oct": 10, "dec": 12]
         var k = DateComponents()
@@ -167,19 +172,38 @@ extension Pembaca {
         } else {
             return nil
         }
-        // Jam yang paling dekat dengan tanggalnya: yang pertama di potret layar milik status bar, bukan milik struknya.
-        let jam = teks.semua(#"\b([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d.,])"#)
-        let sebelum = jam.last { $0.range.upperBound <= letak.lowerBound }
-        let sesudah = jam.first { $0.range.lowerBound >= letak.upperBound }
-        let dekat = [sesudah, sebelum].compactMap { $0 }.min {
-            func jarak(_ r: Range<String.Index>) -> Int {
-                teks[min(r.upperBound, letak.upperBound)..<max(r.lowerBound, letak.lowerBound)].count
-            }
-            return jarak($0.range) < jarak($1.range)
+        // Detik ikut dibaca: tanpa itu "14.05.33" terbaca 05.33.
+        let semuaJam = teks.semua(#"\b([01]?\d|2[0-3])[:.]([0-5]\d)(?:[:.][0-5]\d)?(?!\d|[.:,]\d)(?: ?([ap])\.?m\b)?"#)
+        let baris = teks.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        func nomor(_ i: String.Index) -> Int { teks[..<i].reduce(0) { $1 == "\n" ? $0 + 1 : $0 } }
+        let barisTanggal = nomor(letak.lowerBound)
+        func antara(_ r: Range<String.Index>) -> Int {
+            r.lowerBound >= letak.upperBound
+                ? teks.distance(from: letak.upperBound, to: r.lowerBound) : teks.distance(from: r.upperBound, to: letak.lowerBound)
         }
-        if let jam = dekat {
-            (k.hour, k.minute) = (Int(jam.grup[0]!), Int(jam.grup[1]!))
+        let label = #"\b(waktu|jam|pukul|pkl|time)\b"#
+        /// Makin kecil makin pasti; `nil`: tidak pasti.
+        func tingkat(_ r: Range<String.Index>) -> Int? {
+            let i = nomor(r.lowerBound)
+            // Jam buka toko.
+            guard !baris[i].memuat(#"\b(buka|tutup|operasional|open|closed?)\b|\d[:.]\d\d\s*[-–—]\s*\d{1,2}[:.]\d\d"#)
+            else { return nil }
+            if i == barisTanggal { return 0 }
+            if baris[i].memuat(label) || i > 0 && baris[i - 1].memuat(#"^\W*(waktu|jam|pukul|time)( \p{L}+)?\W*$"#) { return 1 }
+            // Dua baris teratas milik status bar, juga bila didahului tulisan lain ("Files 18.40").
+            return i > 1 && abs(i - barisTanggal) == 1 ? 2 : nil
         }
-        return k.isValidDate(in: kalender) ? kalender.date(from: k) : nil
+        let calon = semuaJam.compactMap { c in tingkat(c.range).map { (jam: c, tingkat: $0) } }
+        let pasti = calon.min {
+            ($0.tingkat, $0.jam.range.lowerBound >= letak.upperBound ? 0 : 1, antara($0.jam.range))
+                < ($1.tingkat, $1.jam.range.lowerBound >= letak.upperBound ? 0 : 1, antara($1.jam.range))
+        }?.jam
+        // Tanpa yang pasti: jam pertama di luar status bar, lalu jam apa pun. Hanya perkiraan.
+        let kira = semuaJam.first { nomor($0.range.lowerBound) > 1 } ?? semuaJam.first
+        if let c = pasti ?? kira, let j = Int(c.grup[0]!) {
+            let sore = c.grup[2]?.lowercased()
+            (k.hour, k.minute) = (sore == nil || j > 12 ? j : j % 12 + (sore == "p" ? 12 : 0), Int(c.grup[1]!))
+        }
+        return k.isValidDate(in: kalender) ? kalender.date(from: k).map { ($0, pasti != nil) } : nil
     }
 }

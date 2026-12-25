@@ -26,6 +26,8 @@ public struct HasilBaca: Equatable, Sendable {
     public var appDisebut: [String] = []
     /// Pengirimnya pemilik sendiri dan tujuannya rekeningnya: pindahan, bila bank tujuannya Pocket terdaftar.
     public var keSendiri = false
+    /// `false` hanya dari gambar tanpa jam yang pasti: Mirip diperiksa sehari penuh.
+    public var jamPasti = true
 }
 
 /// Pembaca umum teks notifikasi, bukan template per bank. Teks masuk tidak disimpan dan tidak ditulis ke log.

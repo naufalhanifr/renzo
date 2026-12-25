@@ -549,13 +549,16 @@ public enum Pencatat {
         _ hasil: HasilBaca, baris: [String], sumber: Sumber, _ context: ModelContext
     ) throws -> PerluDicek? {
         let sidik = sidikGambar(baris)
-        if let menunggu = try context.fetch(FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.sidikGambar == sidik }))
-            .first
-        {
-            return menunggu
+        for tersimpan in [sidik, tandaJamKira + sidik] {
+            if let menunggu = try context.fetch(
+                FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.sidikGambar == tersimpan })
+            ).first {
+                return menunggu
+            }
+            guard try context.fetchCount(
+                FetchDescriptor<Transaksi>(predicate: #Predicate { $0.sidikGambar == tersimpan })) == 0
+            else { return nil }
         }
-        guard try context.fetchCount(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.sidikGambar == sidik })) == 0
-        else { return nil }
 
         var pocket: Pocket?
         if sumber == .struk {
@@ -565,7 +568,7 @@ public enum Pencatat {
             pocket = try pocketDiTeks(baris, context)
         }
         let baru = try simpanKePerluDicek(hasil, app: "", sumber: sumber, pocketCadangan: pocket, context)
-        baru?.sidikGambar = sidik
+        baru?.sidikGambar = (hasil.jamPasti ? "" : tandaJamKira) + sidik
         if let baru { try isiDariBills(baru, context) }
         try context.simpanAtauBatal()
         return baru
@@ -803,6 +806,13 @@ public enum Pencatat {
 
     // MARK: Konfirmasi
 
+    /// Dalam selang 5 menit; atau di tanggal yang sama bila salah satunya dari gambar tanpa jam yang pasti.
+    private static func berdekatan(_ a: Date, _ sidikA: String?, _ b: Date, _ sidikB: String?) -> Bool {
+        abs(a.timeIntervalSince(b)) <= selangMirip
+            || Calendar.renzo.isDate(a, inSameDayAs: b)
+                && [sidikA, sidikB].contains { $0?.hasPrefix(tandaJamKira) == true }
+    }
+
     /// Transaksi lain dengan nominal dan Pocket sama dalam selang 5 menit.
     public static func mirip(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Transaksi? {
         if let lunas = try miripBills(perluDicek, context) {
@@ -820,8 +830,14 @@ public enum Pencatat {
         // Selagi satu sisinya kosong, `akanDiganti` belum bisa menjawab: pasangannya sudah bukan Mirip.
         let belumLengkap = perluDicek.jenis == .transfer && (perluDicek.pocket == nil || perluDicek.pocketTujuan == nil)
         let diganti = try akanDiganti(perluDicek, context)?.id ?? (belumLengkap ? perluDicek.gantikan : nil)
-        let dekat = try transaksi(nominal, dekat: perluDicek.tanggal, context).first { t in
-            t.id != sendiri && t.id != diganti && t.jenis != .penyesuaian && [t.pocket, t.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true }
+        let hari = Calendar.renzo.startOfDay(for: perluDicek.tanggal)
+        let (awal, akhir) = (hari - selangMirip, hari + 86_400 + selangMirip)
+        let senominal = try context.fetch(
+            FetchDescriptor<Transaksi>(
+                predicate: #Predicate { $0.nominal == nominal && $0.tanggal >= awal && $0.tanggal <= akhir },
+                sortBy: [SortDescriptor(\.tanggal)]))
+        let dekat = senominal.first { t in
+            berdekatan(t.tanggal, t.sidikGambar, perluDicek.tanggal, perluDicek.sidikGambar) && t.id != sendiri && t.id != diganti && t.jenis != .penyesuaian && [t.pocket, t.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true }
         }
         if let dekat { return dekat }
         return try kabarTerlambat(perluDicek, nominal, diganti, context)
@@ -935,7 +951,7 @@ public enum Pencatat {
             p !== perluDicek && p.dibuat < perluDicek.dibuat && p.id != perluDicek.gantikan && p.gantikan != perluDicek.id
                 && p.indukBiaya == nil && perluDicek.indukBiaya != p.id && p.judul != Pembaca.judulBiaya
                 && p.nominal == nominal && p.jenis == perluDicek.jenis
-                && abs(p.tanggal.timeIntervalSince(perluDicek.tanggal)) <= selangMirip
+                && berdekatan(p.tanggal, p.sidikGambar, perluDicek.tanggal, perluDicek.sidikGambar)
                 // Salah satunya belum ber-Pocket (app dengan beberapa Pocket): app yang sama sudah cukup.
                 && (pocket.isEmpty || p.pocket == nil && p.pocketTujuan == nil
                     ? p.namaApp == perluDicek.namaApp
@@ -1311,6 +1327,8 @@ public enum Pencatat {
     static let tandaKartu = "kartu\n"
     /// Di `sidikGambar` biaya admin yang tercatat bersama induknya.
     private static let tandaBiaya = "biaya\n"
+    /// Di depan `sidikGambar`: gambarnya tanpa jam yang pasti.
+    private static let tandaJamKira = "jamkira\n"
     /// Di depan `sidikGambar`: teks notifikasinya menyebut autodebet atau tagihan.
     private static let tandaAutodebet = "autodebet\n"
     /// Di depan `sidikGambar`: teksnya bukan bukti pembayaran, jadi tidak melunasi Bills.

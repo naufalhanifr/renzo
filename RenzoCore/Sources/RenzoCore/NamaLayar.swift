@@ -12,6 +12,11 @@ extension Pembaca {
     /// Chat, pesanan, dan formulir juga bisa memuat nominal dan "Penerima": hanya halaman hasil yang namanya dipakai.
     static func halamanHasil(_ baris: [String]) -> Bool {
         baris.contains { $0.memuat(#"\b(berhasil|sukses|success|successful|selesai|completed)\b"#) && !$0.memuat(#"\d"#) }
+            // Pesanan, pengiriman, checkout, dan keranjang. Kata tunggal seperti "pesanan", "alamat", atau "resi"
+            // juga ada di halaman hasil ("ID Pesanan", "Lihat Resi"), jadi yang dicari frasanya.
+            && !baris.contains {
+                $0.memuat(#"\b((rincian|detail) pesanan|pesanan saya|pesanan (sedang )?(diproses|dikemas|dikirim|diantar|dibuat|disiapkan)|lacak (pesanan|paket|kiriman)|(alamat|opsi|jasa) pengiriman|kurir|checkout|keranjang saya|buat pesanan|subtotal produk|format (order|pemesanan))\b|^\W*(alamat( lengkap| kirim)?|pesanan|orderan)\s*:"#)
+            }
     }
 
     /// `nil` bila ragu. Banner notifikasi dan popup Renzo yang ikut terfoto menyebut nominal yang sama, jadi
@@ -95,8 +100,8 @@ extension Pencatat {
         }
         // Juga untuk nama dari pembaca gambar, bukan hanya `namaDariLayar`.
         guard hasil.jenis == .pengeluaran, let nominal = hasil.nominal, Pembaca.halamanHasil(baris),
-            // Tanpa tanggal terbaca, gambar lama dianggap baru saja: pembayaran lain bisa tertelan.
-            let waktu = Pembaca.tanggal(tanpaStatusBar(baris).joined(separator: "\n"), .renzo),
+            // Tanpa tanggal dan jam yang pasti, gambar lama dianggap baru saja: pembayaran lain bisa tertelan.
+            let terbaca = Pembaca.waktu(baris.map(Pembaca.rapikan).joined(separator: "\n"), .renzo), terbaca.pasti,
             let nama = Pembaca.namaDariLayar(baris: baris, nominal: nominal) ?? hasil.namaTerbaca, try !bukanToko(nama, context)
         else { return nil }
         // Pocket-nya disebut gambar, atau salah satu Pocket app yang disebut gambar. App dengan beberapa Pocket
@@ -105,6 +110,7 @@ extension Pencatat {
         let apps = try appDiTeks(baris, context)
         // Halaman hasil QRIS bisa tidak menyebut bank sama sekali: cukup satu calon di semua Pocket.
         let tanpaSebutan = try pocket == nil && apps.isEmpty && !sebutBank(baris, context)
+        let waktu = terbaca.tanggal
         let calon = try senilai(nominal, waktu, context).filter { c in
             if tanpaSebutan { return true }
             if let milik = c.pocket { return milik === pocket || apps.values.contains { $0.contains(milik.id) } }
@@ -153,14 +159,6 @@ extension Pencatat {
             p.sidik = Kebiasaan.tandai(p.sidik, masuk: false)
         }
         if kosong { try isiDariBills(p, context) } else { try context.simpanAtauBatal() }
-    }
-
-    /// Jam di status bar adalah jam memotret, bukan jam bayar: struk lama yang baru dibuka tampak baru.
-    private static func tanpaStatusBar(_ baris: [String]) -> [String] {
-        let baris = baris.map(Pembaca.rapikan).filter { !$0.isEmpty }
-        guard let awal = baris.first, awal.memuat(#"^\W*([01]?\d|2[0-3])[:.][0-5]\d(?![\d.,])"#), Pembaca.tanggal(awal, .renzo) == nil
-        else { return baris }
-        return Array(baris.dropFirst())
     }
 
     /// Pindahan ke rekening sendiri: tanpa nama, supaya tetap dipasangkan jadi Transfer.

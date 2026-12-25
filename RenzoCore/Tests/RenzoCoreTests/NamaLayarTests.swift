@@ -341,6 +341,11 @@ extension NamaLayarTests {
     ("10:15\nPembayaran Berhasil\n09:05 WIB, 23 Des 2026", 9, 5),
     ("10:15\nPembayaran Berhasil\n23 Des 2026\nWaktu\n09:05", 9, 5),
     ("08:00 23/12/2026 09:05", 9, 5),
+    ("10:15 5G\n23 Des 2026, 09.05.33", 9, 5),
+    ("10:15 5G\n23/12/2026 09:05 PM", 21, 5),
+    ("10:15 5G\n09:05, 23 Des 2026", 9, 5),
+    ("10:15 5G\nBuka 08:00 - 22:00\n23 Des 2026, 09:05", 9, 5),
+    ("10:15 5G\nPembayaran Berhasil\n23 Des 2026", 10, 15),
 ])
 func jamPalingDekatTanggal(_ teks: String, jam: Int, menit: Int) throws {
     let waktu = try #require(Pembaca.tanggal(teks, .renzo))
@@ -375,5 +380,75 @@ extension NamaLayarTests {
         let p = try kartu()
         let c = cap(p.tanggal).split(separator: " ")
         #expect(try lengkapi(["\(c[1]) WIB, \(c[0])"] + bukti) != nil)
+    }
+}
+
+private let buktiQris = ["Pembayaran QRIS Berhasil", "Rp 45.000", "Penerima", "WARUNG CONTOH"]
+
+@Test(arguments: [
+    ["ID Pesanan 123", "Biaya pengiriman Rp 0", "Alamat Merchant Jl Contoh", "Lihat Resi", "Bagikan Resi"],
+    ["Pengiriman uang berhasil", "Total Pesanan Rp 45.000"],
+])
+func halamanHasilDenganKataMirip(_ lain: [String]) {
+    #expect(Pembaca.namaDariLayar(baris: buktiQris + lain, nominal: 45_000) == "Warung Contoh")
+}
+
+@Test(arguments: [
+    "Rincian Pesanan", "Pesanan sedang diantar", "Alamat Pengiriman", "Lacak Pesanan", "Checkout", "Keranjang Saya",
+    "Alamat: Jalan Contoh 1", "Pesanan: 2 nasi", "Format Order",
+])
+func halamanPesananBukanSumberNama(_ tanda: String) {
+    #expect(Pembaca.namaDariLayar(baris: buktiQris + [tanda], nominal: 45_000) == nil)
+}
+
+@Test(arguments: [
+    ("10:15\nBerhasil\nRp 45.000\n23 Des 2026, 09.05.33", true),
+    ("10:15\nBerhasil\nRp 45.000\n23 Des 2026\n09:05", true),
+    ("10:15\nBerhasil\n23 Des 2026\nRp 45.000\nWaktu\n09:05", true),
+    ("10:15\n23 Des 2026\nRp 45.000", false),
+    ("Files 18.40\n23 Des 2026\nRp 45.000", false),
+    ("Files\n18:40\n23 Des 2026\nRp 45.000", false),
+    ("10:15\nWarung Contoh\nBuka 08:00 - 22:00\n23 Des 2026\nRp 45.000", false),
+    ("10:15\nBerhasil\nRp 45.000\n23 Des 2026", false),
+])
+func jamPastiAtauTidak(_ teks: String, _ pasti: Bool) throws {
+    #expect(try #require(Pembaca.waktu(teks, .renzo)).pasti == pasti)
+}
+
+extension NamaLayarTests {
+    private var struk: [String] { ["Mandiri", "Pembayaran Berhasil", "Nominal Rp 45.000", "Penerima", "KEDAI LAIN"] }
+
+    private func gambar(_ baris: [String]) throws -> PerluDicek {
+        let hasil = try #require(Pembaca.baca(baris: baris, diterima: .now))
+        return try #require(try Pencatat.simpanDariGambar(hasil, baris: baris, sumber: .screenshot, context))
+    }
+
+    /// Tengah hari, supaya "tanggal yang sama" tidak bergantung jam tes dijalankan.
+    private var siang: Date { Calendar.renzo.startOfDay(for: .now) - 43_200 }
+
+    private func tercatatSiang() throws {
+        let p = try kartu()
+        p.tanggal = siang
+        p.kategori = try #require(
+            try Pencatat.kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Makan di Luar", context))
+        try Pencatat.konfirmasi(p, context)
+    }
+
+    @Test(arguments: [true, false])
+    func strukTanpaJamMiripSeharian(_ tanpaJam: Bool) throws {
+        try tercatatSiang()
+        let c = cap(siang + 3600).split(separator: " ")
+        let p = try gambar(struk + (tanpaJam ? [String(c[0])] : [cap(siang + 3600)]))
+        #expect(try (Pencatat.mirip(p, context) != nil) == tanpaJam)
+        // Gambar yang sama tidak masuk dua kali.
+        #expect(try gambar(struk + (tanpaJam ? [String(c[0])] : [cap(siang + 3600)])) === p)
+    }
+
+    @Test func notifikasiSesudahGambarTanpaJam() throws {
+        let p = try gambar(struk + [String(cap(.now).split(separator: " ")[0])])
+        let q = try kartu()
+        q.dibuat = p.dibuat + 1
+        q.tanggal = Calendar.renzo.startOfDay(for: p.tanggal) + 80_000
+        #expect(try Pencatat.miripMenunggu(q, context)?.id == p.id)
     }
 }
