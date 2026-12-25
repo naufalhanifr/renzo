@@ -63,7 +63,7 @@ extension Pencatat {
             try senilai(nominal, p.tanggal, context).count == 1,
             let nama = Pembaca.namaDariLayar(baris: baris, nominal: nominal)
         else { return false }
-        try isiNama(nama, p, context)
+        try isiNama(nama, p, keOrang: Pembaca.keOrang(baris.joined(separator: "\n")), context)
         return true
     }
 
@@ -81,19 +81,27 @@ extension Pencatat {
                 return .sudah
             }
         }
-        guard hasil.jenis == .pengeluaran, let nominal = hasil.nominal, let pocket = try pocketDiTeks(baris, context),
+        guard hasil.jenis == .pengeluaran, let nominal = hasil.nominal,
             let nama = Pembaca.namaDariLayar(baris: baris, nominal: nominal) ?? hasil.namaTerbaca
         else { return nil }
-        let calon = try senilai(nominal, hasil.tanggal, context).filter { $0.pocket === pocket }
+        // Pocket-nya disebut gambar, atau salah satu Pocket app yang disebut gambar. App dengan beberapa Pocket
+        // tidak pernah menunjuk satu Pocket, dan yang belum dipilih pemilik dicocokkan lewat app-nya.
+        let pocket = try pocketDiTeks(baris, context)
+        let apps = try appDiTeks(baris, context)
+        let calon = try senilai(nominal, hasil.tanggal, context).filter { c in
+            if let milik = c.pocket { return milik === pocket || apps.values.contains { $0.contains(milik.id) } }
+            return c.menunggu?.namaApp.map { apps[AplikasiDidukung.cocokkan($0) ?? $0] != nil } == true
+        }
+        let keOrang = Pembaca.keOrang(baris.joined(separator: "\n"))
         guard calon.count == 1, calon[0].tanpaNama, try judulOtomatis(calon[0].judul, context) else { return nil }
         let id: UUID
         let lengkap: NamaLengkap
         if let p = calon[0].menunggu {
-            try isiNama(nama, p, context)
+            try isiNama(nama, p, keOrang: keOrang, context)
             (id, lengkap) = (p.id, .menunggu(p))
         } else if let t = calon[0].tercatat, t.bills == nil {
             let lama = jejak(t)
-            (t.namaTerbaca, t.judul) = (nama, "Bayar " + JudulOtomatis.rapikan(nama))
+            (t.namaTerbaca, t.judul) = (nama, judulNama(nama, keOrang: keOrang))
             // Jejak ikut diperbarui: ini bukan editan pemilik.
             if t.jejakOtomatis == lama { t.jejakOtomatis = jejak(t) }
             if t.jejakOtomatis == tandaKartu + lama { t.jejakOtomatis = tandaKartu + jejak(t) }
@@ -111,9 +119,9 @@ extension Pencatat {
 
     /// Sama seperti bila nama itu ada di notifikasinya: Judul, kebiasaan Kategori, dan Bills. Nominal, Pocket, Jenis,
     /// dan waktunya tetap.
-    private static func isiNama(_ nama: String, _ p: PerluDicek, _ context: ModelContext) throws {
+    private static func isiNama(_ nama: String, _ p: PerluDicek, keOrang: Bool, _ context: ModelContext) throws {
         p.namaTerbaca = nama
-        p.judul = "Bayar " + JudulOtomatis.rapikan(nama)
+        p.judul = judulNama(nama, keOrang: keOrang)
         if let kategori = try kategoriDisarankan(
             nama: nama, jenis: .pengeluaran, tebakan: Pembaca.tebakKategori(nama, "", .pengeluaran), context)
         {
@@ -123,6 +131,27 @@ extension Pencatat {
             p.sidik = Kebiasaan.tandai(p.sidik, masuk: false)
         }
         try isiDariBills(p, context)
+    }
+
+    /// Sama dengan pembaca gambar: kiriman ke orang "Transfer ke", tetap Pengeluaran.
+    private static func judulNama(_ nama: String, keOrang: Bool) -> String {
+        (keOrang ? "Transfer ke " : "Bayar ") + JudulOtomatis.rapikan(nama)
+    }
+
+    /// App tersambung yang disebut gambar, lewat namanya, aliasnya, atau sebutan banknya, ke Pocket-nya.
+    private static func appDiTeks(_ baris: [String], _ context: ModelContext) throws -> [String: Set<UUID>] {
+        let teks = barisAsal(baris)
+        var hasil: [String: Set<UUID>] = [:]
+        for sambungan in try context.fetch(FetchDescriptor<AplikasiNotifikasi>()) {
+            let sebutan = [sambungan.app] + (AplikasiDidukung.sebutanBank[sambungan.app] ?? [])
+                + ["Livin'", "wondr"].filter { AplikasiDidukung.cocokkan($0) == sambungan.app }
+            let disebut = sebutan.contains { s in
+                let kata = " " + NamaTeks.kata(s).joined(separator: " ") + " "
+                return teks.contains { $0.contains(kata) }
+            }
+            if disebut, let pocket = sambungan.pocket { hasil[sambungan.app, default: []].insert(pocket.id) }
+        }
+        return hasil
     }
 
     /// Judul buatan Renzo tanpa nama: "Bayar <Kategori>". Yang lain berarti sudah diisi sesuatu.

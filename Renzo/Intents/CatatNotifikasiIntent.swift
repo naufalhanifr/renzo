@@ -108,7 +108,10 @@ struct LengkapiNamaIntent: AppIntent {
         try await Task.sleep(for: .seconds(8))
         kirim.yield([])
     }
-    defer { (baca.cancel(), batas.cancel()) }
+    defer {
+        baca.cancel()
+        batas.cancel()
+    }
     var pertama = hasil.makeAsyncIterator()
     return await pertama.next() ?? []
 }

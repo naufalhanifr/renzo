@@ -112,10 +112,7 @@ extension Pembaca {
         if let n = nama, n == n.uppercased() { nama = n.capitalized }
 
         // Judul saja, sama dengan notifikasi. Ada tanda toko atau pembayaran berarti ragu: tetap "Bayar".
-        let keOrang =
-            semua.ganti(#"\bbiaya (transfer|admin\w*)\b"#, "").memuat(#"\btransfer\b|\b(rekening|bank) (tujuan|penerima)\b"#)
-            && !semua.memuat(
-                #"\b(qris|merchant|toko|warung|kedai|resto|cafe|kafe|struk|subtotal|kasir|kembalian|belanja|pembelian|pembayaran|bayar|mart|store|shop)\b"#)
+        let keOrang = keOrang(semua)
 
         let judul = nama.map(JudulOtomatis.rapikan).map { n in
             switch jenis {
@@ -136,6 +133,12 @@ extension Pembaca {
                         #"\b(biaya (admin\w*|transfer|layanan|pengiriman|penanganan|lainnya)|admin fee)\b[^\n]*"#, ""),
                 jenis),
             biaya: jenis == .pengeluaran && nominal != nil ? terpisah : nil)
+    }
+
+    static func keOrang(_ semua: String) -> Bool {
+        semua.ganti(#"\bbiaya (transfer|admin\w*)\b"#, "").memuat(#"\btransfer\b|\b(rekening|bank) (tujuan|penerima)\b"#)
+            && !semua.memuat(
+                #"\b(qris|merchant|toko|warung|kedai|resto|cafe|kafe|struk|subtotal|kasir|kembalian|belanja|pembelian|pembayaran|bayar|mart|store|shop)\b"#)
     }
 
     /// Angka rupiah terakhir di baris, dengan atau tanpa "Rp". Tanpa "Rp" harus berpemisah ribuan.

@@ -87,6 +87,36 @@ func namaDariLayar(baris: [String], nama: String?) {
         }
     }
 
+    /// Satu app dengan dua Pocket: gambar menyebut app-nya, bukan nama Pocket.
+    @Test(arguments: [false, true])
+    func appDuaPocketTetapDilengkapi(sudahTercatat: Bool) throws {
+        try NamaLayarTerpakai.$suite.withValue(UUID().uuidString) {
+            mandiri.nama = "Mandiri Harian"
+            let jajan = Pocket(nama: "Mandiri Jajan", jenis: .bank)
+            context.insert(jajan)
+            context.insert(AplikasiNotifikasi(namaApp: "Livin' by Mandiri\u{1F}\(jajan.id)", pocket: jajan))
+            try context.save()
+            _ = try catat("Dana Rp 45.000,00 didebit dari rek. ****1234.")
+            let p = try #require(try context.fetch(FetchDescriptor<PerluDicek>()).first)
+            if sudahTercatat {
+                p.pocket = mandiri
+                p.kategori = try Pencatat.kategoriDisarankan(
+                    nama: nil, jenis: .pengeluaran, tebakan: "Makan di Luar", context)
+                try Pencatat.konfirmasi(p, context)
+            }
+            let hasil = try #require(Pembaca.baca(baris: halaman, diterima: .now))
+            #expect(try Pencatat.lengkapiDariGambar(hasil, baris: halaman, context) != nil)
+            #expect(try jumlah() == 1)
+        }
+    }
+
+    @Test func kirimanKeOrangJadiTransferKe() throws {
+        let p = try #require(try Pencatat.perluLayar(catat(), context))
+        let transfer = ["Transfer Berhasil", "Nominal Rp 45.000", "Penerima", "BUDI CONTOH", "Biaya transfer Rp 2.500"]
+        #expect(try Pencatat.lengkapiDariLayar(p, baris: transfer, context))
+        #expect(p.judul == "Transfer ke Budi Contoh" && p.jenis == .pengeluaran)
+    }
+
     @Test func judulYangDieditTidakDiganti() throws {
         let p = try #require(try Pencatat.perluLayar(catat(), context))
         p.kategori = try Pencatat.kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Makan di Luar", context)

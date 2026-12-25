@@ -578,10 +578,15 @@ public enum Pencatat {
         return SHA256.hash(data: Data(isi.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
+    /// Kata per baris, diapit spasi.
+    static func barisAsal(_ baris: [String]) -> [String] {
+        baris.filter { !$0.memuat(#"^\W*(bank )?(tujuan|penerima|ke|nama penerima|merchant)\b"#) }
+            .map { " " + NamaTeks.kata($0).joined(separator: " ") + " " }
+    }
+
     /// Baris tujuan tidak ikut dicari, karena menyebut bank penerima.
     static func pocketDiTeks(_ baris: [String], _ context: ModelContext) throws -> Pocket? {
-        let teks = baris.filter { !$0.memuat(#"^\W*(bank )?(tujuan|penerima|ke|nama penerima|merchant)\b"#) }
-            .map { " " + NamaTeks.kata($0).joined(separator: " ") + " " }
+        let teks = barisAsal(baris)
         func disebut(_ nama: String) -> Bool {
             let kata = NamaTeks.kata(nama).joined(separator: " ")
             return !kata.isEmpty && teks.contains { $0.contains(" " + kata + " ") }
