@@ -658,18 +658,33 @@ public enum Pencatat {
     /// Kategori yang dipilih di popup. Kategori dengan satu sub langsung terisi sub-nya, dan Judul buatan Renzo ikut.
     public static func pilihKategori(_ kategori: Kategori, untuk perluDicek: PerluDicek, _ context: ModelContext) throws {
         let dipilih = kategori.subAktif.count == 1 ? kategori.subAktif[0] : kategori
-        if perluDicek.jenis == .pengeluaran, perluDicek.namaTerbaca == nil,
+        let diketik = NamaDiketik.ada(perluDicek.id)
+        if !diketik, perluDicek.jenis == .pengeluaran, perluDicek.namaTerbaca == nil,
             try judulKategori(perluDicek.judul, context)
         {
             perluDicek.judul = "Bayar " + dipilih.namaTampil
         }
         perluDicek.kategori = dipilih
-        if let bills = try billsCocok(perluDicek, context) {
+        if !diketik, let bills = try billsCocok(perluDicek, context) {
             perluDicek.judul = KelolaBills.judul(bills)
         } else {
             try lepasJudulBills(perluDicek, context)
         }
         try context.simpanAtauBatal()
+    }
+
+    /// Nama yang diketik pemilik: hanya Judul yang berubah, dan sesudahnya tidak ditimpa isian otomatis.
+    /// `false`: tidak diubah (kosong atau sama).
+    @discardableResult
+    public static func ketikNama(_ teks: String, untuk perluDicek: PerluDicek, _ context: ModelContext) throws -> Bool {
+        let ketikan = teks.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Batasnya sama dengan isian Nama di Renzo.
+        let judul = String(JudulOtomatis.ketikan(ketikan, lama: perluDicek.judul).prefix(100))
+        guard !ketikan.isEmpty, judul != perluDicek.judul else { return false }
+        perluDicek.judul = judul
+        NamaDiketik.tandai(perluDicek.id)
+        try context.simpanAtauBatal()
+        return true
     }
 
     public static func ubahJenis(_ perluDicek: PerluDicek, menjadi jenis: JenisTransaksi, _ context: ModelContext) throws {
@@ -685,6 +700,7 @@ public enum Pencatat {
         }
         if perluDicek.belumPasti || jenis != perluDicek.jenis { perluDicek.jenisDipilih = true }
         perluDicek.belumPasti = false
+        if NamaDiketik.ada(perluDicek.id) { otomatis = false }
         defer {
             if otomatis {
                 perluDicek.judul = judulPilihan(jenis, nama)
@@ -778,7 +794,7 @@ public enum Pencatat {
     public static func isiDariBills(_ p: PerluDicek, _ context: ModelContext) throws {
         if let bills = try billsMirip(p, context) {
             if bills.kategori?.bisaDipilih == true { p.kategori = bills.kategori }
-            p.judul = KelolaBills.judul(bills)
+            if !NamaDiketik.ada(p.id) { p.judul = KelolaBills.judul(bills) }
         } else {
             try lepasJudulBills(p, context)
         }
@@ -871,7 +887,7 @@ public enum Pencatat {
     /// Judul "Bayar <Bills>" tidak tinggal pada kartu yang bukan pembayaran Bills itu lagi: kembali ke hasil baca.
     private static func lepasJudulBills(_ p: PerluDicek, _ context: ModelContext) throws {
         // Jenisnya bisa sudah diganti; yang dicocokkan Judul yang dipasang jadwalnya.
-        guard
+        guard !NamaDiketik.ada(p.id),
             try context.fetch(FetchDescriptor<Bills>()).contains(where: {
                 p.judul == KelolaBills.judul($0) && (p.jenis == $0.jenisTransaksi || !$0.pemasukan)
             })
@@ -985,10 +1001,11 @@ public enum Pencatat {
             try lepasJudulBills(perluDicek, context)
         }
         var judul = perluDicek.judul
-        if jenis == .pengeluaran, perluDicek.namaTerbaca == nil, let kategori, try judulKategori(judul, context) {
+        let diketik = NamaDiketik.ada(id)
+        if !diketik, jenis == .pengeluaran, perluDicek.namaTerbaca == nil, let kategori, try judulKategori(judul, context) {
             judul = "Bayar " + kategori.namaTampil
         }
-        if jenis == .transfer, try judul == "Transfer" || judulPasanganPocket(judul, context) {
+        if !diketik, jenis == .transfer, try judul == "Transfer" || judulPasanganPocket(judul, context) {
             judul = tujuan.map { "\(pocket.nama) ke \($0.nama)" } ?? "Transfer"
         }
         // Tidak disimpan diam-diam: peringatkan dulu (QA 141). Yang punya Refund atau Bills tidak bisa digantikan,
@@ -1522,7 +1539,7 @@ public enum Pencatat {
             kartu.pocketTujuan = nil
             kartu.kategori = try kategoriDisarankan(
                 nama: kartu.namaTerbaca, jenis: arah == .pemasukan ? .pemasukan : .pengeluaran, tebakan: nil, context)
-            kartu.judul = judulPilihan(arah, kartu.namaTerbaca) ?? kartu.judul
+            if !NamaDiketik.ada(kartu.id) { kartu.judul = judulPilihan(arah, kartu.namaTerbaca) ?? kartu.judul }
         }
         return (satu.id, satu.pocket)
     }

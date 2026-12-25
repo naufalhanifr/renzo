@@ -57,7 +57,7 @@ extension Pencatat {
     /// Jalur otomatis: hanya `p` yang dilengkapi. `false`: tidak diubah.
     @discardableResult
     public static func lengkapiDariLayar(_ p: PerluDicek, baris: [String], _ context: ModelContext) throws -> Bool {
-        guard p.jenis == .pengeluaran, p.namaTerbaca == nil, let nominal = p.nominal,
+        guard p.jenis == .pengeluaran, p.namaTerbaca == nil, !NamaDiketik.ada(p.id), let nominal = p.nominal,
             try judulOtomatis(p.judul, context),
             // Dua pembayaran berdekatan bernominal sama: layarnya bisa milik yang lain.
             try senilai(nominal, p.tanggal, context).count == 1,
@@ -93,7 +93,7 @@ extension Pencatat {
             return c.menunggu?.namaApp.map { apps[AplikasiDidukung.cocokkan($0) ?? $0] != nil } == true
         }
         let keOrang = Pembaca.keOrang(baris.joined(separator: "\n"))
-        guard calon.count == 1, calon[0].tanpaNama, try judulOtomatis(calon[0].judul, context) else { return nil }
+        guard calon.count == 1, calon[0].tanpaNama, !NamaDiketik.ada(calon[0].id), try judulOtomatis(calon[0].judul, context) else { return nil }
         let id: UUID
         let lengkap: NamaLengkap
         if let p = calon[0].menunggu {
@@ -164,6 +164,7 @@ extension Pencatat {
     private struct Senilai {
         var menunggu: PerluDicek?
         var tercatat: Transaksi?
+        var id: UUID? { menunggu?.id ?? tercatat?.id }
         var pocket: Pocket? { menunggu?.pocket ?? tercatat?.pocket }
         var judul: String { menunggu?.judul ?? tercatat?.judul ?? "" }
         var tanpaNama: Bool { menunggu?.namaTerbaca == nil && tercatat?.namaTerbaca == nil }
@@ -179,6 +180,24 @@ extension Pencatat {
             $0.sumber == .notifikasi && $0.jenis == .pengeluaran && $0.judul != Pembaca.judulBiaya
         }
         return menunggu.map { Senilai(menunggu: $0) } + tercatat.map { Senilai(tercatat: $0) }
+    }
+}
+
+/// Id hasil baca (dan Transaksinya) yang namanya diketik pemilik di popup. Tanpa kolom baru di store.
+enum NamaDiketik {
+    private static let kunci = "namaDiketik"
+
+    /// Diisi hanya oleh tes.
+    @TaskLocal static var suite: String?
+    private static var simpan: UserDefaults { suite.flatMap { UserDefaults(suiteName: $0) } ?? .standard }
+
+    static func ada(_ id: UUID?) -> Bool {
+        id.map { (simpan.stringArray(forKey: kunci) ?? []).contains($0.uuidString) } == true
+    }
+
+    // shortcut: 200 nama terakhir; hasil baca yang menunggu lebih lama dari itu bisa ditimpa lagi.
+    static func tandai(_ id: UUID) {
+        simpan.set(Array(((simpan.stringArray(forKey: kunci) ?? []) + [id.uuidString]).suffix(200)), forKey: kunci)
     }
 }
 

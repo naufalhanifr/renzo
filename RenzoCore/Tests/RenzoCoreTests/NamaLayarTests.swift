@@ -128,3 +128,31 @@ func namaDariLayar(baris: [String], nama: String?) {
         #expect(t.judul == "Makan siang tim")
     }
 }
+
+extension NamaLayarTests {
+    @Test func namaDiketikTidakDitimpa() throws {
+        try NamaDiketik.$suite.withValue(UUID().uuidString) {
+            let p = try #require(try Pencatat.perluLayar(catat(), context))
+            #expect(try !Pencatat.ketikNama("   ", untuk: p, context))
+            #expect(try !Pencatat.ketikNama(p.judul, untuk: p, context))
+            #expect(try Pencatat.ketikNama("  kopi tim  ", untuk: p, context))
+            #expect(p.judul == "Kopi Tim" && p.namaTerbaca == nil)
+            #expect(try !Pencatat.lengkapiDariLayar(p, baris: halaman, context))
+            let kategori = try #require(
+                try Pencatat.kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Makan di Luar", context))
+            try Pencatat.pilihKategori(kategori, untuk: p, context)
+            try Pencatat.ubahJenis(p, menjadi: .pemasukan, context)
+            try Pencatat.ubahJenis(p, menjadi: .pengeluaran, context)
+            p.kategori = kategori
+            #expect(try Pencatat.konfirmasi(p, context).judul == "Kopi Tim")
+        }
+    }
+
+    @Test func namaDiketikDibatasi() throws {
+        try NamaDiketik.$suite.withValue(UUID().uuidString) {
+            let p = try #require(try Pencatat.perluLayar(catat(), context))
+            try Pencatat.ketikNama(String(repeating: "a", count: 300), untuk: p, context)
+            #expect(p.judul.count == 100)
+        }
+    }
+}

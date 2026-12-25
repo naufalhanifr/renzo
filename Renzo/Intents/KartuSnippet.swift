@@ -70,7 +70,14 @@ struct KartuSnippet: SnippetIntent {
                 case .samaLewati: Button(intent: LewatiIntent(id: id)) { label }
                 // Tombol disediakan sistem di bawah kartu. Nominal, Judul, Tanggal, dan Pengeluaran asal tidak bisa
                 // diisi di snippet: ubahnya lewat "Ubah di Renzo", atau Nanti lalu Perlu dicek.
-                case .nominal, .judul, .tanggal, .pengeluaranAsal: Button(intent: DiamIntent()) { label }
+                case .nominal, .tanggal, .pengeluaranAsal: Button(intent: DiamIntent()) { label }
+                // Kotak ketik iOS tidak bisa dipakai selagi popup menunggu (Shortcuts berhenti), jadi Nama diubah di Renzo.
+                case .judul:
+                    if hasil.jenis == .transfer || ganti != nil {
+                        Button(intent: DiamIntent()) { label }
+                    } else {
+                        Button(intent: UbahDiRenzoIntent(id: id)) { label }
+                    }
                 case .subKategori: Button(intent: BukaPilihanIntent(id: id, isian: .subKategori)) { label }
                 case .bedaSimpan: Button(intent: BedaSimpanIntent(id: id)) { label }
                 case .jenis: Button(intent: BukaPilihanIntent(id: id, isian: .jenis)) { label }
