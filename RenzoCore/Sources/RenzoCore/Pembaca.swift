@@ -258,7 +258,9 @@ public enum Pembaca {
                 if urutan == 0, depan.memuat(layanan) { continue }
                 // Jelas milik pemilik: penanda asal atau rekening tepat di depannya.
                 let penanda =
-                    #"\b(dari|from|ke|to|sumber( dana)?|asal|pakai|menggunakan|dengan|rek(ening)?|tabungan)\b\.?( ?:)?( (bank|rek(ening)?\.?|kartu|debit|tabungan|kamu|anda|mu|"#
+                    #"\b(dari|from|ke|to|sumber( dana)?|asal|pakai|menggunakan|dengan|rek(ening)?|tabungan"#
+                    // "Transaksi Kartu ****1234" pada uang keluar jelas kartu pemilik.
+                    + (masuk ? "" : #"|(transaksi|belanja)( dengan)? kartu( (debit|kredit))?"#) + #")\b\.?( ?:)?( (bank|rek(ening)?\.?|kartu|debit|tabungan|kamu|anda|mu|"#
                     + bankDisebut.joined(separator: "|") + #"))*\s*$"#
                 if hanyaJelas, !String(teks[..<cocok.range.lowerBound]).memuat(penanda) { continue }
                 if urutan == 0 {
