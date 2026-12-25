@@ -99,3 +99,19 @@ func biayaDiNotifikasi(isi: String, nominal: Int, biaya: Int?) throws {
     let h = try #require(Pembaca.baca(judul: "", isi: isi, app: "Jago", diterima: .now))
     #expect(h.nominal == nominal && h.biaya == biaya && h.tebakanKategori != (biaya == nil ? "Admin" : "-"))
 }
+
+@Test(arguments: [
+    (["Nominal Rp 100.000", "Keringanan Rp 60.000", "Total Biaya Rp 40.000"], 40_000, false),
+    (["Nominal Rp 100.000", "Keringanan -60.000", "Total Biaya Rp 40.000"], 40_000, false),
+    (["Total Harga Rp 100.000", "Keringanan Rp 60.000", "Total Biaya Rp 40.000"], 40_000, false),
+    // Tidak bisa dibuktikan: angkanya seperti 0.3.1, dan ditandai.
+    (["Nominal Rp 100.000", "Keringanan Rp 30.000", "Hadiah Rp 30.000", "Total Biaya Rp 40.000"], 100_000, true),
+    (["Harga Rp 50.000", "Total Biaya Rp 2.500"], 2_500, true),
+    (["Harga Rp 50.000", "Ongkir Rp 2.500", "Total Rp 52.500", "Total Biaya Rp 2.500"], 52_500, false),
+])
+func totalBiayaLewatHubunganAngka(_ baris: [String], _ nominal: Int, _ ragu: Bool) throws {
+    let h = try #require(Pembaca.baca(baris: baris, diterima: .now))
+    #expect(h.nominal == nominal)
+    #expect(h.nominalRagu == ragu)
+}
+

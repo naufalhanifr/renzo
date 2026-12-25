@@ -549,7 +549,7 @@ public enum Pencatat {
         _ hasil: HasilBaca, baris: [String], sumber: Sumber, _ context: ModelContext
     ) throws -> PerluDicek? {
         let sidik = sidikGambar(baris)
-        for tersimpan in [sidik, tandaJamKira + sidik] {
+        for tersimpan in ["", tandaJamKira, tandaRagu, tandaJamKira + tandaRagu].map({ $0 + sidik }) {
             if let menunggu = try context.fetch(
                 FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.sidikGambar == tersimpan })
             ).first {
@@ -568,7 +568,7 @@ public enum Pencatat {
             pocket = try pocketDiTeks(baris, context)
         }
         let baru = try simpanKePerluDicek(hasil, app: "", sumber: sumber, pocketCadangan: pocket, context)
-        baru?.sidikGambar = (hasil.jamPasti ? "" : tandaJamKira) + sidik
+        baru?.sidikGambar = (hasil.jamPasti ? "" : tandaJamKira) + (hasil.nominalRagu ? tandaRagu : "") + sidik
         if let baru { try isiDariBills(baru, context) }
         try context.simpanAtauBatal()
         return baru
@@ -805,6 +805,11 @@ public enum Pencatat {
     }
 
     // MARK: Konfirmasi
+
+    /// Kartunya harus menulis bahwa nominal ini perlu dicek.
+    public static func nominalPerluDicek(_ perluDicek: PerluDicek) -> Bool {
+        perluDicek.sidikGambar?.contains(tandaRagu) == true
+    }
 
     /// Dalam selang 5 menit; atau, bila salah satunya dari gambar tanpa jam yang pasti, di tanggal gambar itu
     /// yang dilebarkan 5 menit di kedua ujungnya.
@@ -1333,6 +1338,8 @@ public enum Pencatat {
     private static let tandaBiaya = "biaya\n"
     /// Di depan `sidikGambar`: gambarnya tanpa jam yang pasti.
     private static let tandaJamKira = "jamkira\n"
+    /// Di depan `sidikGambar`: nominalnya perlu dicek pemilik.
+    private static let tandaRagu = "ragu\n"
     /// Di depan `sidikGambar`: teks notifikasinya menyebut autodebet atau tagihan.
     private static let tandaAutodebet = "autodebet\n"
     /// Di depan `sidikGambar`: teksnya bukan bukti pembayaran, jadi tidak melunasi Bills.

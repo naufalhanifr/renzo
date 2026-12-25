@@ -86,7 +86,8 @@ extension Pembaca {
                 let akhir = dibayar + angkaBerlabel(#"total(?=\s*($|:|rp|idr|\d))"#)
                 // "Nominal" lalu "Total Biaya" kecil, tanpa total lain: itu biayanya.
                 if biaya == nil, dibayar.isEmpty, lainnya.isEmpty, !adaPotongan,
-                    let b = semuaBiaya.first(where: { $0.baris > p.baris && $0.nilai <= p.nilai / 2 })
+                    let b = semuaBiaya.first(where: { $0.baris > p.baris && $0.nilai <= p.nilai / 2 }),
+                    !((p.baris + 1)..<b.baris).contains(where: angkaLain)
                 {
                     terpisah = b.nilai
                 } else if semuaTotal.contains(where: { $0.nilai == p.nilai }) {
@@ -107,6 +108,31 @@ extension Pembaca {
                 }.compactMap { angkaBaris(baris[$0]) })
             nominal = berRupiah.count == 1 ? berRupiah.first : nil
             terpisah = nominal == biaya ? nil : biaya
+        }
+
+        // Hubungan angkanya mengalahkan tebakan kata: yang di atas dikurangi yang di bawahnya sama dengan "Total Biaya"
+        // berarti itu jumlah akhir. Tanpa bukti ke arah mana pun, nominalnya ditandai untuk dicek.
+        var nominalRagu = false
+        if !semuaBiaya.isEmpty {
+            // Angka bertanda minus ("-60.000") dibaca tanpa tandanya.
+            let angka = baris.indices.compactMap { i in
+                angkaBaris(baris[i].ganti(#"[-−–]\s*(?=(rp|idr|\d))"#, "")).map { (baris: i, nilai: $0) }
+            }
+            let bukanBiaya = angka.filter { !baris[$0.baris].memuat(#"\b(biaya|admin|fee|ongkir|ongkos)\b"#) }
+            let akhir = semuaBiaya.first { b in
+                bukanBiaya.contains { d in
+                    d.baris < b.baris && angka.contains { $0.baris < d.baris && $0.nilai - d.nilai == b.nilai }
+                }
+            }
+            if let akhir {
+                (nominal, terpisah) = (akhir.nilai, nil)
+            } else {
+                // Ada angka lebih besar, dan tidak satu pun terbukti "angka lain + Total Biaya".
+                nominalRagu = semuaBiaya.contains { b in
+                    bukanBiaya.contains { $0.nilai > b.nilai }
+                        && !bukanBiaya.contains { u in angka.contains { $0.nilai + b.nilai == u.nilai } }
+                }
+            }
         }
 
         let masuk = semua.memuat(#"\b(dana masuk|uang masuk|diterima dari|transfer masuk|received from)\b"#)
@@ -162,7 +188,7 @@ extension Pembaca {
                     : semua.ganti(
                         #"\b(biaya (admin\w*|transfer|layanan|pengiriman|penanganan|lainnya)|admin fee)\b[^\n]*"#, ""),
                 jenis),
-            biaya: jenis == .pengeluaran && nominal != nil ? terpisah : nil, jamPasti: terbaca?.pasti == true)
+            biaya: jenis == .pengeluaran && nominal != nil ? terpisah : nil, jamPasti: terbaca?.pasti == true, nominalRagu: nominalRagu)
     }
 
     static func keOrang(_ semua: String) -> Bool {

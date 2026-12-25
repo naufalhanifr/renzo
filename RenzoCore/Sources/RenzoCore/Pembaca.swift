@@ -28,6 +28,8 @@ public struct HasilBaca: Equatable, Sendable {
     public var keSendiri = false
     /// `false` hanya dari gambar tanpa jam yang pasti: Mirip diperiksa sehari penuh.
     public var jamPasti = true
+    /// Gambar dengan "Total Biaya" yang artinya tidak bisa dipastikan.
+    public var nominalRagu = false
 }
 
 /// Pembaca umum teks notifikasi, bukan template per bank. Teks masuk tidak disimpan dan tidak ditulis ke log.
