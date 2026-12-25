@@ -6,6 +6,11 @@ import SwiftData
 /// Dari gambar hanya nama yang dipakai; gambar dan teksnya tidak disimpan dan tidak ditulis ke log.
 extension Pembaca {
     /// Label isian lain, tombol, dan judul daftar yang bisa berada di bawah "Penerima" atau "Merchant".
+    static let labelNamaLayar =
+        #"^\W*(nama penerima|penerima|nama merchant|merchant name|merchant|nama toko|nama usaha|bayar ke|dibayar ke|pembayaran ke|paid to|recipient)\b\s*:?\s*"#
+    /// Baris kedua yang berupa label atau nama bank bukan lanjutan nama.
+    static let bukanSambungan = bukanNama + #"|"# + labelNamaLayar + #"|^\W*("# + bank + #")\b"#
+
     private static let bukanNama =
         #"^(bank|rekening|no|nomor|tanggal|waktu|jam|sumber|metode|status|nominal|jumlah|total|biaya|keterangan|catatan|detail|pilih|masukkan|cari|lihat)\b|^(baru|terakhir|terdekat|populer|favorit|teman|lanjut|paket|dana|terminal|criteria)$"#
 
@@ -36,8 +41,7 @@ extension Pembaca {
                         || $0.memuat(#"^\W*(nominal|jumlah|amount|total|grand total|harga)\b"#))
             })
         else { return nil }
-        let label =
-            #"^\W*(nama penerima|penerima|nama merchant|merchant name|merchant|nama toko|nama usaha|bayar ke|dibayar ke|pembayaran ke|paid to|recipient)\b\s*:?\s*"#
+        let label = labelNamaLayar
         let calon = baris.indices.compactMap { i -> String? in
             guard baris[i].memuat(label) else { return nil }
             let sisa = baris[i].ganti(label, "")

@@ -498,3 +498,11 @@ func hurufIBesar(terbaca: String, nama: String) {
             label("Penerima", 0.5), k("Warung Contoh", 0.6, 0.5), label("Metode", 0.46), k("Saldo", 0.8, 0.46),
         ]) == ["Penerima Warung Contoh", "Metode Saldo"])
 }
+
+/// QA No 177: label di atas nilai dua baris. Bank atau label di baris kedua tidak digabung.
+@Test(arguments: [("Empat", "Warung Contoh Empat"), ("Bank Uji", nil), ("Metode", nil)] as [(String, String?)])
+func namaDuaBarisDiBawahLabel(kedua: String, gabung: String?) {
+    func k(_ teks: String, _ y: Double) -> (teks: String, kotak: CGRect) { (teks, CGRect(x: 0.05, y: y, width: 0.3, height: 0.02)) }
+    let hasil = PembacaGambar.susun([k("Penerima", 0.53), k("Warung Contoh", 0.5), k(kedua, 0.473)])
+    #expect(hasil == (gabung.map { ["Penerima", $0] } ?? ["Penerima", "Warung Contoh", kedua]))
+}

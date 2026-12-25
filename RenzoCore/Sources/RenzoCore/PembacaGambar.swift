@@ -51,6 +51,15 @@ public enum PembacaGambar {
                 baris[i] += bawah
                 baris.remove(at: i + 1)
             } else if i + 2 < baris.count, atas.count == 1, bawah.count == 1, baris[i + 2].count == 1,
+                atas[0].teks.memuat(Pembaca.labelNamaLayar + #"$"#),
+                abs(bawah[0].kotak.minX - baris[i + 2][0].kotak.minX) < 0.02,
+                !baris[i + 2][0].teks.memuat(Pembaca.bukanSambungan),
+                sambungan(bawah[0], baris[i + 2][0], jarak: 0.8)
+            {
+                // Label di atas dua baris nilainya.
+                baris[i + 1] += baris[i + 2]
+                baris.remove(at: i + 2)
+            } else if i + 2 < baris.count, atas.count == 1, bawah.count == 1, baris[i + 2].count == 1,
                 atas[0].kotak.minX > bawah[0].kotak.maxX, baris[i + 2][0].kotak.minX > bawah[0].kotak.maxX,
                 sambungan(atas[0], baris[i + 2][0], jarak: 1.2)
             {

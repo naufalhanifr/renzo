@@ -783,7 +783,7 @@ public enum Pembaca {
         return nil
     }
 
-    private static let bank =
+    static let bank =
         #"bank central asia|bank syariah indonesia|bank dki|bank mega|bank jateng|bank jatim|bank bjb|bank jago|bank mandiri|bank bri|bank bni|bank bca|bca digital|bca|bri|bni|bsi|btn|mandiri|jago|seabank|cimb niaga|cimb|permatabank|permata|danamon|blu|jenius|smbc|btpn|bank neo|neobank|allo bank|superbank|krom|gopay|ovo|dana|shopeepay|linkaja|astrapay"#
 
     /// Membuang nama bank di depan nama orang, dan menolak kata umum seperti "rekening kamu".
