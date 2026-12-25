@@ -17,16 +17,17 @@ public struct TilePintasan: View {
         Button(action: aksi) {
             VStack(spacing: Spasi.s4) {
                 Ubin(ikon: ikon, ukuran: .pintasan)
-                    .overlay(alignment: .topLeading) {
+                    // Menempel di kanan: angka yang panjang tumbuh ke kiri, tidak terpotong tepi layar.
+                    .overlay(alignment: .topTrailing) {
                         ZStack {
                             if jumlah > 0 {
-                                Lencana(teks: "\(jumlah)", nada: .bahaya).fixedSize()
+                                Lencana(teks: jumlah > 99 ? "99+" : "\(jumlah)", nada: .bahaya).fixedSize()
                                     .contentTransition(.numericText(value: Double(jumlah)))
                                     .transition(.muncul(dari: 0.5))
                             }
                         }
                         .animation(Gerak.pudar, value: jumlah)
-                        .offset(x: 35, y: -8)
+                        .offset(x: 15, y: -8)
                     }
                 Text(label).gaya(.label).lineLimit(1).minimumScaleFactor(0.5)
                     // Lima tile sebaris: huruf dibatasi seperti TabBar, tekan lama untuk melihatnya besar.
