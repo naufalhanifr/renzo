@@ -89,8 +89,11 @@ extension Pembaca {
         // Tanpa yang jelas bukan uang keluar.
         /// "Total Limit Tersisa", "Total Saldo", dan sejenisnya bukan uang yang keluar, di mana pun katanya.
         func bukanBayar(_ i: Int) -> Bool {
-            String(baris[i].prefix { !$0.isNumber })
-                .memuat(#"\b(saldo|balance|limit|sisa|tersisa|kuota|tabungan|aset|portofolio|investasi|pinjaman|bulan ini|tahun ini)\b"#)
+            let label = String(baris[i].prefix { !$0.isNumber })
+            // "Total Potong Saldo" justru yang dibayar.
+            let dariSaldo = label.memuat(#"\b(potong|dipotong|terpotong|pakai|dipakai|debet|didebet|debit|didebit|dari|via)( dari)? (saldo|tabungan)\b"#)
+            return label.memuat(#"\b(limit|sisa|tersisa|kuota|aset|portofolio|investasi|pinjaman|bulan ini|tahun ini)\b"#)
+                || !dariSaldo && label.memuat(#"\b(saldo|balance|tabungan)\b"#)
         }
         let lainnya = angkaBerlabel(
             #"total(?!\W*(saldo|balance|pengeluaran|pemasukan|diskon|discount|hemat|penghematan|saving|potongan|voucher|cashback|biaya|poin|point|qty|item|kembali))"#)
