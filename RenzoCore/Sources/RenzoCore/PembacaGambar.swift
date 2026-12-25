@@ -169,6 +169,55 @@ extension Pembaca {
 
         // Hubungan angkanya mengalahkan tebakan kata: yang di atas dikurangi yang di bawahnya sama dengan "Total Biaya"
         // berarti itu jumlah akhir. Tanpa bukti ke arah mana pun, nominalnya ditandai untuk dicek.
+        /// "Dibayar", "Jumlah Bayar", "Bayar", atau "Nominal" terhadap total, biaya, potongan, sisa, dan kembalian.
+        /// `nominal` kosong: angka tebakan dipakai apa adanya.
+        func hubunganDibayar() -> (nominal: Int?, biaya: Int?, ragu: Bool)? {
+            func nilai(_ i: Int) -> Int? { angkaBaris(baris[i].ganti(#"[-−–]\s*(?=(rp|idr|\d))"#, "")) }
+            let bayar = angkaBerlabel(
+                #"(jumlah (yang )?(di)?bayar(kan)?|jumlah pembayaran|nominal( pembayaran)?|dibayar(kan)?|bayar(?!\s+(ke|dengan|pakai|via|dari)))"#
+            ).first
+            var biayaLain = 0, potongan = 0, sisa = 0, kembali = 0, banyakBiaya = 0
+            for i in baris.indices {
+                guard baris[i].memuat(#"\d"#), let n = nilai(i), i != bayar?.baris else { continue }
+                let label = labelBaris(i)
+                if label.memuat(#"\b(saldo|balance|limit|kuota|poin|points?)\b"#) { continue }
+                if label.memuat(#"\b(kembali(an)?|change)\b"#) {
+                    kembali += n
+                } else if label.memuat(#"\b(sisa|kurang)\b"#) {
+                    sisa += n
+                } else if label.memuat(#"\b(diskon|discount|disc|potongan|voucher|kupon|promo|cashback|koin|hemat|subsidi|deposit|dp|uang muka)\b"#)
+                    || baris[i].memuat(#"[-−–]\s*(rp\.?|idr)?\s*\d{1,3}[.,]\d{3}"#)
+                {
+                    potongan += n
+                } else if label.memuat(#"\b(biaya|admin|fee|ongkir|ongkos|pajak|ppn|tax|service|layanan)\b"#),
+                    !label.memuat(#"^\W*total\b"#), n > 0
+                {
+                    (biayaLain, banyakBiaya) = (biayaLain + n, banyakBiaya + 1)
+                }
+            }
+            let total = dibayar + lainnya
+            func pisah(_ uang: Int, _ b: Int) -> (nominal: Int?, biaya: Int?, ragu: Bool) {
+                b > 0 && b < uang ? (uang - b, b, false) : (uang, nil, false)
+            }
+            if let d = bayar, d.nilai >= 100 {
+                let atas = total.filter { $0.baris < d.baris }.map(\.nilai)
+                if !atas.isEmpty {
+                    if atas.contains(d.nilai) { return nil }
+                    let tambah = biayaLain - potongan - sisa
+                    if biayaLain + potongan + sisa > 0, atas.contains(d.nilai - tambah) { return pisah(d.nilai, biayaLain) }
+                    if kembali > 0, atas.contains(d.nilai - kembali) { return (d.nilai - kembali, nil, false) }
+                    if biayaLain > 0, let t = atas.first(where: { $0 == d.nilai + biayaLain - potongan }) {
+                        return pisah(t, t - d.nilai)
+                    }
+                    return (nil, nil, true)
+                }
+            }
+            // Dua biaya, atau biaya dan potongan, di bawah Nominal: hanya pasti bila ada total yang membenarkannya.
+            guard let p = pokok, banyakBiaya > 1 || banyakBiaya == 1 && potongan > 0 else { return nil }
+            let harus = p.nilai + biayaLain - potongan
+            return total.contains { $0.nilai == harus } ? pisah(harus, harus - p.nilai) : (nil, nil, true)
+        }
+
         var nominalRagu = false
         if !semuaBiaya.isEmpty {
             // Angka bertanda minus ("-60.000") dibaca tanpa tandanya.
@@ -224,7 +273,10 @@ extension Pembaca {
                     terbesar > b && !bukanBiaya.contains { nilai.contains($0.nilai - b) }
                 }
             }
+        } else if let h = hubunganDibayar() {
+            (nominal, terpisah, nominalRagu) = (h.nominal ?? nominal, h.nominal == nil ? terpisah : h.biaya, h.ragu)
         }
+
 
         let masuk = semua.memuat(#"\b(dana masuk|uang masuk|diterima dari|transfer masuk|received from)\b"#)
         let isiSaldo = semua.memuat(#"\btop ?up\b|\bisi saldo\b"#)

@@ -108,12 +108,12 @@ public enum Pembaca {
     private static let kataSelesai =
         #"\b(berhasil|sukses|successful|selesai|masuk|diterima|didebet|didebit|terpotong|dipotong|dibayar|debited|charged)\b|\b(udah|sudah|telah) (di)?(potong|bayar|debet|debit)|(?<!biaya )\b(transfer|bayar|pembayaran|kirim|dikirim)( (rp|idr)\.? ?[\d.,]+)? ke\b"#
     private static let pengumumanBiaya =
-        #"\bbiaya\b[^\n]*\b(jadi|menjadi|per (transfer|transaksi))\b|\b(kini|mulai \d{1,2} \p{L}+)\b[^\n]*\bbiaya\b|\bbiaya\b[^\n]*\b(kini|mulai \d{1,2} \p{L}+)\b"#
+        #"\bbiaya\b[^\n]*\b(jadi|menjadi)\b|\b(kini|mulai \d{1,2} \p{L}+)\b[^\n]*\bbiaya\b|\bbiaya\b[^\n]*\b(kini|mulai \d{1,2} \p{L}+)\b"#
 
     /// Ringkasan periode lalu dan pengumuman biaya tanpa kejadiannya sendiri: belum pasti, tidak dibuang.
     private static func keterangan(_ teks: String) -> Bool {
         !teks.memuat(kataSelesai)
-            && teks.memuat(#"\b(ringkasan|rangkuman)\b|\b(bulan|minggu|tahun) (lalu|kemarin)\b|"# + pengumumanBiaya)
+            && teks.memuat(#"\b(ringkasan|rangkuman)\b|\b(bulan|minggu|tahun) (lalu|kemarin)\b|"# + pengumumanBiaya + #"|\bbiaya\b[^\n]*\bper (transfer|transaksi)\b"#)
     }
 
     private static func kalimatBernominal(_ teks: String) -> String {
@@ -157,7 +157,7 @@ public enum Pembaca {
         let tarikTunai = teks.memuat(#"\b((tarik|penarikan)( uang)? tunai|penarikan\b(?:[^.\n]|\.(?=\d)){0,30}\batm|cash withdrawal)\b"#)
         // Susunan kalimat yang tidak dikenal pun masuk Perlu dicek selama ada angka rupiah dan tidak ada tanda
         // untuk diabaikan. Tanpa angka, hanya kalimat yang tegas menyebut transaksi selesai.
-        let (nominal, biaya) = angka(teks)
+        let (nominal, biaya, biayaRagu) = angka(teks)
         // Semua angkanya Rp0: tidak ada uang yang berpindah.
         guard !daftarAngka(teks).isEmpty || !teks.memuat(polaNominal) else { return nil }
         // Mata uang asing tetap masuk Perlu dicek, nominalnya diisi pemilik.
@@ -217,6 +217,7 @@ public enum Pembaca {
             (jenis, masuk, nama, judulBaru, tebakan) = (.pengeluaran, false, nil, judulBiaya, "Admin")
             pasti = !ragu
         }
+        if biayaRagu, !masuk { pasti = false }
         // Lawannya bank tujuan; "ke rekeningmu" bukan nama.
         if keSendiri {
             nama = teks.semua(namaTujuanSendiri).first?.grup[0]
@@ -361,7 +362,7 @@ public enum Pembaca {
 
     /// Nominal yang dibayar, dan biaya admin di sampingnya. Bila ragu angka yang mana, nominal `nil`:
     /// kosong lebih baik daripada salah.
-    private static func angka(_ teks: String) -> (nominal: Int?, biaya: Int?) {
+    private static func angka(_ teks: String) -> (nominal: Int?, biaya: Int?, ragu: Bool) {
         let calon = daftarAngka(teks).filter { !bukanUang($0.sebelum) }
         // Keterangan yang paling dekat dengan angkanya yang berlaku.
         let sampingan = { (sebelum: String) in
@@ -371,7 +372,7 @@ public enum Pembaca {
         let dibayar = calon.filter { $0.sebelum.memuat(#"\b(dibayar|total bayar|total pembayaran)\b[^.!?\n]{0,12}$"#) }
         let pokok = dibayar.isEmpty ? calon.filter { !sampingan($0.sebelum) } : dibayar
         let nilai = Set((pokok.isEmpty ? calon : pokok).map(\.nilai))
-        let nominal = nilai.count == 1 ? nilai.first! : nil
+        var nominal = nilai.count == 1 ? nilai.first! : nil
         // "Total pembayaran" atau "termasuk biaya": biayanya sudah ada di nominal.
         let adaTotal =
             calon.contains { $0.sebelum.memuat(#"\btotal (bayar|pembayaran)\b[^.!?\n]{0,12}$"#) }
@@ -383,8 +384,20 @@ public enum Pembaca {
                     && !berlabel($0.sebelum, "(?<!belum |tidak |not )(termasuk|include[ds]?|including)(?=[^,;+]*$)")
                     // "Biaya layanan Rp2.000 sudah termasuk."
                     && !$0.sesudah.memuat(#"^[\s,(]*"# + Pembaca.sudahDihitung)
-            }?.nilai
-        return (nominal, biaya ?? nil)
+                    && !$0.sesudah.memuat(#"^\s*\(\s*(sudah |udah )?termasuk\s*\)"#)
+            }?.nilai ?? nil
+        // "ditambah biaya admin Rp2.500, total pembayaran Rp52.500": totalnya sudah memuat biaya itu.
+        if let b = biaya, let n = nominal, !dibayar.isEmpty, calon.contains(where: { $0.nilai == n - b }) {
+            nominal = n - b
+        }
+        // Biaya disebut di samping "total pembayaran" tanpa keterangan termasuk: bisa di luar totalnya.
+        let ragu = adaTotal
+            && calon.contains {
+                sampingan($0.sebelum) && berlabel($0.sebelum, "biaya|admin|fee")
+                    && !$0.sebelum.memuat(#"\b(termasuk(?!\s*(ppn|pajak))|include[ds]?|including)\b[^.!?\n]{0,30}$"#)
+                    && !$0.sesudah.memuat(#"^[\s,(]*("# + Pembaca.sudahDihitung + #"|termasuk\s*\))"#)
+            }
+        return (nominal, biaya, ragu)
     }
 
     static func nominal(_ teks: String) -> Int? { angka(teks).nominal }
