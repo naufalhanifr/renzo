@@ -410,6 +410,11 @@ func halamanPesananBukanSumberNama(_ tanda: String) {
     ("Files\n18:40\n23 Des 2026\nRp 45.000", false),
     ("10:15\nWarung Contoh\nBuka 08:00 - 22:00\n23 Des 2026\nRp 45.000", false),
     ("10:15\nBerhasil\nRp 45.000\n23 Des 2026", false),
+    ("10:15\nBerhasil\n23 Des 2026\nJarak 1.20 km", false),
+    ("10:15\nBerhasil\n23 Des 2026\nPajak 10.00%", false),
+    ("10:15\nBerhasil\n23 Des 2026\nEstimasi tiba 18:30", false),
+    ("10:15\nBerhasil\n23 Des 2026\nWaktu cetak 18:20", false),
+    ("10:15\nBerhasil\n23 Des 2026\nWaktu transaksi 18:20 WIB", true),
 ])
 func jamPastiAtauTidak(_ teks: String, _ pasti: Bool) throws {
     #expect(try #require(Pembaca.waktu(teks, .renzo)).pasti == pasti)
@@ -449,6 +454,15 @@ extension NamaLayarTests {
         let q = try kartu()
         q.dibuat = p.dibuat + 1
         q.tanggal = Calendar.renzo.startOfDay(for: p.tanggal) + 80_000
+        #expect(try Pencatat.miripMenunggu(q, context)?.id == p.id)
+    }
+
+    @Test func strukKemarinNotifikasiLewatTengahMalam() throws {
+        let kemarin = Calendar.renzo.startOfDay(for: .now) - 43_200
+        let p = try gambar(struk + [String(cap(kemarin).split(separator: " ")[0])])
+        let q = try kartu()
+        q.dibuat = p.dibuat + 1
+        q.tanggal = Calendar.renzo.startOfDay(for: .now) + 180
         #expect(try Pencatat.miripMenunggu(q, context)?.id == p.id)
     }
 }

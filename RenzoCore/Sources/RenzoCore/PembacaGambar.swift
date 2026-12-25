@@ -202,7 +202,8 @@ extension Pembaca {
             return nil
         }
         // Detik ikut dibaca: tanpa itu "14.05.33" terbaca 05.33.
-        let semuaJam = teks.semua(#"\b([01]?\d|2[0-3])[:.]([0-5]\d)(?:[:.][0-5]\d)?(?!\d|[.:,]\d)(?: ?([ap])\.?m\b)?"#)
+        let polaJam = #"\b([01]?\d|2[0-3])[:.]([0-5]\d)(?:[:.][0-5]\d)?(?!\d|[.:,]\d)(?: ?([ap])\.?m\b)?"#
+        let semuaJam = teks.semua(polaJam)
         let baris = teks.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         func nomor(_ i: String.Index) -> Int { teks[..<i].reduce(0) { $1 == "\n" ? $0 + 1 : $0 } }
         let barisTanggal = nomor(letak.lowerBound)
@@ -210,7 +211,6 @@ extension Pembaca {
             r.lowerBound >= letak.upperBound
                 ? teks.distance(from: letak.upperBound, to: r.lowerBound) : teks.distance(from: r.upperBound, to: letak.lowerBound)
         }
-        let label = #"\b(waktu|jam|pukul|pkl|time)\b"#
         /// Makin kecil makin pasti; `nil`: tidak pasti.
         func tingkat(_ r: Range<String.Index>) -> Int? {
             let i = nomor(r.lowerBound)
@@ -218,8 +218,13 @@ extension Pembaca {
             guard !baris[i].memuat(#"\b(buka|tutup|operasional|open|closed?)\b|\d[:.]\d\d\s*[-–—]\s*\d{1,2}[:.]\d\d"#)
             else { return nil }
             if i == barisTanggal { return 0 }
-            if baris[i].memuat(label) || i > 0 && baris[i - 1].memuat(#"^\W*(waktu|jam|pukul|time)( \p{L}+)?\W*$"#) { return 1 }
-            // Dua baris teratas milik status bar, juga bila didahului tulisan lain ("Files 18.40").
+            // Di luar baris tanggal, barisnya hanya boleh berisi jam, dengan atau tanpa label waktu transaksi.
+            // "Waktu cetak 18:20", "Estimasi tiba 18:30", "Jarak 1.20 km", dan "Pajak 10.00%" bukan jam bayar.
+            let sisa = baris[i].ganti(polaJam, "").ganti(#"\b(wib|wita|wit)\b"#, "")
+            if sisa.memuat(#"^\W*(waktu|jam|pukul|pkl|time)( (transaksi|pembayaran|transfer|bayar))?\W*$"#) { return 1 }
+            guard !sisa.memuat(#"[\p{L}\p{N}%]"#) else { return nil }
+            if i > 0, baris[i - 1].memuat(#"^\W*(waktu|jam|pukul|pkl|time)( (transaksi|pembayaran|transfer|bayar))?\W*$"#) { return 1 }
+            // Dua baris teratas milik status bar.
             return i > 1 && abs(i - barisTanggal) == 1 ? 2 : nil
         }
         let calon = semuaJam.compactMap { c in tingkat(c.range).map { (jam: c, tingkat: $0) } }

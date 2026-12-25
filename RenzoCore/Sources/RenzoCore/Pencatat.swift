@@ -806,11 +806,15 @@ public enum Pencatat {
 
     // MARK: Konfirmasi
 
-    /// Dalam selang 5 menit; atau di tanggal yang sama bila salah satunya dari gambar tanpa jam yang pasti.
+    /// Dalam selang 5 menit; atau, bila salah satunya dari gambar tanpa jam yang pasti, di tanggal gambar itu
+    /// yang dilebarkan 5 menit di kedua ujungnya.
     private static func berdekatan(_ a: Date, _ sidikA: String?, _ b: Date, _ sidikB: String?) -> Bool {
-        abs(a.timeIntervalSince(b)) <= selangMirip
-            || Calendar.renzo.isDate(a, inSameDayAs: b)
-                && [sidikA, sidikB].contains { $0?.hasPrefix(tandaJamKira) == true }
+        func sehari(_ gambar: Date, _ sidik: String?, _ lain: Date) -> Bool {
+            guard sidik?.contains(tandaJamKira) == true else { return false }
+            let awal = Calendar.renzo.startOfDay(for: gambar)
+            return lain >= awal - selangMirip && lain <= awal + 86_400 + selangMirip
+        }
+        return abs(a.timeIntervalSince(b)) <= selangMirip || sehari(a, sidikA, b) || sehari(b, sidikB, a)
     }
 
     /// Transaksi lain dengan nominal dan Pocket sama dalam selang 5 menit.
@@ -831,7 +835,7 @@ public enum Pencatat {
         let belumLengkap = perluDicek.jenis == .transfer && (perluDicek.pocket == nil || perluDicek.pocketTujuan == nil)
         let diganti = try akanDiganti(perluDicek, context)?.id ?? (belumLengkap ? perluDicek.gantikan : nil)
         let hari = Calendar.renzo.startOfDay(for: perluDicek.tanggal)
-        let (awal, akhir) = (hari - selangMirip, hari + 86_400 + selangMirip)
+        let (awal, akhir) = (hari - 86_400 - selangMirip, hari + 2 * 86_400 + selangMirip)
         let senominal = try context.fetch(
             FetchDescriptor<Transaksi>(
                 predicate: #Predicate { $0.nominal == nominal && $0.tanggal >= awal && $0.tanggal <= akhir },
