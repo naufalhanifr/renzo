@@ -205,7 +205,7 @@ public enum Pembaca {
 
     static let judulBiaya = "Bayar Admin"
 
-    private static let bankDisebut = ["Mandiri", "BCA", "BRI", "BNI", "BSI", "CIMB", "Permata", "Danamon"]
+    static let bankDisebut = ["Mandiri", "BCA", "BRI", "BNI", "BSI", "CIMB", "Permata", "Danamon"]
 
     /// Nama kantong atau 4 angka terakhir di sisi pemilik. Sisi lawan tidak diambil; lebih dari satu calon berarti
     /// tidak ditebak.

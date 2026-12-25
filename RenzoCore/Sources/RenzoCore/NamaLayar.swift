@@ -88,7 +88,10 @@ extension Pencatat {
         // tidak pernah menunjuk satu Pocket, dan yang belum dipilih pemilik dicocokkan lewat app-nya.
         let pocket = try pocketDiTeks(baris, context)
         let apps = try appDiTeks(baris, context)
+        // Halaman hasil QRIS bisa tidak menyebut bank sama sekali: cukup satu calon di semua Pocket.
+        let tanpaSebutan = try pocket == nil && apps.isEmpty && !sebutBank(baris, context)
         let calon = try senilai(nominal, hasil.tanggal, context).filter { c in
+            if tanpaSebutan { return true }
             if let milik = c.pocket { return milik === pocket || apps.values.contains { $0.contains(milik.id) } }
             return c.menunggu?.namaApp.map { apps[AplikasiDidukung.cocokkan($0) ?? $0] != nil } == true
         }
@@ -152,6 +155,20 @@ extension Pencatat {
             if disebut, let pocket = sambungan.pocket { hasil[sambungan.app, default: []].insert(pocket.id) }
         }
         return hasil
+    }
+
+    /// Gambar menyebut bank, app, atau Pocket apa pun, juga yang belum tersambung.
+    private static func sebutBank(_ baris: [String], _ context: ModelContext) throws -> Bool {
+        // "Sumber Dana" di bukti bayar bukan app DANA.
+        let teks = barisAsal(baris).map { $0.replacingOccurrences(of: " sumber dana ", with: " ") }
+        let nama =
+            AplikasiDidukung.semua + AplikasiDidukung.sebutanBank.values.flatMap { $0 } + Pembaca.bankDisebut
+            + ["Livin'", "wondr"]
+            + (try context.fetch(FetchDescriptor<Pocket>()).filter { $0.jenis != .tunai }.map(\.nama))
+        return nama.contains { n in
+            let kata = " " + NamaTeks.kata(n).joined(separator: " ") + " "
+            return kata.count > 2 && teks.contains { $0.contains(kata) }
+        }
     }
 
     /// Judul buatan Renzo tanpa nama: "Bayar <Kategori>". Yang lain berarti sudah diisi sesuatu.

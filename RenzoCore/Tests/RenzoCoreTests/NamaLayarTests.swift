@@ -110,6 +110,30 @@ func namaDariLayar(baris: [String], nama: String?) {
         }
     }
 
+    private let qris = ["Pembayaran QRIS Berhasil", "Nominal Rp 45.000", "Sumber Dana", "Penerima", "WARUNG CONTOH"]
+
+    private func bagikan(_ baris: [String]) throws -> Pencatat.NamaLengkap? {
+        let hasil = try #require(Pembaca.baca(baris: baris, diterima: .now))
+        return try NamaLayarTerpakai.$suite.withValue(UUID().uuidString) {
+            try Pencatat.lengkapiDariGambar(hasil, baris: baris, context)
+        }
+    }
+
+    @Test func halamanTanpaNamaBankSatuCalon() throws {
+        _ = try catat()
+        #expect(try bagikan(qris + ["12 Jan 2001 10:00"]) == nil)
+        #expect(try bagikan(qris + ["Jago"]) == nil)
+        context.insert(AplikasiNotifikasi(namaApp: "Jago", pocket: Pocket(nama: "Kantong", jenis: .bank)))
+        #expect(try bagikan(qris + ["Jago"]) == nil)
+        #expect(try bagikan(qris) != nil)
+    }
+
+    @Test func halamanTanpaNamaBankDuaCalon() throws {
+        _ = try catat()
+        _ = try catat("Pembayaran Rp45.000 sukses.", menit: 1)
+        #expect(try bagikan(qris) == nil)
+    }
+
     @Test func kirimanKeOrangJadiTransferKe() throws {
         let p = try #require(try Pencatat.perluLayar(catat(), context))
         let transfer = ["Transfer Berhasil", "Nominal Rp 45.000", "Penerima", "BUDI CONTOH", "Biaya transfer Rp 2.500"]
