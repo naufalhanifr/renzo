@@ -332,7 +332,7 @@ extension Pembaca {
                     : semua.ganti(
                         #"\b(biaya (admin\w*|transfer|layanan|pengiriman|penanganan|lainnya)|admin fee)\b[^\n]*"#, ""),
                 jenis),
-            biaya: jenis == .pengeluaran && nominal != nil ? terpisah : nil,
+            biaya: jenis != .pemasukan && nominal != nil ? terpisah : nil,
             // Nominal yang ragu masuk Perlu Dicek "belum pasti".
             pasti: !nominalRagu, jamPasti: terbaca?.pasti == true, nominalRagu: nominalRagu)
     }
