@@ -466,3 +466,14 @@ extension NamaLayarTests {
         #expect(try Pencatat.miripMenunggu(q, context)?.id == p.id)
     }
 }
+
+/// QA No 183: "I" besar terbaca "l" kecil.
+@Test(arguments: [
+    ("luran Warga Contoh", "Iuran Warga Contoh"), ("Toko lndah", "Toko Indah"), ("laundry kita", "laundry kita"),
+    ("lndah", "lndah"), ("Al Baraka", "Al Baraka"),
+])
+func hurufIBesar(terbaca: String, nama: String) {
+    let layar = ["Berhasil", "Rp 45.000", "Penerima", terbaca]
+    #expect(Pembaca.namaDariLayar(baris: layar, nominal: 45_000) == nama)
+    #expect(Pembaca.baca(baris: layar, diterima: .now)?.namaTerbaca == nama)
+}

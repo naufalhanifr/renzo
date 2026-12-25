@@ -165,6 +165,7 @@ extension Pembaca {
         guard nominal != nil || nama != nil || terbacaTanggal != nil
                 || baris.contains(where: { angkaBaris($0) != nil })
         else { return nil }
+        nama = nama.map(hurufI)
         if let n = nama, n == n.uppercased() { nama = n.capitalized }
 
         // Judul saja, sama dengan notifikasi. Ada tanda toko atau pembayaran berarti ragu: tetap "Bayar".
@@ -189,6 +190,19 @@ extension Pembaca {
                         #"\b(biaya (admin\w*|transfer|layanan|pengiriman|penanganan|lainnya)|admin fee)\b[^\n]*"#, ""),
                 jenis),
             biaya: jenis == .pengeluaran && nominal != nil ? terpisah : nil, jamPasti: terbaca?.pasti == true, nominalRagu: nominalRagu)
+    }
+
+    /// Pembaca teks iOS membaca "I" besar sebagai "l" kecil ("luran"). Diganti hanya bila nama itu dua kata atau
+    /// lebih dan semua kata lainnya berawal huruf besar.
+    static func hurufI(_ nama: String) -> String {
+        var kata = nama.components(separatedBy: " ")
+        func kecil(_ k: String) -> Bool { k.first(where: \.isLetter)?.isLowercase == true }
+        let salah = kata.indices.filter { kata[$0].count > 1 && kata[$0].hasPrefix("l") }
+        guard kata.count > 1, !kata.indices.contains(where: { !salah.contains($0) && kecil(kata[$0]) }),
+            salah.count < kata.count
+        else { return nama }
+        for i in salah { kata[i] = "I" + kata[i].dropFirst() }
+        return kata.joined(separator: " ")
     }
 
     static func keOrang(_ semua: String) -> Bool {

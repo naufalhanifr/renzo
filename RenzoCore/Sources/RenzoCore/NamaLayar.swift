@@ -46,7 +46,7 @@ extension Pembaca {
             guard isi.count <= 40, isi.memuat(#"\p{L}{2}"#), angkaBaris(isi) == nil, !isi.memuat(bukanNama),
                 !isi.memuat(#"^(pan|id|no|nomor|location|lokasi|city|kota|category|kategori|type|tipe)\b|\b(rp|idr|berhasil|sukses)\b|\d{6}"#)
             else { return nil }
-            return isi == isi.uppercased() ? isi.capitalized : isi
+            return isi == isi.uppercased() ? isi.capitalized : hurufI(isi)
         }
         return Set(calon.map { $0.lowercased() }).count == 1 ? calon.first : nil
     }
