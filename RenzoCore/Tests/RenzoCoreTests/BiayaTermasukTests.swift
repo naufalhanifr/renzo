@@ -51,6 +51,10 @@ import Testing
     (["Total Rp 52.500", "Total Biaya Rp 2.500"], 52_500, nil),
     (["Nominal Rp 50.000", "Total Biaya Rp 2.500"], 50_000, 2_500),
     (["Nominal Rp 62.000", "Biaya layanan Rp 2.000 sudah termasuk"], 62_000, nil),
+    // Total lain yang bukan pembayaran tidak mengalahkan yang dibayar.
+    (["Total Rp 46.000", "Total Limit Tersisa Rp 5.000.000"], 46_000, nil),
+    (["Total Rp 46.000", "Total Sisa Saldo Rp 5.000.000"], 46_000, nil),
+    (["Total Rp 46.000", "Total Transaksi Bulan Ini Rp 900.000"], 46_000, nil),
 ] as [([String], Int, Int?)])
 func biayaDiGambar(baris: [String], nominal: Int, biaya: Int?) throws {
     let h = try #require(Pembaca.baca(baris: baris, diterima: .now))

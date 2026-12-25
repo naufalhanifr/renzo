@@ -50,8 +50,14 @@ extension Pembaca {
         let jelasDibayar = #"grand total|total (yang |harus |sudah |telah )*(di)?bayar|total pembayaran|total akhir"#
         let dibayar = angkaBerlabel(jelasDibayar)
         // Tanpa yang jelas bukan uang keluar.
+        /// "Total Limit Tersisa", "Total Saldo", dan sejenisnya bukan uang yang keluar, di mana pun katanya.
+        func bukanBayar(_ i: Int) -> Bool {
+            String(baris[i].prefix { !$0.isNumber })
+                .memuat(#"\b(saldo|balance|limit|sisa|tersisa|kuota|tabungan|aset|portofolio|investasi|pinjaman|bulan ini|tahun ini)\b"#)
+        }
         let lainnya = angkaBerlabel(
             #"total(?!\W*(saldo|balance|pengeluaran|pemasukan|diskon|discount|hemat|penghematan|saving|potongan|voucher|cashback|biaya|poin|point|qty|item|kembali))"#)
+            .filter { !bukanBayar($0.baris) }
         // "Total Biaya" biasanya jumlah akhir, jadi yang paling bawah dipakai. Hanya jumlah biayanya bila nilainya
         // paling banyak setengah total di atasnya, tanpa tanda potongan di gambar dan tanpa angka lain di antaranya.
         // shortcut: batas setengah itu tebakan; ganti bila ada bukti bayar asli yang salah terbaca.
