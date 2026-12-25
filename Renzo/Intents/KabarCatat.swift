@@ -35,6 +35,8 @@ import UserNotifications
             pusat.removeDeliveredNotifications(withIdentifiers: [lama.uuidString])
         }
         let baris = Kabar.tercatat(t, context)
+        // Dibaca sebelum menunggu pengiriman: selama itu Transaksinya bisa sudah di-Undo atau dihapus.
+        let adaBills = t.bills != nil
         // Terkunci: tanpa nominal, Judul, dan Pocket.
         await kirim(
             id: t.id, kunci: "transaksi",
@@ -42,7 +44,7 @@ import UserNotifications
             isi: hpTerkunci ? "Buka Renzo untuk melihatnya." : baris.isi,
             tersembunyi: baris.lunas ? "Bills Lunas" : "Transaksi tercatat")
         // Lunas: pengingat dan pertanyaan tempo itu ditarik.
-        if t.bills != nil { try? await PengingatBills.jadwalkan(context, mintaIzin: false) }
+        if adaBills { try? await PengingatBills.jadwalkan(context, mintaIzin: false) }
     }
 
     /// Kategori notifikasi Renzo, didaftarkan di satu tempat: `setNotificationCategories` mengganti seluruh daftar.
