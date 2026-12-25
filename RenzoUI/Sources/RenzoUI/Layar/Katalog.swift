@@ -72,6 +72,15 @@ public struct Katalog: View {
                             pocket: nil, tanggal: waktu, ringkas: true
                         ) { _, label in Button {} label: { label } }
                     }
+                    // Popup dengan baris "Nama": nama panjang, biaya, dan "Lebih besar dari biasanya".
+                    Diukur {
+                        KartuKonfirmasi(
+                            nominal: 250_000, jenis: .pengeluaran,
+                            judul: "Bayar Warung Contoh Cabang Pasar Baru Sebelah Toko Karangan", kategori: "Makan",
+                            pocket: "GoPay", tanggal: waktu, ringkas: true, tombolSistem: true, subKategori: "Jajan",
+                            adaSub: true, dariApp: "GoPay", biaya: 2_500, lebihBesar: true
+                        ) { _, label in Button {} label: { label } }
+                    }
                     // Kartu iOS tertinggi: Mirip dan Menggantikan bersamaan.
                     Diukur {
                         KartuKonfirmasi(

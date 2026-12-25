@@ -139,11 +139,19 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     /// turun ke barisnya sendiri pada huruf aksesibilitas, supaya nominalnya tidak terjepit.
     private var biayaSebaris: Bool { tombolSistem || !ukuranHuruf.isAccessibilitySize }
     private var adaBanner: Bool { mirip != nil || nominalLama != nil }
-    /// Kartu popup berbanner: nama app naik ke baris nama transaksi, supaya tombol di bawahnya tetap utuh.
-    private var namaSebaris: String? { tombolSistem && adaBanner && jenis != .transfer && !judul.isEmpty ? dariApp : nil }
+    /// Popup dengan baris "Nama". Selagi "Mirip", baris itu menggantikan baris "Jenis" (Jenis lewat "Ubah di Renzo").
+    /// Tanpa nominal tidak muat, jadi judulnya tetap di bawah "Rp –".
+    private var barisNama: Bool {
+        tombolSistem && nominalLama == nil && nominal != nil && jenis != .transfer && !judul.isEmpty
+            && !(mirip != nil && belumPasti)
+    }
+    /// Popup berbanner tanpa baris "Nama" ("Sama, ganti"): nama app naik ke baris nama transaksi, supaya muat.
+    private var namaSebaris: String? {
+        tombolSistem && adaBanner && !barisNama && jenis != .transfer && !judul.isEmpty ? dariApp : nil
+    }
     private var batasHuruf: DynamicTypeSize { !tombolSistem ? .accessibility5 : adaBanner ? .xLarge : .xxLarge }
     private var jarak: CGFloat { tombolSistem || ringkas ? Spasi.s4 : Spasi.s8 }
-    private var tegak: CGFloat { !tombolSistem ? tepi : adaBanner ? Spasi.s4 : Spasi.s12 }
+    private var tegak: CGFloat { !tombolSistem ? tepi : adaBanner || barisNama ? Spasi.s4 : Spasi.s12 }
 
     @ViewBuilder private var rincian: some View {
         if let app = namaSebaris {
@@ -179,7 +187,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                 }
             }
         }
-        if jenis != .transfer, !judul.isEmpty, namaSebaris == nil {
+        if jenis != .transfer, !judul.isEmpty, namaSebaris == nil, !barisNama {
             isian(.judul) { Text(judul).gaya(.body).multilineTextAlignment(.center) }
         }
         if nominal == nil {
@@ -219,7 +227,8 @@ public struct KartuKonfirmasi<Tombol: View>: View {
             }
             .buttonStyle(.plain)
         } else if tombolSistem {
-            baris(.jenis, "Jenis", belumPasti ? "Pilih Jenis" : jenis.nama)
+            if barisNama { baris(.judul, "Nama", judul) }
+            if !barisNama || mirip == nil { baris(.jenis, "Jenis", belumPasti ? "Pilih Jenis" : jenis.nama) }
         }
         if !transferTerikat { barisMenggantikan }
         switch jenis {

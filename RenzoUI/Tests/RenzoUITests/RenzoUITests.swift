@@ -163,17 +163,28 @@ import UIKit
     #expect(hurufPopup(kartu, diminta: .small) == .small)
 }
 
-/// Baris "Jenis" dan "Ubah di Renzo" tidak boleh mendorong popup melewati batas iOS di ukuran bawaan.
-@MainActor @Test(arguments: ["biasa", "mirip", "berubah", "biaya", "transfer", "lebihBesar", "lebihBesar+biaya"]) func popupMuatDiUkuranBawaan(isi: String) {
+/// Baris "Nama", "Jenis", dan "Ubah di Renzo" tidak boleh mendorong popup melewati batas iOS di ukuran bawaan.
+/// Tanpa "tanpaNominal": sudah 357 pt sebelum ada baris "Nama", menunggu keputusan PO.
+@MainActor @Test(arguments: [
+    "biasa", "mirip", "berubah", "biaya", "transfer", "lebihBesar", "lebihBesar+biaya", "mirip+biaya",
+    "mirip+lebihBesar+biaya", "berubah+biaya", "berubah+lebihBesar", "refund", "refund+mirip", "subKosong",
+    "namaPanjang", "namaPanjang+mirip+biaya", "namaPanjang+lebihBesar+biaya", "namaPanjang+mirip+lebihBesar+biaya", "mirip+menunggu",
+    "mirip+tanpaApp", "transfer+mirip+biaya", "belumPasti",
+]) func popupMuatDiUkuranBawaan(isi: String) {
+    let ada = Set(isi.split(separator: "+").map(String.init))
+    let jenis: JenisTransaksi = ada.contains("transfer") ? .transfer : ada.contains("refund") ? .refund : .pengeluaran
+    let judul = ada.contains("namaPanjang")
+        ? "Bayar Warung Contoh Cabang Pasar Baru Sebelah Toko Karangan" : "Bayar Warung Contoh"
     let kartu = KartuKonfirmasi(
-        nominal: 250_000, jenis: isi == "transfer" ? .transfer : .pengeluaran, judul: "Bayar Warung Contoh",
-        kategori: "Makan", pocket: "Bank Contoh", tanggal: ContohData.hariIni,
+        nominal: ada.contains("tanpaNominal") ? nil : 250_000, jenis: jenis, judul: judul,
+        kategori: ada.contains("subKosong") ? nil : "Makan", pocket: "Bank Contoh", tanggal: ContohData.hariIni,
         pocketTujuan: "Dompet Contoh",
-        mirip: isi == "mirip" ? ("Bayar Warung Contoh", 250_000, ContohData.hariIni) : nil,
-        menggantikan: isi == "transfer" ? "Bayar Warung Contoh" : nil,
-        ringkas: true, tombolSistem: true, subKategori: "Jajan", adaSub: isi != "transfer", dariApp: "Bank Contoh",
-        biaya: isi.hasSuffix("biaya") ? 2_500 : nil, nominalLama: isi == "berubah" ? 200_000 : nil,
-        lebihBesar: isi.hasPrefix("lebihBesar")
+        mirip: ada.contains("mirip") ? (judul, 250_000, ContohData.hariIni) : nil,
+        menggantikan: jenis == .transfer ? "Bayar Warung Contoh" : nil,
+        ringkas: true, tombolSistem: true, belumPasti: ada.contains("belumPasti"),
+        subKategori: ada.contains("subKosong") ? nil : "Jajan", adaSub: jenis == .pengeluaran, dariApp: ada.contains("tanpaApp") ? nil : "Bank Contoh",
+        biaya: ada.contains("biaya") ? 2_500 : nil, nominalLama: ada.contains("berubah") ? 200_000 : nil,
+        miripMenunggu: ada.contains("menunggu"), lebihBesar: ada.contains("lebihBesar")
     // Tombol sungguhan seperti di popup: tanpa `Button`, gaya tombolnya (tinggi 44) tidak ikut terukur.
     ) { _, label in Button {} label: { label } }
     let tinggi = UIHostingController(rootView: kartu.environment(\.dynamicTypeSize, .large))
