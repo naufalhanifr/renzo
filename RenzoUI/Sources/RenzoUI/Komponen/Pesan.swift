@@ -158,9 +158,9 @@ private struct TampilanToast: ViewModifier {
                     .task(id: isi) {
                         if isi.nada == .sukses { Getar.tersimpan() }
                         AccessibilityNotification.Announcement(isi.teks).post()
-                        // 2,5 detik; dengan aksi 5 detik, atau 10 dengan VoiceOver. Dicicil: waktu selagi utas utama sibuk (mis. sesudah impor besar) tidak
+                        // 2,5 detik; dengan aksi atau teks lebih dari 50 huruf 5 detik, atau 10 dengan VoiceOver. Dicicil: waktu selagi utas utama sibuk (mis. sesudah impor besar) tidak
                         // ikut terhitung, supaya Toast tidak habis sebelum sempat tergambar.
-                        for _ in 0..<(isi.aksi == nil ? 25 : voiceOver ? 100 : 50) { try? await Task.sleep(for: .milliseconds(100)) }
+                        for _ in 0..<(isi.aksi == nil && isi.teks.count <= 50 ? 25 : voiceOver ? 100 : 50) { try? await Task.sleep(for: .milliseconds(100)) }
                         if !Task.isCancelled { pesan = nil }
                     }
             }
