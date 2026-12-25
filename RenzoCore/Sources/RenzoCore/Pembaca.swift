@@ -21,6 +21,8 @@ public struct HasilBaca: Equatable, Sendable {
     public var sidik: String? = nil
     /// "Kantong Jajan" atau "•••• 1234" milik pemilik, untuk menebak Pocket.
     public var pengenal: String? = nil
+    /// Sebutannya bisa milik pihak lain ("kartu ****9876", "di Kantong Ajaib"): tidak pernah dilewati atau diingat.
+    public var pengenalRagu = false
     /// Sisi penerima dan app atau bank yang disebut teksnya: hanya untuk mencocokkan, tidak disimpan.
     public var pengenalLawan: String? = nil
     public var appDisebut: [String] = []
@@ -71,6 +73,7 @@ public enum Pembaca {
                 h.namaTerbaca = nama + "…"
             }
             h.pengenal = pengenal(inti, masuk: h.masuk)
+            h.pengenalRagu = h.pengenal != nil && pengenal(inti, masuk: h.masuk, hanyaJelas: true) != h.pengenal
             h.pengenalLawan = pengenal(inti, masuk: !h.masuk).flatMap { $0 == h.pengenal ? nil : $0 }
             // "dari Kantong A" dan "ke Kantong B" yang sudah terjadi: arahnya jelas, dan namanya bukan nama toko.
             if h.pengenal?.hasPrefix("Kantong ") == true, h.pengenalLawan?.hasPrefix("Kantong ") == true,
@@ -213,7 +216,7 @@ public enum Pembaca {
 
     /// Nama kantong atau 4 angka terakhir di sisi pemilik. Sisi lawan tidak diambil; lebih dari satu calon berarti
     /// tidak ditebak.
-    static func pengenal(_ teks: String, masuk: Bool) -> String? {
+    static func pengenal(_ teks: String, masuk: Bool, hanyaJelas: Bool = false) -> String? {
         let kataNama = #"(?!(?:kamu|anda|mu|ke|dari|berhasil|sukses|sudah|telah|udah|rp|idr|sebesar|senilai)\b)(?-i:\p{Lu})[\p{L}\p{N}]*"#
         let pola = [
             #"(?:[*•●]|x{2})[*•●x]*[ -]?(\d{4})(?![\d*•●x])"#,
@@ -235,6 +238,11 @@ public enum Pembaca {
                 let layanan =
                     #"\b(va|virtual account|pelanggan|meter|pln|pdam|bpjs)\b(?:(?!\b(dari|from|rek|rekening)\b)[^.!?\n]){0,20}$"#
                 if urutan == 0, depan.memuat(layanan) { continue }
+                // Jelas milik pemilik: penanda asal atau rekening tepat di depannya.
+                let penanda =
+                    #"\b(dari|from|ke|to|sumber( dana)?|asal|pakai|menggunakan|dengan|rek(ening)?|tabungan)\b\.?( ?:)?( (bank|rek(ening)?\.?|kartu|debit|tabungan|kamu|anda|mu|"#
+                    + bankDisebut.joined(separator: "|") + #"))*\s*$"#
+                if hanyaJelas, !String(teks[..<cocok.range.lowerBound]).memuat(penanda) { continue }
                 if urutan == 0 {
                     calon.insert("•••• " + isi)
                 } else if !isi.memuat(#"\d{5}"#) {

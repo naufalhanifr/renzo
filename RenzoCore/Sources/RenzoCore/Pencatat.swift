@@ -53,7 +53,7 @@ public enum Pencatat {
         if sumber == .notifikasi, let pengenal = hasil.pengenal {
             let cocok = try PengenalPocket.cocok(pengenal, app: app, context)
                 .filter { p in !tiapKali || tersambung.contains { $0.pocket === p } }
-            dilewati = PengenalPocket.dilewatkan(pengenal, app: app)
+            dilewati = !hasil.pengenalRagu && PengenalPocket.dilewatkan(pengenal, app: app)
             if dilewati {
                 pocket = nil
             } else if cocok.count == 1 {
@@ -126,7 +126,7 @@ public enum Pencatat {
         var (asalPindah, sampaiPindah): (String?, String?)
         let antarKantong =
             sumber == .notifikasi && !tersambung.isEmpty && hasil.pengenal?.hasPrefix("Kantong ") == true
-            && hasil.pengenalLawan?.hasPrefix("Kantong ") == true
+            && hasil.pengenalLawan?.hasPrefix("Kantong ") == true && !hasil.pengenalRagu
         if antarKantong, let sendiri = hasil.pengenal, let seberang = hasil.pengenalLawan {
             let (asal, sampai) = hasil.masuk ? (seberang, sendiri) : (sendiri, seberang)
             (asalPindah, sampaiPindah) = (asal, sampai)
@@ -253,7 +253,8 @@ public enum Pencatat {
         perluDicek.gantikan = gantikan
         // Sisi pengirim baru diketahui setelah Pocket dipilih di kartu.
         if !dilewati, tiapKali || ditanya, pocket == nil { perluDicek.pengirim = masuk ? dipilihMasuk : dipilihKeluar }
-        if sumber == .notifikasi, !dilewati, let pengenal = kantong {
+        // Yang ragu tidak ditunggu: tidak diingat dan tidak ditawari "Tidak Ada di Renzo".
+        if sumber == .notifikasi, !dilewati, !hasil.pengenalRagu, let pengenal = kantong {
             try PengenalPocket.tunggu(
                 perluDicek.id, app: app, pengenal: pengenal, masuk: masuk, lawan: kantongLawan, context)
         }

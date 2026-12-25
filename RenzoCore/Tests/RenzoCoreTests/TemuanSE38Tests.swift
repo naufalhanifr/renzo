@@ -112,6 +112,47 @@ import Testing
         }
     }
 
+    nonisolated private static let ragu = [
+        ("Pembayaran Rp20.000 kartu ****9876 berhasil", "•••• 9876"),
+        ("Transfer Rp20.000 BCA ****9876 ANI UJI berhasil", "•••• 9876"),
+        ("Bayar Rp75.000 di Kantong Ajaib berhasil", "Kantong Ajaib"),
+    ]
+
+    /// Yang bisa milik pihak lain: selalu popup, walau ada di daftar "Tidak Ada di Renzo"; tidak diingat.
+    @Test(arguments: ragu)
+    func no40KalimatRaguSelaluPopup(isi: String, pengenal: String) throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            _ = try pocket("Jago Utama", "Jago")
+            PengenalPocket.lewatkan(pengenal, app: "Jago")
+            // Popup atau Perlu Dicek, tidak pernah dibuang.
+            _ = try kirim(isi)
+            let p = try #require(try context.fetch(FetchDescriptor<PerluDicek>()).first)
+            #expect(Pencatat.pengenalSisi(untuk: p, tujuan: false) == nil)
+            #expect(PengenalPocket.daftarDilewati().map(\.pengenal) == [pengenal])
+        }
+    }
+
+    @Test func no40PengenalRaguYangTersambungDipakai() throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            _ = try pocket("Jago Utama", "Jago")
+            let jajan = try pocket("Jago Jajan", "Jago")
+            PengenalPocket.ingat("•••• 9876", app: "Jago", jajan)
+            #expect(try popup("Pembayaran Rp20.000 kartu ****9876 berhasil").pocket === jajan)
+        }
+    }
+
+    @Test(arguments: [
+        "Bayar Rp20.000 dari Kantong Ajaib berhasil", "Bayar Rp20.000 dari rekening BCA ****9876 berhasil",
+    ])
+    func no40KalimatJelasTetapDilewati(isi: String) throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            _ = try pocket("Jago Utama", "Jago")
+            PengenalPocket.lewatkan("Kantong Ajaib", app: "Jago")
+            PengenalPocket.lewatkan("•••• 9876", app: "Jago")
+            #expect(try kirim(isi).isEmpty)
+        }
+    }
+
     /// Satu kata yang sama ("UJI") tidak membuat dua orang jadi satu; sapaan dan singkatan bukan pembeda.
     @Test(arguments: [
         ("BUDI UJI", "ANI UJI", false), ("MUHAMMAD CONTOH", "MUHAMMAD KARANGAN", false),
