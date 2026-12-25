@@ -5,6 +5,11 @@ import SwiftData
 /// Nama toko dari layar: notifikasi bank tidak menyebutnya, halaman hasil transaksinya menyebut.
 /// Dari gambar hanya nama yang dipakai; gambar dan teksnya tidak disimpan dan tidak ditulis ke log.
 extension Pembaca {
+    /// 200 baris, masing-masing 200 skalar: satu `Character` bisa memuat ratusan tanda.
+    static func potong(_ baris: [String]) -> [String] {
+        baris.prefix(200).map { String(String.UnicodeScalarView($0.unicodeScalars.prefix(200))) }
+    }
+
     /// Label isian lain, tombol, dan judul daftar yang bisa berada di bawah "Penerima" atau "Merchant".
     static let labelNamaLayar =
         #"^\W*(nama penerima|penerima|nama merchant|merchant name|merchant|nama toko|nama usaha|bayar ke|dibayar ke|pembayaran ke|paid to|recipient)\b\s*:?\s*"#
@@ -30,7 +35,7 @@ extension Pembaca {
     // halaman lain di belakangnya; perketat sesudah ada bukti dari iPhone.
     // shortcut: halaman hasil yang menulis nama tokonya tanpa label tidak terbaca; tambah polanya setelah ada bukti dari iPhone.
     public static func namaDariLayar(baris: [String], nominal: Int) -> String? {
-        let baris = baris.prefix(200).map { rapikan(String($0.prefix(200))) }.filter { !$0.isEmpty }
+        let baris = potong(baris).map(rapikan).filter { !$0.isEmpty }
         guard
             !baris.joined(separator: "\n").memuat(
                 #"\b(gagal|ditolak|failed|declined|tertunda|pending|dibatalkan|belum (ber)?hasil|tidak berhasil)\b"#),
@@ -92,6 +97,7 @@ extension Pencatat {
     public static func lengkapiDariGambar(
         _ hasil: HasilBaca, baris: [String], _ context: ModelContext
     ) throws -> NamaLengkap? {
+        let baris = Pembaca.potong(baris)
         let sidik = SHA256.hash(data: Data(baris.joined(separator: "\n").utf8)).map { String(format: "%02x", $0) }.joined()
         var terpakai = NamaLayarTerpakai.isi
         if let id = terpakai[sidik].flatMap(UUID.init) {

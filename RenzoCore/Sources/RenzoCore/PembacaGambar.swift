@@ -76,7 +76,7 @@ public enum PembacaGambar {
 extension Pembaca {
     /// `nil` bila tidak ada satu pun isian yang terbaca, atau bukti transaksinya gagal atau tertunda.
     public static func baca(baris: [String], diterima: Date, kalender: Calendar = .renzo) -> HasilBaca? {
-        let baris = baris.prefix(200).map { rapikan(String(String.UnicodeScalarView($0.unicodeScalars.prefix(200)))) }.filter { !$0.isEmpty }
+        let baris = potong(baris).map(rapikan).filter { !$0.isEmpty }
         let semua = baris.joined(separator: "\n")
         guard !semua.memuat(#"\b(gagal|ditolak|failed|declined|tertunda|pending|dibatalkan|belum (ber)?hasil|tidak berhasil)\b"#)
         else { return nil }

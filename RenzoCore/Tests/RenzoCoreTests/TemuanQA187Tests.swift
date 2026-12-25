@@ -64,6 +64,15 @@ func masukanTerburukCepat(atas: String, isi: String) {
     #expect(lama < .seconds(3))
 }
 
+/// Satu huruf bisa memuat ratusan tanda, jadi baris dipotong per skalar.
+@Test func hurufBertumpukCepat() {
+    let tumpuk = String(repeating: "a" + String(repeating: "\u{301}", count: 200), count: 200)
+    let baris = ["Berhasil", "Total Rp 900.000"] + Array(repeating: tumpuk, count: 198)
+    #expect(Pembaca.potong(baris).allSatisfy { $0.unicodeScalars.count <= 200 })
+    let lama = ContinuousClock().measure { _ = Pembaca.namaDariLayar(baris: baris, nominal: 900_000) }
+    #expect(lama < .seconds(3))
+}
+
 @Test(arguments: [
     ("Rp50.000 masuk dari Andi Contoh untuk makan minggu lalu", true),
     ("Pembayaran Rp50.000 selesai. Lihat ringkasan transaksi", true),
