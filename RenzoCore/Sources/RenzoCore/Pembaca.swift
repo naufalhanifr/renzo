@@ -750,7 +750,7 @@ public enum Pembaca {
             ? [#"\btop ?up(?: saldo)?\s+"#, #"\bisi saldo\s+"#, #"\bisi\s+(?=(?:gopay|ovo|dana|shopeepay|linkaja|astrapay)\b)"#, #"\bke\s+"#]
             : masuk
                 ? [#"\ba\.?/?n\.?\s+"#, #"\bpengirim\s*:\s*"#, #"\bdari\s+"#, #"\bfrom\s+"#, #"¤\s*[·•|]\s*"#]
-                : [#"\bqris\s*\n"#, #"\bpenerima\s*:\s*"#, #"\btujuan\s*:\s*"#, #"¤\s*[·•|]\s*"#, #"\ba\.?/?n\.?\s+"#, #"\b(?:ke|kepada|to)\s+(?:¤\s*)?"#, #"\bdi\s+"#, #"\bat\s+"#, #"\bpada\s+"#, #"\bbuat\s+"#, #"\b(?:berhasil|sukses)\s*:\s*"#, #"\b(?:pembayaran|bayar|pembelian|untuk)\s+"#]
+                : [#"\bqris\s*\n"#, #"\bpenerima\s*:\s*"#, #"\btujuan\s*:\s*"#, #"¤\s*[·•|]\s*"#, #"\ba\.?/?n\.?\s+"#, #"\b(?:ke|kepada|to)\s+(?:¤\s*)?"#, #"\bdi\s+(?!luar (?:biaya|ongkir|ongkos|pajak|admin)\b)"#, #"\bat\s+"#, #"\bpada\s+"#, #"\bbuat\s+"#, #"\b(?:berhasil|sukses)\s*:\s*"#, #"\b(?:pembayaran|bayar|pembelian|untuk)\s+"#]
         // "Andi udah kirim Rp…": pengirim adalah subjek kalimat.
         let subjek = #"^(?=[^\n]{0,40}\b(?:(?:udah|sudah|telah) kirim(?:kan)?|mengirim(?:kan)?|mentransfer|nransfer|ngirim|sent you|(?:bayar|membayar)\b[^.\n]{0,30}\bke (?:kamu|anda))\b)"#
         // Refund menyebut tokonya langsung: "Refund Toko X".
