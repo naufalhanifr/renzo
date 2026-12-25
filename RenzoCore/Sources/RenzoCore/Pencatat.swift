@@ -1238,11 +1238,13 @@ public enum Pencatat {
     public static func lewati(_ perluDicek: PerluDicek, dihapus: Bool = false, _ context: ModelContext) throws {
         // "Sama, lewati" pada catatan "Tandai lunas": sudah dicocokkan, notifikasi berikutnya tidak ditahan lagi.
         let mirip = try mirip(perluDicek, context)
-        // Dihapus pemilik: biayanya ikut. Pada "Sama, lewati" atas catatan, biayanya dibiarkan karena belum tentu
-        // sudah tercatat; atas kartu yang masih menunggu, biayanya pindah ke kartu itu bila ia belum punya.
-        var anak = mirip == nil ? try biaya(perluDicek, context) : nil
+        // Dihapus pemilik: biayanya ikut. Pada "Sama, lewati" atas catatan, biayanya ikut hanya bila catatan itu sudah
+        // punya biaya senominal; selain itu belum tentu sudah tercatat. Atas kartu yang masih menunggu, biayanya
+        // pindah ke kartu itu bila ia belum punya.
+        var anak = try biaya(perluDicek, context)
+        if let mirip, let a = anak, try biayaTercatat(mirip, context)?.nominal != a.nominal { anak = nil }
         var pindah: (anak: PerluDicek, ke: UUID)?
-        if !dihapus, let a = anak, let kembar = try miripMenunggu(perluDicek, context), try biaya(kembar, context) == nil {
+        if !dihapus, mirip == nil, let a = anak, let kembar = try miripMenunggu(perluDicek, context), try biaya(kembar, context) == nil {
             (anak, pindah) = (nil, (a, kembar.id))
         }
         let id = perluDicek.id
