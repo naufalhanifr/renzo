@@ -44,7 +44,8 @@ extension Pembaca {
                 return i + 1 < baris.count ? angkaBaris(baris[i + 1]).map { (i, $0) } : nil
             }
         }
-        let biaya = angkaBerlabel("biaya admin|biaya administrasi|biaya transfer|biaya layanan|admin fee|biaya").first?.nilai
+        let biaya = angkaBerlabel("biaya admin|biaya administrasi|biaya transfer|biaya layanan|admin fee|biaya")
+            .first { !baris[$0.baris].memuat(sudahDihitung) }?.nilai
         let pokok = angkaBerlabel("nominal( transfer)?|jumlah( transfer)?|amount").first
         let jelasDibayar = #"grand total|total (yang |harus |sudah |telah )*(di)?bayar|total pembayaran|total akhir"#
         let dibayar = angkaBerlabel(jelasDibayar)

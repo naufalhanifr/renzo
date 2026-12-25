@@ -298,21 +298,24 @@ public enum Pembaca {
     ]
 
     /// Angka di kalimat, dengan keterangan yang mendahuluinya. `nilai` kosong bila di atas batas.
-    private static func daftarAngka(_ teks: String) -> [(nilai: Int?, sebelum: String)] {
+    private static func daftarAngka(_ teks: String) -> [(nilai: Int?, sebelum: String, sesudah: String)] {
         teks.semua(polaNominal).compactMap { cocok in
             let sebelum = String(teks[..<cocok.range.lowerBound].suffix(48))
-            guard let utuh = Int(cocok.grup[0]!.filter(\.isNumber)) else { return (nil, sebelum) }
+            let sesudah = String(teks[cocok.range.upperBound...].prefix(48))
+            guard let utuh = Int(cocok.grup[0]!.filter(\.isNumber)) else { return (nil, sebelum, sesudah) }
             let pecahan = cocok.grup[1] ?? ""
             var nilai = utuh  // sen dibuang
             if let kali = cocok.grup[2].flatMap({ pengali[$0.lowercased()] }) {
                 let (hasil, luber) = utuh.multipliedReportingOverflow(by: kali)
-                guard !luber, hasil <= Rupiah.maksimum else { return (nil, sebelum) }
+                guard !luber, hasil <= Rupiah.maksimum else { return (nil, sebelum, sesudah) }
                 nilai = hasil + (Int(pecahan) ?? 0) * kali / (pecahan.count == 1 ? 10 : 100)
             }
             if nilai == 0 { return nil }
-            return (nilai <= Rupiah.maksimum ? nilai : nil, sebelum)
+            return (nilai <= Rupiah.maksimum ? nilai : nil, sebelum, sesudah)
         }
     }
+
+    static let sudahDihitung = #"((sudah|udah|telah) termasuk(?!\s*(ppn|pajak))|termasuk (di|ke) ?dalam\b|included\b)"#
 
     private static func berlabel(_ sebelum: String, _ label: String) -> Bool {
         sebelum.memuat(#"\b("# + label + #")\b[^.!?\n]*$"#)
@@ -348,6 +351,8 @@ public enum Pembaca {
             : calon.first {
                 sampingan($0.sebelum) && berlabel($0.sebelum, "biaya|admin|fee")
                     && !berlabel($0.sebelum, "(?<!belum |tidak |not )(termasuk|include[ds]?|including)(?=[^,;+]*$)")
+                    // "Biaya layanan Rp2.000 sudah termasuk."
+                    && !$0.sesudah.memuat(#"^[\s,(]*"# + Pembaca.sudahDihitung)
             }?.nilai
         return (nominal, biaya ?? nil)
     }
