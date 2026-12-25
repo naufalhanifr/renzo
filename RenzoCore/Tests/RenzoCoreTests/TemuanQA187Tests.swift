@@ -26,3 +26,78 @@ func jamBarisLain(baris: String) throws {
     let hasil = try #require(Pembaca.waktu(teks, .renzo))
     #expect(Calendar.renzo.component(.hour, from: hasil.tanggal) == 14)
 }
+
+/// Total di ATAS harga: "Total Biaya" adalah biayanya.
+@Test(arguments: ["Total", "Total Transaksi", "Total Bayar", "Total Pembayaran", ""], [
+    "Nominal", "Harga", "Jumlah Transfer", "Subtotal",
+])
+func totalDiAtas(atas: String, tengah: String) {
+    for (harga, biaya) in [(100_000, 2_500), (10_000, 6_500), (10_000, 10_000)] {
+        for terpisah in [false, true] {
+            let baris = [(atas, harga + biaya), (tengah, harga), ("Total Biaya", biaya)].flatMap { l, n in
+                terpisah && !l.isEmpty ? [l, Rupiah.teks(n)] : ["\(l) \(Rupiah.teks(n))"]
+            }
+            let h = Pembaca.baca(baris: baris, diterima: .now)
+            #expect(h?.nominal == harga && h?.biaya == biaya && h?.pasti == true, "\(baris)")
+        }
+    }
+}
+
+/// Label potongan: yang keluar "Total Biaya". Tidak dikenal di bawah seperempat: angka teratas, belum pasti.
+@Test func totalDiAtasLainnya() {
+    func baca(_ t: String) -> HasilBaca? { Pembaca.baca(baris: t.components(separatedBy: "\n"), diterima: .now) }
+    #expect(baca("Total Rp 100.000\nDeposit Rp 60.000\nTotal Biaya Rp 40.000")?.nominal == 40_000)
+    let h = baca("Total Rp 52.500\nEs Teh Rp 50.000\nTotal Biaya Rp 2.500")
+    #expect(h?.nominal == 52_500 && h?.biaya == nil && h?.pasti == false)
+}
+
+/// Gambar penuh angka mirip jam atau baris "Total Biaya" tetap cepat. Batasnya longgar karena tes lain jalan
+/// bersamaan; sendirian semuanya di bawah 0,5 detik.
+@Test(arguments: [
+    ("24 Des 2026", String(repeating: "14:05 ", count: 34)), ("24 Des 2026", String(repeating: "9.05 ", count: 40)),
+    ("Total Rp 900.000", "Total Biaya Rp 1.000"), ("Harga Rp 9.000", "Total Biaya Rp 1.000"),
+])
+func masukanTerburukCepat(atas: String, isi: String) {
+    let baris = [atas] + Array(repeating: isi, count: 199)
+    let lama = ContinuousClock().measure { _ = Pembaca.baca(baris: baris, diterima: .now) }
+    print("WAKTU TERBURUK", isi.prefix(14), lama)
+    #expect(lama < .seconds(3))
+}
+
+@Test(arguments: [
+    ("Rp50.000 masuk dari Andi Contoh untuk makan minggu lalu", true),
+    ("Pembayaran Rp50.000 selesai. Lihat ringkasan transaksi", true),
+    ("Transfer Rp50.000 ke Budi Contoh. Biaya Rp0 per transaksi", true),
+])
+func kejadianSendiriTetapPasti(isi: String, pasti: Bool) {
+    let h = Pembaca.baca(judul: "", isi: isi, app: "Livin' by Mandiri", diterima: .now)
+    #expect(h?.pasti == pasti && h?.masuk == isi.contains("masuk"))
+}
+
+@Test func biayaPengumumanTidakDicatat() {
+    let h = Pembaca.baca(
+        judul: "", isi: "Transfer Rp50.000 berhasil. Mulai 1 Januari biaya admin menjadi Rp6.500",
+        app: "Livin' by Mandiri", diterima: .now)
+    #expect(h?.nominal == 50_000 && h?.biaya == nil)
+}
+
+/// SE No 40: kartu pada "Transaksi" atau "Belanja" keluar jelas milik pemilik.
+@Test(arguments: [
+    ("Transaksi Kartu ****1234 Rp20.000 di TOKO UJI berhasil", false),
+    ("Belanja dengan kartu debit ****1234 Rp20.000 berhasil", false), ("Pembayaran kartu ****9876 Rp20.000 berhasil", true),
+])
+func kartuPemilik(isi: String, ragu: Bool) {
+    #expect(Pembaca.baca(judul: "", isi: isi, app: "Livin' by Mandiri", diterima: .now)?.pengenalRagu == ragu)
+}
+
+/// Sisa QA No 188: masa berlaku dan rencana bukan waktu transaksi.
+@Test(arguments: [
+    ("Berlaku sampai 25 Des 2026 23:59\n24 Des 2026 14:05", 24), ("24 Des 2026 14:05\nValid until\n25/12/2026 23:59", 24),
+    ("Jatuh tempo\n25 Des 2026\n24 Des 2026, 14:05", 24), ("Berlaku sampai 25 Des 2026 23:59", nil),
+    ("Estimasi tiba\n25 Des 2026 23:59", nil),
+] as [(String, Int?)])
+func bukanTanggalTransaksi(teks: String, hari: Int?) {
+    let hasil = Pembaca.waktu(teks, .renzo)
+    #expect(hasil.map { Calendar.renzo.component(.day, from: $0.tanggal) } == hari)
+    #expect(hasil.map { Calendar.renzo.component(.hour, from: $0.tanggal) == 14 && $0.pasti } != false)
+}

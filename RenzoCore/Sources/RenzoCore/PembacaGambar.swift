@@ -76,7 +76,7 @@ public enum PembacaGambar {
 extension Pembaca {
     /// `nil` bila tidak ada satu pun isian yang terbaca, atau bukti transaksinya gagal atau tertunda.
     public static func baca(baris: [String], diterima: Date, kalender: Calendar = .renzo) -> HasilBaca? {
-        let baris = baris.prefix(200).map { rapikan(String($0.prefix(200))) }.filter { !$0.isEmpty }
+        let baris = baris.prefix(200).map { rapikan(String(String.UnicodeScalarView($0.unicodeScalars.prefix(200)))) }.filter { !$0.isEmpty }
         let semua = baris.joined(separator: "\n")
         guard !semua.memuat(#"\b(gagal|ditolak|failed|declined|tertunda|pending|dibatalkan|belum (ber)?hasil|tidak berhasil)\b"#)
         else { return nil }
@@ -112,17 +112,20 @@ extension Pembaca {
         // shortcut: batas setengah itu tebakan; ganti bila ada bukti bayar asli yang salah terbaca.
         let adaPotongan = semua.memuat(
             #"\b(diskon|discount|disc|potongan|voucher|kupon|promo|cashback|koin|coins?|poin|points?|hemat|subsidi|gratis|bonus|reward|dp|uang muka)\b|[-−–]\s*(rp\.?|idr)?\s*\d{1,3}[.,]\d{3}"#)
-        func angkaLain(_ i: Int) -> Bool {
-            guard baris[i].memuat(#"\d[.,]\d{3}"#) else { return false }
-            // Angka di baris sendiri: labelnya di baris atasnya.
-            let label = i > 0 && baris[i].memuat(#"^\W*(rp\b|idr\b)?[^\p{L}]*$"#) ? baris[i - 1] : baris[i]
-            return !label.memuat(#"\b(biaya|admin|fee|ongkir|ongkos|tunai|cash|kembali(an)?)\b|^\W*total\b"#)
+        // Angka di baris sendiri: labelnya di baris atasnya.
+        func labelBaris(_ i: Int) -> String {
+            i > 0 && baris[i].memuat(#"^\W*(rp\b|idr\b)?[^\p{L}]*$"#) ? baris[i - 1] : baris[i]
         }
+        func angkaLainBaris(_ i: Int) -> Bool {
+            guard baris[i].memuat(#"\d[.,]\d{3}"#) else { return false }
+            return !labelBaris(i).memuat(#"\b(biaya|admin|fee|ongkir|ongkos|tunai|cash|kembali(an)?)\b|^\W*total\b"#)
+        }
+        let angkaLain = baris.indices.map(angkaLainBaris)
         let semuaBiaya = angkaBerlabel("total biaya")
         let totalBiaya = semuaBiaya.filter { b in
             guard let t = lainnya.first else { return true }
             return b.baris > t.baris
-                && (b.nilai > t.nilai / 2 || adaPotongan || ((t.baris + 1)..<b.baris).contains(where: angkaLain))
+                && (b.nilai > t.nilai / 2 || adaPotongan || ((t.baris + 1)..<b.baris).contains { angkaLain[$0] })
         }
         let semuaTotal = dibayar + totalBiaya + lainnya
         var nominal: Int?, terpisah: Int?
@@ -136,7 +139,7 @@ extension Pembaca {
                 // "Nominal" lalu "Total Biaya" kecil, tanpa total lain: itu biayanya.
                 if biaya == nil, dibayar.isEmpty, lainnya.isEmpty, !adaPotongan,
                     let b = semuaBiaya.first(where: { $0.baris > p.baris && $0.nilai <= p.nilai / 2 }),
-                    !((p.baris + 1)..<b.baris).contains(where: angkaLain)
+                    !((p.baris + 1)..<b.baris).contains { angkaLain[$0] }
                 {
                     terpisah = b.nilai
                 } else if dibayar.isEmpty, lainnya.isEmpty,
@@ -173,26 +176,50 @@ extension Pembaca {
                 angkaBaris(baris[i].ganti(#"[-−–]\s*(?=(rp|idr|\d))"#, "")).map { (baris: i, nilai: $0) }
             }
             let bukanBiaya = angka.filter { !baris[$0.baris].memuat(#"\b(biaya|admin|fee|ongkir|ongkos)\b"#) }
-            let akhir = semuaBiaya.first { b in
-                bukanBiaya.contains { d in
-                    d.baris < b.baris && angka.contains { $0.baris < d.baris && $0.nilai - d.nilai == b.nilai }
+            // "Total" dikurangi satu baris sama dengan "Total Biaya". Total = harga + biaya dan sisa sesudah potongan
+            // angkanya sama persis, jadi label baris itu yang memutuskan.
+            let tunaiKembali = #"\b(tunai|cash|kembali(an)?)\b"#
+            let potongan =
+                #"\b(diskon|discount|disc|potongan|voucher|kupon|promo|cashback|koin|coins?|poin|points?|hemat|subsidi|gratis|bonus|reward|deposit|dp|uang muka)\b|[-−–]\s*(rp\.?|idr)?\s*\d{1,3}[.,]\d{3}"#
+            let harga =
+                #"\b(nominal|harga|jumlah|transfer|subtotal|sub total|pembayaran|bayar|belanja|pembelian|amount|tagihan|pokok|pesanan|produk|total)\b"#
+            var hubungan: (nominal: Int, biaya: Int?, ragu: Bool)?
+            let label = baris.indices.map(labelBaris)
+            let (diPotongan, diHarga) = (label.map { $0.memuat(potongan) }, label.map { $0.memuat(harga) })
+            let dipakai = angka.filter { !label[$0.baris].memuat(tunaiKembali) }
+            let biasa = Set(bukanBiaya.map(\.baris))
+            let ongkir = semua.memuat(#"\b(ongkir|ongkos|pengiriman)\b"#)
+            var dicoba: Set<Int> = []
+            // shortcut: satu nominal biaya dicoba sekali, dari barisnya yang paling bawah.
+            for b in semuaBiaya where hubungan == nil && dicoba.insert(b.nilai).inserted {
+                let sebelum = dipakai.filter { $0.baris < b.baris }
+                let menurutNilai = Dictionary(grouping: sebelum.filter { biasa.contains($0.baris) || diPotongan[$0.baris] }, by: \.nilai)
+                var (adaPotongan, berharga, lain) = (false, nil as (total: Int, x: Int)?, nil as (total: Int, x: Int)?)
+                for t in sebelum where biasa.contains(t.baris) {
+                    for x in menurutNilai[t.nilai - b.nilai] ?? [] where x.baris != t.baris {
+                        if diPotongan[x.baris] { adaPotongan = true }
+                        if diHarga[x.baris], berharga == nil { berharga = (t.nilai, x.nilai) }
+                        if lain == nil { lain = (t.nilai, x.nilai) }
+                    }
+                }
+                if adaPotongan {
+                    hubungan = (b.nilai, nil, false)
+                } else if let p = berharga {
+                    // Ongkos kirim bagian dari belanjanya, bukan biaya admin: tidak dipisah.
+                    hubungan = ongkir ? (p.total, nil, false) : (p.x, b.nilai, false)
+                } else if let p = lain {
+                    // Label tidak dikenal. Biaya di atas seperempat harga tidak wajar: itu sisa yang dibayar.
+                    hubungan = b.nilai * 4 > p.x ? (b.nilai, nil, false) : (p.total, nil, true)
                 }
             }
-            // Total dikurangi baris lain ("Deposit") sama dengan "Total Biaya". Biaya di atas seperempat harga tidak
-            // wajar, jadi itu sisa yang dibayar, bukan jumlah biayanya.
-            let sisaBayar = semuaBiaya.first { b in
-                guard let t = lainnya.first, t.baris < b.baris else { return false }
-                return bukanBiaya.contains {
-                    $0.baris < b.baris && $0.baris != t.baris && t.nilai - $0.nilai == b.nilai && b.nilai * 4 > $0.nilai
-                }
-            }
-            if let akhir = akhir ?? sisaBayar {
-                (nominal, terpisah) = (akhir.nilai, nil)
+            if let h = hubungan {
+                (nominal, terpisah, nominalRagu) = (h.nominal, h.biaya, h.ragu)
             } else {
                 // Ada angka lebih besar, dan tidak satu pun terbukti "angka lain + Total Biaya".
-                nominalRagu = semuaBiaya.contains { b in
-                    bukanBiaya.contains { $0.nilai > b.nilai }
-                        && !bukanBiaya.contains { u in angka.contains { $0.nilai + b.nilai == u.nilai } }
+                let nilai = Set(angka.map(\.nilai))
+                let terbesar = bukanBiaya.map(\.nilai).max() ?? 0
+                nominalRagu = Set(semuaBiaya.map(\.nilai)).contains { b in
+                    terbesar > b && !bukanBiaya.contains { nilai.contains($0.nilai - b) }
                 }
             }
         }
