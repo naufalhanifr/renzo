@@ -247,12 +247,12 @@ extension Pembaca {
             pasti: !nominalRagu, jamPasti: terbaca?.pasti == true, nominalRagu: nominalRagu)
     }
 
-    /// Pembaca teks iOS membaca "I" besar sebagai "l" kecil ("luran"). Diganti hanya bila nama itu dua kata atau
-    /// lebih dan semua kata lainnya berawal huruf besar.
+    /// Pembaca teks iOS membaca "I" besar sebagai "l" kecil ("luran"). Diganti hanya pada "l" sebelum huruf mati
+    /// dan pada "luran", bila nama itu dua kata atau lebih dan semua kata lainnya berawal huruf besar.
     static func hurufI(_ nama: String) -> String {
         var kata = nama.components(separatedBy: " ")
         func kecil(_ k: String) -> Bool { k.first(where: \.isLetter)?.isLowercase == true }
-        let salah = kata.indices.filter { kata[$0].count > 1 && kata[$0].hasPrefix("l") }
+        let salah = kata.indices.filter { kata[$0].memuat(#"^(?-i:l(?=[b-df-hj-np-tv-z])|luran\b)"#) }
         guard kata.count > 1, !kata.indices.contains(where: { !salah.contains($0) && kecil(kata[$0]) }),
             salah.count < kata.count
         else { return nama }

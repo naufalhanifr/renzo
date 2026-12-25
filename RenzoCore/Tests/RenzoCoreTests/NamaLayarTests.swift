@@ -469,7 +469,7 @@ extension NamaLayarTests {
 
 /// QA No 183: "I" besar terbaca "l" kecil.
 @Test(arguments: [
-    ("luran Warga Contoh", "Iuran Warga Contoh"), ("Toko lndah", "Toko Indah"), ("laundry kita", "laundry kita"),
+    ("luran Warga Contoh", "Iuran Warga Contoh"), ("Toko lndah", "Toko Indah"), ("laundry kita", "laundry kita"), ("laundry Contoh", "laundry Contoh"), ("lbu Contoh", "Ibu Contoh"),
     ("lndah", "lndah"), ("Al Baraka", "Al Baraka"),
 ])
 func hurufIBesar(terbaca: String, nama: String) {
