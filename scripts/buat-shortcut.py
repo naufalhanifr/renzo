@@ -80,9 +80,13 @@ def shortcut(aksi, pemicu=()):
     }
 
 
-def semua():
-    catat = aksi_renzo(
-        "CatatNotifikasiIntent",
+def catat_renzo():
+    """Catat notifikasi; bila aksinya membalas id, potret layar supaya nama toko bisa dilengkapi."""
+    grup, catat, potret = (str(uuid.uuid4()).upper() for _ in range(3))
+    balikan = dict(Type="ActionOutput", OutputUUID=catat, OutputName="Catat notifikasi, cek layar")
+    pertama = aksi_renzo(
+        "CatatNotifikasiLayarIntent",
+        UUID=catat,
         judul=teks("Title"),
         isi=teks("Body"),
         namaApp=teks("App"),
@@ -90,8 +94,36 @@ def semua():
         # Waktu notifikasi tiba; Current Date akan terlambat bila run-nya mengantre.
         diterima=teks("Date"),
     )
+
+    def cabang(mode, **parameter):
+        return aksi("conditional", GroupingIdentifier=grup, WFControlFlowMode=mode, **parameter)
+
+    return [
+        pertama,
+        # 99 = "contains". Id selalu memuat "-"; "has any value" tidak pasti menolak teks kosong.
+        cabang(0, WFCondition=99, WFConditionalActionString="-", WFInput={"Type": "Variable", "Variable": lampiran(**balikan)}),
+        # Jeda di sini, bukan di app, supaya bisa diubah tanpa memperbarui app.
+        aksi("delay", WFDelayTime=2),
+        aksi("takescreenshot", UUID=potret),
+        aksi_renzo(
+            "LengkapiNamaIntent",
+            id={
+                "Value": {"string": "\ufffc", "attachmentsByRange": {"{0, 1}": balikan}},
+                "WFSerializationType": "WFTextTokenString",
+            },
+            gambar=lampiran(Type="ActionOutput", OutputUUID=potret, OutputName="Screenshot"),
+        ),
+        cabang(2),
+    ]
+
+
+def aksi(nama, **parameter):
+    return {"WFWorkflowActionIdentifier": f"is.workflow.actions.{nama}", "WFWorkflowActionParameters": parameter}
+
+
+def semua():
     return {
-        "Catat Renzo": shortcut([catat], [pemicu()]),
+        "Catat Renzo": shortcut(catat_renzo(), [pemicu()]),
         "Baca Layar Renzo": baca_layar(),
     }
 
@@ -104,9 +136,6 @@ def baca_layar():
     """Gambar dari Share Sheet dipakai langsung; tanpa gambar (Back Tap), layar dipotret dulu."""
     grup, hasil, potret = (str(uuid.uuid4()).upper() for _ in range(3))
     masukan = lampiran(Type="ExtensionInput")
-
-    def aksi(nama, **parameter):
-        return {"WFWorkflowActionIdentifier": f"is.workflow.actions.{nama}", "WFWorkflowActionParameters": parameter}
 
     def cabang(mode, **parameter):
         return aksi("conditional", GroupingIdentifier=grup, WFControlFlowMode=mode, **parameter)
