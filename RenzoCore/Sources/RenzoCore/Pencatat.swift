@@ -401,7 +401,7 @@ public enum Pencatat {
         return tersisa.filter { $0.indukBiaya.map(ada.contains) != true }
     }
 
-    private static func punyaChat(_ app: String) -> Bool {
+    static func punyaChat(_ app: String) -> Bool {
         ["Gojek", "Shopee"].contains(AplikasiDidukung.cocokkan(app))
     }
 
@@ -579,7 +579,7 @@ public enum Pencatat {
     }
 
     /// Baris tujuan tidak ikut dicari, karena menyebut bank penerima.
-    private static func pocketDiTeks(_ baris: [String], _ context: ModelContext) throws -> Pocket? {
+    static func pocketDiTeks(_ baris: [String], _ context: ModelContext) throws -> Pocket? {
         let teks = baris.filter { !$0.memuat(#"^\W*(bank )?(tujuan|penerima|ke|nama penerima|merchant)\b"#) }
             .map { " " + NamaTeks.kata($0).joined(separator: " ") + " " }
         func disebut(_ nama: String) -> Bool {
@@ -1286,7 +1286,7 @@ public enum Pencatat {
     }
 
     /// Awalan jejak Transaksi yang dikonfirmasi pemilik: tidak pernah dihapus tanpa kartu.
-    private static let tandaKartu = "kartu\n"
+    static let tandaKartu = "kartu\n"
     /// Di `sidikGambar` biaya admin yang tercatat bersama induknya.
     private static let tandaBiaya = "biaya\n"
     /// Di depan `sidikGambar`: teks notifikasinya menyebut autodebet atau tagihan.
@@ -1300,7 +1300,7 @@ public enum Pencatat {
     /// hanya boleh digantikan lewat kartu.
     static func tandaiDipulihkan(_ t: Transaksi) { t.jejakOtomatis = tandaKartu + jejak(t) }
 
-    private static func jejak(_ t: Transaksi) -> String {
+    static func jejak(_ t: Transaksi) -> String {
         [
             t.jenis.rawValue, String(t.nominal), t.judul, t.pocket?.id.uuidString ?? "",
             t.kategori?.id.uuidString ?? "", String(t.tanggal.timeIntervalSince1970),
@@ -1576,7 +1576,7 @@ public enum Pencatat {
     }
 
     /// Dari yang paling lama.
-    private static func transaksi(_ nominal: Int, dekat tanggal: Date, _ context: ModelContext) throws -> [Transaksi] {
+    static func transaksi(_ nominal: Int, dekat tanggal: Date, _ context: ModelContext) throws -> [Transaksi] {
         let (awal, akhir) = (tanggal - selangMirip, tanggal + selangMirip)
         return try context.fetch(
             FetchDescriptor<Transaksi>(

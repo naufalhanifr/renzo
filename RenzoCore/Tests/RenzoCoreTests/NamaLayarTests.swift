@@ -1,0 +1,100 @@
+import Foundation
+import SwiftData
+import Testing
+
+@testable import RenzoCore
+
+@Test(arguments: [
+    (["Pembayaran Berhasil", "Rp 45.000", "Penerima", "WARUNG CONTOH"], "Warung Contoh"),
+    (["Transaksi berhasil", "Total Rp45.000", "Merchant: Kedai Uji", "Merchant PAN 936000000000"], "Kedai Uji"),
+    // Banner bank atau popup Renzo di atas layar lain: bukan bukti cocok, dan teksnya bukan nama.
+    (["Bank Uji", "Pembayaran Rp45.000 berhasil", "Ani", "besok jadi ke rumah?"], nil),
+    (["Bayar Makan", "Rp45.000", "Konfirmasi", "Nanti"], nil),
+    (["Pembayaran Rp45.000 berhasil", "Penerima", "WARUNG CONTOH"], nil),
+    // Nominal lain, gagal, atau dua nama.
+    (["Rp 46.000", "Penerima", "Warung Contoh"], nil),
+    (["Pembayaran gagal", "Rp 45.000", "Penerima", "Warung Contoh"], nil),
+    (["Rp 45.000", "Penerima Warung Contoh", "Merchant Kedai Uji"], nil),
+] as [([String], String?)])
+func namaDariLayar(baris: [String], nama: String?) {
+    #expect(Pembaca.namaDariLayar(baris: baris, nominal: 45_000) == nama)
+}
+
+@MainActor @Suite struct NamaLayarTests {
+    let container: ModelContainer
+    let context: ModelContext
+    let mandiri = Pocket(nama: "Mandiri", jenis: .bank)
+    let halaman = ["Mandiri", "Pembayaran Berhasil", "Nominal Rp 45.000", "Penerima", "WARUNG CONTOH", "Biaya admin Rp 2.500"]
+
+    init() throws {
+        container = try wadahUji()
+        context = container.mainContext
+        try RenzoStore.isiAwal(context)
+        context.insert(mandiri)
+        context.insert(AplikasiNotifikasi(namaApp: "Livin' by Mandiri", pocket: mandiri))
+        try context.save()
+    }
+
+    private func catat(_ isi: String = "Pembayaran Rp45.000 berhasil.", menit: Double = 0) throws -> [Pencatat.HasilCatat] {
+        let app = "Livin' by Mandiri"
+        let hasil = try #require(
+            Pembaca.baca(judul: "", isi: isi, app: app, diterima: .now.addingTimeInterval(menit * 60 - 120)))
+        return try Pencatat.catatOtomatis(hasil, judul: "", isi: isi, app: app, context)
+    }
+
+    private func jumlah() throws -> Int {
+        try context.fetchCount(FetchDescriptor<PerluDicek>()) + context.fetchCount(FetchDescriptor<Transaksi>())
+    }
+
+    @Test func dipotretHanyaPengeluaranTanpaNama() throws {
+        #expect(try Pencatat.perluLayar(catat(), context) != nil)
+        #expect(try Pencatat.perluLayar(catat("Pembayaran Rp45.000 ke Kedai Uji berhasil.", menit: 10), context) == nil)
+        #expect(try Pencatat.perluLayar(catat("Dana masuk Rp45.000.", menit: 20), context) == nil)
+        #expect(try Pencatat.perluLayar(catat("Biaya admin Rp2.500.", menit: 30), context) == nil)
+    }
+
+    @Test func hanyaNamaYangDipakai() throws {
+        let p = try #require(try Pencatat.perluLayar(catat(), context))
+        let (tanggal, pocket) = (p.tanggal, p.pocket)
+        #expect(try Pencatat.lengkapiDariLayar(p, baris: halaman, context))
+        #expect(p.judul == "Bayar Warung Contoh" && p.namaTerbaca == "Warung Contoh")
+        #expect(p.nominal == 45_000 && p.jenis == .pengeluaran && p.tanggal == tanggal && p.pocket === pocket)
+        #expect(try jumlah() == 1)
+    }
+
+    @Test func duaNominalSamaTidakDitebak() throws {
+        let a = try #require(try Pencatat.perluLayar(catat(), context))
+        _ = try catat("Pembayaran Rp45.000 sukses.", menit: 1)
+        #expect(try !Pencatat.lengkapiDariLayar(a, baris: halaman, context))
+        #expect(a.namaTerbaca == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func screenshotManualMelengkapi(sudahTercatat: Bool) throws {
+        try NamaLayarTerpakai.$suite.withValue(UUID().uuidString) {
+            let p = try #require(try Pencatat.perluLayar(catat(), context))
+            p.kategori = try Pencatat.kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Makan di Luar", context)
+            if sudahTercatat { try Pencatat.konfirmasi(p, context) }
+            let hasil = try #require(Pembaca.baca(baris: halaman, diterima: .now))
+            let pertama = try Pencatat.lengkapiDariGambar(hasil, baris: halaman, context)
+            switch pertama {
+            case .menunggu(let q): #expect(!sudahTercatat && q.judul == "Bayar Warung Contoh")
+            case .tercatat(let t): #expect(sudahTercatat && t.judul == "Bayar Warung Contoh")
+            default: Issue.record("tidak dilengkapi")
+            }
+            #expect(try Pencatat.lengkapiDariGambar(hasil, baris: halaman, context) != nil)
+            #expect(try jumlah() == 1)
+        }
+    }
+
+    @Test func judulYangDieditTidakDiganti() throws {
+        let p = try #require(try Pencatat.perluLayar(catat(), context))
+        p.kategori = try Pencatat.kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Makan di Luar", context)
+        let t = try Pencatat.konfirmasi(p, context)
+        t.judul = "Makan siang tim"
+        try context.save()
+        let hasil = try #require(Pembaca.baca(baris: halaman, diterima: .now))
+        #expect(try Pencatat.lengkapiDariGambar(hasil, baris: halaman, context) == nil)
+        #expect(t.judul == "Makan siang tim")
+    }
+}

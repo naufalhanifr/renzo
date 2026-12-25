@@ -1,0 +1,168 @@
+import CryptoKit
+import Foundation
+import SwiftData
+
+/// Nama toko dari layar: notifikasi bank tidak menyebutnya, halaman hasil transaksinya menyebut.
+/// Dari gambar hanya nama yang dipakai; gambar dan teksnya tidak disimpan dan tidak ditulis ke log.
+extension Pembaca {
+    /// `nil` bila ragu. Banner notifikasi dan popup Renzo yang ikut terfoto menyebut nominal yang sama, jadi
+    /// nominalnya harus berdiri sendiri atau berlabel, dan namanya harus berlabel.
+    // shortcut: halaman hasil yang menulis nama tokonya tanpa label tidak terbaca; tambah polanya setelah ada bukti dari iPhone.
+    public static func namaDariLayar(baris: [String], nominal: Int) -> String? {
+        let baris = baris.prefix(200).map { rapikan(String($0.prefix(200))) }.filter { !$0.isEmpty }
+        guard
+            !baris.joined(separator: "\n").memuat(
+                #"\b(gagal|ditolak|failed|declined|tertunda|pending|dibatalkan|belum (ber)?hasil|tidak berhasil)\b"#),
+            baris.contains(where: {
+                angkaBaris($0) == nominal
+                    && ($0.memuat(#"^\W*((rp|idr)\.?\s?)?[\d.,]+$"#)
+                        || $0.memuat(#"^\W*(nominal|jumlah|amount|total|grand total|harga)\b"#))
+            })
+        else { return nil }
+        let label =
+            #"^\W*(nama penerima|penerima|nama merchant|merchant name|merchant|nama toko|nama usaha|bayar ke|dibayar ke|pembayaran ke|paid to|recipient)\b\s*:?\s*"#
+        let calon = baris.indices.compactMap { i -> String? in
+            guard baris[i].memuat(label) else { return nil }
+            let sisa = baris[i].ganti(label, "")
+            let isi = sisa.isEmpty && i + 1 < baris.count ? baris[i + 1] : sisa
+            // "Merchant PAN", "Merchant Location", dan nomor bukan nama.
+            guard isi.count <= 40, isi.memuat(#"\p{L}{2}"#), angkaBaris(isi) == nil,
+                !isi.memuat(#"^(pan|id|no|nomor|location|lokasi|city|kota|category|kategori|type|tipe)\b|\b(rp|idr|berhasil|sukses)\b|\d{6}"#)
+            else { return nil }
+            return isi == isi.uppercased() ? isi.capitalized : isi
+        }
+        return Set(calon.map { $0.lowercased() }).count == 1 ? calon.first : nil
+    }
+}
+
+extension Pencatat {
+    public enum NamaLengkap {
+        /// Masih di Perlu Dicek: popupnya ditampilkan.
+        case menunggu(PerluDicek)
+        /// Sudah tercatat: Judulnya sekarang memakai nama toko.
+        case tercatat(Transaksi)
+        /// Gambar ini sudah dipakai melengkapi nama.
+        case sudah
+    }
+
+    /// Hasil baca notifikasi yang layarnya perlu dipotret: satu popup Pengeluaran tanpa nama toko.
+    public static func perluLayar(_ catatan: [HasilCatat], _ context: ModelContext) throws -> PerluDicek? {
+        guard catatan.count == 1, case .butuhKartu(let p) = catatan[0], p.sumber == .notifikasi,
+            p.jenis == .pengeluaran, p.nominal != nil, p.namaTerbaca == nil, p.gantikan == nil,
+            try judulOtomatis(p.judul, context)
+        else { return nil }
+        return p
+    }
+
+    /// Jalur otomatis: hanya `p` yang dilengkapi. `false`: tidak diubah.
+    @discardableResult
+    public static func lengkapiDariLayar(_ p: PerluDicek, baris: [String], _ context: ModelContext) throws -> Bool {
+        guard p.jenis == .pengeluaran, p.namaTerbaca == nil, let nominal = p.nominal,
+            try judulOtomatis(p.judul, context),
+            // Dua pembayaran berdekatan bernominal sama: layarnya bisa milik yang lain.
+            try senilai(nominal, p.tanggal, context).count == 1,
+            let nama = Pembaca.namaDariLayar(baris: baris, nominal: nominal)
+        else { return false }
+        try isiNama(nama, p, context)
+        return true
+    }
+
+    /// Screenshot yang dibagikan atau Back Tap melengkapi catatan dari notifikasi. `nil`: diproses seperti biasa.
+    public static func lengkapiDariGambar(
+        _ hasil: HasilBaca, baris: [String], _ context: ModelContext
+    ) throws -> NamaLengkap? {
+        let sidik = SHA256.hash(data: Data(baris.joined(separator: "\n").utf8)).map { String(format: "%02x", $0) }.joined()
+        var terpakai = NamaLayarTerpakai.isi
+        if let id = terpakai[sidik].flatMap(UUID.init) {
+            if let p = try context.fetch(FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.id == id })).first {
+                return .menunggu(p)
+            }
+            if try context.fetchCount(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == id })) > 0 {
+                return .sudah
+            }
+        }
+        guard hasil.jenis == .pengeluaran, let nominal = hasil.nominal, let pocket = try pocketDiTeks(baris, context),
+            let nama = Pembaca.namaDariLayar(baris: baris, nominal: nominal) ?? hasil.namaTerbaca
+        else { return nil }
+        let calon = try senilai(nominal, hasil.tanggal, context).filter { $0.pocket === pocket }
+        guard calon.count == 1, calon[0].tanpaNama, try judulOtomatis(calon[0].judul, context) else { return nil }
+        let id: UUID
+        let lengkap: NamaLengkap
+        if let p = calon[0].menunggu {
+            try isiNama(nama, p, context)
+            (id, lengkap) = (p.id, .menunggu(p))
+        } else if let t = calon[0].tercatat, t.bills == nil {
+            let lama = jejak(t)
+            (t.namaTerbaca, t.judul) = (nama, "Bayar " + JudulOtomatis.rapikan(nama))
+            // Jejak ikut diperbarui: ini bukan editan pemilik.
+            if t.jejakOtomatis == lama { t.jejakOtomatis = jejak(t) }
+            if t.jejakOtomatis == tandaKartu + lama { t.jejakOtomatis = tandaKartu + jejak(t) }
+            try context.simpanAtauBatal()
+            (id, lengkap) = (t.id, .tercatat(t))
+        } else {
+            return nil
+        }
+        // shortcut: 20 gambar terakhir cukup untuk "dibaca dua kali".
+        if terpakai.count >= 20 { terpakai = [:] }
+        terpakai[sidik] = id.uuidString
+        NamaLayarTerpakai.isi = terpakai
+        return lengkap
+    }
+
+    /// Sama seperti bila nama itu ada di notifikasinya: Judul, kebiasaan Kategori, dan Bills. Nominal, Pocket, Jenis,
+    /// dan waktunya tetap.
+    private static func isiNama(_ nama: String, _ p: PerluDicek, _ context: ModelContext) throws {
+        p.namaTerbaca = nama
+        p.judul = "Bayar " + JudulOtomatis.rapikan(nama)
+        if let kategori = try kategoriDisarankan(
+            nama: nama, jenis: .pengeluaran, tebakan: Pembaca.tebakKategori(nama, "", .pengeluaran), context)
+        {
+            p.kategori = kategori
+        }
+        if let app = p.namaApp, !punyaChat(app), AplikasiDidukung.cocokkan(app) != nil {
+            p.sidik = Kebiasaan.tandai(p.sidik, masuk: false)
+        }
+        try isiDariBills(p, context)
+    }
+
+    /// Judul buatan Renzo tanpa nama: "Bayar <Kategori>". Yang lain berarti sudah diisi sesuatu.
+    private static func judulOtomatis(_ judul: String, _ context: ModelContext) throws -> Bool {
+        guard judul != Pembaca.judulBiaya else { return false }
+        return try judul == "Bayar Lainnya"
+            || context.fetch(FetchDescriptor<Kategori>()).contains { judul == "Bayar " + $0.namaTampil }
+    }
+
+    private struct Senilai {
+        var menunggu: PerluDicek?
+        var tercatat: Transaksi?
+        var pocket: Pocket? { menunggu?.pocket ?? tercatat?.pocket }
+        var judul: String { menunggu?.judul ?? tercatat?.judul ?? "" }
+        var tanpaNama: Bool { menunggu?.namaTerbaca == nil && tercatat?.namaTerbaca == nil }
+    }
+
+    /// Pengeluaran dari notifikasi dengan nominal itu dalam selang 5 menit, menunggu maupun tercatat.
+    private static func senilai(_ nominal: Int, _ tanggal: Date, _ context: ModelContext) throws -> [Senilai] {
+        let menunggu = try context.fetch(FetchDescriptor<PerluDicek>()).filter {
+            $0.sumber == .notifikasi && $0.jenis == .pengeluaran && $0.nominal == nominal && $0.indukBiaya == nil
+                && $0.judul != Pembaca.judulBiaya && abs($0.tanggal.timeIntervalSince(tanggal)) <= selangMirip
+        }
+        let tercatat = try transaksi(nominal, dekat: tanggal, context).filter {
+            $0.sumber == .notifikasi && $0.jenis == .pengeluaran && $0.judul != Pembaca.judulBiaya
+        }
+        return menunggu.map { Senilai(menunggu: $0) } + tercatat.map { Senilai(tercatat: $0) }
+    }
+}
+
+/// Sidik gambar yang sudah melengkapi nama, ke id catatannya.
+enum NamaLayarTerpakai {
+    private static let kunci = "namaLayarTerpakai"
+
+    /// Diisi hanya oleh tes.
+    @TaskLocal static var suite: String?
+    private static var simpan: UserDefaults { suite.flatMap { UserDefaults(suiteName: $0) } ?? .standard }
+
+    static var isi: [String: String] {
+        get { simpan.dictionary(forKey: kunci) as? [String: String] ?? [:] }
+        set { simpan.set(newValue, forKey: kunci) }
+    }
+}
