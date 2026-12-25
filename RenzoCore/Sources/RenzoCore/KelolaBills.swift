@@ -219,7 +219,7 @@ public enum KelolaBills {
 
     private static let kataDipotong = "(dibayar(kan)?|terbayar|didebet|didebit|dipotong|terpotong)"
     /// Kata kerja "di-" yang bukan pembayaran: "dibuat", "dihentikan", "diubah".
-    private static let polaBukanBayar = #"\bdi-?(?!bayar|debet|debit|potong|lakukan|proses|gital)[a-z]{3,}"#
+    private static let polaBukanBayar = #"\bdi-?(?!bayar|debet|debit|potong|lakukan|proses|gital|gunakan|pakai|unduh|lihat|cek|akses)[a-z]{3,}"#
 
     /// Kata selesai di dalam janji, permintaan, atau tawaran tidak dihitung.
     static func tanpaJanji(_ teks: String) -> String {
