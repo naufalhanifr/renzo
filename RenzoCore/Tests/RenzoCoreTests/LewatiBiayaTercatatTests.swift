@@ -57,6 +57,15 @@ import Testing
         #expect(try menunggu().count == 2)
     }
 
+    /// Dihapus pemilik: biayanya selalu ikut, apa pun isi catatan kembarannya.
+    @Test func dihapusBiayanyaIkut() throws {
+        let gambar = try gambarSesudahTercatat("Top up GoPay Rp100.000 berhasil.", topUp, transfer: true)
+        try Pencatat.lewati(gambar, dihapus: true, context)
+        #expect(try menunggu().isEmpty)
+        try #require(Urungan.terakhir).kembalikan(context)
+        #expect(try menunggu().count == 2)
+    }
+
     @Test(arguments: [(" Biaya admin Rp2.500.", 0), ("", 1)])
     func pembayaran(biayaNotif: String, sisa: Int) throws {
         let gambar = try gambarSesudahTercatat(
