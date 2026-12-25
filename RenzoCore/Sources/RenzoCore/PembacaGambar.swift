@@ -175,7 +175,7 @@ extension Pembaca {
             let angka = baris.indices.compactMap { i in
                 angkaBaris(baris[i].ganti(#"[-−–]\s*(?=(rp|idr|\d))"#, "")).map { (baris: i, nilai: $0) }
             }
-            let bukanBiaya = angka.filter { !baris[$0.baris].memuat(#"\b(biaya|admin|fee|ongkir|ongkos)\b"#) }
+            let bukanBiaya = angka.filter { !labelBaris($0.baris).memuat(#"\b(biaya|admin|fee|ongkir|ongkos)\b"#) }
             // "Total" dikurangi satu baris sama dengan "Total Biaya". Total = harga + biaya dan sisa sesudah potongan
             // angkanya sama persis, jadi label baris itu yang memutuskan.
             let tunaiKembali = #"\b(tunai|cash|kembali(an)?)\b"#
@@ -185,7 +185,9 @@ extension Pembaca {
                 #"\b(nominal|harga|jumlah|transfer|subtotal|sub total|pembayaran|bayar|belanja|pembelian|amount|tagihan|pokok|pesanan|produk|total)\b"#
             var hubungan: (nominal: Int, biaya: Int?, ragu: Bool)?
             let label = baris.indices.map(labelBaris)
-            let (diPotongan, diHarga) = (label.map { $0.memuat(potongan) }, label.map { $0.memuat(harga) })
+            // Tanda minus ada di baris angkanya, bukan di labelnya.
+            let diPotongan = baris.indices.map { label[$0].memuat(potongan) || baris[$0].memuat(potongan) }
+            let diHarga = label.map { $0.memuat(harga) }
             let dipakai = angka.filter { !label[$0.baris].memuat(tunaiKembali) }
             let biasa = Set(bukanBiaya.map(\.baris))
             let ongkir = semua.memuat(#"\b(ongkir|ongkos|pengiriman)\b"#)

@@ -64,6 +64,21 @@ func masukanTerburukCepat(atas: String, isi: String) {
     #expect(lama < .seconds(3))
 }
 
+/// Potongan bertanda minus dengan label yang tidak dikenal, di baris sendiri: uang keluarnya "Total Biaya".
+@Test func potonganBertandaMinusDiBarisSendiri() {
+    let baris = ["Berhasil", "Total", "Rp 100.000", "Pengurangan", "-Rp 90.000", "Total Biaya", "Rp 10.000"]
+    #expect(Pembaca.baca(baris: baris, diterima: .now)?.nominal == 10_000)
+}
+
+/// Biaya di baris terpisah bukan totalnya, jadi "biaya dikurangi diskon" tidak boleh dianggap pasti.
+@Test func biayaDikurangiDiskonTidakDianggapPasti() {
+    let baris = [
+        "Berhasil", "Total", "Rp 52.500", "Biaya Admin", "Rp 3.500", "Diskon", "-Rp 1.000", "Total Biaya", "Rp 2.500",
+    ]
+    let h = Pembaca.baca(baris: baris, diterima: .now)
+    #expect(h?.nominal == 52_500 || h?.pasti == false)
+}
+
 /// Satu huruf bisa memuat ratusan tanda, jadi baris dipotong per skalar.
 @Test func hurufBertumpukCepat() {
     let tumpuk = String(repeating: "a" + String(repeating: "\u{301}", count: 200), count: 200)
