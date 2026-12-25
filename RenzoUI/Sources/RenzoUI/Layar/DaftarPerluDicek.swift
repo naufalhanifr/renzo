@@ -18,7 +18,7 @@ struct DaftarPerluDicek: View {
                 EmptyState(
                     ikon: "success", judul: "Semua Sudah Dicek",
                     isi: "Tidak ada transaksi yang menunggu konfirmasi.")
-                .containerRelativeFrame(.vertical) { tinggi, _ in tinggi * 0.8 }
+                .setinggi(0.8)
             } else {
                 Text("Belum tercatat. Ketuk untuk konfirmasi.")
                     .gaya(.body, Warna.teksSecondary)

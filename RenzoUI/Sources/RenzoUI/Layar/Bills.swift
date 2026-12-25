@@ -144,7 +144,7 @@ struct DaftarBills: View {
                     isi: masuk
                         ? "Tambahkan gaji atau pemasukan lain yang ditunggu supaya ditanya kalau belum masuk."
                         : "Tambahkan tagihan, cicilan, atau langganan supaya diingatkan sebelum jatuh tempo.")
-                .containerRelativeFrame(.vertical) { tinggi, _ in tinggi * 0.7 }
+                .setinggi(0.7)
             } else {
                 KartuRingkasan(
                     label: masuk ? "Belum Masuk Periode Ini" : "Belum Dibayar Periode Ini",

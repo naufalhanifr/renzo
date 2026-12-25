@@ -33,7 +33,7 @@ private struct DaftarNotifikasi: View {
         HalamanIsian("Notifikasi", kembali: { tutup() }) {
             if semua.isEmpty {
                 EmptyState(ikon: "bell", judul: "Belum Ada Kabar", isi: "Kabar dari Renzo muncul di sini.")
-                    .containerRelativeFrame(.vertical) { tinggi, _ in tinggi * 0.8 }
+                    .setinggi(0.8)
             }
             // Lazy: barisnya bisa ratusan.
             LazyVStack(spacing: Spasi.s12) {

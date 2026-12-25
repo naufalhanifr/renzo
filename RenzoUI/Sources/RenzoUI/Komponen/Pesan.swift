@@ -91,6 +91,16 @@ public struct EmptyState: View {
     }
 }
 
+extension EmptyState {
+    /// Di tengah `bagian` dari tinggi layar; isi yang lebih tinggi (huruf sangat besar) tetap utuh dan digulir.
+    func setinggi(_ bagian: CGFloat) -> some View {
+        ZStack {
+            Color.clear.containerRelativeFrame(.vertical) { tinggi, _ in tinggi * bagian }
+            fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 /// Tombol di ujung kanan Toast.
 public struct AksiToast: Equatable, Sendable {
     let label: String
