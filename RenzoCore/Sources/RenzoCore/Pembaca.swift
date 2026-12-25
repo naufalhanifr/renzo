@@ -542,6 +542,15 @@ public enum Pembaca {
         {
             return .buang
         }
+        // Ringkasan periode lalu dan pengumuman biaya tanpa kata selesai: belum pasti, tidak dibuang.
+        if !tegas, !bukti,
+            !teks.memuat(#"\b(berhasil|sukses|successful|didebet|didebit|terpotong|dipotong|dibayar|debited|charged)\b|\b(udah|sudah|telah) (di)?(potong|bayar|debet|debit)"#),
+            teks.memuat(#"\b(ringkasan|rangkuman)\b|\b(bulan|minggu|tahun) (lalu|kemarin)\b"#)
+                || teks.memuat(#"\bbiaya\b"#)
+                    && teks.memuat(#"\bkini\b|\bmulai \d{1,2} \p{L}+|\bper (transfer|transaksi)\b|\bbiaya\b[^.!?\n]*\b(jadi|menjadi)\b"#)
+        {
+            return .ragu
+        }
         return kabur ? lunak : .lolos
     }
 
