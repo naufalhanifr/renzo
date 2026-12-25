@@ -23,7 +23,8 @@ struct DaftarPerluDicek: View {
                 Text("Belum tercatat. Ketuk untuk konfirmasi.")
                     .gaya(.body, Warna.teksSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(spacing: 0) {
+                // Lazy: barisnya bisa ratusan.
+                LazyVStack(spacing: 0) {
                     ForEach(daftar) { p in
                         if !p.terhapus {
                             Button { kartu = p } label: {
