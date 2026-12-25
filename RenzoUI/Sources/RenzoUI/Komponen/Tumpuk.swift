@@ -15,18 +15,9 @@ struct Tumpuk<Isi: View>: View {
     }
 }
 
-private struct NominalUtuh: ViewModifier {
-    @Environment(\.dynamicTypeSize) private var ukuranHuruf
-
-    func body(content: Content) -> some View {
-        let besar = ukuranHuruf.isAccessibilitySize
-        content.lineLimit(besar ? 1 : nil).minimumScaleFactor(besar ? 0.5 : 1)
-    }
-}
-
 extension View {
-    /// Pada ukuran huruf aksesibilitas nominal mengecil, tidak patah di tengah angka.
-    func nominalUtuh() -> some View { modifier(NominalUtuh()) }
+    /// Nominal yang tidak muat mengecil, tidak patah di tengah angka.
+    func nominalUtuh() -> some View { lineLimit(1).minimumScaleFactor(0.5) }
 }
 
 extension String {
