@@ -133,6 +133,7 @@ private struct Privasi: View {
         ("Cadangan iCloud", "Kalau Cadangan iCloud menyala, data Renzo ikut tersimpan di sana."),
         ("File Cadangan dan CSV", "Siapa pun yang memegang filenya bisa membaca isinya. Simpan dan kirim dengan hati-hati."),
         ("Catat Renzo", "Pasang hanya dari dalam Renzo. Shortcut dari orang lain bisa meneruskan notifikasi bank, termasuk kode OTP."),
+        ("Potret Layar", "Secara otomatis, layar dipotret hanya saat ada notifikasi pembayaran tanpa nama toko. Gambarnya dibaca di iPhone ini dan hanya nama tokonya yang diambil. Gambar dan teksnya tidak disimpan atau dikirim."),
         ("Kunci Face ID", "Ini pilihan. Nyalakan di More bila mau."),
     ]
 
@@ -255,6 +256,10 @@ struct PanduanShortcuts: View {
             if !daftar.isEmpty {
                 Button("Notifikasi Belum Masuk?") { belumMasuk = true }.buttonStyle(.ketiga)
             }
+            JudulBagian("Sudah Punya Catat Renzo Lama?")
+            Text("Hapus dulu di app Shortcuts, baru tambah yang baru, pilih app bank lagi, dan nyalakan Automation. Kalau dua-duanya nyala, satu notifikasi diproses dua kali.")
+                .gaya(.body, Warna.teksSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
             JudulBagian("Cara Menyambungkan")
             LangkahShortcuts(adaDaftar: !daftar.isEmpty)
         } aksi: {

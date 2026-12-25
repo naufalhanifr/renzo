@@ -111,6 +111,10 @@ struct LangkahShortcuts: View {
                 3, Text("Ketuk \(tebal("panahnya")), lalu nyalakan \(tebal("Enabled")) atau \(tebal("Automation"))."),
                 terakhir: true
             ) { GambarIOS(nama: "panduanShortcutAktif") }
+            Text("Kalau iPhone minta izin memotret layar, izinkan. Tanpa izin itu, transaksinya tetap masuk Perlu Dicek.")
+                .gaya(.body, Warna.teksSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, Spasi.s12)
         }
     }
 }
