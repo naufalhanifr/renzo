@@ -79,7 +79,8 @@ import UserNotifications
 
     static func perluDicek(_ p: PerluDicek, sesudah: TimeInterval? = nil) async {
         let baris = p.modelContext.map { Kabar.perluDicek(p, $0) } ?? ""
-        let isi = hpTerkunci ? "" : baris
+        // Terjadwal bisa tampil sesudah HP dikunci: tanpa nominal dan Pocket.
+        let isi = hpTerkunci || sesudah != nil ? "" : baris
         await kirim(
             id: p.id, kunci: "perluDicek", sesudah: sesudah, judul: "Transaksi Perlu Dicek",
             isi: isi.isEmpty ? "Buka Renzo untuk melengkapinya." : isi, tersembunyi: "Transaksi perlu dicek")

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import UserNotifications
 
 /// Baris halaman Notifikasi untuk notifikasi yang dikirim Renzo. Dibuat di tempat kejadian, juga bila izin notifikasi
 /// mati, dan isinya selalu lengkap: halaman itu di balik kunci app. Dipanggil sesudah pencatatannya tersimpan; gagal
@@ -58,9 +59,19 @@ extension Kabar {
         }
     }
 
+    /// Kabar "Perlu Dicek" yang dijadwalkan atau masih tampil untuk hasil baca itu. Diganti hanya oleh tes, yang tidak
+    /// punya pusat notifikasi.
+    @TaskLocal static var tarik: @Sendable ([String]) -> Void = { id in
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return }
+        let pusat = UNUserNotificationCenter.current()
+        pusat.removePendingNotificationRequests(withIdentifiers: id)
+        pusat.removeDeliveredNotifications(withIdentifiers: id)
+    }
+
     /// Hasil baca yang dihapus, lewat jalur mana pun, sudah diurus. Belum menyimpan.
     static func tandaiSelesai(_ context: ModelContext) {
         let selesai = context.deletedModelsArray.compactMap { ($0 as? PerluDicek)?.id }
+        if !selesai.isEmpty { tarik(selesai.map(\.uuidString)) }
         for id in selesai {
             for k in baris(id, context) where k.jenis == .perluDicek { k.dibaca = true }
         }

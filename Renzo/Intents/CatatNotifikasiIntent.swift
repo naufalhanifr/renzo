@@ -83,12 +83,13 @@ struct LengkapiNamaIntent: AppIntent {
 
     @MainActor func perform() async throws -> some IntentResult {
         // Jalur otomatis: tidak ada galat yang tampil ke pemilik.
-        guard let id, let context = try? Penyimpanan.wadah().mainContext else { return .result() }
+        // Bukan id hasil baca: notifikasi lain tidak boleh ikut ditarik.
+        guard let id, UUID(uuidString: id) != nil, let context = try? Penyimpanan.wadah().mainContext else { return .result() }
+        var baris: [String] = []
+        if (try? cariHasilBaca(id, context)) != nil, let data = gambar?.data { baris = await barisGambar(data) }
+        // Diambil sesudah membaca gambar: selagi itu bisa sudah diurus di Renzo.
         let perluDicek = try? cariHasilBaca(id, context)
-        if let perluDicek, let data = gambar?.data {
-            let baris = await barisGambar(data)
-            _ = try? Pencatat.lengkapiDariLayar(perluDicek, baris: baris, context)
-        }
+        if let perluDicek, !baris.isEmpty { _ = try? Pencatat.lengkapiDariLayar(perluDicek, baris: baris, context) }
         // Kabar cadangan ditarik; popup yang dilewatkan mengirimnya lagi.
         let pusat = UNUserNotificationCenter.current()
         pusat.removePendingNotificationRequests(withIdentifiers: [id])

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import Synchronization
 import Testing
 
 @testable import RenzoCore
@@ -20,11 +21,20 @@ func namaDariLayar(baris: [String], nama: String?) {
     #expect(Pembaca.namaDariLayar(baris: baris, nominal: 45_000) == nama)
 }
 
+/// "25/12/2026 10:00", waktu di gambar.
+private func cap(_ waktu: Date) -> String {
+    let k = Calendar.renzo.dateComponents([.day, .month, .year, .hour, .minute], from: waktu)
+    return "\(k.day!)/\(k.month!)/\(k.year!) " + String(format: "%02d:%02d", k.hour!, k.minute!)
+}
+
 @MainActor @Suite struct NamaLayarTests {
     let container: ModelContainer
     let context: ModelContext
     let mandiri = Pocket(nama: "Mandiri", jenis: .bank)
-    let halaman = ["Mandiri", "Pembayaran Berhasil", "Nominal Rp 45.000", "Penerima", "WARUNG CONTOH", "Biaya admin Rp 2.500"]
+    let jam = cap(.now)
+    var halaman: [String] {
+        ["Mandiri", "Pembayaran Berhasil", "Nominal Rp 45.000", "Penerima", "WARUNG CONTOH", "Biaya admin Rp 2.500", jam]
+    }
 
     init() throws {
         container = try wadahUji()
@@ -112,7 +122,8 @@ func namaDariLayar(baris: [String], nama: String?) {
 
     private let qris = ["Pembayaran QRIS Berhasil", "Nominal Rp 45.000", "Sumber Dana", "Penerima", "WARUNG CONTOH"]
 
-    private func bagikan(_ baris: [String]) throws -> Pencatat.NamaLengkap? {
+    private func bagikan(_ asli: [String]) throws -> Pencatat.NamaLengkap? {
+        let baris = asli + [jam]
         let hasil = try #require(Pembaca.baca(baris: baris, diterima: .now))
         return try NamaLayarTerpakai.$suite.withValue(UUID().uuidString) {
             try Pencatat.lengkapiDariGambar(hasil, baris: baris, context)
@@ -197,5 +208,131 @@ extension NamaLayarTests {
             #expect(try jumlah() == sebelum)
             #expect(try Pencatat.konfirmasiGabung(p, context).0.judul == "Kopi Tim")
         }
+    }
+}
+
+extension NamaLayarTests {
+    @Test(arguments: ["Tanggal", "Sumber Dana", "Bank Tujuan"])
+    func labelBukanNama(_ label: String) {
+        #expect(Pembaca.namaDariLayar(baris: ["Berhasil", "Rp 45.000", "Penerima", label], nominal: 45_000) == nil)
+    }
+
+    @Test(arguments: ["Mandiri", "BCA", "Ani Contoh"])
+    func rekeningSendiriBukanToko(_ nama: String) throws {
+        context.insert(IngatanJenis(sidik: "sendiri:Ani Contoh", jenis: .transfer))
+        let p = try #require(try Pencatat.perluLayar(catat(), context))
+        #expect(try !Pencatat.lengkapiDariLayar(p, baris: ["Berhasil", "Rp 45.000", "Penerima", nama], context))
+        #expect(p.namaTerbaca == nil)
+    }
+
+    @Test(arguments: ["Kartu Kredit", "Maybank", "SPayLater", "Uang Tunai", "Bank Contoh"])
+    func sumberDanaLain(_ sumber: String) throws {
+        _ = try catat()
+        let baris = ["Pembayaran QRIS Berhasil", "Nominal Rp 45.000", sumber, "Penerima", "WARUNG CONTOH"]
+        let hasil = try #require(Pembaca.baca(baris: baris, diterima: .now))
+        #expect(try Pencatat.lengkapiDariGambar(hasil, baris: baris, context) == nil)
+    }
+
+    @Test func kategoriPilihanTetap() throws {
+        let p = try #require(try Pencatat.perluLayar(catat(), context))
+        let kategori = try #require(
+            try Pencatat.kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Belanja", context))
+        try Pencatat.pilihKategori(kategori, untuk: p, context)
+        try #require(try Pencatat.lengkapiDariLayar(p, baris: halaman, context))
+        #expect(p.kategori === kategori)
+    }
+}
+
+extension NamaLayarTests {
+    private func lengkapi(_ baris: [String]) throws -> Pencatat.NamaLengkap? {
+        let hasil = try #require(Pembaca.baca(baris: baris, diterima: .now))
+        return try NamaLayarTerpakai.$suite.withValue(UUID().uuidString) {
+            try Pencatat.lengkapiDariGambar(hasil, baris: baris, context)
+        }
+    }
+
+    private var bukti: [String] { ["Pembayaran QRIS Berhasil", "Nominal Rp 45.000", "Penerima", "WARUNG CONTOH"] }
+
+    private func kartu(menit: Double = 0) throws -> PerluDicek {
+        try #require(try Pencatat.perluLayar(catat(menit: menit), context))
+    }
+
+    @Test func gambarTanpaTanggalTerbaca() throws {
+        let p = try kartu()
+        let k = Calendar.renzo.dateComponents([.day, .month, .year], from: .now - 86_400)
+        let (h, b, t) = (k.day!, k.month!, k.year!)
+        let nama = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"][b - 1]
+        for tanggal in [[], ["\(h)-\(b)-\(t) 10:00"], ["\(h) \(nama) \(t % 100) 10:00"], ["\(t)-\(b)-\(h) 10:00"]] {
+            #expect(try lengkapi(bukti + tanggal) == nil)
+        }
+        #expect(p.namaTerbaca == nil)
+    }
+
+    @Test(arguments: [(-180.0, false), (-60, true), (60, true), (180, false)])
+    func selangGambarDuaMenit(_ selisih: Double, _ kena: Bool) throws {
+        let p = try kartu()
+        #expect(try (lengkapi(bukti + [cap(p.tanggal + selisih)]) != nil) == kena)
+    }
+
+    @Test func duaCalonBerjarakEmpatMenit() throws {
+        let p = try kartu(menit: -4)
+        let kedua = try #require(try catat().first)
+        guard case .butuhKartu(let q) = kedua else { return }
+        #expect(try lengkapi(bukti + [cap(q.tanggal)]) == nil)
+        #expect(p.namaTerbaca == nil && q.namaTerbaca == nil)
+    }
+
+    @Test func halamanTanpaBerhasil() throws {
+        let p = try kartu()
+        let baris = ["Rincian Pesanan", "Nominal Rp 45.000", "Penerima", "WARUNG CONTOH", jam]
+        #expect(try !Pencatat.lengkapiDariLayar(p, baris: baris, context))
+        #expect(try lengkapi(baris) == nil)
+    }
+
+    private func jadwal(_ p: PerluDicek) throws -> Bills {
+        let kategori = try #require(
+            try Pencatat.kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Makan di Luar", context))
+        return try KelolaBills.simpan(
+            IsianBills(
+                jenis: .bills, nama: "Warung Contoh", nominal: 45_000, jatuhTempoPertama: p.tanggal, pocket: mandiri,
+                kategori: kategori, berakhirSetelah: nil, sudahDibayarAwal: 0), context)
+    }
+
+    @Test func kategoriKosongDiisiDariBills() throws {
+        let p = try kartu()
+        let b = try jadwal(p)
+        #expect(p.kategori == nil)
+        #expect(try Pencatat.lengkapiDariLayar(p, baris: halaman, context))
+        #expect(p.judul == KelolaBills.judul(b) && p.kategori === b.kategori)
+    }
+
+    @Test func billsDilepasTidakTersambungLagi() throws {
+        let p = try kartu()
+        let b = try jadwal(p)
+        let belanja = try #require(
+            try Pencatat.kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Belanja", context))
+        let lain = try #require(belanja.subAktif.first)
+        try Pencatat.pilihKategori(lain, untuk: p, context)
+        #expect(p.kategori === lain)
+        #expect(try Pencatat.lengkapiDariLayar(p, baris: halaman, context))
+        #expect(p.kategori === lain && p.kategori !== b.kategori)
+        #expect(try Pencatat.konfirmasi(p, context).bills == nil)
+    }
+
+    @Test(arguments: [true, false])
+    func kabarTerjadwalDitarik(_ dikonfirmasi: Bool) throws {
+        let p = try kartu()
+        let id = p.id.uuidString
+        let ditarik = Mutex<[String]>([])
+        try Kabar.$tarik.withValue({ baru in ditarik.withLock { $0 += baru } }) {
+            if dikonfirmasi {
+                p.kategori = try #require(
+                    try Pencatat.kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Makan di Luar", context))
+                try Pencatat.konfirmasi(p, context)
+            } else {
+                try Pencatat.lewati(p, context)
+            }
+        }
+        #expect(ditarik.withLock { $0 }.contains(id))
     }
 }

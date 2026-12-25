@@ -5,14 +5,26 @@ import SwiftData
 /// Nama toko dari layar: notifikasi bank tidak menyebutnya, halaman hasil transaksinya menyebut.
 /// Dari gambar hanya nama yang dipakai; gambar dan teksnya tidak disimpan dan tidak ditulis ke log.
 extension Pembaca {
+    /// Label isian lain, tombol, dan judul daftar yang bisa berada di bawah "Penerima" atau "Merchant".
+    private static let bukanNama =
+        #"^(bank|rekening|no|nomor|tanggal|waktu|jam|sumber|metode|status|nominal|jumlah|total|biaya|keterangan|catatan|detail|pilih|masukkan|cari|lihat)\b|^(baru|terakhir|terdekat|populer|favorit|teman|lanjut|paket|dana|terminal|criteria)$"#
+
+    /// Chat, pesanan, dan formulir juga bisa memuat nominal dan "Penerima": hanya halaman hasil yang namanya dipakai.
+    static func halamanHasil(_ baris: [String]) -> Bool {
+        baris.contains { $0.memuat(#"\b(berhasil|sukses|success|successful|selesai|completed)\b"#) && !$0.memuat(#"\d"#) }
+    }
+
     /// `nil` bila ragu. Banner notifikasi dan popup Renzo yang ikut terfoto menyebut nominal yang sama, jadi
     /// nominalnya harus berdiri sendiri atau berlabel, dan namanya harus berlabel.
+    // shortcut: banner notifikasi yang terpotong sehingga nominalnya di baris sendiri bisa meloloskan nama dari
+    // halaman lain di belakangnya; perketat sesudah ada bukti dari iPhone.
     // shortcut: halaman hasil yang menulis nama tokonya tanpa label tidak terbaca; tambah polanya setelah ada bukti dari iPhone.
     public static func namaDariLayar(baris: [String], nominal: Int) -> String? {
         let baris = baris.prefix(200).map { rapikan(String($0.prefix(200))) }.filter { !$0.isEmpty }
         guard
             !baris.joined(separator: "\n").memuat(
                 #"\b(gagal|ditolak|failed|declined|tertunda|pending|dibatalkan|belum (ber)?hasil|tidak berhasil)\b"#),
+            halamanHasil(baris),
             baris.contains(where: {
                 angkaBaris($0) == nominal
                     && ($0.memuat(#"^\W*((rp|idr)\.?\s?)?[\d.,]+$"#)
@@ -26,7 +38,7 @@ extension Pembaca {
             let sisa = baris[i].ganti(label, "")
             let isi = sisa.isEmpty && i + 1 < baris.count ? baris[i + 1] : sisa
             // "Merchant PAN", "Merchant Location", dan nomor bukan nama.
-            guard isi.count <= 40, isi.memuat(#"\p{L}{2}"#), angkaBaris(isi) == nil,
+            guard isi.count <= 40, isi.memuat(#"\p{L}{2}"#), angkaBaris(isi) == nil, !isi.memuat(bukanNama),
                 !isi.memuat(#"^(pan|id|no|nomor|location|lokasi|city|kota|category|kategori|type|tipe)\b|\b(rp|idr|berhasil|sukses)\b|\d{6}"#)
             else { return nil }
             return isi == isi.uppercased() ? isi.capitalized : isi
@@ -61,7 +73,7 @@ extension Pencatat {
             try judulOtomatis(p.judul, context),
             // Dua pembayaran berdekatan bernominal sama: layarnya bisa milik yang lain.
             try senilai(nominal, p.tanggal, context).count == 1,
-            let nama = Pembaca.namaDariLayar(baris: baris, nominal: nominal)
+            let nama = Pembaca.namaDariLayar(baris: baris, nominal: nominal), try !bukanToko(nama, context)
         else { return false }
         try isiNama(nama, p, keOrang: Pembaca.keOrang(baris.joined(separator: "\n")), context)
         return true
@@ -81,8 +93,11 @@ extension Pencatat {
                 return .sudah
             }
         }
-        guard hasil.jenis == .pengeluaran, let nominal = hasil.nominal,
-            let nama = Pembaca.namaDariLayar(baris: baris, nominal: nominal) ?? hasil.namaTerbaca
+        // Juga untuk nama dari pembaca gambar, bukan hanya `namaDariLayar`.
+        guard hasil.jenis == .pengeluaran, let nominal = hasil.nominal, Pembaca.halamanHasil(baris),
+            // Tanpa tanggal terbaca, gambar lama dianggap baru saja: pembayaran lain bisa tertelan.
+            let waktu = Pembaca.tanggal(baris.map(Pembaca.rapikan).joined(separator: "\n"), .renzo),
+            let nama = Pembaca.namaDariLayar(baris: baris, nominal: nominal) ?? hasil.namaTerbaca, try !bukanToko(nama, context)
         else { return nil }
         // Pocket-nya disebut gambar, atau salah satu Pocket app yang disebut gambar. App dengan beberapa Pocket
         // tidak pernah menunjuk satu Pocket, dan yang belum dipilih pemilik dicocokkan lewat app-nya.
@@ -90,13 +105,15 @@ extension Pencatat {
         let apps = try appDiTeks(baris, context)
         // Halaman hasil QRIS bisa tidak menyebut bank sama sekali: cukup satu calon di semua Pocket.
         let tanpaSebutan = try pocket == nil && apps.isEmpty && !sebutBank(baris, context)
-        let calon = try senilai(nominal, hasil.tanggal, context).filter { c in
+        let calon = try senilai(nominal, waktu, context).filter { c in
             if tanpaSebutan { return true }
             if let milik = c.pocket { return milik === pocket || apps.values.contains { $0.contains(milik.id) } }
             return c.menunggu?.namaApp.map { apps[AplikasiDidukung.cocokkan($0) ?? $0] != nil } == true
         }
         let keOrang = Pembaca.keOrang(baris.joined(separator: "\n"))
-        guard calon.count == 1, calon[0].tanpaNama, !NamaDiketik.ada(calon[0].id), try judulOtomatis(calon[0].judul, context) else { return nil }
+        // Tepat satu calon dalam 5 menit, dan yang dilengkapi paling jauh 2 menit dari waktu di gambar.
+        guard calon.count == 1, let tanggal = calon[0].tanggal, abs(tanggal.timeIntervalSince(waktu)) <= 120,
+            calon[0].tanpaNama, !NamaDiketik.ada(calon[0].id), try judulOtomatis(calon[0].judul, context) else { return nil }
         let id: UUID
         let lengkap: NamaLengkap
         if let p = calon[0].menunggu {
@@ -125,7 +142,9 @@ extension Pencatat {
     private static func isiNama(_ nama: String, _ p: PerluDicek, keOrang: Bool, _ context: ModelContext) throws {
         p.namaTerbaca = nama
         p.judul = judulNama(nama, keOrang: keOrang)
-        if let kategori = try kategoriDisarankan(
+        // Kategori yang sudah dipilih pemilik, dan Bills yang dilepasnya, tidak diisi ulang.
+        let kosong = p.kategori == nil
+        if kosong, let kategori = try kategoriDisarankan(
             nama: nama, jenis: .pengeluaran, tebakan: Pembaca.tebakKategori(nama, "", .pengeluaran), context)
         {
             p.kategori = kategori
@@ -133,7 +152,15 @@ extension Pencatat {
         if let app = p.namaApp, !punyaChat(app), AplikasiDidukung.cocokkan(app) != nil {
             p.sidik = Kebiasaan.tandai(p.sidik, masuk: false)
         }
-        try isiDariBills(p, context)
+        if kosong { try isiDariBills(p, context) } else { try context.simpanAtauBatal() }
+    }
+
+    /// Pindahan ke rekening sendiri: tanpa nama, supaya tetap dipasangkan jadi Transfer.
+    private static func bukanToko(_ nama: String, _ context: ModelContext) throws -> Bool {
+        let kata = AplikasiDidukung.inti(nama)
+        let bank = try AplikasiDidukung.semua + AplikasiDidukung.sebutanBank.values.flatMap { $0 } + Pembaca.bankDisebut
+            + context.fetch(FetchDescriptor<Pocket>()).map(\.nama)
+        return try Kebiasaan.mungkinSendiri(nama, context) || kata.isEmpty || bank.contains { AplikasiDidukung.inti($0) == kata }
     }
 
     /// Sama dengan pembaca gambar: kiriman ke orang "Transfer ke", tetap Pengeluaran.
@@ -165,6 +192,8 @@ extension Pencatat {
             AplikasiDidukung.semua + AplikasiDidukung.sebutanBank.values.flatMap { $0 } + Pembaca.bankDisebut
             + ["Livin'", "wondr"]
             + (try context.fetch(FetchDescriptor<Pocket>()).filter { $0.jenis != .tunai }.map(\.nama))
+        // Bank dan sumber dana di luar daftar di atas.
+        if teks.contains(where: { $0.memuat(#" (bank|btn|bjb|bpd|maybank|ocbc|panin|mega|muamalat|uob|hana|sinarmas|nobu|flip|kredivo|akulaku|atome|spaylater|paylater|kredit|credit|debit|tunai|cash|i saku|isaku|doku|paypal) "#) }) { return true }
         return nama.contains { n in
             let kata = " " + NamaTeks.kata(n).joined(separator: " ") + " "
             return kata.count > 2 && teks.contains { $0.contains(kata) }
@@ -183,6 +212,7 @@ extension Pencatat {
         var tercatat: Transaksi?
         var id: UUID? { menunggu?.id ?? tercatat?.id }
         var pocket: Pocket? { menunggu?.pocket ?? tercatat?.pocket }
+        var tanggal: Date? { menunggu?.tanggal ?? tercatat?.tanggal }
         var judul: String { menunggu?.judul ?? tercatat?.judul ?? "" }
         var tanpaNama: Bool { menunggu?.namaTerbaca == nil && tercatat?.namaTerbaca == nil }
     }
