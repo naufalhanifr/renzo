@@ -15,7 +15,7 @@ extension Pembaca {
             // Pesanan, pengiriman, checkout, dan keranjang. Kata tunggal seperti "pesanan", "alamat", atau "resi"
             // juga ada di halaman hasil ("ID Pesanan", "Lihat Resi"), jadi yang dicari frasanya.
             && !baris.contains {
-                $0.memuat(#"\b((rincian|detail) pesanan|pesanan saya|pesanan (sedang )?(diproses|dikemas|dikirim|diantar|dibuat|disiapkan)|lacak (pesanan|paket|kiriman)|(alamat|opsi|jasa) pengiriman|kurir|checkout|keranjang saya|buat pesanan|subtotal produk|format (order|pemesanan))\b|^\W*(alamat( lengkap| kirim)?|pesanan|orderan)\s*:"#)
+                $0.memuat(#"\b((rincian|detail) pesanan|pesanan saya|pesanan (sedang )?(diproses|dikemas|dikirim|diantar|dibuat|disiapkan)|lacak (pesanan|paket|kiriman)|(alamat|opsi|jasa) pengiriman|kurir|checkout|keranjang saya|buat pesanan|subtotal produk|format (order|pemesanan)|(ketik|tulis) (pesan|balasan)|type a message)\b|^\W*(alamat( lengkap| kirim)?|pesanan|orderan)\s*:"#)
             }
     }
 

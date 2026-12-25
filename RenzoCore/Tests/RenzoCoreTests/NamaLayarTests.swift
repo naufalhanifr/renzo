@@ -395,7 +395,7 @@ func halamanHasilDenganKataMirip(_ lain: [String]) {
 
 @Test(arguments: [
     "Rincian Pesanan", "Pesanan sedang diantar", "Alamat Pengiriman", "Lacak Pesanan", "Checkout", "Keranjang Saya",
-    "Alamat: Jalan Contoh 1", "Pesanan: 2 nasi", "Format Order",
+    "Alamat: Jalan Contoh 1", "Pesanan: 2 nasi", "Format Order", "Ketik pesan", "Tulis pesan",
 ])
 func halamanPesananBukanSumberNama(_ tanda: String) {
     #expect(Pembaca.namaDariLayar(baris: buktiQris + [tanda], nominal: 45_000) == nil)
