@@ -4,7 +4,7 @@ import RenzoCore
 import SwiftData
 import UIKit
 
-@MainActor private var kartuTampil = false
+@MainActor var kartuTampil = false
 /// Tombol sistem yang sedang tampil, per hasil baca. Tulisannya tidak bisa berubah selama popup tampil, jadi banner
 /// "Mirip" hanya boleh muncul bila tombolnya memang untuk "Mirip".
 @MainActor var tombolTampil: [String: (mirip: Bool, ganti: Bool)] = [:]

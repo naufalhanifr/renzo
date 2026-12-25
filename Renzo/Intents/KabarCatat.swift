@@ -77,11 +77,11 @@ import UserNotifications
             tersembunyi: PengingatBills.kategoriIngat)
     }
 
-    static func perluDicek(_ p: PerluDicek) async {
+    static func perluDicek(_ p: PerluDicek, sesudah: TimeInterval? = nil) async {
         let baris = p.modelContext.map { Kabar.perluDicek(p, $0) } ?? ""
         let isi = hpTerkunci ? "" : baris
         await kirim(
-            id: p.id, kunci: "perluDicek", judul: "Transaksi Perlu Dicek",
+            id: p.id, kunci: "perluDicek", sesudah: sesudah, judul: "Transaksi Perlu Dicek",
             isi: isi.isEmpty ? "Buka Renzo untuk melengkapinya." : isi, tersembunyi: "Transaksi perlu dicek")
     }
 
@@ -108,7 +108,8 @@ import UserNotifications
 
     /// `userInfo` hanya id, supaya FE bisa membuka layarnya.
     private static func kirim(
-        id: UUID, pengenal: String? = nil, kunci: String = "", info: [String: Any]? = nil, judul: String, isi: String,
+        id: UUID, pengenal: String? = nil, kunci: String = "", info: [String: Any]? = nil,
+        sesudah: TimeInterval? = nil, judul: String, isi: String,
         tersembunyi: String
     ) async {
         let pusat = UNUserNotificationCenter.current()
@@ -121,6 +122,7 @@ import UserNotifications
         konten.categoryIdentifier = tersembunyi
         konten.userInfo = info ?? [kunci: id.uuidString]
         // Gagal mengirim notifikasi tidak membatalkan pencatatan.
-        try? await pusat.add(UNNotificationRequest(identifier: pengenal ?? id.uuidString, content: konten, trigger: nil))
+        try? await pusat.add(UNNotificationRequest(identifier: pengenal ?? id.uuidString, content: konten,
+            trigger: sesudah.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }))
     }
 }
