@@ -1,6 +1,6 @@
 # Panduan agent untuk repo Renzo
 
-Dokumen proyek ada di vault Obsidian, bukan di repo: `~/Work/Evora Studio/Knowledge/Projects/Renzo/`. Mulai dari `00. Renzo.md`, lalu buka bagian yang diperlukan saja. Aturan umum: `~/Work/Evora Studio/Knowledge/Global Standards/06. AI Agent Rules.md`.
+Dokumen proyek ada di vault Obsidian pemilik, di luar repo; letaknya diminta ke PO. Mulai dari `00. Renzo.md`, lalu buka bagian yang diperlukan saja. Aturan umum: `06. AI Agent Rules.md`.
 
 - Tulis hanya di wilayah peranmu (`00. Renzo.md` bagian Pembagian peran). Butuh perubahan di wilayah lain, minta ke thread pemiliknya.
 - Tanpa worktree. Semua thread bekerja di folder ini, di branch `main`. Jangan membuat worktree, pindah branch, `stash`, `reset`, `restore`, atau `clean`, karena perubahan thread lain ikut kena.
