@@ -177,9 +177,11 @@ extension Pembaca {
                 #"((sudah|telah|udah) )?(jumlah (yang )?(di)?bayar(kan)?|jumlah pembayaran|nominal( pembayaran)?|dibayar(kan)?|bayar(?!\s+(ke|dengan|pakai|via|dari)))"#
             ).first
             var biayaLain = 0, potongan = 0, sisa = 0, kembali = 0, banyakBiaya = 0
+            var uangMuka = false
             for i in baris.indices {
                 guard baris[i].memuat(#"\d"#), let n = nilai(i), i != bayar?.baris else { continue }
                 let label = labelBaris(i)
+                if label.memuat(#"\b(uang muka|dp|down payment)\b"#) { uangMuka = true }
                 if label.memuat(#"\b(saldo|balance|limit|kuota|poin|points?)\b"#) { continue }
                 if label.memuat(#"\b(kembali(an)?|change)\b"#) {
                     kembali += n
@@ -201,17 +203,22 @@ extension Pembaca {
             }
             if let d = bayar, d.nilai >= 100 {
                 let atas = total.filter { $0.baris < d.baris }.map(\.nilai)
-                if !atas.isEmpty {
+                // Subtotal dan Harga ikut membuktikan, tetapi tanpa bukti tidak membuat ragu.
+                let pembanding =
+                    atas + angkaBerlabel("subtotal|sub total|harga").filter { $0.baris < d.baris }.map(\.nilai)
+                if !pembanding.isEmpty {
                     if atas.contains(d.nilai) { return nil }
                     let tambah = biayaLain - potongan - sisa
-                    if biayaLain + potongan + sisa > 0, atas.contains(d.nilai - tambah) { return pisah(d.nilai, biayaLain) }
-                    if kembali > 0, atas.contains(d.nilai - kembali) { return (d.nilai - kembali, nil, false) }
-                    if biayaLain > 0, let t = atas.first(where: { $0 == d.nilai + biayaLain - potongan }) {
+                    if biayaLain + potongan + sisa > 0, pembanding.contains(d.nilai - tambah) { return pisah(d.nilai, biayaLain) }
+                    if kembali > 0, pembanding.contains(d.nilai - kembali) { return (d.nilai - kembali, nil, false) }
+                    if biayaLain > 0, let t = pembanding.first(where: { $0 == d.nilai + biayaLain - potongan }) {
                         return pisah(t, t - d.nilai)
                     }
-                    return (nil, nil, true)
+                    if !atas.isEmpty { return (nil, nil, true) }
                 }
             }
+            // Uang muka dan sisa tanpa baris bayar: tidak ada yang menyebut mana yang dibayar sekarang.
+            if bayar == nil, uangMuka, sisa > 0 { return (nil, nil, true) }
             // Dua biaya, atau biaya dan potongan, di bawah Nominal: hanya pasti bila ada total yang membenarkannya.
             guard let p = pokok, banyakBiaya > 1 || banyakBiaya == 1 && potongan > 0 else { return nil }
             let harus = p.nilai + biayaLain - potongan
@@ -276,7 +283,6 @@ extension Pembaca {
         } else if let h = hubunganDibayar() {
             (nominal, terpisah, nominalRagu) = (h.nominal ?? nominal, h.nominal == nil ? terpisah : h.biaya, h.ragu)
         }
-
 
         let masuk = semua.memuat(#"\b(dana masuk|uang masuk|diterima dari|transfer masuk|received from)\b"#)
         let isiSaldo = semua.memuat(#"\btop ?up\b|\bisi saldo\b"#)

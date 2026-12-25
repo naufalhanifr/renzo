@@ -12,6 +12,9 @@ private let strukDibayar: [([String], Int)] = [
     (["Total Rp 100.000", "Sudah Dibayar Rp 40.000", "Sisa Rp 60.000"], 40_000),
     (["Total Belanja Rp 50.000", "Biaya Layanan Rp 2.500", "Diskon -Rp 5.000", "Nominal Rp 47.500"], 47_500),
     (["Total Belanja Rp 50.000", "Biaya Layanan Rp 2.500", "Jumlah Bayar Rp 52.500"], 52_500),
+    (["Subtotal Rp 50.000", "Biaya Layanan Rp 2.500", "Diskon -Rp 5.000", "Jumlah Bayar Rp 47.500"], 47_500),
+    (["Harga Rp 50.000", "Biaya Layanan Rp 2.500", "Diskon -Rp 5.000", "Jumlah Bayar Rp 47.500"], 47_500),
+    (["Total Harga Rp 50.000", "Biaya Layanan Rp 2.500", "Diskon -Rp 5.000", "Jumlah Bayar Rp 47.500"], 47_500),
     (["Total Rp 102.500", "Nominal Rp 100.000", "Biaya Admin Rp 2.500"], 102_500),
     (["Nominal Rp 50.000", "Biaya Admin Rp 2.500", "Biaya Layanan Rp 1.000", "Total Transaksi Rp 53.500"], 53_500),
     (["Nominal Rp 50.000", "Biaya Admin Rp 2.500", "Cashback -Rp 1.000", "Total Transaksi Rp 51.500"], 51_500),
@@ -26,6 +29,8 @@ func hubunganDibayar(baris: [String], uang: Int) {
 @Test(arguments: [
     ["Total Rp 50.000", "Dibayar Rp 45.000"],
     ["Total Rp 100.000", "Dibayar Rp 40.000", "Sisa Saldo Rp 60.000"],
+    ["Total Rp 100.000", "Uang Muka Rp 40.000", "Sisa Rp 60.000"],
+    ["Total Rp 100.000", "DP Rp 40.000", "Sisa Rp 60.000"],
     ["Nominal Rp 50.000", "Biaya Admin Rp 2.500", "Biaya Layanan Rp 1.000"],
     ["Nominal Rp 50.000", "Biaya Admin Rp 2.500", "Cashback -Rp 1.000"],
 ])
