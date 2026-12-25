@@ -76,7 +76,7 @@ struct KartuSnippet: SnippetIntent {
                     if hasil.jenis == .transfer || ganti != nil {
                         Button(intent: DiamIntent()) { label }
                     } else {
-                        Button(intent: UbahDiRenzoIntent(id: id)) { label }
+                        Button(intent: UbahDiRenzoIntent(id: id, ubahNama: true)) { label }
                     }
                 case .subKategori: Button(intent: BukaPilihanIntent(id: id, isian: .subKategori)) { label }
                 case .bedaSimpan: Button(intent: BedaSimpanIntent(id: id)) { label }

@@ -39,15 +39,20 @@ struct UbahDiRenzoIntent: AppIntent {
     @MainActor static var dipindah: Set<String> = []
 
     @Parameter(title: "Hasil baca") var id: String
+    /// Dari baris Nama: Renzo langsung membuka "Ubah Nama".
+    @Parameter(title: "Ubah Nama", default: false) var ubahNama: Bool
 
     init() {}
-    init(id: String) { self.id = id }
+    init(id: String, ubahNama: Bool = false) {
+        self.id = id
+        self.ubahNama = ubahNama
+    }
 
     @MainActor func perform() async throws -> some IntentResult {
         guard let uuid = UUID(uuidString: id) else { return .result() }
         Self.dipindah.insert(id)
         BukaPilihanIntent.tutup(id)
-        KabarDiketuk.bersama.buka(kartu: uuid)
+        KabarDiketuk.bersama.buka(kartu: uuid, ubahNama: ubahNama)
         tutupKartu?()
         return .result()
     }
