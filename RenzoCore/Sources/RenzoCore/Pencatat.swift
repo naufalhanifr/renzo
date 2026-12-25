@@ -357,6 +357,14 @@ public enum Pencatat {
         return try context.fetch(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.sidikGambar == tanda })).first
     }
 
+    /// Catatan yang dilebur ke Transfer: biaya adminnya ikut menunjuk Transfer itu, supaya terhapus bersamanya.
+    private static func pindahBiaya(dari lama: UUID, ke baru: UUID, _ context: ModelContext) throws {
+        let tanda: String? = tandaBiaya + lama.uuidString
+        for t in try context.fetch(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.sidikGambar == tanda })) {
+            t.sidikGambar = tandaBiaya + baru.uuidString
+        }
+    }
+
     /// Isi notifikasi "Pencatatan … Berhasil": biaya admin yang ikut tercatat disebut, yang ditahan juga.
     public static func ringkasanHasil(_ t: Transaksi, _ context: ModelContext) throws -> String {
         var bagian = [lunasLewatKartu(t) ? "\(Rupiah.teks(t.nominal)) · \(t.pocket?.nama ?? "")" : ringkasan(t)]
@@ -1091,6 +1099,7 @@ public enum Pencatat {
             try masihPasangan(diganti, nominal, pocket, tujuan, context)
         {
             pasangan = diganti
+            try pindahBiaya(dari: diganti, ke: transaksi.id, context)
             try hapus(diganti, context)
             transaksi.notifikasiDibuang = true
             digantikan = diganti
@@ -1114,6 +1123,7 @@ public enum Pencatat {
         }
         if let lama, lama.id != digantikan {
             digantikan = lama.id
+            try pindahBiaya(dari: lama.id, ke: transaksi.id, context)
             context.delete(lama)
             transaksi.notifikasiDibuang = true
         }

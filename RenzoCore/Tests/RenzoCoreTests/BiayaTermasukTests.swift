@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 
 @testable import RenzoCore
@@ -115,3 +116,33 @@ func totalBiayaLewatHubunganAngka(_ baris: [String], _ nominal: Int, _ ragu: Boo
     #expect(h.nominalRagu == ragu)
 }
 
+
+/// SE No 59: pembayaran berbiaya yang dilebur ke Transfer, lalu Transfernya dihapus.
+@MainActor @Test func biayaIkutTerhapusBersamaTransferPengganti() throws {
+    let wadah = try wadahUji()
+    let context = wadah.mainContext
+    try RenzoStore.isiAwal(context)
+    let (bank, dompet) = (Pocket(nama: "Bank Uji", jenis: .bank), Pocket(nama: "Dompet Uji", jenis: .ewallet))
+    context.insert(bank)
+    context.insert(dompet)
+    let kategori = try KelolaKategori.penampung(.pengeluaran, context)
+    let bayar = PerluDicek(
+        sumber: .notifikasi, nominal: 50_000, jenis: .pengeluaran, judul: "Bayar", tanggal: .now, pocket: bank,
+        kategori: kategori)
+    context.insert(bayar)
+    let biaya = PerluDicek(
+        sumber: .notifikasi, nominal: 2_500, jenis: .pengeluaran, judul: Pembaca.judulBiaya, tanggal: .now,
+        pocket: bank, kategori: kategori)
+    biaya.indukBiaya = bayar.id
+    context.insert(biaya)
+    let lama = try Pencatat.konfirmasi(bayar, context)
+    let transfer = PerluDicek(
+        sumber: .notifikasi, nominal: 50_000, jenis: .transfer, judul: "Transfer", tanggal: .now, pocket: bank,
+        pocketTujuan: dompet)
+    transfer.gantikan = lama.id
+    context.insert(transfer)
+    let baru = try Pencatat.konfirmasi(transfer, context)
+    #expect(try context.fetchCount(FetchDescriptor<Transaksi>()) == 2)
+    _ = try Pencatat.hapusTransaksi(baru, context)
+    #expect(try context.fetchCount(FetchDescriptor<Transaksi>()) == 0)
+}
