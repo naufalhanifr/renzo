@@ -112,6 +112,21 @@ import Testing
         }
     }
 
+    /// Satu kata yang sama ("UJI") tidak membuat dua orang jadi satu; sapaan dan singkatan bukan pembeda.
+    @Test(arguments: [
+        ("BUDI UJI", "ANI UJI", false), ("MUHAMMAD CONTOH", "MUHAMMAD KARANGAN", false),
+        ("BUDI UJI", "BPK BUDI UJI", true), ("BUDI SANTOSO UJI", "BUDI S UJI", true),
+    ])
+    func no41SatuKataSama(ke: String, dari: String, dipasangkan: Bool) throws {
+        try PengenalPocket.$suite.withValue(suite) {
+            _ = try pocket("Jago Utama", "Jago")
+            _ = try pocket("Mandiri Gaji", "Livin' by Mandiri")
+            _ = try popup("Transfer Rp100.000 ke \(ke) berhasil")
+            let p = try popup("Transfer masuk Rp100.000 dari \(dari) berhasil", app: "Livin' by Mandiri", menit: 4)
+            #expect((p.jenis == .transfer) == dipasangkan)
+        }
+    }
+
     /// Nama yang menyebut bank atau Pocket seberang: tetap satu Transfer.
     @Test func no41NamaBankSeberangTetapDipasangkan() throws {
         try PengenalPocket.$suite.withValue(suite) {

@@ -1505,6 +1505,15 @@ public enum Pencatat {
         sidik?.contains(tandaBukanPindah) != true
     }
 
+    /// Kedua sisi punya kata yang tidak ada di sisi lain, juga bukan singkatan atau potongannya.
+    private static func duaOrang(_ a: Set<String>, _ b: Set<String>) -> Bool {
+        if a.isDisjoint(with: b) { return true }
+        let sapaan: Set<String> = ["bpk", "bapak", "ibu", "sdr", "sdri", "tn", "ny", "nn", "hj", "h", "pt", "cv"]
+        let (x, y) = (a.subtracting(b).subtracting(sapaan), b.subtracting(a).subtracting(sapaan))
+        guard !x.isEmpty, !y.isEmpty else { return false }
+        return !x.contains { i in y.contains { i.hasPrefix($0) || $0.hasPrefix(i) } }
+    }
+
     /// Catatan atau kartu notifikasi berlawanan arah di Pocket lain dengan nominal sama dalam 5 menit, hanya bila
     /// calonnya tepat satu.
     private static func pasanganAntarRekening(
@@ -1566,7 +1575,8 @@ public enum Pencatat {
         try calon.removeAll { satu in
             guard let nama, let lain = satu.nama else { return false }
             let (a, b) = (Set(NamaTeks.kata(nama)), Set(NamaTeks.kata(lain)))
-            return try a.isDisjoint(with: b) && a.isDisjoint(with: sebutan(satu.app, satu.pocket)) && b.isDisjoint(with: sini)
+            return try duaOrang(a, b) && a.isDisjoint(with: sebutan(satu.app, satu.pocket)) && b.isDisjoint(with: sini)
+                && !Kebiasaan.mungkinSendiri(nama, context) && !Kebiasaan.mungkinSendiri(lain, context)
         }
         guard calon.count == 1, let satu = calon.first else { return nil }
         // Uang keluar dengan nama Bills adalah pembayaran, bukan pindahan.
