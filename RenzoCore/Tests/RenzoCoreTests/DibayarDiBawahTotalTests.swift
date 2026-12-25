@@ -9,6 +9,7 @@ import Testing
     (["Total Rp 45.000", "Jumlah Bayar Rp 50.000", "Kembalian Rp 5.000"], 45_000),
     (["Total Rp 45.000", "Bayar Rp 50.000", "Kembali Rp 5.000"], 45_000),
     (["Total Rp 100.000", "Dibayar Rp 40.000", "Sisa Rp 60.000"], 40_000),
+    (["Total Rp 100.000", "Sudah Dibayar Rp 40.000", "Sisa Rp 60.000"], 40_000),
     (["Total Belanja Rp 50.000", "Biaya Layanan Rp 2.500", "Diskon -Rp 5.000", "Nominal Rp 47.500"], 47_500),
     (["Total Belanja Rp 50.000", "Biaya Layanan Rp 2.500", "Jumlah Bayar Rp 52.500"], 52_500),
     (["Total Rp 102.500", "Nominal Rp 100.000", "Biaya Admin Rp 2.500"], 102_500),

@@ -174,7 +174,7 @@ extension Pembaca {
         func hubunganDibayar() -> (nominal: Int?, biaya: Int?, ragu: Bool)? {
             func nilai(_ i: Int) -> Int? { angkaBaris(baris[i].ganti(#"[-−–]\s*(?=(rp|idr|\d))"#, "")) }
             let bayar = angkaBerlabel(
-                #"(jumlah (yang )?(di)?bayar(kan)?|jumlah pembayaran|nominal( pembayaran)?|dibayar(kan)?|bayar(?!\s+(ke|dengan|pakai|via|dari)))"#
+                #"((sudah|telah|udah) )?(jumlah (yang )?(di)?bayar(kan)?|jumlah pembayaran|nominal( pembayaran)?|dibayar(kan)?|bayar(?!\s+(ke|dengan|pakai|via|dari)))"#
             ).first
             var biayaLain = 0, potongan = 0, sisa = 0, kembali = 0, banyakBiaya = 0
             for i in baris.indices {
