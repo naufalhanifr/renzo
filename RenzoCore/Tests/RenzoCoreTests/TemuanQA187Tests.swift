@@ -18,3 +18,11 @@ func totalBiayaDanSisanya(teks: String, nominal: Int, biaya: Int, pasti: Bool?) 
     #expect(hasil?.nominal == nominal && (hasil?.biaya ?? 0) == biaya)
     if let pasti { #expect(hasil?.pasti == pasti) }
 }
+
+/// QA No 188: jam buka toko dan baris berlabel lain bukan jam transaksi, dan jamnya tidak pasti.
+@Test(arguments: ["Buka 08:00 - 22:00", "Masuk 10:15", "08:00 - 22:00"])
+func jamBarisLain(baris: String) throws {
+    let teks = "14:06\nBerhasil\n\(baris)\nTanggal\nWaktu\n24 Des 2026\nRp 45.000\n14.05"
+    let hasil = try #require(Pembaca.waktu(teks, .renzo))
+    #expect(Calendar.renzo.component(.hour, from: hasil.tanggal) == 14)
+}

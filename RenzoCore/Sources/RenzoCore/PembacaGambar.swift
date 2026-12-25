@@ -306,16 +306,20 @@ extension Pembaca {
             r.lowerBound >= letak.upperBound
                 ? teks.distance(from: letak.upperBound, to: r.lowerBound) : teks.distance(from: r.upperBound, to: letak.lowerBound)
         }
+        /// Jam buka toko atau rentang jam: tidak pernah jam transaksi.
+        func rentang(_ i: Int) -> Bool {
+            baris[i].memuat(#"\b(buka|tutup|operasional|open|closed?)\b|\d[:.]\d\d\s*[-–—]\s*\d{1,2}[:.]\d\d"#)
+        }
+        /// Barisnya tanpa jam dan zona waktunya.
+        func sisaBaris(_ i: Int) -> String { baris[i].ganti(polaJam, "").ganti(#"\b(wib|wita|wit)\b"#, "") }
         /// Makin kecil makin pasti; `nil`: tidak pasti.
         func tingkat(_ r: Range<String.Index>) -> Int? {
             let i = nomor(r.lowerBound)
-            // Jam buka toko.
-            guard !baris[i].memuat(#"\b(buka|tutup|operasional|open|closed?)\b|\d[:.]\d\d\s*[-–—]\s*\d{1,2}[:.]\d\d"#)
-            else { return nil }
+            guard !rentang(i) else { return nil }
             if i == barisTanggal { return 0 }
             // Di luar baris tanggal, barisnya hanya boleh berisi jam, dengan atau tanpa label waktu transaksi.
             // "Waktu cetak 18:20", "Estimasi tiba 18:30", "Jarak 1.20 km", dan "Pajak 10.00%" bukan jam bayar.
-            let sisa = baris[i].ganti(polaJam, "").ganti(#"\b(wib|wita|wit)\b"#, "")
+            let sisa = sisaBaris(i)
             if sisa.memuat(#"^\W*(waktu|jam|pukul|pkl|time)( (transaksi|pembayaran|transfer|bayar))?\W*$"#) { return 1 }
             guard !sisa.memuat(#"[\p{L}\p{N}%]"#) else { return nil }
             if i > 0, baris[i - 1].memuat(#"^\W*(waktu|jam|pukul|pkl|time)( (transaksi|pembayaran|transfer|bayar))?\W*$"#) { return 1 }
@@ -327,8 +331,15 @@ extension Pembaca {
             ($0.tingkat, $0.jam.range.lowerBound >= letak.upperBound ? 0 : 1, antara($0.jam.range))
                 < ($1.tingkat, $1.jam.range.lowerBound >= letak.upperBound ? 0 : 1, antara($1.jam.range))
         }?.jam
-        // Tanpa yang pasti: jam pertama di luar status bar, lalu jam apa pun. Hanya perkiraan.
-        let kira = semuaJam.first { nomor($0.range.lowerBound) > 1 } ?? semuaJam.first
+        // Tanpa yang pasti, hanya perkiraan: baris berisi jam saja, di luar status bar dulu. Baris berlabel lain dan
+        // rentang jam tidak pernah dipakai.
+        let telanjang = semuaJam.filter {
+            let i = nomor($0.range.lowerBound)
+            return !rentang(i) && !sisaBaris(i).memuat(#"[\p{L}\p{N}%]"#)
+        }
+        let kira = telanjang.first { nomor($0.range.lowerBound) > 1 } ?? telanjang.first
+            // Status bar sering bertulisan lain di sampingnya ("10:15 5G").
+            ?? semuaJam.first { nomor($0.range.lowerBound) == 0 && !rentang(0) }
         if let c = pasti ?? kira, let j = Int(c.grup[0]!) {
             let sore = c.grup[2]?.lowercased()
             (k.hour, k.minute) = (sore == nil || j > 12 ? j : j % 12 + (sore == "p" ? 12 : 0), Int(c.grup[1]!))
