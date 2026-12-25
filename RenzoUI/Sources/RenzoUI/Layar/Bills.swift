@@ -521,7 +521,12 @@ struct DetailBills: View {
                 bills, jatuhTempo: tempo, tanggal: tanggal, termasukDiSaldo: termasukDiSaldo, context)
             terakhirLunas = .now
             billsBerubah()
-            pesan = PesanToast(teksTercatat)
+            // Pocket tersembunyi tetap dicatati, sama seperti "Sudah" di notifikasi: uangnya tidak terlihat di Total Saldo.
+            if let pocket = bills.pocket, pocket.disembunyikan {
+                pesan = PesanToast("\(teksTercatat) · \(pocket.nama) disembunyikan, tidak masuk Total Saldo")
+            } else {
+                pesan = PesanToast(teksTercatat)
+            }
         } catch {
             // Pocket atau Kategori-nya sudah dihapus: isi lagi lewat Edit.
             if error is GalatBills { edit = true } else {
