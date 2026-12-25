@@ -107,7 +107,7 @@ extension Pembaca {
             guard baris[i].memuat(#"\d[.,]\d{3}"#) else { return false }
             // Angka di baris sendiri: labelnya di baris atasnya.
             let label = i > 0 && baris[i].memuat(#"^\W*(rp\b|idr\b)?[^\p{L}]*$"#) ? baris[i - 1] : baris[i]
-            return !label.memuat(#"\b(biaya|admin|fee|ongkir|ongkos)\b|^\W*total\b"#)
+            return !label.memuat(#"\b(biaya|admin|fee|ongkir|ongkos|tunai|cash|kembali(an)?)\b|^\W*total\b"#)
         }
         let semuaBiaya = angkaBerlabel("total biaya")
         let totalBiaya = semuaBiaya.filter { b in
@@ -130,6 +130,11 @@ extension Pembaca {
                     !((p.baris + 1)..<b.baris).contains(where: angkaLain)
                 {
                     terpisah = b.nilai
+                } else if dibayar.isEmpty, lainnya.isEmpty,
+                    let b = semuaBiaya.first(where: { $0.baris > p.baris && $0.nilai > p.nilai })
+                {
+                    // Lebih besar dari nominalnya: bukan jumlah biaya, melainkan jumlah akhir.
+                    (nominal, terpisah) = (b.nilai, nil)
                 } else if semuaTotal.contains(where: { $0.nilai == p.nilai }) {
                     terpisah = nil
                 } else if let t = akhir.first(where: { $0.baris > p.baris }) {
@@ -164,7 +169,15 @@ extension Pembaca {
                     d.baris < b.baris && angka.contains { $0.baris < d.baris && $0.nilai - d.nilai == b.nilai }
                 }
             }
-            if let akhir {
+            // Total dikurangi baris lain ("Deposit") sama dengan "Total Biaya". Biaya di atas seperempat harga tidak
+            // wajar, jadi itu sisa yang dibayar, bukan jumlah biayanya.
+            let sisaBayar = semuaBiaya.first { b in
+                guard let t = lainnya.first, t.baris < b.baris else { return false }
+                return bukanBiaya.contains {
+                    $0.baris < b.baris && $0.baris != t.baris && t.nilai - $0.nilai == b.nilai && b.nilai * 4 > $0.nilai
+                }
+            }
+            if let akhir = akhir ?? sisaBayar {
                 (nominal, terpisah) = (akhir.nilai, nil)
             } else {
                 // Ada angka lebih besar, dan tidak satu pun terbukti "angka lain + Total Biaya".
@@ -229,7 +242,9 @@ extension Pembaca {
                     : semua.ganti(
                         #"\b(biaya (admin\w*|transfer|layanan|pengiriman|penanganan|lainnya)|admin fee)\b[^\n]*"#, ""),
                 jenis),
-            biaya: jenis == .pengeluaran && nominal != nil ? terpisah : nil, jamPasti: terbaca?.pasti == true, nominalRagu: nominalRagu)
+            biaya: jenis == .pengeluaran && nominal != nil ? terpisah : nil,
+            // Nominal yang ragu masuk Perlu Dicek "belum pasti".
+            pasti: !nominalRagu, jamPasti: terbaca?.pasti == true, nominalRagu: nominalRagu)
     }
 
     /// Pembaca teks iOS membaca "I" besar sebagai "l" kecil ("luran"). Diganti hanya bila nama itu dua kata atau
