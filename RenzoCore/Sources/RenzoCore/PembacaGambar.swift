@@ -11,19 +11,56 @@ public enum PembacaGambar {
         var permintaan = RecognizeTextRequest()
         permintaan.recognitionLanguages = [Locale.Language(identifier: "id-ID"), Locale.Language(identifier: "en-US")]
         let hasil = try await permintaan.perform(on: gambar)
-        // Label dan nilainya sering sejajar (kiri dan kanan): disatukan jadi satu baris. y Vision dihitung dari bawah.
-        var baris: [(y: CGFloat, potongan: [(x: CGFloat, teks: String)])] = []
-        for amatan in hasil.sorted(by: { $0.boundingBox.origin.y > $1.boundingBox.origin.y }) {
-            guard let teks = amatan.topCandidates(1).first?.string else { continue }
-            let kotak = amatan.boundingBox
-            let tengah = kotak.origin.y + kotak.height / 2
-            if let terakhir = baris.indices.last, abs(baris[terakhir].y - tengah) < kotak.height / 2 {
-                baris[terakhir].potongan.append((kotak.origin.x, teks))
+        return susun(
+            hasil.compactMap { amatan in
+                guard let teks = amatan.topCandidates(1).first?.string else { return nil }
+                let k = amatan.boundingBox
+                return (teks, CGRect(x: k.origin.x, y: k.origin.y, width: k.width, height: k.height))
+            })
+    }
+
+    /// Label dan nilainya sering sejajar (kiri dan kanan): disatukan jadi satu baris. y Vision dihitung dari bawah.
+    static func susun(_ potongan: [(teks: String, kotak: CGRect)]) -> [String] {
+        var baris: [[(teks: String, kotak: CGRect)]] = []
+        var tengah: [CGFloat] = []
+        for p in potongan.sorted(by: { $0.kotak.minY > $1.kotak.minY }) {
+            if let t = tengah.last, abs(t - p.kotak.midY) < p.kotak.height / 2 {
+                baris[baris.count - 1].append(p)
             } else {
-                baris.append((tengah, [(kotak.origin.x, teks)]))
+                baris.append([p])
+                tengah.append(p.kotak.midY)
             }
         }
-        return baris.map { $0.potongan.sorted { $0.x < $1.x }.map(\.teks).joined(separator: " ") }
+        baris = baris.map { $0.sorted { $0.kotak.minX < $1.kotak.minX } }
+
+        // Nama panjang di kolom kanan yang turun ke baris kedua: satu nilai, bukan dua baris. Hanya bila hurufnya
+        // sama besar, rata kiri atau kanan, rapat, dan tanpa angka. Selain itu dibiarkan.
+        func sambungan(_ a: (teks: String, kotak: CGRect), _ b: (teks: String, kotak: CGRect), jarak: CGFloat) -> Bool {
+            let (x, y) = (a.kotak, b.kotak)
+            return [a.teks, b.teks].allSatisfy { $0.contains(where: \.isLetter) && !$0.contains(where: \.isNumber) }
+                && abs(x.height - y.height) < 0.2 * x.height
+                && min(abs(x.minX - y.minX), abs(x.maxX - y.maxX)) < 0.02 && x.minY - y.maxY < jarak * x.height
+        }
+        var i = 0
+        while i + 1 < baris.count {
+            let (atas, bawah) = (baris[i], baris[i + 1])
+            if atas.count == 2, bawah.count == 1, bawah[0].kotak.minX > atas[0].kotak.maxX,
+                sambungan(atas[1], bawah[0], jarak: 0.8)
+            {
+                // Label sejajar dengan baris pertama nilainya.
+                baris[i] += bawah
+                baris.remove(at: i + 1)
+            } else if i + 2 < baris.count, atas.count == 1, bawah.count == 1, baris[i + 2].count == 1,
+                atas[0].kotak.minX > bawah[0].kotak.maxX, baris[i + 2][0].kotak.minX > bawah[0].kotak.maxX,
+                sambungan(atas[0], baris[i + 2][0], jarak: 1.2)
+            {
+                // Label di tengah dua baris nilainya.
+                baris[i] = bawah + atas + baris[i + 2]
+                baris.removeSubrange((i + 1)...(i + 2))
+            }
+            i += 1
+        }
+        return baris.map { $0.map(\.teks).joined(separator: " ") }
     }
 }
 

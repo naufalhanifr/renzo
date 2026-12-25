@@ -477,3 +477,24 @@ func hurufIBesar(terbaca: String, nama: String) {
     #expect(Pembaca.namaDariLayar(baris: layar, nominal: 45_000) == nama)
     #expect(Pembaca.baca(baris: layar, diterima: .now)?.namaTerbaca == nama)
 }
+
+/// QA No 177: nama dua baris di kolom kanan. Koordinat Vision: y dari bawah.
+@Test func namaDuaBarisKolomKanan() {
+    func k(_ teks: String, _ x: Double, _ y: Double, tinggi: Double = 0.02) -> (teks: String, kotak: CGRect) {
+        (teks, CGRect(x: x, y: y, width: 0.9 - x, height: tinggi))
+    }
+    func label(_ teks: String, _ y: Double) -> (teks: String, kotak: CGRect) {
+        (teks, CGRect(x: 0.05, y: y, width: 0.2, height: 0.02))
+    }
+    let utuh = ["Penerima Warung Contoh Empat"]
+    #expect(PembacaGambar.susun([k("Warung Contoh", 0.6, 0.515), label("Penerima", 0.5), k("Empat", 0.8, 0.488)]) == utuh)
+    #expect(PembacaGambar.susun([label("Penerima", 0.5), k("Warung Contoh", 0.6, 0.502), k("Empat", 0.8, 0.475)]) == utuh)
+    // Keterangan berhuruf kecil, atau baris berlabel sendiri, bukan bagian nama.
+    #expect(
+        PembacaGambar.susun([label("Penerima", 0.5), k("Warung Contoh", 0.6, 0.5), k("Jakarta", 0.75, 0.48, tinggi: 0.013)])
+            == ["Penerima Warung Contoh", "Jakarta"])
+    #expect(
+        PembacaGambar.susun([
+            label("Penerima", 0.5), k("Warung Contoh", 0.6, 0.5), label("Metode", 0.46), k("Saldo", 0.8, 0.46),
+        ]) == ["Penerima Warung Contoh", "Metode Saldo"])
+}
