@@ -172,7 +172,13 @@ struct KartuAlur: ViewModifier {
         case .jenis:
             LembarJenis(terpilih: p.belumPasti ? nil : p.jenis) { gantiJenis(p, $0) }
         case .judul:
-            UbahJudul(judul: p.judul) { p.judul = JudulOtomatis.ketikan($0, lama: p.judul); tersimpan() }
+            UbahJudul(judul: p.judul) {
+                // Lewat sini supaya yang diketik tidak ditimpa Kategori, Jenis, Bills, atau nama dari layar.
+                do { try Pencatat.ketikNama($0, untuk: p, context) } catch {
+                    pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+                }
+                ubah = nil
+            }
         case .kategori, .subKategori:
             LembarKategori(
                 jenis: p.jenis == .pemasukan ? .pemasukan : .pengeluaran, terpilih: p.kategori, saran: p.kategori,
