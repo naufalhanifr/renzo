@@ -164,12 +164,12 @@ import UIKit
 }
 
 /// Baris "Nama", "Jenis", dan "Ubah di Renzo" tidak boleh mendorong popup melewati batas iOS di ukuran bawaan.
-/// Tanpa "tanpaNominal": sudah 357 pt sebelum ada baris "Nama", menunggu keputusan PO.
 @MainActor @Test(arguments: [
     "biasa", "mirip", "berubah", "biaya", "transfer", "lebihBesar", "lebihBesar+biaya", "mirip+biaya",
     "mirip+lebihBesar+biaya", "berubah+biaya", "berubah+lebihBesar", "refund", "refund+mirip", "subKosong",
     "namaPanjang", "namaPanjang+mirip+biaya", "namaPanjang+lebihBesar+biaya", "namaPanjang+mirip+lebihBesar+biaya", "mirip+menunggu",
-    "mirip+tanpaApp", "transfer+mirip+biaya", "belumPasti",
+    "mirip+tanpaApp", "transfer+mirip+biaya", "belumPasti", "tanpaNominal",
+    "tanpaNominal+biaya",
 ]) func popupMuatDiUkuranBawaan(isi: String) {
     let ada = Set(isi.split(separator: "+").map(String.init))
     let jenis: JenisTransaksi = ada.contains("transfer") ? .transfer : ada.contains("refund") ? .refund : .pengeluaran

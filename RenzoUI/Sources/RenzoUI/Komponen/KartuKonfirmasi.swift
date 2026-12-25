@@ -174,6 +174,8 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
             }
+            // Di popup ajakannya di samping "Rp –"; di baris sendiri melewati tinggi yang diberi iOS.
+            if nominal == nil, tombolSistem { isiNominal }
             // Di popup tanda "lebih besar" ikut di samping, supaya tidak menambah tinggi.
             if biayaSebaris && biaya != nil || tombolSistem && lebihBesar {
                 VStack(alignment: .leading, spacing: 0) {
@@ -190,11 +192,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         if jenis != .transfer, !judul.isEmpty, namaSebaris == nil, !barisNama {
             isian(.judul) { Text(judul).gaya(.body).multilineTextAlignment(.center) }
         }
-        if nominal == nil {
-            isian(.nominal) {
-                Text("Isi nominal").gaya(.body, tombolSistem ? Warna.teksSecondary : Warna.info).underline(!tombolSistem)
-            }
-        }
+        if nominal == nil, !tombolSistem { isiNominal }
         if let biaya, !biayaSebaris {
             Text("Biaya admin \(Rupiah.teks(biaya))").gaya(.bodyMedium)
         }
@@ -258,6 +256,12 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         // Kartu iOS tanpa Tanggal: tidak bisa diubah dari sana.
         if !tombolSistem {
             isian(.tanggal) { BarisIsian("Tanggal", nilai: Tanggal.lengkap(tanggal), ringkas: ringkas) }
+        }
+    }
+
+    private var isiNominal: some View {
+        isian(.nominal) {
+            Text("Isi nominal").gaya(.body, tombolSistem ? Warna.teksSecondary : Warna.info).underline(!tombolSistem)
         }
     }
 
