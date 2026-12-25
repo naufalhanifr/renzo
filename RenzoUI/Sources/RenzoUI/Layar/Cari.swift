@@ -19,6 +19,7 @@ struct Cari: View {
                         if !t.terhapus {
                             Button { dilihat = t } label: {
                                 BarisTransaksi(t, denganTanggal: true, pemisah: t !== hasil.last)
+                                    .keteranganTurun()
                             }
                             .buttonStyle(.baris)
                         }

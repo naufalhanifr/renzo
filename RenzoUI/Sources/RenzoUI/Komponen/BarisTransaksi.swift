@@ -13,6 +13,8 @@ public struct BarisTransaksi: View {
     /// Ujung subjudul; tidak pernah dipotong.
     var jam: String?
     var ringkas = true
+    /// Keterangan yang tidak muat sebaris turun: "Pocket · Kategori", lalu tanggalnya.
+    var turun = false
     /// Status Bills di bawah nominal.
     var lencana: Lencana?
 
@@ -37,6 +39,13 @@ public struct BarisTransaksi: View {
     func utuh() -> Self {
         var baris = self
         baris.ringkas = false
+        return baris
+    }
+
+    /// Untuk daftar bertanggal panjang (Cari): tidak ada bagian keterangan yang dipotong sebelum turun baris.
+    func keteranganTurun() -> Self {
+        var baris = self
+        baris.turun = true
         return baris
     }
 
@@ -74,7 +83,7 @@ public struct BarisTransaksi: View {
 
     @ViewBuilder private func keterangan(_ satuBaris: Bool) -> some View {
         let jam = jam ?? ""
-        if satuBaris {
+        if satuBaris && !turun {
             HStack(spacing: 0) {
                 if let pocket { Text(pocket).lineLimit(1) }
                 if !subjudul.isEmpty {
@@ -85,7 +94,8 @@ public struct BarisTransaksi: View {
                 }
             }
         } else {
-            let bagian = [pocket ?? "", subjudul, jam].filter { !$0.isEmpty }
+            let awal = [pocket ?? "", subjudul].filter { !$0.isEmpty }
+            let bagian = ((turun ? [awal.joined(separator: " · ")] : awal) + [jam]).filter { !$0.isEmpty }
             // Tidak muat sebaris: jam turun utuh, tanpa titik pemisah menggantung di ujung baris.
             ViewThatFits(in: .horizontal) {
                 Text(bagian.joined(separator: " · ")).lineLimit(1)
