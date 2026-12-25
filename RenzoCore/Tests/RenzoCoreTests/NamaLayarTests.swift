@@ -179,4 +179,23 @@ extension NamaLayarTests {
             #expect(p.judul.count == 100)
         }
     }
+
+    @Test func namaDiketikDiMirip() throws {
+        try NamaDiketik.$suite.withValue(UUID().uuidString) {
+            let pertama = try #require(try Pencatat.perluLayar(catat(), context))
+            let kategori = try #require(
+                try Pencatat.kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Makan di Luar", context))
+            pertama.kategori = kategori
+            try Pencatat.konfirmasi(pertama, context)
+            let p = try #require(try Pencatat.perluLayar(catat(menit: 1), context))
+            p.kategori = kategori
+            #expect(try Pencatat.mirip(p, context) != nil)
+            let sebelum = try jumlah()
+            #expect(try Pencatat.ketikNama("kopi tim", untuk: p, context))
+            // Tetap Mirip dan belum mencatat apa pun; "Beda, simpan" memakai nama yang diketik.
+            #expect(try Pencatat.mirip(p, context) != nil)
+            #expect(try jumlah() == sebelum)
+            #expect(try Pencatat.konfirmasiGabung(p, context).0.judul == "Kopi Tim")
+        }
+    }
 }
