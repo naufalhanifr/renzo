@@ -75,6 +75,15 @@ import Testing
         #expect(try jumlah() == 1)
     }
 
+    @Test func sudahKePocketTersembunyiDiberiTahu() throws {
+        let b = try bills(tempo: -1)
+        bank.disembunyikan = true
+        guard case .tercatat(let t) = try Kabar.jawabSudah(b.id, tempo: hari(-1), context) else {
+            return #expect(Bool(false), "harus tercatat")
+        }
+        #expect(Kabar.tercatat(t, context).isi.hasSuffix("\(bank.nama) disembunyikan, tidak masuk Total Saldo"))
+    }
+
     @Test(arguments: ["catatan", "perluDicek", "saldo", "jadwalBerubah"])
     func sudahYangTidakMencatat(kasus: String) throws {
         let b = try bills(tempo: -2)

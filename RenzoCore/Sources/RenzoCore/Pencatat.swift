@@ -372,6 +372,10 @@ public enum Pencatat {
         let id: UUID? = t.id
         let ditahan = try context.fetchCount(FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.indukBiaya == id }))
         if ditahan > 0 { bagian.append("Biaya admin perlu dicek") }
+        // Tetap dicatat, tetapi pemilik perlu tahu uangnya tidak terlihat di Total Saldo.
+        for p in [t.pocket, t.pocketTujuan] {
+            if let p, p.disembunyikan { bagian.append("\(p.nama) disembunyikan, tidak masuk Total Saldo") }
+        }
         return bagian.joined(separator: " · ")
     }
 
