@@ -7,13 +7,16 @@ public struct Input: View {
     @Binding var nilai: String
     var galat: String?
     var tanpaLabel = false
+    var langsungKetik = false
 
     @FocusState private var fokus: Bool
     @Environment(\.isEnabled) private var aktif
 
     public init(
-        _ label: String, contoh: String = "", nilai: Binding<String>, galat: String? = nil, tanpaLabel: Bool = false
+        _ label: String, contoh: String = "", nilai: Binding<String>, galat: String? = nil, tanpaLabel: Bool = false,
+        langsungKetik: Bool = false
     ) {
+        self.langsungKetik = langsungKetik
         self.tanpaLabel = tanpaLabel
         self.label = label
         self.contoh = contoh
@@ -31,6 +34,7 @@ public struct Input: View {
             TextField("", text: $nilai, prompt: Text(contoh).foregroundStyle(Warna.teksTertiary))
                 .gaya(.body, aktif ? Warna.teksPrimary : Warna.teksDisabled)
                 .focused($fokus)
+                .onAppear { if langsungKetik { fokus = true } }
                 .onChange(of: nilai) { nilai.batasiNama() }
                 .padding(.horizontal, Spasi.s16)
                 .frame(minHeight: 48)

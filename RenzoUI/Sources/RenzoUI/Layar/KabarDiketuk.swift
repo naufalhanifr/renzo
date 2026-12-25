@@ -7,7 +7,7 @@ import UserNotifications
 @MainActor @Observable public final class KabarDiketuk: NSObject, @MainActor UNUserNotificationCenterDelegate {
     public static let bersama = KabarDiketuk()
 
-    enum Tujuan: Equatable { case transaksi(UUID), perluDicek, bills(UUID, tempo: Date, lanjut: String?), kartu(UUID) }
+    enum Tujuan: Equatable { case transaksi(UUID), perluDicek, bills(UUID, tempo: Date, lanjut: String?), kartu(UUID, ubahNama: Bool) }
 
     /// Diisi app dari Intents, yang tidak bisa diimpor di sini: tombol "Sudah"/"Belum" dan sasaran Pengingat Bills.
     private var tanggapi: (@MainActor (String, [AnyHashable: Any]) async -> Bool)?
@@ -46,7 +46,8 @@ import UserNotifications
     }
 
     /// "Ubah di Renzo" di popup: kartu Konfirmasi Perlu Dicek itu, sesudah kunci dibuka.
-    public func buka(kartu id: UUID) { tujuan = .kartu(id) }
+    /// `ubahNama` (baris Nama di popup): lembar "Ubah Nama" langsung terbuka di atas kartunya.
+    public func buka(kartu id: UUID, ubahNama: Bool = false) { tujuan = .kartu(id, ubahNama: ubahNama) }
 
     /// iOS hanya bertanya sekali; panggilan berikutnya langsung kembali.
     static func mintaIzin() async {
@@ -132,9 +133,9 @@ private struct BukaKabar: ViewModifier {
                     if let t = try? context.fetch(cari).first { layar = .transaksi(t) }
                 case .perluDicek: layar = .perluDicek
                 // Sudah diurus: tidak ada yang dibuka.
-                case .kartu(let id):
+                case .kartu(let id, let ubahNama):
                     let cari = FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.id == id })
-                    if let p = try? context.fetch(cari).first { tampilkan(p) }
+                    if let p = try? context.fetch(cari).first { tampilkan(p, ubahNama: ubahNama) }
                 // Sudah dihapus atau lunas: tetap di Home, tanpa dialog.
                 case .bills(let id, let tempo, let lanjut):
                     if let b = try? Kabar.masihDitanya(id, tempo: tempo, context) {
@@ -154,9 +155,9 @@ private struct BukaKabar: ViewModifier {
             }
     }
 
-    private func tampilkan(_ p: PerluDicek) {
+    private func tampilkan(_ p: PerluDicek, ubahNama: Bool) {
         JendelaKartu.bersama.buka(
-            KartuDiAtas(kartu: p) {
+            KartuDiAtas(kartu: p, ubahNama: ubahNama) {
                 pesan = $0
                 JendelaKartu.bersama.tutup()
             }
@@ -217,16 +218,17 @@ private struct BukaKabar: ViewModifier {
 
 private struct KartuDiAtas: View {
     let awal: PerluDicek
+    let ubahNama: Bool
     let selesai: (PesanToast?) -> Void
     @State private var kartu: PerluDicek?
 
-    init(kartu: PerluDicek, selesai: @escaping (PesanToast?) -> Void) {
-        (awal, self.selesai) = (kartu, selesai)
+    init(kartu: PerluDicek, ubahNama: Bool, selesai: @escaping (PesanToast?) -> Void) {
+        (awal, self.ubahNama, self.selesai) = (kartu, ubahNama, selesai)
     }
 
     var body: some View {
         Color.clear.ignoresSafeArea()
-            .modifier(KartuAlur(kartu: $kartu, lanjut: false, diAtas: true, selesai: selesai))
+            .modifier(KartuAlur(kartu: $kartu, lanjut: false, diAtas: true, ubahNama: ubahNama, selesai: selesai))
             // Diisi sesudah tampil, supaya kartunya meluncur naik seperti biasa.
             .onAppear { kartu = awal }
     }

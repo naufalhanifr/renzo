@@ -15,6 +15,8 @@ struct KartuAlur: ViewModifier {
     let lanjut: Bool
     /// Kartu di jendelanya sendiri, di atas semua layar. `selesai` menerima toast-nya saat kartu itu ditutup.
     var diAtas = false
+    /// Dibuka lewat baris Nama di popup: lembar "Ubah Nama" langsung tampil, siap diketik.
+    var ubahNama = false
     var selesai: ((PesanToast?) -> Void)?
     @Query private var antrean: [PerluDicek]
     @State private var ubah: Ubah?
@@ -75,7 +77,12 @@ struct KartuAlur: ViewModifier {
             .toast($pesan)
             .onChange(of: kartu?.persistentModelID) { _, id in
                 (tanyaNama, mungkin) = (nil, nil)
-                if id != nil { tampilSejak = .now } else { selesai?(pesan) }
+                if id != nil {
+                    tampilSejak = .now
+                    if ubahNama { ubah = .judul }
+                } else {
+                    selesai?(pesan)
+                }
             }
             // Sudah dikonfirmasi atau dilewati dari kartu iOS: kartu di app ikut tertutup.
             .onChange(of: antrean.map(\.persistentModelID)) { _, masih in
@@ -172,7 +179,7 @@ struct KartuAlur: ViewModifier {
         case .jenis:
             LembarJenis(terpilih: p.belumPasti ? nil : p.jenis) { gantiJenis(p, $0) }
         case .judul:
-            UbahJudul(judul: p.judul) {
+            UbahJudul(judul: p.judul, langsungKetik: ubahNama) {
                 // Lewat sini supaya yang diketik tidak ditimpa Kategori, Jenis, Bills, atau nama dari layar.
                 do { try Pencatat.ketikNama($0, untuk: p, context) } catch {
                     pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
@@ -378,12 +385,13 @@ private struct LembarJenis: View {
 
 private struct UbahJudul: View {
     @State var judul: String
+    let langsungKetik: Bool
     let simpan: (String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spasi.s12) {
             Text("Ubah Nama").gaya(.subtitle).accessibilityAddTraits(.isHeader)
-            Input("Nama", nilai: $judul)
+            Input("Nama", nilai: $judul, langsungKetik: langsungKetik)
             AreaBawah(luber: Spasi.s16) {
                 Button("Simpan") { simpan(judul.trimmingCharacters(in: .whitespacesAndNewlines)) }
                     .buttonStyle(.utama)
