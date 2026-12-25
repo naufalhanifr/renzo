@@ -3,7 +3,7 @@ import Testing
 @testable import RenzoCore
 
 /// Struk dengan "Dibayar", "Jumlah Bayar", "Bayar", atau "Nominal" di bawah total: hubungan angkanya yang menentukan.
-@Test(arguments: [
+private let strukDibayar: [([String], Int)] = [
     (["Total Belanja Rp 50.000", "Diskon -Rp 5.000", "Dibayar Rp 45.000"], 45_000),
     (["Total", "Rp 45.000", "Dibayar", "Rp 50.000", "Kembali", "Rp 5.000"], 45_000),
     (["Total Rp 45.000", "Jumlah Bayar Rp 50.000", "Kembalian Rp 5.000"], 45_000),
@@ -15,7 +15,9 @@ import Testing
     (["Total Rp 102.500", "Nominal Rp 100.000", "Biaya Admin Rp 2.500"], 102_500),
     (["Nominal Rp 50.000", "Biaya Admin Rp 2.500", "Biaya Layanan Rp 1.000", "Total Transaksi Rp 53.500"], 53_500),
     (["Nominal Rp 50.000", "Biaya Admin Rp 2.500", "Cashback -Rp 1.000", "Total Transaksi Rp 51.500"], 51_500),
-])
+]
+
+@Test(arguments: strukDibayar)
 func hubunganDibayar(baris: [String], uang: Int) {
     let h = Pembaca.baca(baris: ["Pembayaran Berhasil"] + baris, diterima: .now)
     #expect((h?.nominal ?? 0) + (h?.biaya ?? 0) == uang && h?.pasti == true)
