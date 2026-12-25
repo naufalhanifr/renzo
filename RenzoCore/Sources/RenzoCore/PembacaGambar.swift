@@ -49,9 +49,26 @@ extension Pembaca {
         let jelasDibayar = #"grand total|total (yang |harus |sudah |telah )*(di)?bayar|total pembayaran|total akhir"#
         let dibayar = angkaBerlabel(jelasDibayar)
         // Tanpa yang jelas bukan uang keluar.
-        // shortcut: "Total Biaya" di bawah total lain selalu dianggap jumlah akhir; bedakan bila ada bukti bayar asli.
-        let semuaTotal = dibayar + angkaBerlabel(
-            #"total(?!\W*(saldo|balance|pengeluaran|pemasukan|diskon|discount|hemat|penghematan|saving|potongan|voucher|cashback|poin|point|qty|item|kembali))"#)
+        let lainnya = angkaBerlabel(
+            #"total(?!\W*(saldo|balance|pengeluaran|pemasukan|diskon|discount|hemat|penghematan|saving|potongan|voucher|cashback|biaya|poin|point|qty|item|kembali))"#)
+        // "Total Biaya" biasanya jumlah akhir, jadi yang paling bawah dipakai. Hanya jumlah biayanya bila nilainya
+        // paling banyak setengah total di atasnya, tanpa tanda potongan di gambar dan tanpa angka lain di antaranya.
+        // shortcut: batas setengah itu tebakan; ganti bila ada bukti bayar asli yang salah terbaca.
+        let adaPotongan = semua.memuat(
+            #"\b(diskon|discount|disc|potongan|voucher|kupon|promo|cashback|koin|coins?|poin|points?|hemat|subsidi|gratis|bonus|reward|dp|uang muka)\b|[-−–]\s*(rp\.?|idr)?\s*\d{1,3}[.,]\d{3}"#)
+        func angkaLain(_ i: Int) -> Bool {
+            guard baris[i].memuat(#"\d[.,]\d{3}"#) else { return false }
+            // Angka di baris sendiri: labelnya di baris atasnya.
+            let label = i > 0 && baris[i].memuat(#"^\W*(rp\b|idr\b)?[^\p{L}]*$"#) ? baris[i - 1] : baris[i]
+            return !label.memuat(#"\b(biaya|admin|fee|ongkir|ongkos)\b|^\W*total\b"#)
+        }
+        let semuaBiaya = angkaBerlabel("total biaya")
+        let totalBiaya = semuaBiaya.filter { b in
+            guard let t = lainnya.first else { return true }
+            return b.baris > t.baris
+                && (b.nilai > t.nilai / 2 || adaPotongan || ((t.baris + 1)..<b.baris).contains(where: angkaLain))
+        }
+        let semuaTotal = dibayar + totalBiaya + lainnya
         var nominal: Int?, terpisah: Int?
         if let p = pokok {
             // Nominal + biaya = total: terpisah. Total = nominal: biayanya sudah termasuk.
@@ -60,7 +77,12 @@ extension Pembaca {
             if !semuaTotal.contains(where: { $0.nilai == jumlah }) {
                 // "Total" polos atau total yang dibayar di bawah Nominal mengalahkannya; "Total Tagihan" tidak.
                 let akhir = dibayar + angkaBerlabel(#"total(?=\s*($|:|rp|idr|\d))"#)
-                if semuaTotal.contains(where: { $0.nilai == p.nilai }) {
+                // "Nominal" lalu "Total Biaya" kecil, tanpa total lain: itu biayanya.
+                if biaya == nil, dibayar.isEmpty, lainnya.isEmpty, !adaPotongan,
+                    let b = semuaBiaya.first(where: { $0.baris > p.baris && $0.nilai <= p.nilai / 2 })
+                {
+                    terpisah = b.nilai
+                } else if semuaTotal.contains(where: { $0.nilai == p.nilai }) {
                     terpisah = nil
                 } else if let t = akhir.first(where: { $0.baris > p.baris }) {
                     (nominal, terpisah) = (t.nilai, nil)

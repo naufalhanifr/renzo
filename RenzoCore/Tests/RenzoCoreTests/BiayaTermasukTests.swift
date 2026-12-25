@@ -47,6 +47,9 @@ import Testing
     (["Total Harga Rp 100.000", "Diskon -Rp 60.000", "Total Biaya Rp 40.000"], 40_000, nil),
     (["Total Harga Rp 100.000", "Disc Rp 60.000", "Total Biaya Rp 40.000"], 40_000, nil),
     (["DP Rp 60.000", "Total Rp 100.000", "Total Biaya Rp 40.000"], 40_000, nil),
+    // "Total Biaya" yang hanya jumlah biayanya.
+    (["Total Rp 52.500", "Total Biaya Rp 2.500"], 52_500, nil),
+    (["Nominal Rp 50.000", "Total Biaya Rp 2.500"], 50_000, 2_500),
 ] as [([String], Int, Int?)])
 func biayaDiGambar(baris: [String], nominal: Int, biaya: Int?) throws {
     let h = try #require(Pembaca.baca(baris: baris, diterima: .now))
