@@ -63,6 +63,7 @@ public enum Pembaca {
         let inti = tanpaEkor(teks)
         func lengkapi(_ h: HasilBaca?) -> HasilBaca? {
             guard var h else { return nil }
+            if keterangan(inti) { h.pasti = false }
             // Nama yang dipotong atau disamarkan bank tetap bertanda, supaya tidak dianggap utuh.
             if let nama = h.namaTerbaca,
                 inti.range(
@@ -104,6 +105,17 @@ public enum Pembaca {
         return lengkapi(dekat)
     }
 
+    private static let kataSelesai =
+        #"\b(berhasil|sukses|successful|selesai|masuk|diterima|didebet|didebit|terpotong|dipotong|dibayar|debited|charged)\b|\b(udah|sudah|telah) (di)?(potong|bayar|debet|debit)|(?<!biaya )\b(transfer|bayar|pembayaran|kirim|dikirim)( (rp|idr)\.? ?[\d.,]+)? ke\b"#
+    private static let pengumumanBiaya =
+        #"\bbiaya\b[^\n]*\b(jadi|menjadi|per (transfer|transaksi))\b|\b(kini|mulai \d{1,2} \p{L}+)\b[^\n]*\bbiaya\b|\bbiaya\b[^\n]*\b(kini|mulai \d{1,2} \p{L}+)\b"#
+
+    /// Ringkasan periode lalu dan pengumuman biaya tanpa kejadiannya sendiri: belum pasti, tidak dibuang.
+    private static func keterangan(_ teks: String) -> Bool {
+        !teks.memuat(kataSelesai)
+            && teks.memuat(#"\b(ringkasan|rangkuman)\b|\b(bulan|minggu|tahun) (lalu|kemarin)\b|"# + pengumumanBiaya)
+    }
+
     private static func kalimatBernominal(_ teks: String) -> String {
         let baris = teks.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         // Titik sesudah "Rp", sapaan, atau singkatan satu huruf bukan akhir kalimat.
@@ -123,6 +135,12 @@ public enum Pembaca {
             .ganti(#"\b(bila|dalam hal)\b(?:[^.!?\n]|\.(?=\d))*"#, "")
             .ganti(#"(?:(?<=[.!?,;] )|^)(?:[^.!?\n,;]|\.(?=\d))*\b(akan|bisa|dapat) (di ?)?(kembalikan|refund)\b(?:[^.!?\n]|\.(?=\d))*"#, "")
             .ganti(#"^[ \t]*(yuk|ayo|jangan|dapatkan|dapetin|nikmati|ajak|promo|info)\b[^\n]*"#, "")
+        // Kalimat pengumuman biaya bukan biaya transaksi ini.
+        let kalimat = inti.ganti(#"(?<!\b(?:Rp|IDR))([.!?])[ \t]+(?=\p{Lu})"#, "$1\n").components(separatedBy: "\n")
+        let nyata = kalimat.filter { !$0.memuat(pengumumanBiaya) || $0.memuat(kataSelesai) }
+        if nyata.count < kalimat.count, nyata.joined(separator: "\n").memuat(polaNominal) {
+            return nyata.joined(separator: "\n")
+        }
         // Bila nominalnya justru ada di ekor, teks utuh yang dipakai.
         return inti.memuat(polaNominal) || !teks.memuat(polaNominal) ? inti : teks
     }
@@ -541,15 +559,6 @@ public enum Pembaca {
                 #"\b(pembayaran|bayar|dibayar|dibayarkan|pembelian|dibeli|transfer|berkurang|autodebet|paid)\b|"# + polaRefund)
         {
             return .buang
-        }
-        // Ringkasan periode lalu dan pengumuman biaya tanpa kata selesai: belum pasti, tidak dibuang.
-        if !tegas, !bukti,
-            !teks.memuat(#"\b(berhasil|sukses|successful|didebet|didebit|terpotong|dipotong|dibayar|debited|charged)\b|\b(udah|sudah|telah) (di)?(potong|bayar|debet|debit)"#),
-            teks.memuat(#"\b(ringkasan|rangkuman)\b|\b(bulan|minggu|tahun) (lalu|kemarin)\b"#)
-                || teks.memuat(#"\bbiaya\b"#)
-                    && teks.memuat(#"\bkini\b|\bmulai \d{1,2} \p{L}+|\bper (transfer|transaksi)\b|\bbiaya\b[^.!?\n]*\b(jadi|menjadi)\b"#)
-        {
-            return .ragu
         }
         return kabur ? lunak : .lolos
     }
