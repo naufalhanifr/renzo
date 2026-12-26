@@ -805,7 +805,7 @@ public enum Pembaca {
         }
         for awal in pola {
             for cocok in teks.semua(awal + #"([^\s¤].{0,60}?)"# + akhirNama) {
-                let orang = String(teks[cocok.range]).memuat(#"^(ke|kepada|to|dari|from|a\.?/?n|penerima|pengirim|tujuan)\b"#)
+                let orang = awal == subjek || String(teks[cocok.range]).memuat(#"^(ke|kepada|to|dari|from|a\.?/?n|penerima|pengirim|tujuan)\b"#)
                 if let nama = bersihkan(cocok.grup[0]!, simpanBank: isiSaldo, orang: orang) { return nama }
             }
         }

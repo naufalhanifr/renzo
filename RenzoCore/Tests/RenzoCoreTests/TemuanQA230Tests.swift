@@ -60,6 +60,15 @@ func selainItuTetapKeteranganWaktu(isi: String) {
     #expect(namaNotif(isi) == nil)
 }
 
+/// Pelaku kalimat ("… udah kirim") juga orang.
+@Test(arguments: [
+    ("Mei udah kirim", "Mei"), ("Mei sudah kirim", "Mei"), ("Mei mengirim", "Mei"), ("Andi udah kirim", "Andi"),
+    ("Sabtu udah kirim", nil), ("26 Mei udah kirim", nil),
+] as [(String, String?)])
+func namaBulanSebagaiPelaku(awal: String, nama: String?) {
+    #expect(namaNotif("\(awal) Rp50.000 ke kamu.") == nama)
+}
+
 @Test func nilaiBerlabelBerupaNamaBulanTerbaca() {
     let gambar = ["Pembayaran Berhasil", "Penerima", "Mei", "Total", "Rp 250.000"]
     #expect(Pembaca.baca(baris: gambar, diterima: .now)?.namaTerbaca == "Mei")
