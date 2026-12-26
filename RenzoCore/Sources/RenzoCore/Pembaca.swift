@@ -575,7 +575,15 @@ public enum Pembaca {
         {
             return .buang
         }
-        return kabur ? lunak : .lolos
+        return !kabur ? .lolos : lunak == .buang && hadiahDiterima(teks) ? .ragu : lunak
+    }
+
+    /// Hadiah atau cashback yang dinyatakan sudah diterima, tanpa ajakan atau syarat: pemilik yang memutuskan.
+    private static func hadiahDiterima(_ teks: String) -> Bool {
+        teks.memuat(#"\b(hadiah|cashback)\b"#) && teks.memuat(#"\b(menerima|diterima|dikreditkan|masuk)\b"#)
+            && !teks.memuat(
+                #"\b(dapatkan|dapetin|klaim|claim|hingga|s/d|bisa|akan|jika|kalau|apabila|agar|supaya|setelah|undian|menang(kan)?|voucher|kupon|koin|min|minimal|mulai|yuk|ayo|ajak|sekarang|menanti|nikmati|buruan|gratis|promo)\b"#)
+            && angka(teks).nominal != nil
     }
 
     // MARK: Arah dan nama
