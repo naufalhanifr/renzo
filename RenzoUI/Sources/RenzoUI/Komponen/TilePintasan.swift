@@ -22,6 +22,8 @@ public struct TilePintasan: View {
                         ZStack {
                             if jumlah > 0 {
                                 Lencana(teks: jumlah > 99 ? "99+" : "\(jumlah)", nada: .bahaya).fixedSize()
+                                    // Tetap seukuran standar, supaya tidak menutupi ikonnya.
+                                    .dynamicTypeSize(...DynamicTypeSize.large)
                                     .contentTransition(.numericText(value: Double(jumlah)))
                                     .transition(.muncul(dari: 0.5))
                             }

@@ -150,12 +150,27 @@ private struct MenuPilih<Nilai: Hashable>: View {
     @State private var tampak = false
     @State private var tinggi: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var diam
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
     var body: some View {
+        // Dibaca di luar `ignoresSafeArea`: menu tidak boleh naik ke bawah status bar.
+        GeometryReader { aman in
+            isi(tepiAtas: aman.safeAreaInsets.top)
+        }
+        .onAppear { withAnimation(Gerak.pudar) { tampak = true } }
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, hilang)
+    }
+
+    private func isi(tepiAtas: CGFloat) -> some View {
         GeometryReader { layar in
-            let muat = min(tinggi, 290)
+            let penuh = min(tinggi, 290)
             // 96: area tombol bawah, yang tidak boleh tertutup menu.
-            let keAtas = baris.maxY + Spasi.s4 + muat > layar.size.height - 96
+            let bawah = layar.size.height - 96 - baris.maxY - Spasi.s4
+            let atas = baris.minY - Spasi.s4 - tepiAtas
+            // Ke bawah bila muat; kalau tidak, ke sisi yang lebih lega, dan isinya digulir.
+            let keAtas = penuh > bawah && (penuh <= atas || atas > bawah)
+            let muat = min(penuh, max(keAtas ? atas : bawah, 88))
             let sudut: Alignment = keAtas ? .bottomTrailing : .topTrailing
             ZStack(alignment: sudut) {
                 Color.clear.contentShape(.rect)
@@ -163,13 +178,17 @@ private struct MenuPilih<Nilai: Hashable>: View {
                     .accessibilityHidden(true)
                 if tampak {
                     daftar
+                        // Huruf sangat besar: selebar layar, dan pilihan yang panjang turun baris.
+                        .frame(width: ukuranHuruf.isAccessibilitySize ? layar.size.width - 2 * Spasi.s16 : nil)
                         .frame(height: tinggi == 0 ? 290 : muat)
                         .clipShape(.rect(cornerRadius: Radius.kartu))
                         .permukaan(Warna.card, radius: Radius.kartu, garis: Warna.garisStrong)
                         // Bayangan menu saja, bukan bayangan tiap barisnya.
                         .compositingGroup()
                         .shadow(color: .black.opacity(0.2), radius: 12, y: 8)
-                        .padding(.trailing, layar.size.width - baris.maxX + Spasi.s12)
+                        .padding(
+                            .trailing,
+                            ukuranHuruf.isAccessibilitySize ? Spasi.s16 : layar.size.width - baris.maxX + Spasi.s12)
                         .padding(
                             keAtas ? .bottom : .top,
                             keAtas ? layar.size.height - baris.minY + Spasi.s4 : baris.maxY + Spasi.s4)
@@ -181,9 +200,6 @@ private struct MenuPilih<Nilai: Hashable>: View {
             .frame(width: layar.size.width, height: layar.size.height, alignment: sudut)
         }
         .ignoresSafeArea()
-        .onAppear { withAnimation(Gerak.pudar) { tampak = true } }
-        .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape, hilang)
     }
 
     private var daftar: some View {
@@ -199,7 +215,8 @@ private struct MenuPilih<Nilai: Hashable>: View {
                         } label: {
                             Text(nama(item))
                                 .gaya(dipilih ? .bodyMedium : .body)
-                                .lineLimit(1)
+                                .lineLimit(ukuranHuruf.isAccessibilitySize ? nil : 1)
+                                .multilineTextAlignment(.trailing)
                                 .padding(.leading, Spasi.s12)
                                 .padding(.trailing, Spasi.s24)
                                 .frame(maxWidth: .infinity, minHeight: 40, alignment: .trailing)
@@ -217,7 +234,7 @@ private struct MenuPilih<Nilai: Hashable>: View {
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { tinggi = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            .fixedSize(horizontal: true, vertical: false)
+            .fixedSize(horizontal: !ukuranHuruf.isAccessibilitySize, vertical: false)
             .task { gulir.scrollTo(terpilih, anchor: .center) }
         }
     }
@@ -252,6 +269,17 @@ public struct BarisTeks: View {
     @FocusState private var fokus: Bool
     @State private var id = UUID()
     @Environment(\.gulirKeIsian) private var gulirKeIsian
+    @State private var lebarIsian: CGFloat = 0
+    @State private var lebarTeks: CGFloat = 0
+    /// Ukuran huruf `GayaTeks.body` mengikuti Dynamic Type.
+    @ScaledMetric(relativeTo: .callout) private var badan: CGFloat = 16
+
+    /// Nominal di huruf sangat besar mengecil sampai muat. `TextField` tidak mengecilkan hurufnya sendiri.
+    private var huruf: Font {
+        let ruang = lebarTeks + 4  // kursor
+        guard angka, ukuranHuruf.isAccessibilitySize, lebarIsian > 0, ruang > lebarIsian else { return GayaTeks.body.font }
+        return .custom("Outfit-Regular", fixedSize: badan * lebarIsian / ruang)
+    }
     @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
     public init(
@@ -286,6 +314,7 @@ public struct BarisTeks: View {
                     axis: angka ? .horizontal : .vertical
                 )
                     .lineLimit(1...2)
+                    .font(huruf)
                     .gaya(.body)
                     .multilineTextAlignment(bertumpuk ? .leading : .trailing)
                     .keyboardType(angka ? .numberPad : .default)
@@ -295,6 +324,13 @@ public struct BarisTeks: View {
                     .accessibilityLabel(suara ?? label)
                     .id(id)
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { _ in ikuti() }
+            }
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { lebarIsian = $0 }
+            .background {
+                if angka {
+                    Text(teks).gaya(.body).fixedSize().hidden()
+                        .onGeometryChange(for: CGFloat.self, of: \.size.width) { lebarTeks = $0 }
+                }
             }
         }
         .animation(Gerak.pudar, value: galat)
@@ -309,12 +345,12 @@ public struct BarisTeks: View {
             fokus = true
         }
         .onChange(of: fokus) { ikuti() }
-        .onChange(of: teks) {
+        .onChange(of: teks) { lama, _ in
             ikuti()
             guard !angka else { return }
             // Isian bersumbu tegak menulis baris baru saat tombol selesai ditekan.
-            if teks.contains("\n") {
-                teks.removeAll(where: \.isNewline)
+            if teks.contains(where: \.isNewline) {
+                teks.selesaikanBaris(sebelumnya: lama)
                 fokus = false
             }
             teks.batasiNama()
@@ -329,6 +365,19 @@ public struct BarisTeks: View {
 }
 
 extension String {
+    /// Membuang baris baru. Bila baris baru itu datang dari tombol selesai yang menimpa kata terpilih (hasilnya
+    /// awal dan akhir teks lama dengan satu "\n" di antaranya), teks lama dikembalikan utuh.
+    mutating func selesaikanBaris(sebelumnya lama: String) {
+        let bagian = split(separator: "\n", omittingEmptySubsequences: false)
+        if bagian.count == 2, lama.hasPrefix(bagian[0]), lama.hasSuffix(bagian[1]),
+            bagian[0].count + bagian[1].count <= lama.count
+        {
+            self = lama
+        } else {
+            removeAll(where: \.isNewline)
+        }
+    }
+
     /// Sama dengan batas nama dan judul di RenzoCore, supaya tidak terpotong diam-diam saat disimpan.
     mutating func batasiNama() {
         if count > 100 { self = String(prefix(100)) }

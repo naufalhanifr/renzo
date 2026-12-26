@@ -7,6 +7,8 @@ struct LangkahTimeline<Gambar: View>: View {
     var terakhir = false
     let gambar: Gambar
 
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
+
     init(_ nomor: Int, _ teks: Text, terakhir: Bool = false, @ViewBuilder gambar: () -> Gambar) {
         self.nomor = nomor
         self.teks = teks
@@ -25,7 +27,11 @@ struct LangkahTimeline<Gambar: View>: View {
                 garis(tampil: !terakhir)
             }
             .dynamicTypeSize(...DynamicTypeSize.large)
-            HStack(alignment: .top, spacing: Spasi.s12) {
+            // Huruf sangat besar: gambar di bawah teksnya, supaya kata tidak patah di kolom sempit.
+            let susunan = ukuranHuruf.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spasi.s8))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: Spasi.s12))
+            susunan {
                 teks.gaya(.body)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)

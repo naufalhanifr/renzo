@@ -59,7 +59,7 @@ struct DetailKategori: View {
                             ?? "Total \(induk.jenis == .pemasukan ? "Pemasukan" : "Pengeluaran")"
                     )
                     .gaya(.label, Warna.teksSecondary)
-                    Text(Rupiah.teks(pilihan?.total ?? jumlah)).gaya(.title).lineLimit(1).minimumScaleFactor(0.5)
+                    Text(Rupiah.teks(pilihan?.total ?? jumlah)).gaya(.title).nominalUtuh()
                 }
                 .accessibilityElement(children: .combine)
                 if !kelompok.isEmpty {

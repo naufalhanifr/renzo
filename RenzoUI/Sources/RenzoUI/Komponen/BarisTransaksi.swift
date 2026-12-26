@@ -134,7 +134,8 @@ public struct BarisTransaksi: View {
 
     private func tumpukan(_ baris: [String]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(baris, id: \.self) { Text($0) }
+            // Tanpa keduanya, "Dari screenshot" terpotong "…" di huruf sangat besar.
+            ForEach(baris, id: \.self) { Text($0).kataUtuh($0).fixedSize(horizontal: false, vertical: true) }
         }
     }
 }

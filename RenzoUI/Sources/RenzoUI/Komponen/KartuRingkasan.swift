@@ -51,7 +51,14 @@ public struct KartuRingkasan: View {
                 } else {
                     angka
                 }
-                Text(keterangan).gaya(.label, Warna.teksOnPrimary)
+                // Baris yang dipisah pemanggil masing-masing mengecil, tidak patah.
+                if keterangan.contains("\n") {
+                    ForEach(keterangan.components(separatedBy: "\n"), id: \.self) {
+                        Text($0).gaya(.label, Warna.teksOnPrimary).nominalUtuh()
+                    }
+                } else {
+                    Text(keterangan).gaya(.label, Warna.teksOnPrimary)
+                }
             }
             .accessibilityElement(children: .combine)
             if let pemasukan, let pengeluaran {
@@ -72,14 +79,14 @@ public struct KartuRingkasan: View {
         Text(total)
             .gaya(.display, Warna.teksOnPrimary)
             .lineLimit(1)
-            .minimumScaleFactor(0.4)
+            .minimumScaleFactor(0.3)
             .angkaBergerak(total)
     }
 
     private func kotak(_ judul: String, _ nilai: String, _ warna: Color) -> some View {
         VStack(alignment: .leading, spacing: Spasi.s2) {
             Text(judul).gaya(.label, Warna.teksOnInverseMuted)
-            Text(nilai).gaya(.bodyMedium, warna).lineLimit(1).minimumScaleFactor(0.5).angkaBergerak(nilai)
+            Text(nilai).gaya(.bodyMedium, warna).nominalUtuh().angkaBergerak(nilai)
         }
         .padding(Spasi.s12)
         .frame(maxWidth: .infinity, alignment: .leading)

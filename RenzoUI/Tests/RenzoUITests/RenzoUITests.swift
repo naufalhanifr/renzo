@@ -192,3 +192,16 @@ import UIKit
     print("tinggi popup \(isi): \(tinggi)")
     #expect(tinggi <= 340)
 }
+
+/// Tombol selesai menyisipkan "\n" di tempat kursor, menimpa yang sedang dipilih (QA No 220).
+@Test(arguments: [
+    ("Kopi Susu Aren", "\n Susu Aren", "Kopi Susu Aren"), ("Kopi Susu Aren", "Kopi \n Aren", "Kopi Susu Aren"),
+    ("Kopi Susu Aren", "Kopi Susu \n", "Kopi Susu Aren"), ("Kopi Susu Aren", "\n", "Kopi Susu Aren"),
+    ("Kopi", "Kopi\n", "Kopi"), ("Kopi", "Ko\npi", "Kopi"),
+    ("", "Kopi\nSusu", "KopiSusu"), ("Teh", "TehKopi\nSusu", "TehKopiSusu"),
+])
+func tombolSelesaiTidakMenghapusPilihan(lama: String, baru: String, hasil: String) {
+    var teks = baru
+    teks.selesaikanBaris(sebelumnya: lama)
+    #expect(teks == hasil)
+}

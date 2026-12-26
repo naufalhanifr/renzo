@@ -52,7 +52,7 @@ private struct BarisDaftarKategori: View {
             HStack(spacing: Spasi.s12) {
                 Ubin(ikon: kategori.ikon, ukuran: .baris).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Spasi.s2) {
-                    Text(kategori.nama).gaya(.body)
+                    Text(kategori.nama).gaya(.body).kataUtuh(kategori.nama)
                     if !keterangan.isEmpty {
                         Text(keterangan).gaya(.label, Warna.teksSecondary).lineLimit(1)
                     }

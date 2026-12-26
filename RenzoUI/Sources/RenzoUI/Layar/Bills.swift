@@ -654,6 +654,8 @@ struct FormBills: View {
     /// Sakelar yang sudah diketuk tidak diubah lagi oleh pilihan Ulang.
     @State private var pengingatDipilih = false
     @FocusState private var fokusSetiap: Bool
+    /// Kotak angka tumbuh bersama hurufnya, supaya digit terbanyak tetap muat.
+    @ScaledMetric(relativeTo: .callout) private var lebarKotak: CGFloat = 56
     @State private var pocket: Pocket?
     @State private var kategori: Kategori?
     @State private var pengingat: Bool
@@ -757,7 +759,8 @@ struct FormBills: View {
     }
 
     private var barisSetiap: some View {
-        HStack(spacing: Spasi.s8) {
+        // Huruf sangat besar: label di atas isiannya, supaya katanya tidak patah.
+        Tumpuk {
             Text("Setiap").gaya(.body, Warna.teksSecondary).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityHidden(true)
             TextField("", text: $setiap)
@@ -765,7 +768,8 @@ struct FormBills: View {
                 .multilineTextAlignment(.center)
                 .keyboardType(.numberPad)
                 .focused($fokusSetiap)
-                .frame(width: 56, height: 44)
+                .frame(width: lebarKotak)
+                .frame(minHeight: 44)
                 .background(Warna.subtle, in: .rect(cornerRadius: Radius.isi))
                 .onChange(of: setiap) { setiap = String(setiap.filter(\.isWholeNumber).prefix(3)) }
                 .accessibilityLabel("Setiap")
@@ -778,20 +782,23 @@ struct FormBills: View {
     }
 
     private func barisKali(_ label: String, _ teks: Binding<String>) -> some View {
-        HStack(spacing: Spasi.s8) {
+        Tumpuk {
             Text(label).gaya(.body, Warna.teksSecondary).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityHidden(true)
-            TextField("", text: teks)
-                .gaya(.body)
-                .multilineTextAlignment(.center)
-                .keyboardType(.numberPad)
-                .frame(width: 56, height: 44)
-                .background(Warna.subtle, in: .rect(cornerRadius: Radius.isi))
-                .onChange(of: teks.wrappedValue) {
-                    teks.wrappedValue = String(teks.wrappedValue.filter(\.isWholeNumber).prefix(5))
-                }
-                .accessibilityLabel(label)
-            Text("kali").gaya(.body)
+            HStack(spacing: Spasi.s8) {
+                TextField("", text: teks)
+                    .gaya(.body)
+                    .multilineTextAlignment(.center)
+                    .keyboardType(.numberPad)
+                    .frame(width: lebarKotak)
+                    .frame(minHeight: 44)
+                    .background(Warna.subtle, in: .rect(cornerRadius: Radius.isi))
+                    .onChange(of: teks.wrappedValue) {
+                        teks.wrappedValue = String(teks.wrappedValue.filter(\.isWholeNumber).prefix(5))
+                    }
+                    .accessibilityLabel(label)
+                Text("kali").gaya(.body)
+            }
         }
         .padding(.horizontal, Spasi.s12)
         .frame(minHeight: 56)

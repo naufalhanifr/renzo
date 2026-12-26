@@ -132,7 +132,7 @@ struct LembarKategori: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             if k === saran || induk == nil && k === saran?.utama {
                                 Text("Rekomendasi").gaya(.label, Warna.teksSecondary)
-                                    .lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
+                                    .nominalUtuh().layoutPriority(1)
                             }
                         }
                     }

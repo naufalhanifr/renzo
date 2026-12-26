@@ -107,6 +107,8 @@ struct CatatManual: View, @MainActor Equatable {
                 .padding(.vertical, Spasi.s12)
             }
             .scrollBounceBehavior(.basedOnSize)
+            // Isi yang digulir tidak boleh menimpa status bar.
+            .clipped()
             .ikutKetikan()
             // Huruf sangat besar: di dalam gulir nominalnya tertutup keypad. Yang sedang diketik harus terlihat.
             if ukuranHuruf.isAccessibilitySize {
@@ -119,6 +121,8 @@ struct CatatManual: View, @MainActor Equatable {
                 .padding(.bottom, Spasi.s12)
             AreaBawah { Button("Simpan", action: simpan).buttonStyle(.utama).tunggu(kurang) }
         }
+        // Bila tidak muat (huruf sangat besar di layar pendek), yang lewat batas bagian bawah, bukan judul ke atas.
+        .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         .sampaiDasar()
         .background(Warna.page)
         // Keyboard untuk Judul cukup menutupi keypad; keduanya tidak perlu bertumpuk.

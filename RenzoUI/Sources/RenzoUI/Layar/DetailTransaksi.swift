@@ -86,7 +86,7 @@ struct DetailTransaksi: View {
         let pembayaran = t.jenis == .penyesuaian ? KelolaBills.pembayaran(penyeimbang: t, context) : nil
         let bills = (pembayaran ?? t).bills
         HalamanIsian("Detail Transaksi", kembali: { tutup() }) {
-            Text(t.jenis.teks(t.nominal)).gaya(.display, t.jenis.warna).lineLimit(1).minimumScaleFactor(0.4)
+            Text(t.jenis.teks(t.nominal)).gaya(.display, t.jenis.warna).nominalUtuh()
                 .frame(maxWidth: .infinity)
                 // Di atas jarak wadah 12: nominal ke kartu jadi 24.
                 .padding(.bottom, Spasi.s12)

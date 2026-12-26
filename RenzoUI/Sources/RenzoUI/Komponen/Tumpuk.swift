@@ -17,7 +17,7 @@ struct Tumpuk<Isi: View>: View {
 
 extension View {
     /// Nominal yang tidak muat mengecil, tidak patah di tengah angka.
-    func nominalUtuh() -> some View { lineLimit(1).minimumScaleFactor(0.5) }
+    func nominalUtuh() -> some View { lineLimit(1).minimumScaleFactor(0.3) }
 
     /// Di huruf sangat besar, kata yang lebih lebar dari barisnya mengecil, tidak patah di tengah.
     func kataUtuh(_ teks: String) -> some View { modifier(KataUtuh(jumlahKata: teks.split(separator: " ").count)) }

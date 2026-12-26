@@ -244,7 +244,10 @@ private struct RingkasanStats: View {
             .first { $0.id == Calendar.renzo.startOfDay(for: hariIni) }?.keluar ?? 0
         KartuRingkasan(
             label: "Aman Dibelanjakan Hari Ini", nilai: Rupiah.teks(angka.perHari), satuan: "per hari",
-            keterangan: "\(angka.sisaHari) hari lagi · \(Rupiah.teks(terpakai).rpUtuh) terpakai")
+            // Huruf sangat besar: nominalnya sebaris sendiri supaya bisa mengecil utuh.
+            keterangan: ukuranHuruf.isAccessibilitySize
+                ? "\(angka.sisaHari) hari lagi\n\(Rupiah.teks(terpakai))\nterpakai"
+                : "\(angka.sisaHari) hari lagi · \(Rupiah.teks(terpakai).rpUtuh) terpakai")
         Tumpuk(sejajar: .top, jarak: Spasi.s12) {
             angkaKecil("Bebas Periode", Rupiah.teks(angka.bebasPeriode))
             angkaKecil("Bills", Rupiah.teks(belum))
@@ -448,8 +451,7 @@ private struct RingkasanStats: View {
                 .gaya(.body)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: Spasi.s8) {
-                // Lebih kecil dari `nominalUtuh`: di teks terbesar, miliaran di samping persennya masih terpotong di 0.5.
-                Text(Rupiah.teks(nilai)).gaya(.body).lineLimit(1).minimumScaleFactor(0.3)
+                Text(Rupiah.teks(nilai)).gaya(.body).nominalUtuh()
                 Text("\(persen)%").gaya(.label, Warna.teksSecondary).frame(minWidth: 36, alignment: .trailing)
                 Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary).accessibilityHidden(true)
             }
@@ -470,7 +472,7 @@ private struct RingkasanStats: View {
                 }
                 .lineLimit(1)
             }
-            Text(nilai).gaya(.title).lineLimit(1).minimumScaleFactor(0.5).angkaBergerak(nilai)
+            Text(nilai).gaya(.title).nominalUtuh().angkaBergerak(nilai)
         }
         .multilineTextAlignment(.center)
         .accessibilityElement(children: .combine)
