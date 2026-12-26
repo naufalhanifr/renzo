@@ -122,9 +122,16 @@ public struct BarisTransaksi: View {
         return ((pocketSatuBagian ? [awal.joined(separator: " · ")] : awal) + [jam ?? ""]).filter { !$0.isEmpty }
     }
 
-    private func bertingkat(pocketSatuBagian: Bool) -> some View {
+    /// Pilihan untuk ViewThatFits. Bila "Pocket · Kategori" pun tidak muat sebaris, keduanya berpisah supaya
+    /// titik pemisahnya tidak menggantung di ujung baris.
+    @ViewBuilder private func bertingkat(pocketSatuBagian: Bool) -> some View {
+        if pocketSatuBagian { tumpukan(bagian(pocketSatuBagian: true)) }
+        tumpukan(bagian(pocketSatuBagian: false))
+    }
+
+    private func tumpukan(_ baris: [String]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(bagian(pocketSatuBagian: pocketSatuBagian), id: \.self) { Text($0) }
+            ForEach(baris, id: \.self) { Text($0) }
         }
     }
 }
