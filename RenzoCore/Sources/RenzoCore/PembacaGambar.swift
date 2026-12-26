@@ -338,7 +338,7 @@ extension Pembaca {
         }
         // Struk: baris teratas biasanya nama toko.
         if nama == nil, semua.memuat(#"\b(subtotal|kembali(an)?|tunai|kasir)\b"#) {
-            nama = baris.first { $0.memuat(#"\p{L}{3}"#) && !$0.memuat(#"\b(struk|receipt|bukti)\b"#) }
+            nama = namaTeratas(baris)
         }
         if tunai { nama = "Tunai" }
         let terbaca = waktu(semua, kalender)
@@ -388,6 +388,27 @@ extension Pembaca {
         for i in salah { kata[i] = "I" + kata[i].dropFirst() }
         return kata.joined(separator: " ")
     }
+
+    /// Nama toko di beberapa baris teratas struk; `nil` bila tidak ada yang meyakinkan (QA No 208).
+    private static func namaTeratas(_ baris: [String]) -> String? {
+        for (i, b) in baris.prefix(5).enumerated() {
+            // Daftar barang, alamat, dan isian pembayaran sudah mulai: nama toko tidak ada di bawahnya.
+            if angkaBaris(b) != nil
+                || b.memuat(#"^\W*(jl|jln|jalan|metode|sumber dana|status|subtotal|sub total)\b|^\W*(total|harga)\W*$"#)
+                || (i + 1 < baris.count && baris[i + 1].memuat(#"^\d+\s*[x×@]"#))
+            { return nil }
+            // Tautan kembali dan status bar, tanggal, lalu judul halaman: tidak tersisa kata lain.
+            if b.memuat(#"\p{L}{3}"#),
+                !b.memuat(#"^\s*[◀◁◂‹«<←❮•·]|\b([01]?\d|2[0-3])[:.][0-5]\d\b"#),
+                !b.memuat(#"\b\d{1,2} (jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)|\b(struk|receipt|bukti)\b"#),
+                b.ganti(kataJudul, "").memuat(#"\p{L}"#)
+            { return b }
+        }
+        return nil
+    }
+
+    private static let kataJudul =
+        #"\b(berhasil|sukses|selesai|successful|success|completed|pembayaran|payment|transaksi|transfer|bayar|rincian|detail|details|ringkasan|summary|pesanan(mu)?|order|tagihan|belanja|pembelian|invoice|nota|kuitansi|resi|konfirmasi|checkout|lunas|info(rmasi)?|kamu|anda|telah|sudah|yeay|hore|terima|kasih|qris|kasir|tunai|kembali(an)?)\b"#
 
     static func keOrang(_ semua: String) -> Bool {
         semua.ganti(#"\bbiaya (transfer|admin\w*)\b"#, "").memuat(#"\btransfer\b|\b(rekening|bank) (tujuan|penerima)\b"#)
