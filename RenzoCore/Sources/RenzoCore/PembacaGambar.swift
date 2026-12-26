@@ -424,8 +424,9 @@ extension Pembaca {
     private static let polaTanggalSaja =
         #"^\W*((tanggal|tgl|date|senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu)\W+)*(\d{1,2}[ -]"# + bulan + #"|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})[\W\d]*((wib|wita|wit)\b[\W\d]*)?$"#
 
+    /// Ekornya sengaja posesif (`*+`): pengulangan yang tumpang tindih membekukan pembaca (SE No 76).
     private static let judulDokumen =
-        #"^\W*((no|nomor)\b\.?\s*)?(sales )?(nota|faktur|bill|invoice|inv|kuitansi|struk|receipt)\b( (penjualan|pembelian|pembayaran|tunai|sales))?([\s.-]*(no\b|nomor\b)?[\s.-]*[\w/.-]*\d[\w/.-]*)?\W*$"#
+        #"^\W*((no|nomor)\b\.?\s*)?(sales )?(nota|faktur|bill|invoice|inv|kuitansi|struk|receipt)\b( (penjualan|pembelian|pembayaran|tunai|sales))?([\s.-]*+((no|nomor)\b[\s.-]*+)?(?=[\w/.-]*\d)[\w/.-]*+)?\W*$"#
     /// Hanya isian: diikuti ":", "#", angka, atau berdiri sendiri, supaya "Order Kopi" tetap nama toko.
     private static let isianStruk =
         #"^\W*((kasir|cashier|meja|table|telp|tlp|hp|phone|wa|no|nomor|npwp|tanggal|tgl|date|jam|waktu|time|order|pelanggan|customer|server|pelayan)\b\.?\s*)+([:#]|\d|$)"#

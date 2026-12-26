@@ -100,6 +100,15 @@ func namaTokoBerawalKataIsianTetapTerbaca(nama: String) {
     #expect(Pembaca.baca(baris: [nama, "Subtotal 25.000"], diterima: .now)?.namaTerbaca == nama)
 }
 
+/// SE No 76: ekor pola judul dokumen dulu memakan beberapa detik untuk satu baris ini.
+@Test func barisPanjangTidakMembekukanPembaca() {
+    let titik = String(repeating: ".", count: 64)
+    let baris = "NOTA " + titik + String(repeating: "1", count: 64) + titik + ". x"
+    #expect(baris.count == 200)
+    let lama = ContinuousClock().measure { _ = Pembaca.baca(baris: [baris, "Subtotal 25.000"], diterima: .now) }
+    #expect(lama < .seconds(1))
+}
+
 @Test(arguments: kasusNamaTeratas)
 func barisTeratasBukanNamaToko(baris: [String], nama: String?) {
     #expect(Pembaca.baca(baris: baris, diterima: .now)?.namaTerbaca == nama)
