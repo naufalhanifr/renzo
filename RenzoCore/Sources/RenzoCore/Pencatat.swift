@@ -637,17 +637,28 @@ public enum Pencatat {
         perluDicek.namaApp = String(app.prefix(NamaTeks.panjangMaksimum))
     }
 
+    public static func kosong(_ teks: String?) -> Bool { (teks ?? "").allSatisfy(\.isWhitespace) }
+
     /// Shortcuts kadang gagal mengambil isi notifikasi. Satu kabar per app per 5 menit, hanya untuk app tercentang.
-    public static func tandaiTidakTerbaca(app: String, tanggal: Date, _ context: ModelContext) throws {
-        guard try !sambungan(app, context).isEmpty else { return }
-        let isi = "Notifikasi \(app) tidak terbaca. Cek app-nya, lalu catat manual bila perlu."
+    /// `app` dan `idApp` kosong: asalnya tidak diketahui, pemilik tetap dikabari (SE No 75).
+    /// Hasilnya kabar baru, supaya pemanggil bisa mengirim notifikasinya.
+    @discardableResult
+    public static func tandaiTidakTerbaca(
+        app: String, idApp: String? = nil, tanggal: Date, _ context: ModelContext
+    ) throws -> Pemberitahuan? {
+        let asing = kosong(app) && kosong(idApp)
+        if !asing { guard try !sambungan(app, context).isEmpty else { return nil } }
+        let isi = asing
+            ? "Ada notifikasi yang tidak terbaca. Cek app bank atau e-wallet-mu, lalu catat manual bila perlu."
+            : "Notifikasi \(app) tidak terbaca. Cek app-nya, lalu catat manual bila perlu."
         let sejak = tanggal - selangMirip
         let ada = try context.fetch(
             FetchDescriptor<Pemberitahuan>(predicate: #Predicate { $0.isi == isi && $0.tanggal > sejak }))
-        guard ada.isEmpty else { return }
-        context.insert(
-            Pemberitahuan(jenis: .tidakTerbaca, judul: "Notifikasi Tidak Terbaca", isi: isi, tanggal: tanggal))
+        guard ada.isEmpty else { return nil }
+        let kabar = Pemberitahuan(jenis: .tidakTerbaca, judul: "Notifikasi Tidak Terbaca", isi: isi, tanggal: tanggal)
+        context.insert(kabar)
         try context.simpanAtauBatal()
+        return kabar
     }
 
     /// shortcut: dikenali dari bentuknya, jadi judul ketikan yang persis "<Pocket> ke <Pocket>" ikut dianggap otomatis;

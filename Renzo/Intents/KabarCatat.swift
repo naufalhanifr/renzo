@@ -59,6 +59,7 @@ import UserNotifications
             ("Transaksi tercatat", "Transaksi tercatat", []), ("Transaksi perlu dicek", "Transaksi perlu dicek", []),
             ("Bills Lunas", "Bills Lunas", []),
             ("Tidak Dicatat Lagi", "Tidak Dicatat Lagi", []),
+            ("Notifikasi Tidak Terbaca", "Notifikasi Tidak Terbaca", []),
             (PengingatBills.kategoriIngat, "Pengingat Jadwal", []), (PengingatBills.kategoriTanya, "Pengingat Jadwal", tombol),
         ].map { id, umum, aksi in
             UNNotificationCategory(
@@ -86,6 +87,12 @@ import UserNotifications
         await kirim(
             id: p.id, kunci: "perluDicek", sesudah: sesudah, judul: "Transaksi Perlu Dicek",
             isi: isi.isEmpty ? "Buka Renzo untuk melengkapinya." : isi, tersembunyi: "Transaksi perlu dicek")
+    }
+
+    /// `userInfo`-nya tidak dirutekan: diketuk hanya membuka Renzo.
+    static func tidakTerbaca(_ kabar: Pemberitahuan) async {
+        await kirim(
+            id: kabar.id, kunci: "tidakTerbaca", judul: kabar.judul, isi: kabar.isi, tersembunyi: kabar.judul)
     }
 
     static func dilewati(_ context: ModelContext) async {

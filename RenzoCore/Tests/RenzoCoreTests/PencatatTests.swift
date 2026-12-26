@@ -311,6 +311,25 @@ extension PencatatTests {
         try Pencatat.tandaiTidakTerbaca(app: "App Karangan", tanggal: jam, context)
         #expect(try semua(Pemberitahuan.self).count == 2)
     }
+
+    @Test(arguments: ["", "  \n "])
+    func semuaKosongMemberiKabarUmumPerLimaMenit(kosong: String) throws {
+        #expect(Pencatat.kosong(kosong) && Pencatat.kosong(nil) && !Pencatat.kosong(" a "))
+        let kabar = try [0.0, 4, 6].map {
+            try Pencatat.tandaiTidakTerbaca(app: kosong, idApp: kosong, tanggal: jam + 60 * $0, context)
+        }
+        #expect(kabar.map { $0 != nil } == [true, false, true])
+        #expect(kabar[0]?.judul == "Notifikasi Tidak Terbaca")
+        #expect(kabar[0]?.isi == "Ada notifikasi yang tidak terbaca. Cek app bank atau e-wallet-mu, lalu catat manual bila perlu.")
+        #expect(try semua(Pemberitahuan.self).count == 2)
+    }
+
+    @Test func isiKosongDariAppBernamaHanyaUntukYangTersambung() throws {
+        #expect(try Pencatat.tandaiTidakTerbaca(app: "GoPay", tanggal: jam, context)?.isi.contains("GoPay") == true)
+        #expect(try Pencatat.tandaiTidakTerbaca(app: "DANA", tanggal: jam, context) == nil)
+        #expect(try Pencatat.tandaiTidakTerbaca(app: "", idApp: "com.contoh.lain", tanggal: jam, context) == nil)
+        #expect(try semua(Pemberitahuan.self).count == 1)
+    }
 }
 
 extension PencatatTests {

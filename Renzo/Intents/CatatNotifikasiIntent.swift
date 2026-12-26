@@ -141,8 +141,10 @@ extension AppIntent {
                 idApp: idApp, namaApp: namaApp, waktu: waktu, idSendiri: Bundle.main.bundleIdentifier)
         else { return "" }
         let context = try Penyimpanan.wadah().mainContext
-        if (judul ?? "").isEmpty, (isi ?? "").isEmpty {
-            try Pencatat.tandaiTidakTerbaca(app: app, tanggal: waktu, context)
+        if Pencatat.kosong(judul), Pencatat.kosong(isi) {
+            if let kabar = try Pencatat.tandaiTidakTerbaca(app: app, idApp: idApp, tanggal: waktu, context) {
+                await KabarCatat.tidakTerbaca(kabar)
+            }
             return ""
         }
         guard
