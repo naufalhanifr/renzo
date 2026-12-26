@@ -408,9 +408,9 @@ extension Pembaca {
             { return nil }
             // Sapaan yang berdiri sendiri dilewati; yang menyebut tokonya disisakan namanya.
             let nama = b.ganti(sapaan, "")
-            // Tautan kembali, jam, baris berisi tanggal saja, lalu judul halaman: tidak tersisa kata lain.
+            // Isian (":" atau "#"), tautan kembali, jam, baris berisi tanggal saja, lalu judul halaman: tidak tersisa kata lain.
             if nama.memuat(#"\p{L}{3}"#),
-                !b.memuat(#"^\s*[◀◁◂‹«<←❮•·]|\b(struk|receipt|bukti)\b"#), !b.memuat(polaJamBaris), !b.memuat(polaTanggalSaja),
+                !b.memuat(#"[:#]|^\s*[◀◁◂‹«<←❮•·]|\b(struk|receipt|bukti)\b"#), !b.memuat(polaJamBaris), !b.memuat(polaTanggalSaja),
                 nama.ganti(kataJudul, "").memuat(#"\p{L}"#)
             { return nama }
         }
@@ -425,7 +425,7 @@ extension Pembaca {
         #"^\W*((tanggal|tgl|date|senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu)\W+)*(\d{1,2}[ -]"# + bulan + #"|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})[\W\d]*((wib|wita|wit)\b[\W\d]*)?$"#
 
     private static let judulDokumen =
-        #"^\W*(sales )?(nota|faktur|bill|invoice|kuitansi|struk|receipt)( (penjualan|pembelian|pembayaran|tunai|sales))?([\s:#.]*(no\b|nomor\b)?[\s:#.]*\d[\w/-]*)?\W*$"#
+        #"^\W*((no|nomor)\b\.?\s*)?(sales )?(nota|faktur|bill|invoice|inv|kuitansi|struk|receipt)\b( (penjualan|pembelian|pembayaran|tunai|sales))?([\s.-]*(no\b|nomor\b)?[\s.-]*[\w/.-]*\d[\w/.-]*)?\W*$"#
     /// Hanya isian: diikuti ":", "#", angka, atau berdiri sendiri, supaya "Order Kopi" tetap nama toko.
     private static let isianStruk =
         #"^\W*((kasir|cashier|meja|table|telp|tlp|hp|phone|wa|no|nomor|npwp|tanggal|tgl|date|jam|waktu|time|order|pelanggan|customer|server|pelayan)\b\.?\s*)+([:#]|\d|$)"#
