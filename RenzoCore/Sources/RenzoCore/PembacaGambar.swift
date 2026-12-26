@@ -331,12 +331,10 @@ extension Pembaca {
         }
         // Nama toko tanpa label: baris atas yang jelas nama usaha. Selain itu lebih baik kosong.
         // Jam tanpa tanggal di baris pertama: status bar, jadi gambar ini screenshot.
-        let adaStatusBar = baris.first.map { $0.memuat(polaJamBaris) && !$0.memuat(polaTanggalBaris) } ?? false
+        let adaStatusBar = adaBilahStatus(baris)
         if nama == nil, !masuk, !isiSaldo {
             // Tautan kembali sebaris jam atau tepat di bawahnya; iOS membaca "◀" sebagai angka.
-            let calon = baris.prefix(4).enumerated().filter {
-                !(adaStatusBar && ($0.offset == 0 || $0.offset == 1 && $0.element.memuat(#"^\S\s"#)))
-            }.map { $0.element.ganti(sapaan, "") }
+            let calon = tanpaBilahStatus(Array(baris.prefix(4))).map { $0.ganti(sapaan, "") }
             nama = calon.first {
                 $0.memuat(#"^(toko|warung|kedai|resto|rumah makan|cafe|kafe|depot|apotek|salon|laundry|bakery|swalayan|minimarket)\b|\b(mart|store|shop|studio)$"#)
                     && angkaBaris($0) == nil
@@ -418,6 +416,16 @@ extension Pembaca {
             { return nama }
         }
         return nil
+    }
+
+    private static func adaBilahStatus(_ baris: [String]) -> Bool {
+        baris.first.map { $0.memuat(polaJamBaris) && !$0.memuat(polaTanggalBaris) } ?? false
+    }
+
+    /// Tanpa bilah status dan tautan kembali di bawahnya: "◀ GoPay" menyebut app asal, bukan isi halaman (QA No 232).
+    static func tanpaBilahStatus(_ baris: [String]) -> [String] {
+        guard adaBilahStatus(baris) else { return baris }
+        return baris.enumerated().filter { !($0.offset == 0 || $0.offset == 1 && $0.element.memuat(#"^\S\s"#)) }.map(\.element)
     }
 
     private static let polaJamBaris = #"\b([01]?\d|2[0-3])[:.][0-5]\d\b"#

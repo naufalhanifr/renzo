@@ -191,6 +191,97 @@ import Testing
         saldo(950_000)
     }
 
+    /// QA: "Beda, simpan" lalu Transfer dikonfirmasi: catatannya tidak boleh digantikan.
+    @Test(arguments: [
+        "Pembayaran Rp50.000 berhasil.", "Dana keluar Rp50.000 berhasil.", "Rekening kamu telah didebet Rp50.000.",
+    ])
+    func bedaSimpanTidakDigantikan(kalimat: String) throws {
+        let t = try topUp()
+        let p = try isi(try kirim(kalimat, menit: 1))
+        #expect(try Pencatat.miripMenunggu(p, context) != nil)
+        try pilihLaluKonfirmasi(p, context)
+        #expect(try Pencatat.akanDiganti(t, context) == nil && Pencatat.barisDiganti(t, context) == nil)
+        #expect(try Pencatat.mirip(t, context) != nil)
+        try pilihLaluKonfirmasi(t, context)
+        // Kabar Transfer dari app lain sesudahnya juga tidak menghapusnya.
+        let hasil = try kirim("Transfer Rp50.000 ke GoPay berhasil.", menit: 2)
+        for case .butuhKartu(let q) in hasil { #expect(try Pencatat.akanDiganti(q, context)?.jenis != .pengeluaran) }
+        #expect(try transaksi().map(\.jenis.rawValue).sorted() == ["pengeluaran", "transfer"])
+        saldo(900_000)
+    }
+
+    @Test func bedaSimpanUangMasuk() throws {
+        let t = try transferKeOjek(menit: 0)
+        let p = try isi(try kirim("Kamu menerima Rp50.000.", app: "GoPay", menit: 1))
+        #expect(try Pencatat.miripMenunggu(p, context) != nil)
+        try pilihLaluKonfirmasi(p, context)
+        #expect(try Pencatat.akanDiganti(t, context) == nil && Pencatat.mirip(t, context) != nil)
+        try pilihLaluKonfirmasi(t, context)
+        #expect(try transaksi().count == 2 && Hitung.saldo(ojek) == 100_000 && Hitung.saldo(bank) == 950_000)
+    }
+
+    /// Belum ada Transfer saat dikonfirmasi: top up sesudahnya tetap menggantikan.
+    @Test func dikonfirmasiSebelumAdaTransferTetapDigantikan() throws {
+        try pilihLaluKonfirmasi(try isi(try kirim("Pembayaran Rp50.000 berhasil.")), context)
+        let t = try topUp()
+        #expect(try Pencatat.barisDiganti(t, context) != nil)
+        try pilihLaluKonfirmasi(t, context)
+        #expect(try transaksi().map(\.jenis) == [.transfer])
+        saldo(950_000)
+    }
+
+    /// SE: ekor promo, catatan, dan kalimat lain bukan sebutan pindahan.
+    @Test(arguments: [
+        "Pembayaran QRIS Rp50.000 berhasil. Nikmati gratis transfer ke semua bank!",
+        "Pembayaran QRIS Rp50.000 berhasil. Yuk top up saldo kamu.",
+        "Pembayaran tagihan Rp50.000 berhasil. Catatan: transfer listrik", "Pembayaran transfer Rp50.000 berhasil.",
+    ], [true, false])
+    func ekorKalimatBukanSebutan(kalimat: String, sudahDikonfirmasi: Bool) throws {
+        let t = try topUp()
+        if sudahDikonfirmasi { try pilihLaluKonfirmasi(t, context) }
+        #expect(try isi(try kirim(kalimat, menit: 2)).jenis == .pengeluaran)
+    }
+
+    @Test(arguments: [
+        "Pembayaran QRIS Rp50.000 berhasil. Sumber dana Tabungan 1234.", "Dana keluar Rp50.000 berhasil.",
+    ], [true, false])
+    func kataDanaBukanPocketDana(kalimat: String, sudahDikonfirmasi: Bool) throws {
+        ojek.nama = "DANA"
+        let t = try topUp()
+        if sudahDikonfirmasi { try pilihLaluKonfirmasi(t, context) }
+        #expect(try isi(try kirim(kalimat, menit: 2)).jenis == .pengeluaran)
+    }
+
+    /// SE: pasangan tebakan tidak membuat kabar tanpa sebutan dilebur ke Transfer yang sudah tercatat.
+    @Test(arguments: [true, false])
+    func pasanganTebakanTetapTampil(debitDulu: Bool) throws {
+        let t = try isi(try kirim("Transfer Rp50.000 ke GoPay berhasil."))
+        let (a, b) = debitDulu
+            ? (("Rekening kamu telah didebet Rp50.000.", "Livin' by Mandiri"), ("Uang masuk Rp50.000.", "GoPay"))
+            : (("Uang masuk Rp50.000.", "GoPay"), ("Rekening kamu telah didebet Rp50.000.", "Livin' by Mandiri"))
+        let pertama = try isi(try kirim(a.0, app: a.1, menit: 10))
+        if !debitDulu { try pilihLaluKonfirmasi(pertama, context) }
+        try pilihLaluKonfirmasi(t, context)
+        #expect(try !kirim(b.0, app: b.1, menit: 11).isEmpty)
+    }
+
+    /// SE: tiga kabar; kartu "didebet" yang jadi Transfer dari pasangan tidak ikut terhapus.
+    @Test func kartuPasanganTanpaSebutanTidakTerhapus() throws {
+        let t = try isi(try kirim("Isi saldo Rp50.000 berhasil.", app: "GoPay"))
+        try kirim("Kamu menerima Rp50.000.", app: "GoPay", menit: 1)
+        let p = try isi(try kirim("Rekening kamu telah didebet Rp50.000.", menit: 2))
+        #expect(p.jenis == .transfer && p.id != t.id)
+        t.pocket = bank
+        try pilihLaluKonfirmasi(t, context)
+        #expect(try menunggu().map(\.id).contains(p.id))
+    }
+
+    @Test func menggantikanTanpaNamaPakaiJenis() throws {
+        let p = try isi(try kirim("Dana masuk Rp50.000.", app: "GoPay"))
+        p.judul = ""
+        #expect(try Pencatat.barisDiganti(try transferKeOjek(), context) == "Pemasukan · 12.00")
+    }
+
     @Test func notifikasiSamaTidakDiprosesDuaKali() throws {
         try kirim("Pembayaran Rp50.000 berhasil.")
         #expect(try kirim("Pembayaran Rp50.000 berhasil.").isEmpty)

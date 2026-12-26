@@ -588,9 +588,11 @@ extension GabungSepihakTests {
         let pemasukan = try pilihLaluKonfirmasi(p, context)
         if diedit { pemasukan.judul = "Hadiah Uji" }
         t.pocket = bank
-        #expect((try Pencatat.mirip(t, context) != nil) == diedit)
-        try konfirmasiSesuaiJanji(t, menghapus: diedit ? 0 : 1)
-        guard !diedit else { return #expect(try transaksi().count == 2) }
+        // Kartu Pemasukan yang datang belakangan tampil "Mirip": menyimpannya berarti "Beda, simpan" (No 231).
+        let tetapDua = diedit || !masukDulu
+        #expect((try Pencatat.mirip(t, context) != nil) == tetapDua)
+        try konfirmasiSesuaiJanji(t, menghapus: tetapDua ? 0 : 1)
+        guard !tetapDua else { return #expect(try transaksi().count == 2) }
         #expect(try transaksi().map(\.jenis) == [.transfer])
         #expect(Hitung.saldo(bank) == 850_000 && Hitung.saldo(tabungan) == 1_150_000)
     }

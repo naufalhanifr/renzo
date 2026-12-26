@@ -43,16 +43,7 @@ public enum Pembaca {
     public static func baca(
         judul: String, isi: String, app: String, sendiri: [String] = [], diterima: Date, ingat: (String) -> JenisTransaksi? = { _ in nil }
     ) -> HasilBaca? {
-        let semua = rapikan(String(String.UnicodeScalarView((judul + "\n" + isi).unicodeScalars.prefix(1_000))))
-        // Catatan bebas dari pengirim tidak boleh menentukan jenis, nama, atau nominal.
-        // "Top-up", "Rp1.500 .000", "50.000 rupiah", dan "Transfer 50.000 ke" disamakan dulu.
-        let teks = semua.ganti(#"\b(catatan|pesan|berita|keterangan|ket|note)\s*:[^\n]*"#, "")
-            .ganti(#"\btop-up\b"#, "top up")
-            .ganti(#"\bs\.d\."#, "sd")
-            .ganti(#"((?:Rp|IDR)\.? ?\d[\d.,]*) dr "#, "$1 dari ")
-            .ganti(#"(\d) ([.,]\d{3})(?!\d)"#, "$1$2")
-            .ganti(#"(?<![\d.,]|Rp|Rp |IDR |Rp\.|Rp\. )(\d{1,3}(?:\.\d{3})+) rupiah\b"#, "Rp$1")
-            .ganti(#"\b(transfer|trf|sebesar) (\d{1,3}(?:\.\d{3})+)(?![\d.])"#, "$1 Rp$2")
+        let teks = disamakan(judul, isi)
         let saringan = saring(teks)
         guard saringan != .buang else { return nil }
         // Kredit yang tidak jelas dipakai atau dibayar: pemilik yang menentukan.
@@ -125,6 +116,30 @@ public enum Pembaca {
         let bernominal = kalimat.filter { $0.memuat(polaNominal) }
         guard !bernominal.isEmpty, bernominal.count < kalimat.count else { return teks }
         return ([baris[0]] + bernominal).joined(separator: "\n")
+    }
+
+    /// Teks notifikasi tanpa catatan bebas, dengan penulisan nominal dan "top up" yang sudah disamakan.
+    private static func disamakan(_ judul: String, _ isi: String) -> String {
+        let semua = rapikan(String(String.UnicodeScalarView((judul + "\n" + isi).unicodeScalars.prefix(1_000))))
+        // Catatan bebas dari pengirim tidak boleh menentukan jenis, nama, atau nominal.
+        // "Top-up", "Rp1.500 .000", "50.000 rupiah", dan "Transfer 50.000 ke" disamakan dulu.
+        let teks = semua.ganti(#"\b(catatan|pesan|berita|keterangan|ket|note)\s*:[^\n]*"#, "")
+            .ganti(#"\btop-up\b"#, "top up")
+            .ganti(#"\bs\.d\."#, "sd")
+            .ganti(#"((?:Rp|IDR)\.? ?\d[\d.,]*) dr "#, "$1 dari ")
+            .ganti(#"(\d) ([.,]\d{3})(?!\d)"#, "$1$2")
+            .ganti(#"(?<![\d.,]|Rp|Rp |IDR |Rp\.|Rp\. )(\d{1,3}(?:\.\d{3})+) rupiah\b"#, "Rp$1")
+            .ganti(#"\b(transfer|trf|sebesar) (\d{1,3}(?:\.\d{3})+)(?![\d.])"#, "$1 Rp$2")
+        return teks
+    }
+
+    /// Kalimat yang memuat nominal transaksinya, tanpa catatan dan ekor promo.
+    static func kalimatNominal(_ judul: String, _ isi: String) -> String {
+        tanpaEkor(disamakan(judul, isi))
+            .ganti(#"(?<!\b(?:Rp|IDR))([.!?])[ \t]+"#, "$1\n")
+            .components(separatedBy: "\n")
+            .filter { $0.memuat(polaNominal) }
+            .joined(separator: "\n")
     }
 
     /// Kalimat ajakan, promo, dan "jika gagal …" tidak boleh menentukan jenis, arah, nama, atau nominal.
