@@ -65,6 +65,28 @@ import Testing
         #expect(try induk() == [a.id])
     }
 
+    @Test(arguments: [(1_000, 2_000), (2_000, 1_000)])
+    func biayaBedaTetapMenunggu(pertama: Int, kedua: Int) throws {
+        let isi = { (n: Int) in "Top up e-wallet Rp237.000 berhasil. Biaya admin Rp\(n)." }
+        let a = try kartu(isi(pertama), "Livin' by Mandiri", menit: 0)
+        let b = try kartu(isi(kedua), "Livin' by Mandiri", menit: 3)
+        for p in [a, b] { (p.jenis, p.pocket, p.pocketTujuan) = (.transfer, bank, gopay) }
+        try context.save()
+        let id = b.id
+        try Pencatat.lewati(b, context)
+        #expect(try menunggu().count == 3)
+        try #require(Urungan.terakhir).kembalikan(context)
+        #expect(try menunggu().count == 4)
+        try Pencatat.lewati(try #require(try menunggu().first { $0.id == id }), context)
+        try Pencatat.konfirmasi(a, context)
+        let sisa = try #require(try menunggu().first)
+        #expect(sisa.nominal == kedua)
+        #expect(try menunggu().count == 1)
+        try Pencatat.konfirmasi(sisa, context)
+        #expect(Hitung.saldo(bank) == 760_000 && Hitung.saldo(gopay) == 237_000)
+        #expect(try menunggu().isEmpty)
+    }
+
     @Test func dihapusBiayanyaIkut() throws {
         let (_, dilewati) = try dua(bankDulu: false)
         try Pencatat.lewati(dilewati, dihapus: true, context)

@@ -1251,12 +1251,17 @@ public enum Pencatat {
         let mirip = try mirip(perluDicek, context)
         // Dihapus pemilik: biayanya ikut. Pada "Sama, lewati" atas catatan, biayanya ikut hanya bila catatan itu sudah
         // punya biaya senominal; selain itu belum tentu sudah tercatat. Atas kartu yang masih menunggu, biayanya
-        // pindah ke kartu itu bila ia belum punya.
+        // pindah ke kartu itu bila ia belum punya; bila punyanya berbeda nominal, biayanya tetap menunggu.
         var anak = try biaya(perluDicek, context)
         if !dihapus, let mirip, let a = anak, try biayaTercatat(mirip, context)?.nominal != a.nominal { anak = nil }
         var pindah: (anak: PerluDicek, ke: UUID)?
-        if !dihapus, mirip == nil, let a = anak, let kembar = try miripMenunggu(perluDicek, context), try biaya(kembar, context) == nil {
-            (anak, pindah) = (nil, (a, kembar.id))
+        if !dihapus, mirip == nil, let a = anak, let kembar = try miripMenunggu(perluDicek, context) {
+            switch try biaya(kembar, context)?.nominal {
+            case nil: (anak, pindah) = (nil, (a, kembar.id))
+            case a.nominal: break
+            // Biaya berbeda belum tentu biaya yang sama: menunggu sebagai kartu sendiri.
+            default: anak = nil
+            }
         }
         let id = perluDicek.id
         let tunggu = PengenalPocket.selesai(id)
