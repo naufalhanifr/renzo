@@ -84,7 +84,10 @@ public struct BarisTransaksi: View {
     }
 
     @ViewBuilder private func keterangan(_ satuBaris: Bool) -> some View {
-        if satuBaris && !turun {
+        if subjudul.contains("\n") {
+            // Jadwal menulis dua baris sendiri ("28 Des", "12 dari 36"): sebaris-terpotong menghilangkan yang kedua.
+            Text(subjudul)
+        } else if satuBaris && !turun {
             // Nominal yang lebar menyisakan "M…": di situ saja keterangannya turun. Nama pendek tidak pernah sesempit itu.
             if let pocket, pocket.count > 5 {
                 ViewThatFits(in: .horizontal) {

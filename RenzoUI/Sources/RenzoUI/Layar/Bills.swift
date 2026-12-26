@@ -874,6 +874,7 @@ struct BillsStats: View {
     @State private var tambah = false
     @Binding var dibuka: TempoBills?
     @Binding var pesan: PesanToast?
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
     let periode: Periode
     let hariIni: Date
@@ -918,16 +919,21 @@ struct BillsStats: View {
         case .terlewat: "Terlewat"
         case .lunas: "Lunas"
         }
+        let bertumpuk = ukuranHuruf.isAccessibilitySize
         return HStack(spacing: Spasi.s12) {
             Ubin(ikon: item.bills.ikon, ukuran: .baris)
-            VStack(alignment: .leading, spacing: Spasi.s2) {
-                Text(item.bills.nama).gaya(.body)
-                Text(keteranganTempo(b)).gaya(.label, Warna.teksSecondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: Spasi.s2) {
-                Text(JenisTransaksi.pengeluaran.teks(nominalBaris(b))).gaya(.body, Warna.pengeluaran)
-                Text(keterangan).gaya(.label, Warna.teksSecondary)
+            Tumpuk(jarak: Spasi.s12) {
+                VStack(alignment: .leading, spacing: Spasi.s2) {
+                    Text(item.bills.nama).gaya(.body)
+                    Text(keteranganTempo(b)).gaya(.label, Warna.teksSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // Lebar nominal didahulukan: angkanya tidak boleh patah, nama yang turun baris.
+                VStack(alignment: bertumpuk ? .leading : .trailing, spacing: Spasi.s2) {
+                    Text(JenisTransaksi.pengeluaran.teks(nominalBaris(b))).gaya(.body, Warna.pengeluaran).nominalUtuh()
+                    Text(keterangan).gaya(.label, Warna.teksSecondary)
+                }
+                .fixedSize(horizontal: !bertumpuk, vertical: false)
             }
         }
         .padding(.vertical, Spasi.s8)

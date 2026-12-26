@@ -40,9 +40,12 @@ extension BarisTransaksi {
             ikon: p.jenis == .transfer
                 ? "transfer" : (p.jenis == .refund ? p.refundDari?.kategori : p.kategori)?.ikon ?? "katLainnya",
             judul: p.judul.isEmpty ? "Pilih Jenis" : p.judul,
-            subjudul: "\(sumber) · \(denganTanggal ? Tanggal.lengkap(p.tanggal) : Tanggal.jam(p.tanggal))",
+            subjudul: sumber,
             nominal: p.nominal.map(Rupiah.teks) ?? "Rp –", warna: Warna.teksSecondary,
-            perluDicek: !denganTanggal, pemisah: pemisah)
+            perluDicek: !denganTanggal, pemisah: pemisah,
+            jam: denganTanggal ? Tanggal.lengkap(p.tanggal) : Tanggal.jam(p.tanggal))
+        // Tanggal dan jamnya turun bila tidak muat di samping sumbernya, tidak dipotong.
+        turun = true
     }
 }
 
