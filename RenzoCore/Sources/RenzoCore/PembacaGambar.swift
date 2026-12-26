@@ -327,7 +327,7 @@ extension Pembaca {
         for (i, b) in baris.enumerated() where nama == nil && b.memuat(#"^("# + labelNama + #")\b"#) {
             let sisa = b.ganti(#"^("# + labelNama + #")\b\s*:?\s*"#, "")
             let isi = sisa.isEmpty && i + 1 < baris.count ? baris[i + 1] : sisa
-            if isi.memuat(#"\p{L}{2}"#) { nama = isi }
+            if isi.memuat(#"\p{L}{2}"#), !hanyaWaktu(isi) { nama = isi }
         }
         // Nama toko tanpa label: baris atas yang jelas nama usaha. Selain itu lebih baik kosong.
         // Jam tanpa tanggal di baris pertama: status bar, jadi gambar ini screenshot.
@@ -418,8 +418,7 @@ extension Pembaca {
     }
 
     private static let polaJamBaris = #"\b([01]?\d|2[0-3])[:.][0-5]\d\b"#
-    private static let bulan =
-        #"(jan(uar[iy])?|feb(ruar[iy])?|mar(et|ch)?|apr(il)?|mei|may|jun[ie]?|jul[iy]?|agu(stus)?|aug(ust)?|sep(tember)?|okt(ober)?|oct(ober)?|nov(ember)?|des(ember)?|dec(ember)?)\b"#
+    private static let bulan = namaBulan + #"\b"#
     private static let polaTanggalBaris = #"\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\b\d{1,2}[ -]"# + bulan
     private static let polaTanggalSaja =
         #"^\W*((tanggal|tgl|date|senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu)\W+)*(\d{1,2}[ -]"# + bulan + #"|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})[\W\d]*((wib|wita|wit)\b[\W\d]*)?$"#

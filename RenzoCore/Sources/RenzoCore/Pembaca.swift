@@ -762,8 +762,19 @@ public enum Pembaca {
         return masuk == keluar ? nil : masuk
     }
 
+    /// Nama atau singkatan bulan yang utuh, supaya "Desa" bukan Desember. Dipakai juga oleh PembacaGambar.
+    static let namaBulan =
+        #"(jan(uar[iy])?|feb(ruar[iy])?|pebruari|mar(et|ch)?|apr(il)?|mei|may|jun[ie]?|jul[iy]?|agu(stus)?|agt|aug(ust)?|sep(t|tember)?|okt(ober)?|oct(ober)?|nov(ember)?|nopember|des(ember)?|dec(ember)?)"#
+
+    private static let kataWaktu =
+        #"(?<!\p{L})(tanggal|tgl|hari|bulan|periode|tahun|minggu|jam|pukul|pkl|senin|selasa|rabu|kamis|jum'?at|sabtu|ahad|monday|tuesday|wednesday|thursday|friday|saturday|sunday|ini|lalu|kemarin|besok|am|pm|wib|wita|wit|"#
+        + namaBulan + #")(?!\p{L})"#
+
+    /// Seluruhnya keterangan waktu: sesudah kata waktunya dibuang tidak ada huruf tersisa (QA No 230).
+    static func hanyaWaktu(_ teks: String) -> Bool { !teks.ganti(kataWaktu, "").memuat(#"\p{L}"#) }
+
     private static let akhirNama =
-        #"(?=\s*(?:¤|\n|$|[,!?(;]|(?<!\b\p{L})\.(?:\s|$)|:|\s-\s)|\s+\d{1,2}(?:[/-]\d{1,2}|\s+(?:jan|feb|mar|apr|mei|jun|jul|agu|sep|okt|nov|des)\p{L}*)\b|\s+(?:sebesar|senilai|sejumlah|seharga|pada|tgl|tanggal|jam|pukul|berhasil|sukses|telah|sudah|udah|mengirim(?:kan)?|mentransfer|nransfer|ngirim|disetujui|kirim|bayar|membayar|mendarat|masuk|sent|on|at|using|from|to|successful|via|dengan|menggunakan|pakai|melalui|lewat|dari|ke|di|untuk|yang|no|ref|was|is|has|a/n|a\.n\.?|an\.)\b)"#
+        #"(?=\s*(?:¤|\n|$|[,!?(;]|(?<!\b\p{L})\.(?:\s|$)|:|\s-\s)|\s+\d{1,2}(?:[/-]\d{1,2}|\s+"# + namaBulan + #")\b|\s+(?:sebesar|senilai|sejumlah|seharga|pada|tgl|tanggal|jam|pukul|berhasil|sukses|telah|sudah|udah|mengirim(?:kan)?|mentransfer|nransfer|ngirim|disetujui|kirim|bayar|membayar|mendarat|masuk|sent|on|at|using|from|to|successful|via|dengan|menggunakan|pakai|melalui|lewat|dari|ke|di|untuk|yang|no|ref|was|is|has|a/n|a\.n\.?|an\.)\b)"#
 
     private static func nama(_ teks: String, masuk: Bool, isiSaldo: Bool) -> String? {
         // "ke BCA - NAMA" dan "ke BCA 0000123456 NAMA": banknya dibuang bersama awalan nama di `bersihkan`.
@@ -811,6 +822,7 @@ public enum Pembaca {
             if !tanpaBank.isEmpty { nama = tanpaBank }
         }
         nama = nama.trimmingCharacters(in: .whitespaces.union(.punctuationCharacters))
+        if hanyaWaktu(nama) { return nil }
         if nama.count < 2
             || !usaha && nama.memuat(
                 #"^(paket|pulsa|tagihan|cicilan|pesanan|order|you|your|kamu|anda|mu|nya|(teman|total)( (kamu|anda|mu|tagihan|pembayaran|belanja|transaksi))?$|ini|itu|sini|dana|uang|transfer|berhasil|sukses|telah|sudah|udah|sebesar|senilai|sejumlah|seharga|sebanyak|senominal|qris|tunai|aplikasi|app|transaksi|pembayaran|diterima|dibayar|diproses|nominal|tujuan|penerima|pengirim|dompet|kartu|e[- ]?wallet)\b"#)
