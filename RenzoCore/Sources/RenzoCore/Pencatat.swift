@@ -1599,8 +1599,9 @@ public enum Pencatat {
         sidik?.contains(tandaTanpaSebutan) == true
     }
 
-    /// Kartu tanpa nama yang tidak pernah dilebur atau dihapus otomatis: uang keluar yang kalimatnya tidak menyebut
-    /// pindahan, dan uang masuk yang jelas bukan pindahan.
+    /// Kartu tanpa nama yang tidak dilebur ke Transfer yang menyebut pindahan atau dipilih pemilik: uang keluar yang
+    /// kalimatnya tidak menyebut pindahan, dan uang masuk yang jelas bukan pindahan. `pasanganAntarRekening` tidak
+    /// memakainya: leburannya selalu lewat popup, dengan baris "Menggantikan".
     private static func berdiriSendiri(_ p: PerluDicek) -> Bool {
         p.namaTerbaca == nil && (p.jenis == .pemasukan ? !bolehPasang(p.sidikGambar) : tanpaSebutan(p.sidikGambar))
     }
@@ -1643,7 +1644,7 @@ public enum Pencatat {
         for p in menunggu
         where p.sumber == .notifikasi && (p.jenis == arah || ingatan(p)) && !p.belumPasti && p.nominal == nominal
             && abs(p.tanggal.timeIntervalSince(tanggal)) <= selangMirip && p.judul != Pembaca.judulBiaya
-            && bolehPasang(p.sidikGambar) && !terpakai.contains(p.id) && !berdiriSendiri(p)
+            && bolehPasang(p.sidikGambar) && !terpakai.contains(p.id)
         {
             let lain = ingatan(p) && arah == .pemasukan ? p.pocketTujuan : p.pocket
             if ingatan(p) { dariIngatan[p.id] = p }

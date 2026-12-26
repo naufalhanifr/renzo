@@ -173,6 +173,24 @@ import Testing
         #expect(try menunggu().map(\.id) == [p.id])
     }
 
+    /// Uang keluar yang masih menunggu lalu uang masuk di Pocket lain: satu popup Transfer, hasilnya sama dengan
+    /// urutan lain. Kata bayar tetap tidak dipasangkan.
+    @Test(arguments: [
+        ("Dana keluar Rp50.000 berhasil.", true), ("Transaksi Rp50.000 dari rekening kamu berhasil.", true),
+        ("Rp50.000 didebit dari rekening Anda.", true), ("Rekening kamu telah didebet Rp50.000.", true),
+        ("Pembayaran Rp50.000 berhasil.", false),
+    ])
+    func keluarMenungguLaluMasuk(kalimat: String, dipasangkan: Bool) throws {
+        let p = try isi(try kirim(kalimat))
+        let t = try isi(try kirim("Dana masuk Rp50.000.", app: "GoPay", menit: 2))
+        #expect((t.jenis == .transfer) == dipasangkan)
+        #expect(try (Pencatat.barisDiganti(t, context) != nil) == dipasangkan)
+        guard dipasangkan else { return #expect(try menunggu().count == 2 && p.jenis == .pengeluaran) }
+        try pilihLaluKonfirmasi(t, context)
+        #expect(try transaksi().map(\.jenis) == [.transfer] && menunggu().isEmpty)
+        saldo(950_000)
+    }
+
     @Test func notifikasiSamaTidakDiprosesDuaKali() throws {
         try kirim("Pembayaran Rp50.000 berhasil.")
         #expect(try kirim("Pembayaran Rp50.000 berhasil.").isEmpty)
