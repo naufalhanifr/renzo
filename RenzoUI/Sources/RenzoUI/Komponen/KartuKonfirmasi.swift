@@ -194,7 +194,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         }
         if nominal == nil, !tombolSistem { isiNominal }
         if let biaya, !biayaSebaris {
-            Text("Biaya admin \(Rupiah.teks(biaya))").gaya(.bodyMedium)
+            Text("Biaya admin \(Rupiah.teks(biaya))".rpUtuh).gaya(.bodyMedium)
         }
         if lebihBesar, !tombolSistem {
             Text("Lebih besar dari biasanya").gaya(.label, Warna.peringatan).multilineTextAlignment(.center)
