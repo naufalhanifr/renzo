@@ -327,7 +327,7 @@ extension Pembaca {
         for (i, b) in baris.enumerated() where nama == nil && b.memuat(#"^("# + labelNama + #")\b"#) {
             let sisa = b.ganti(#"^("# + labelNama + #")\b\s*:?\s*"#, "")
             let isi = sisa.isEmpty && i + 1 < baris.count ? baris[i + 1] : sisa
-            if isi.memuat(#"\p{L}{2}"#), !hanyaWaktu(isi) { nama = isi }
+            if isi.memuat(#"\p{L}{2}"#), !hanyaWaktu(isi, orang: true) { nama = isi }
         }
         // Nama toko tanpa label: baris atas yang jelas nama usaha. Selain itu lebih baik kosong.
         // Jam tanpa tanggal di baris pertama: status bar, jadi gambar ini screenshot.

@@ -60,7 +60,7 @@ extension Pembaca {
             let sisa = baris[i].ganti(label, "")
             let isi = sisa.isEmpty && i + 1 < baris.count ? baris[i + 1] : sisa
             // "Merchant PAN", "Merchant Location", dan nomor bukan nama.
-            guard isi.count <= 40, isi.memuat(#"\p{L}{2}"#), !hanyaWaktu(isi), angkaBaris(isi) == nil, !isi.memuat(bukanNama),
+            guard isi.count <= 40, isi.memuat(#"\p{L}{2}"#), !hanyaWaktu(isi, orang: true), angkaBaris(isi) == nil, !isi.memuat(bukanNama),
                 !isi.memuat(#"^(pan|id|no|nomor|location|lokasi|city|kota|category|kategori|type|tipe)\b|\b(rp|idr|berhasil|sukses)\b|\d{6}"#)
             else { return nil }
             return isi == isi.uppercased() ? isi.capitalized : hurufI(isi)

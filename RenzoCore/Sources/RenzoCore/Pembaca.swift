@@ -771,7 +771,11 @@ public enum Pembaca {
         + namaBulan + #")(?!\p{L})"#
 
     /// Seluruhnya keterangan waktu: sesudah kata waktunya dibuang tidak ada huruf tersisa (QA No 230).
-    static func hanyaWaktu(_ teks: String) -> Bool { !teks.ganti(kataWaktu, "").memuat(#"\p{L}"#) }
+    /// `orang`: sesudah kata penunjuk orang, satu nama bulan tanpa angka adalah nama ("ke Mei").
+    static func hanyaWaktu(_ teks: String, orang: Bool = false) -> Bool {
+        if orang, teks.memuat(#"^\W*"# + namaBulan + #"\W*$"#) { return false }
+        return !teks.ganti(kataWaktu, "").memuat(#"\p{L}"#)
+    }
 
     private static let akhirNama =
         #"(?=\s*(?:¤|\n|$|[,!?(;]|(?<!\b\p{L})\.(?:\s|$)|:|\s-\s)|\s+\d{1,2}(?:[/-]\d{1,2}|\s+"# + namaBulan + #")\b|\s+(?:sebesar|senilai|sejumlah|seharga|pada|tgl|tanggal|jam|pukul|berhasil|sukses|telah|sudah|udah|mengirim(?:kan)?|mentransfer|nransfer|ngirim|disetujui|kirim|bayar|membayar|mendarat|masuk|sent|on|at|using|from|to|successful|via|dengan|menggunakan|pakai|melalui|lewat|dari|ke|di|untuk|yang|no|ref|was|is|has|a/n|a\.n\.?|an\.)\b)"#
@@ -801,7 +805,8 @@ public enum Pembaca {
         }
         for awal in pola {
             for cocok in teks.semua(awal + #"([^\s¤].{0,60}?)"# + akhirNama) {
-                if let nama = bersihkan(cocok.grup[0]!, simpanBank: isiSaldo) { return nama }
+                let orang = String(teks[cocok.range]).memuat(#"^(ke|kepada|to|dari|from|a\.?/?n|penerima|pengirim|tujuan)\b"#)
+                if let nama = bersihkan(cocok.grup[0]!, simpanBank: isiSaldo, orang: orang) { return nama }
             }
         }
         return nil
@@ -811,7 +816,7 @@ public enum Pembaca {
         #"bank central asia|bank syariah indonesia|bank dki|bank mega|bank jateng|bank jatim|bank bjb|bank jago|bank mandiri|bank bri|bank bni|bank bca|bca digital|bca|bri|bni|bsi|btn|mandiri|jago|seabank|cimb niaga|cimb|permatabank|permata|danamon|blu|jenius|smbc|btpn|bank neo|neobank|allo bank|superbank|krom|gopay|ovo|dana|shopeepay|linkaja|astrapay"#
 
     /// Membuang nama bank di depan nama orang, dan menolak kata umum seperti "rekening kamu".
-    private static func bersihkan(_ mentah: String, simpanBank: Bool) -> String? {
+    private static func bersihkan(_ mentah: String, simpanBank: Bool, orang: Bool = false) -> String? {
         var nama = mentah.trimmingCharacters(in: .whitespaces.union(.punctuationCharacters))
         nama = nama.ganti(#"^(rekening|rek|akun|saldo|merchant|toko merchant)\b\.?\s*"#, "")
             .ganti(#"\s+(kamu|anda)$"#, "")
@@ -822,7 +827,7 @@ public enum Pembaca {
             if !tanpaBank.isEmpty { nama = tanpaBank }
         }
         nama = nama.trimmingCharacters(in: .whitespaces.union(.punctuationCharacters))
-        if hanyaWaktu(nama) { return nil }
+        if hanyaWaktu(nama, orang: orang) { return nil }
         if nama.count < 2
             || !usaha && nama.memuat(
                 #"^(paket|pulsa|tagihan|cicilan|pesanan|order|you|your|kamu|anda|mu|nya|(teman|total)( (kamu|anda|mu|tagihan|pembayaran|belanja|transaksi))?$|ini|itu|sini|dana|uang|transfer|berhasil|sukses|telah|sudah|udah|sebesar|senilai|sejumlah|seharga|sebanyak|senominal|qris|tunai|aplikasi|app|transaksi|pembayaran|diterima|dibayar|diproses|nominal|tujuan|penerima|pengirim|dompet|kartu|e[- ]?wallet)\b"#)

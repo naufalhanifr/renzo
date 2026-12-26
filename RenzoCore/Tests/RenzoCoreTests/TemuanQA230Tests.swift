@@ -42,6 +42,31 @@ func nilaiBerlabelBerupaWaktuBukanNama(waktu: String) {
     #expect(Pembaca.namaDariLayar(baris: layar, nominal: 250_000) == nil)
 }
 
+/// Sesudah kata penunjuk orang, satu nama bulan tanpa angka adalah nama orang.
+@Test(arguments: [
+    ("Transfer Rp50.000 ke Mei berhasil.", "Mei"), ("Transfer Rp50.000 kepada APRIL berhasil.", "April"),
+    ("Kamu menerima Rp50.000 dari Mei.", "Mei"), ("Kamu menerima Rp50.000 dari JUNI pada 26 Des 2026.", "Juni"),
+])
+func namaBulanSesudahPenunjukOrang(isi: String, nama: String) {
+    #expect(namaNotif(isi) == nama)
+}
+
+@Test(arguments: [
+    "Transfer Rp50.000 ke 26 Mei berhasil.", "Kamu menerima Rp50.000 dari Sabtu.",
+    "Pembayaran Rp50.000 untuk Mei 2027 berhasil.", "Pembayaran Rp50.000 untuk Mei berhasil.",
+    "Pembayaran Rp50.000 pada April berhasil.",
+])
+func selainItuTetapKeteranganWaktu(isi: String) {
+    #expect(namaNotif(isi) == nil)
+}
+
+@Test func nilaiBerlabelBerupaNamaBulanTerbaca() {
+    let gambar = ["Pembayaran Berhasil", "Penerima", "Mei", "Total", "Rp 250.000"]
+    #expect(Pembaca.baca(baris: gambar, diterima: .now)?.namaTerbaca == "Mei")
+    let layar = ["Pembayaran Berhasil", "Rp 250.000", "Penerima", "Mei"]
+    #expect(Pembaca.namaDariLayar(baris: layar, nominal: 250_000) == "Mei")
+}
+
 @MainActor @Test func tanpaNamaMakaLayarDiminta() throws {
     let wadah = try wadahUji()
     let context = wadah.mainContext
