@@ -70,7 +70,7 @@ public struct DaftarPocket: View {
         return HStack(spacing: Spasi.s12) {
             VStack(alignment: .leading, spacing: Spasi.s2) {
                 Text(p.nama).gaya(.label)
-                Text(saldo).gaya(.title).lineLimit(1).minimumScaleFactor(0.5).angkaBergerak(saldo)
+                Text(saldo).gaya(.title).lineLimit(1).minimumScaleFactor(0.3).angkaBergerak(saldo)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Image(decorative: gambar, bundle: .module).resizable().frame(width: 64, height: 64)

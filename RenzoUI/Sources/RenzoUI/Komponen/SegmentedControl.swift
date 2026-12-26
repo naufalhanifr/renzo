@@ -22,7 +22,7 @@ public struct SegmentedControl<Pilihan: Hashable & RawRepresentable<String>>: Vi
                     Text(item.rawValue)
                         .gaya(.labelMedium, dipilih ? Warna.teksPrimary : Warna.teksSecondary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.5)
+                        .minimumScaleFactor(0.4)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .matchedGeometryEffect(id: item, in: ruang)
                         .padding(.horizontal, Spasi.s2)

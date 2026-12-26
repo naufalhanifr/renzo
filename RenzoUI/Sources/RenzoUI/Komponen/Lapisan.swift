@@ -168,6 +168,11 @@ struct IsianBelumDisimpan: PreferenceKey {
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
+extension EnvironmentValues {
+    /// Tinggi yang dimiliki lembar, supaya isi berdaftar tahu kapan layarnya pendek.
+    @Entry var tinggiLayarLembar = CGFloat.infinity
+}
+
 /// Lembar setinggi isinya, menempel ke kiri, kanan, dan bawah.
 private struct PanelLembar<Isi: View>: View {
     let naik: Bool
@@ -189,6 +194,7 @@ private struct PanelLembar<Isi: View>: View {
                 if naik {
                     ScrollView {
                         isi
+                            .environment(\.tinggiLayarLembar, layar.size.height)
                             .padding(.horizontal, Spasi.s16)
                             .padding(.bottom, berarea ? 0 : Spasi.s16)
                             .padding(.top, Spasi.s24)

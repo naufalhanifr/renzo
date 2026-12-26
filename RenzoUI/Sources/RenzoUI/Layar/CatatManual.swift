@@ -34,6 +34,7 @@ struct CatatManual: View, @MainActor Equatable {
     /// `nil` selama tidak diganti: yang disimpan jam saat tombol diketuk.
     @State private var tanggalDipilih: Date?
     @Environment(\.hariIni) private var hariIni
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
     // `hariIni` ikut dibaca supaya baris Tanggal digambar ulang saat hari berganti.
     private var tanggal: Date { tanggalDipilih ?? max(hariIni, Jam.sekarang()) }
     @State private var lembar: Lembar?
@@ -94,7 +95,7 @@ struct CatatManual: View, @MainActor Equatable {
                     }
                     // Pengeluaran yang sudah di-Refund tidak boleh berganti jenis.
                     if transferDari == nil && milik?.refund.isEmpty != false { SegmentedControl(Jenis.allCases, terpilih: $jenis) }
-                    NominalBesar(nilai: nominal, galat: galat)
+                    if !ukuranHuruf.isAccessibilitySize { NominalBesar(nilai: nominal, galat: galat) }
                     KartuBaris { isian }
                     if transferDari != nil {
                         Text("Transfer tidak dihitung sebagai Pengeluaran atau Pemasukan.")
@@ -106,6 +107,12 @@ struct CatatManual: View, @MainActor Equatable {
                 .padding(.vertical, Spasi.s12)
             }
             .scrollBounceBehavior(.basedOnSize)
+            // Huruf sangat besar: di dalam gulir nominalnya tertutup keypad. Yang sedang diketik harus terlihat.
+            if ukuranHuruf.isAccessibilitySize {
+                NominalBesar(nilai: nominal, galat: galat)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .padding(.horizontal, Spasi.s16)
+            }
             Keypad(nilai: $nominal)
                 .padding(.horizontal, Spasi.s16)
                 .padding(.bottom, Spasi.s12)

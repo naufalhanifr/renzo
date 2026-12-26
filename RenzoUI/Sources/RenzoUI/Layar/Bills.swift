@@ -555,13 +555,20 @@ private struct LembarSudahTercatat: View {
     let pakai: (Transaksi) -> Void
     @State private var dipilih: Transaksi?
     @Environment(\.dynamicTypeSize) private var ukuranHuruf
+    @Environment(\.tinggiLayarLembar) private var tinggiLayar
 
     var body: some View {
         // Popup bisa menghapus salah satu calon selagi lembar ini terbuka.
         let calon = calon.filter { !$0.terhapus }
         let terpilih = calon.count == 1 ? calon.first : dipilih.flatMap { $0.terhapus ? nil : $0 }
+        // Layar pendek dengan huruf sangat besar: daftarnya direndahkan dan judulnya ikut digulir, supaya
+        // kedua tombolnya utuh. 700: di atas tinggi SE (±650), di bawah layar 844 (±760).
+        let pendek = ukuranHuruf.isAccessibilitySize && tinggiLayar < 700
         VStack(spacing: Spasi.s12) {
-            LembarDaftar(judul: "Sudah Tercatat?", batas: ukuranHuruf.isAccessibilitySize ? 300 : 400) {
+            LembarDaftar(
+                judul: "Sudah Tercatat?", batas: pendek ? 260 : ukuranHuruf.isAccessibilitySize ? 300 : 400,
+                judulIkutGulir: pendek
+            ) {
                 Text((dariKabar ? "Belum ada yang dicatat. " : "") + "\"Pakai yang ini\" menandai \(pemasukan ? "sudah masuk" : "lunas") tanpa mencatat \(pemasukan ? "pemasukan" : "pengeluaran") baru.")
                     .gaya(.label, Warna.teksSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)

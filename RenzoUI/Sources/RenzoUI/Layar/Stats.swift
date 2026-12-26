@@ -267,7 +267,7 @@ private struct RingkasanStats: View {
         @ViewBuilder isi: () -> some View
     ) -> some View {
         VStack(alignment: .leading, spacing: jarak) {
-            HStack {
+            Tumpuk {
                 Text(judul).gaya(.subtitle).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: Spasi.s8)
                 if let keterangan { Text(keterangan).gaya(.body, Warna.teksSecondary) }
@@ -448,7 +448,8 @@ private struct RingkasanStats: View {
                 .gaya(.body)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: Spasi.s8) {
-                Text(Rupiah.teks(nilai)).gaya(.body).nominalUtuh()
+                // Lebih kecil dari `nominalUtuh`: di teks terbesar, miliaran di samping persennya masih terpotong di 0.5.
+                Text(Rupiah.teks(nilai)).gaya(.body).lineLimit(1).minimumScaleFactor(0.3)
                 Text("\(persen)%").gaya(.label, Warna.teksSecondary).frame(minWidth: 36, alignment: .trailing)
                 Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary).accessibilityHidden(true)
             }

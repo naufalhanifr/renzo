@@ -88,16 +88,19 @@ struct LayarBudget: View {
                         VStack(spacing: Spasi.s8) {
                             HStack(spacing: Spasi.s12) {
                                 Ubin(ikon: b.kategori.ikon, ukuran: .baris, warna: lewat ? Warna.bahaya : Warna.ikonPrimary)
-                                VStack(alignment: .leading, spacing: Spasi.s2) {
-                                    Text(menjorok ? b.kategori.nama : b.kategori.jalur).gaya(.body)
-                                    Text(
-                                        "Rp \(Rupiah.ringkas(b.terpakai, desimal: 2)) / \(Rupiah.ringkas(b.batas, desimal: 2)) · \(lewat ? "lebih" : "sisa") \(Rupiah.teks(abs(b.batas - b.terpakai)))"
-                                            .rpUtuh
-                                    )
-                                    .gaya(.label, lewat ? Warna.bahaya : Warna.teksSecondary)
+                                // Huruf sangat besar: lencananya turun, supaya nominal dan namanya tidak terbelah.
+                                Tumpuk(jarak: Spasi.s12) {
+                                    VStack(alignment: .leading, spacing: Spasi.s2) {
+                                        Text(menjorok ? b.kategori.nama : b.kategori.jalur).gaya(.body)
+                                        Text(
+                                            "Rp \(Rupiah.ringkas(b.terpakai, desimal: 2)) / \(Rupiah.ringkas(b.batas, desimal: 2)) · \(lewat ? "lebih" : "sisa") \(Rupiah.teks(abs(b.batas - b.terpakai)))"
+                                                .rpUtuh
+                                        )
+                                        .gaya(.label, lewat ? Warna.bahaya : Warna.teksSecondary)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    if lewat { Lencana(teks: "Lewat", nada: .bahaya, ikon: "danger") }
                                 }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                if lewat { Lencana(teks: "Lewat", nada: .bahaya, ikon: "danger") }
                             }
                             garisPakai(b.terpakai, b.batas)
                         }
@@ -118,11 +121,12 @@ struct LayarBudget: View {
     }
 
     private func judul(_ judul: String, _ keterangan: String) -> some View {
-        HStack {
+        Tumpuk {
             Text(judul).gaya(.subtitle).accessibilityAddTraits(.isHeader)
             Spacer(minLength: Spasi.s8)
             Text(keterangan).gaya(.body, Warna.teksSecondary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func angka(_ label: String, _ nilai: String, _ warna: Color = Warna.teksPrimary) -> some View {
