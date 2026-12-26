@@ -409,6 +409,9 @@ extension Pembaca {
             // Sapaan yang berdiri sendiri dilewati; yang menyebut tokonya disisakan namanya.
             let nama = b.ganti(sapaan, "")
             // Isian (":" atau "#"), tautan kembali, jam, baris berisi tanggal saja, lalu judul halaman: tidak tersisa kata lain.
+            // Label dan waktu sebaris ("Merchant 26 Des 2026") bukan nama toko (QA No 230).
+            let sisa = nama.ganti(#"^\W*(nama )?(merchant( name)?|toko|usaha|penerima|pengirim|tujuan)\b\W*"#, "")
+            if sisa != nama, hanyaWaktu(sisa), sisa.memuat(#"\d{4}|\d[ /.-]+\p{L}|\b(hari ini|kemarin)\b"#) { continue }
             if nama.memuat(#"\p{L}{3}"#),
                 !b.memuat(#"[:#]|^\s*[◀◁◂‹«<←❮•·]|\b(struk|receipt|bukti)\b"#), !b.memuat(polaJamBaris), !b.memuat(polaTanggalSaja),
                 nama.ganti(kataJudul, "").memuat(#"\p{L}"#)

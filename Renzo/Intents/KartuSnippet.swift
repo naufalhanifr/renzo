@@ -57,7 +57,7 @@ struct KartuSnippet: SnippetIntent {
                 pocket: hasil.pocket?.nama, tanggal: hasil.tanggal, pocketTujuan: hasil.pocketTujuan?.nama,
                 pengeluaranAsal: hasil.refundDari.map { ($0.tanggal, $0.nominal) },
                 mirip: mirip,
-                menggantikan: try Pencatat.akanDiganti(hasil, context).map(Pencatat.barisDiganti), ringkas: true, tombolSistem: true,
+                menggantikan: try Pencatat.barisDiganti(hasil, context), ringkas: true, tombolSistem: true,
                 subKategori: kategori.flatMap { $0.induk == nil ? nil : $0.nama }, adaSub: adaSub,
                 dariApp: hasil.sumber == .notifikasi ? hasil.namaApp : nil,
                 biaya: try Pencatat.biaya(hasil, context)?.nominal, nominalLama: ganti?.nominal,

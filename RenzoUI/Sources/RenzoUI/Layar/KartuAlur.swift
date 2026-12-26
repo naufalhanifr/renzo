@@ -98,7 +98,6 @@ struct KartuAlur: ViewModifier {
         let tercatat = terikat == nil ? (try? Pencatat.mirip(p, context)) ?? nil : nil
         // Sama dengan popup: kembarannya yang masih menunggu juga diperingatkan.
         let menunggu = terikat == nil && tercatat == nil ? (try? Pencatat.miripMenunggu(p, context)) ?? nil : nil
-        let diganti = terikat ?? (try? Pencatat.akanDiganti(p, context)) ?? nil
         // Sudah dicatat lewat "Sudah"/"Tandai lunas" dengan nominal lain: notifikasinya menawarkan penggantian.
         let lama = (try? Pencatat.nominalDiganti(p, context)) ?? nil
         return KartuKonfirmasi(
@@ -106,7 +105,7 @@ struct KartuAlur: ViewModifier {
             tanggal: p.tanggal, pocketTujuan: p.pocketTujuan?.nama,
             pengeluaranAsal: p.refundDari.map { ($0.tanggal, $0.nominal) },
             mirip: tercatat.map { ($0.judul, $0.nominal, $0.tanggal) }
-                ?? menunggu.flatMap { m in m.nominal.map { (m.judul, $0, m.tanggal) } }, menggantikan: diganti.map(Pencatat.barisDiganti), belumPasti: p.belumPasti,
+                ?? menunggu.flatMap { m in m.nominal.map { (m.judul, $0, m.tanggal) } }, menggantikan: terikat.map(Pencatat.barisDiganti) ?? (try? Pencatat.barisDiganti(p, context)) ?? nil, belumPasti: p.belumPasti,
             ubahJenis: { ubah = .jenis },
             hapus: { mauHapus = true }, menempel: true,
             subKategori: p.kategori?.induk == nil ? nil : p.kategori?.nama,

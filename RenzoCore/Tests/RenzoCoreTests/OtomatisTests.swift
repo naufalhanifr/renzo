@@ -146,11 +146,14 @@ import Testing
         #expect(try transaksi().map(\.jenis) == [.transfer] && menunggu() == 0)
     }
 
-    @Test func kabarBankSesudahTransferDibuang() throws {
+    @Test func kabarBankSesudahTransferJadiKartu() throws {
         _ = try dompet(0)
         try setujuiTransfer(context)
-        #expect(try keluar(1).isEmpty)
-        #expect(try transaksi().map(\.jenis) == [.transfer] && menunggu() == 0)
+        // Pembayaran polos tidak menyebut pindahan: tampil sebagai kartu Mirip, bukan dibuang (SE No 77).
+        let hasil = try keluar(1)
+        guard case .butuhKartu(let p) = hasil.first else { return #expect(Bool(false), "\(nama(hasil))") }
+        #expect(try Pencatat.mirip(p, context) != nil)
+        #expect(try transaksi().map(\.jenis) == [.transfer] && menunggu() == 1)
     }
 
     @Test(arguments: [(5.0, 1), (5.1, 2)])

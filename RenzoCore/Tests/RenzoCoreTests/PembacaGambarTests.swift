@@ -113,3 +113,11 @@ func namaTokoBerawalKataIsianTetapTerbaca(nama: String) {
 func barisTeratasBukanNamaToko(baris: [String], nama: String?) {
     #expect(Pembaca.baca(baris: baris, diterima: .now)?.namaTerbaca == nama)
 }
+
+@Test(arguments: [
+    ("Merchant 26 Des 2026", nil), ("Nama Toko 26/12/2026", nil), ("Penerima 26 Desember 2026 12.30", nil),
+    ("Merchant Hari Ini", nil), ("Toko Mei", "Toko Mei"), ("Toko Sumber 26", "Toko Sumber 26"),
+] as [(String, String?)])
+func labelDanWaktuSebarisBukanNama(atas: String, nama: String?) {
+    #expect(Pembaca.baca(baris: [atas, "Subtotal 25.000"], diterima: .now)?.namaTerbaca == nama)
+}
