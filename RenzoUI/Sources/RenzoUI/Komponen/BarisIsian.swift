@@ -44,6 +44,8 @@ public struct BarisIsian: View {
             : AnyLayout(HStackLayout(spacing: Spasi.s12))
         // Nominal di huruf sangat besar mengecil, supaya "Rp" tidak terpisah dari angkanya.
         let nominal = bertumpuk && nilai.drop { "+−-".contains($0) }.hasPrefix("Rp ")
+        // Nilai seperti "26 Des · Rp 15.000.000": dua baris, mengecil sampai angkanya muat utuh.
+        let bernominal = bertumpuk && !satuBaris && !nominal && nilai.contains("Rp\u{00a0}")
         HStack(spacing: Spasi.s12) {
             susunan {
                 Text(label).gaya(.body, galat ? Warna.bahaya : Warna.teksSecondary)
@@ -53,10 +55,10 @@ public struct BarisIsian: View {
                 Text(nilai)
                     .gaya(menonjol ? .bodyMedium : .body, redup ? Warna.teksSecondary : Warna.teksPrimary)
                     .multilineTextAlignment(bertumpuk ? .leading : .trailing)
-                    .lineLimit(satuBaris || nominal ? 1 : nil)
-                    .minimumScaleFactor(nominal ? 0.4 : satuBaris ? 0.7 : 1)
+                    .lineLimit(satuBaris || nominal ? 1 : bernominal ? 2 : nil)
+                    .minimumScaleFactor(nominal || bernominal ? 0.4 : satuBaris ? 0.7 : 1)
                     // Tanpa ini tinggi minimum baris ikut mengecilkan teks yang sebenarnya muat.
-                    .fixedSize(horizontal: false, vertical: satuBaris || nominal)
+                    .fixedSize(horizontal: false, vertical: satuBaris || nominal || bernominal)
                     .frame(maxWidth: .infinity, alignment: bertumpuk ? .leading : .trailing)
             }
             if let terbuka {
