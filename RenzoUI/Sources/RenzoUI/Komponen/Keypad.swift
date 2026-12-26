@@ -66,8 +66,13 @@ public struct NominalBesar: View {
                 .gaya(.display, galat == nil ? Warna.teksPrimary : Warna.bahaya)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
-            if let galat { Text(galat).gaya(.label, Warna.bahaya).transition(.opacity.animation(Gerak.pudar)) }
+            if let galat {
+                Text(galat).gaya(.label, Warna.bahaya).multilineTextAlignment(.center)
+                    .transition(.opacity.animation(Gerak.pudar))
+            }
         }
+        // Di luar gulir (huruf sangat besar) angka mengecil dan galat terpotong sebaris tanpa fixedSize.
+        .fixedSize(horizontal: false, vertical: true)
         .geserGalat(galat)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
