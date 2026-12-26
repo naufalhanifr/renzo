@@ -400,6 +400,7 @@ extension Pembaca {
     /// Nama toko di beberapa baris teratas struk; `nil` bila tidak ada yang meyakinkan (QA No 208).
     private static func namaTeratas(_ baris: [String]) -> String? {
         for (i, b) in baris.prefix(5).enumerated() {
+            if b.memuat(judulDokumen) || b.memuat(isianStruk) { continue }
             // Daftar barang, alamat, dan isian pembayaran sudah mulai: nama toko tidak ada di bawahnya.
             if angkaBaris(b) != nil
                 || b.memuat(#"^\W*(jl|jln|jalan|metode|sumber dana|subtotal|sub total)\b|^\W*(total|harga)\W*$"#)
@@ -421,10 +422,16 @@ extension Pembaca {
         #"(jan(uar[iy])?|feb(ruar[iy])?|mar(et|ch)?|apr(il)?|mei|may|jun[ie]?|jul[iy]?|agu(stus)?|aug(ust)?|sep(tember)?|okt(ober)?|oct(ober)?|nov(ember)?|des(ember)?|dec(ember)?)\b"#
     private static let polaTanggalBaris = #"\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\b\d{1,2}[ -]"# + bulan
     private static let polaTanggalSaja =
-        #"^\W*((tanggal|tgl|date|senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu)\W+)*\d{1,2}[ -]"# + bulan + #"[\W\d]*$"#
+        #"^\W*((tanggal|tgl|date|senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu)\W+)*(\d{1,2}[ -]"# + bulan + #"|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})[\W\d]*((wib|wita|wit)\b[\W\d]*)?$"#
+
+    private static let judulDokumen =
+        #"^\W*(sales )?(nota|faktur|bill|invoice|kuitansi|struk|receipt)( (penjualan|pembelian|pembayaran|tunai|sales))?([\s:#.]*(no\b|nomor\b)?[\s:#.]*\d[\w/-]*)?\W*$"#
+    /// Hanya isian: diikuti ":", "#", angka, atau berdiri sendiri, supaya "Order Kopi" tetap nama toko.
+    private static let isianStruk =
+        #"^\W*((kasir|cashier|meja|table|telp|tlp|hp|phone|wa|no|nomor|npwp|tanggal|tgl|date|jam|waktu|time|order|pelanggan|customer|server|pelayan)\b\.?\s*)+([:#]|\d|$)"#
 
     private static let sapaan =
-        #"^\W*(selamat datang di|welcome to)\b\W*|^\W*(selamat (datang|pagi|siang|sore|malam)|welcome)\W*$|^\W*(terima kasih|thank you)\b.*"#
+        #"^\W*(selamat datang di|welcome to)\b\W*|^\W*(selamat (datang|pagi|siang|sore|malam|berbelanja|menikmati)|welcome)\W*$|^\W*(terima kasih|thank you)\b.*"#
 
     private static let kataJudul =
         #"\b(selesai|success|completed|pembayaran|payment|transaksi|transfer|bayar|rincian|detail|details|ringkasan|summary|pesanan|order|tagihan|belanja|pembelian|invoice|nota|kuitansi|resi|konfirmasi|checkout|lunas|status|info(rmasi)?|qris|kasir|tunai|kembali(an)?)\b"#

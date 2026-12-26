@@ -80,6 +80,25 @@ func judulHalamanAppBukanNamaToko(judul: String) {
     #expect(Pembaca.baca(baris: baris, diterima: .now)?.namaTerbaca == nil)
 }
 
+/// QA No 210: baris di atas nama toko pada foto struk kertas.
+@Test(arguments: [
+    "NOTA PENJUALAN", "Faktur Pembelian", "Bill", "SALES INVOICE", "Kuitansi Pembayaran", "Struk Tunai", "Receipt",
+    "Invoice No. 12", "Selamat Berbelanja", "Selamat Menikmati!", "Kasir: Ani", "Cashier 01", "Meja 12", "Table: 5",
+    "Telp 021-555111", "Tlp. 0812.3456.7890", "HP: 0812", "No. 123", "No. Meja 5", "NPWP: 01.234.567.8", "Tanggal:",
+    "Jam 10", "Order #12", "Pelanggan: Budi", "Server: Ani", "Pelayan", "26/12/2026 Wib", "26-12-2026 WITA",
+    "26 Des 2026 WIT",
+])
+func barisDiAtasNamaTokoDilewati(baris: String) {
+    let nama = { (isi: [String]) in Pembaca.baca(baris: isi + ["Subtotal 25.000"], diterima: .now)?.namaTerbaca }
+    #expect(nama([baris, "SUMBER REJEKI"]) == "Sumber Rejeki")
+    #expect(nama([baris]) == nil)
+}
+
+@Test(arguments: ["Meja Makan Contoh", "Order Kopi", "Nota Rasa", "Jam Gadang"])
+func namaTokoBerawalKataIsianTetapTerbaca(nama: String) {
+    #expect(Pembaca.baca(baris: [nama, "Subtotal 25.000"], diterima: .now)?.namaTerbaca == nama)
+}
+
 @Test(arguments: kasusNamaTeratas)
 func barisTeratasBukanNamaToko(baris: [String], nama: String?) {
     #expect(Pembaca.baca(baris: baris, diterima: .now)?.namaTerbaca == nama)
