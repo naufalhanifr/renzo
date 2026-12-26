@@ -19,6 +19,8 @@ public struct BarisTransaksi: View {
     var lencana: Lencana?
 
     @Environment(\.dynamicTypeSize) private var ukuranHuruf
+    /// Nama Pocket yang tinggal selebar ini sudah tidak terbaca.
+    @ScaledMetric(relativeTo: .footnote) private var pocketTerpendek: CGFloat = 40
 
     public init(
         ikon: String, judul: String, subjudul: String, nominal: String, warna: Color,
@@ -82,27 +84,47 @@ public struct BarisTransaksi: View {
     }
 
     @ViewBuilder private func keterangan(_ satuBaris: Bool) -> some View {
-        let jam = jam ?? ""
         if satuBaris && !turun {
-            HStack(spacing: 0) {
-                if let pocket { Text(pocket).lineLimit(1) }
-                if !subjudul.isEmpty {
-                    Text(pocket == nil ? subjudul : " · \(subjudul)").lineLimit(1).layoutPriority(1)
+            // Nominal yang lebar menyisakan "M…": di situ saja keterangannya turun. Nama pendek tidak pernah sesempit itu.
+            if let pocket, pocket.count > 5 {
+                ViewThatFits(in: .horizontal) {
+                    sebaris(idealPocket: pocketTerpendek)
+                    bertingkat(pocketSatuBagian: true)
                 }
-                if !jam.isEmpty {
-                    Text(pocket == nil && subjudul.isEmpty ? jam : " · \(jam)").lineLimit(1).fixedSize()
-                }
+            } else {
+                sebaris(idealPocket: nil)
             }
         } else {
-            let awal = [pocket ?? "", subjudul].filter { !$0.isEmpty }
-            let bagian = ((turun ? [awal.joined(separator: " · ")] : awal) + [jam]).filter { !$0.isEmpty }
             // Tidak muat sebaris: jam turun utuh, tanpa titik pemisah menggantung di ujung baris.
             ViewThatFits(in: .horizontal) {
-                Text(bagian.joined(separator: " · ")).lineLimit(1)
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(bagian, id: \.self) { Text($0) }
-                }
+                Text(bagian(pocketSatuBagian: turun).joined(separator: " · ")).lineLimit(1)
+                bertingkat(pocketSatuBagian: turun)
             }
+        }
+    }
+
+    /// `idealPocket` hanya dipakai ViewThatFits untuk menilai muat tidaknya; lebar yang digambar tidak berubah.
+    private func sebaris(idealPocket: CGFloat?) -> some View {
+        let jam = jam ?? ""
+        return HStack(spacing: 0) {
+            if let pocket { Text(pocket).lineLimit(1).frame(idealWidth: idealPocket, alignment: .leading) }
+            if !subjudul.isEmpty {
+                Text(pocket == nil ? subjudul : " · \(subjudul)").lineLimit(1).layoutPriority(1)
+            }
+            if !jam.isEmpty {
+                Text(pocket == nil && subjudul.isEmpty ? jam : " · \(jam)").lineLimit(1).fixedSize()
+            }
+        }
+    }
+
+    private func bagian(pocketSatuBagian: Bool) -> [String] {
+        let awal = [pocket ?? "", subjudul].filter { !$0.isEmpty }
+        return ((pocketSatuBagian ? [awal.joined(separator: " · ")] : awal) + [jam ?? ""]).filter { !$0.isEmpty }
+    }
+
+    private func bertingkat(pocketSatuBagian: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(bagian(pocketSatuBagian: pocketSatuBagian), id: \.self) { Text($0) }
         }
     }
 }
