@@ -42,6 +42,8 @@ public struct BarisIsian: View {
         let susunan = bertumpuk
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spasi.s2))
             : AnyLayout(HStackLayout(spacing: Spasi.s12))
+        // Nominal di huruf sangat besar mengecil, supaya "Rp" tidak terpisah dari angkanya.
+        let nominal = bertumpuk && nilai.drop { "+−-".contains($0) }.hasPrefix("Rp ")
         HStack(spacing: Spasi.s12) {
             susunan {
                 Text(label).gaya(.body, galat ? Warna.bahaya : Warna.teksSecondary)
@@ -50,10 +52,10 @@ public struct BarisIsian: View {
                 Text(nilai)
                     .gaya(menonjol ? .bodyMedium : .body, redup ? Warna.teksSecondary : Warna.teksPrimary)
                     .multilineTextAlignment(bertumpuk ? .leading : .trailing)
-                    .lineLimit(satuBaris ? 1 : nil)
-                    .minimumScaleFactor(satuBaris ? 0.7 : 1)
+                    .lineLimit(satuBaris || nominal ? 1 : nil)
+                    .minimumScaleFactor(nominal ? 0.4 : satuBaris ? 0.7 : 1)
                     // Tanpa ini tinggi minimum baris ikut mengecilkan teks yang sebenarnya muat.
-                    .fixedSize(horizontal: false, vertical: satuBaris)
+                    .fixedSize(horizontal: false, vertical: satuBaris || nominal)
                     .frame(maxWidth: .infinity, alignment: bertumpuk ? .leading : .trailing)
             }
             if let terbuka {
@@ -259,18 +261,24 @@ public struct BarisTeks: View {
         susunan {
             Text(label).gaya(.body, galat ? Warna.bahaya : Warna.teksSecondary).accessibilityHidden(true)
             // Judul panjang turun ke baris kedua, tidak tersembunyi di satu baris.
-            TextField(
-                "", text: $teks, prompt: Text(contoh).foregroundStyle(Warna.teksTertiary),
-                axis: angka ? .horizontal : .vertical
-            )
-                .lineLimit(1...2)
-                .gaya(.body)
-                .multilineTextAlignment(bertumpuk ? .leading : .trailing)
-                .keyboardType(angka ? .numberPad : .default)
-                .autocorrectionDisabled()
-                .submitLabel(.done)
-                .focused($fokus)
-                .accessibilityLabel(suara ?? label)
+            ZStack(alignment: .topLeading) {
+                // Contoh isian bawaan tidak bisa turun baris; di huruf sangat besar ia terpotong "…".
+                if bertumpuk && teks.isEmpty {
+                    Text(contoh).gaya(.body, Warna.teksTertiary).allowsHitTesting(false)
+                }
+                TextField(
+                    "", text: $teks, prompt: bertumpuk ? nil : Text(contoh).foregroundStyle(Warna.teksTertiary),
+                    axis: angka ? .horizontal : .vertical
+                )
+                    .lineLimit(1...2)
+                    .gaya(.body)
+                    .multilineTextAlignment(bertumpuk ? .leading : .trailing)
+                    .keyboardType(angka ? .numberPad : .default)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .focused($fokus)
+                    .accessibilityLabel(suara ?? label)
+            }
         }
         .animation(Gerak.pudar, value: galat)
         .padding(Spasi.s12)
