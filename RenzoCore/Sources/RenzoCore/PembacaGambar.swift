@@ -8,10 +8,29 @@ import Foundation
 public enum PembacaGambar {
     /// Teks di gambar, baris demi baris dari atas. Kosong bila tidak ada teks.
     public static func baris(dari gambar: Data) async throws -> [String] {
+        try await potongan(dari: gambar).map(\.teks)
+    }
+
+    /// Untuk potret layar otomatis: `tertutup` banyaknya baris teratas di daerah banner notifikasi.
+    public static func barisLayar(dari gambar: Data, teksBesar: Bool) async throws -> (baris: [String], tertutup: Int) {
+        let hasil = try await potongan(dari: gambar)
+        return (hasil.map(\.teks), tertutup(hasil, teksBesar: teksBesar))
+    }
+
+    /// Tepi bawah banner iOS, diukur di simulator sebagai bagian dari tinggi layar. Teks biasa: 0,131 (SE), 0,141
+    /// (390), 0,157 (Dynamic Island). Teks terbesar: 0,41 (SE), 0,36 (390), 0,44 (Dynamic Island). Dipakai nilai
+    /// tertinggi plus sedikit jarak: salah ke arah ini hanya membuat namanya kosong. Ukuran di atas standar tetapi di
+    /// bawah aksesibilitas belum diukur, jadi ikut batas besar.
+    /// `atas`: tepi atas baris, dihitung dari bawah gambar (0 sampai 1).
+    static func tertutup(_ baris: [(teks: String, atas: CGFloat)], teksBesar: Bool) -> Int {
+        baris.prefix { 1 - $0.atas < (teksBesar ? 0.45 : 0.17) }.count
+    }
+
+    private static func potongan(dari gambar: Data) async throws -> [(teks: String, atas: CGFloat)] {
         var permintaan = RecognizeTextRequest()
         permintaan.recognitionLanguages = [Locale.Language(identifier: "id-ID"), Locale.Language(identifier: "en-US")]
         let hasil = try await permintaan.perform(on: gambar)
-        return susun(
+        return susunBerletak(
             hasil.compactMap { amatan in
                 guard let teks = amatan.topCandidates(1).first?.string else { return nil }
                 let k = amatan.boundingBox
@@ -20,7 +39,9 @@ public enum PembacaGambar {
     }
 
     /// Label dan nilainya sering sejajar (kiri dan kanan): disatukan jadi satu baris. y Vision dihitung dari bawah.
-    static func susun(_ potongan: [(teks: String, kotak: CGRect)]) -> [String] {
+    static func susun(_ potongan: [(teks: String, kotak: CGRect)]) -> [String] { susunBerletak(potongan).map(\.teks) }
+
+    static func susunBerletak(_ potongan: [(teks: String, kotak: CGRect)]) -> [(teks: String, atas: CGFloat)] {
         var baris: [[(teks: String, kotak: CGRect)]] = []
         var tengah: [CGFloat] = []
         for p in potongan.sorted(by: { $0.kotak.minY > $1.kotak.minY }) {
@@ -69,7 +90,7 @@ public enum PembacaGambar {
             }
             i += 1
         }
-        return baris.map { $0.map(\.teks).joined(separator: " ") }
+        return baris.map { ($0.map(\.teks).joined(separator: " "), $0.map(\.kotak.maxY).max() ?? 0) }
     }
 }
 

@@ -1,6 +1,7 @@
 import AppIntents
 import Foundation
 import RenzoCore
+import UIKit
 import UniformTypeIdentifiers
 import UserNotifications
 
@@ -85,11 +86,18 @@ struct LengkapiNamaIntent: AppIntent {
         // Jalur otomatis: tidak ada galat yang tampil ke pemilik.
         // Bukan id hasil baca: notifikasi lain tidak boleh ikut ditarik.
         guard let id, UUID(uuidString: id) != nil, let context = try? Penyimpanan.wadah().mainContext else { return .result() }
-        var baris: [String] = []
-        if (try? cariHasilBaca(id, context)) != nil, let data = gambar?.data { baris = await barisGambar(data) }
+        var (baris, tertutup) = ([String](), 0)
+        if (try? cariHasilBaca(id, context)) != nil, let data = gambar?.data {
+            // Banner notifikasi ikut membesar bersama ukuran teks. Yang tidak dikenali dianggap besar.
+            let biasa: [UIContentSizeCategory] = [.extraSmall, .small, .medium, .large]
+            (baris, tertutup) = await barisGambar(
+                data, teksBesar: !biasa.contains(UIApplication.shared.preferredContentSizeCategory))
+        }
         // Diambil sesudah membaca gambar: selagi itu bisa sudah diurus di Renzo.
         let perluDicek = try? cariHasilBaca(id, context)
-        if let perluDicek, !baris.isEmpty { _ = try? Pencatat.lengkapiDariLayar(perluDicek, baris: baris, context) }
+        if let perluDicek, !baris.isEmpty {
+            _ = try? Pencatat.lengkapiDariLayar(perluDicek, baris: baris, tertutup: tertutup, context)
+        }
         // Kabar cadangan ditarik; popup yang dilewatkan mengirimnya lagi.
         let pusat = UNUserNotificationCenter.current()
         pusat.removePendingNotificationRequests(withIdentifiers: [id])
@@ -102,19 +110,19 @@ struct LengkapiNamaIntent: AppIntent {
 }
 
 /// Baca gambar dibatasi: iOS memutus aksi di latar belakang sekitar 30 detik, dan popup masih harus tampil.
-@MainActor private func barisGambar(_ data: Data) async -> [String] {
-    let (hasil, kirim) = AsyncStream.makeStream(of: [String].self)
-    let baca = Task { kirim.yield((try? await PembacaGambar.baris(dari: data)) ?? []) }
+@MainActor private func barisGambar(_ data: Data, teksBesar: Bool) async -> (baris: [String], tertutup: Int) {
+    let (hasil, kirim) = AsyncStream.makeStream(of: (baris: [String], tertutup: Int).self)
+    let baca = Task { kirim.yield((try? await PembacaGambar.barisLayar(dari: data, teksBesar: teksBesar)) ?? ([], 0)) }
     let batas = Task {
         try await Task.sleep(for: .seconds(8))
-        kirim.yield([])
+        kirim.yield(([], 0))
     }
     defer {
         baca.cancel()
         batas.cancel()
     }
     var pertama = hasil.makeAsyncIterator()
-    return await pertama.next() ?? []
+    return await pertama.next() ?? ([], 0)
 }
 
 extension AppIntent {

@@ -20,8 +20,14 @@ extension Pembaca {
         #"^(bank|rekening|no|nomor|tanggal|waktu|jam|sumber|metode|status|nominal|jumlah|total|biaya|keterangan|catatan|detail|pilih|masukkan|cari|lihat)\b|^(baru|terakhir|terdekat|populer|favorit|teman|lanjut|paket|dana|terminal|criteria)$"#
 
     /// Chat, pesanan, dan formulir juga bisa memuat nominal dan "Penerima": hanya halaman hasil yang namanya dipakai.
-    static func halamanHasil(_ baris: [String]) -> Bool {
-        baris.contains { $0.memuat(#"\b(berhasil|sukses|success|successful|selesai|completed)\b"#) && !$0.memuat(#"\d"#) }
+    /// `bukti`: baris yang boleh membuktikan selesainya. Baris di balik banner hanya boleh menolak.
+    static func halamanHasil(_ baris: [String], bukti: [String]? = nil) -> Bool {
+        (bukti ?? baris).contains {
+            $0.memuat(#"\b(berhasil|sukses|success|successful|selesai|completed)\b"#) && !$0.memuat(#"\d"#)
+                // "Pesanan selesai" dan "Paket berhasil dikirim" bukan bukti bayar.
+                && (!$0.memuat(#"\b(pesanan|orderan|paket|kiriman|pengiriman)\b"#)
+                    || $0.memuat(#"\b(pembayaran|bayar|transaksi|transfer|payment)\b"#))
+        }
             // Pesanan, pengiriman, checkout, dan keranjang. Kata tunggal seperti "pesanan", "alamat", atau "resi"
             // juga ada di halaman hasil ("ID Pesanan", "Lihat Resi"), jadi yang dicari frasanya.
             && !baris.contains {
@@ -34,12 +40,14 @@ extension Pembaca {
     // shortcut: banner notifikasi yang terpotong sehingga nominalnya di baris sendiri bisa meloloskan nama dari
     // halaman lain di belakangnya; perketat sesudah ada bukti dari iPhone.
     // shortcut: halaman hasil yang menulis nama tokonya tanpa label tidak terbaca; tambah polanya setelah ada bukti dari iPhone.
-    public static func namaDariLayar(baris: [String], nominal: Int) -> String? {
-        let baris = potong(baris).map(rapikan).filter { !$0.isEmpty }
+        /// `tertutup`: banyaknya baris teratas yang berada di daerah banner notifikasi.
+    public static func namaDariLayar(baris semua: [String], nominal: Int, tertutup: Int = 0) -> String? {
+        let bersih = { (b: [String]) in potong(b).map(rapikan).filter { !$0.isEmpty } }
+        let (semua, baris) = (bersih(semua), bersih(Array(semua.dropFirst(tertutup))))
         guard
-            !baris.joined(separator: "\n").memuat(
+            !semua.joined(separator: "\n").memuat(
                 #"\b(gagal|ditolak|failed|declined|tertunda|pending|dibatalkan|belum (ber)?hasil|tidak berhasil)\b"#),
-            halamanHasil(baris),
+            halamanHasil(semua, bukti: baris),
             baris.contains(where: {
                 angkaBaris($0) == nominal
                     && ($0.memuat(#"^\W*((rp|idr)\.?\s?)?[\d.,]+$"#)
@@ -82,12 +90,14 @@ extension Pencatat {
 
     /// Jalur otomatis: hanya `p` yang dilengkapi. `false`: tidak diubah.
     @discardableResult
-    public static func lengkapiDariLayar(_ p: PerluDicek, baris: [String], _ context: ModelContext) throws -> Bool {
+    public static func lengkapiDariLayar(
+        _ p: PerluDicek, baris: [String], tertutup: Int = 0, _ context: ModelContext
+    ) throws -> Bool {
         guard p.jenis == .pengeluaran, p.namaTerbaca == nil, !NamaDiketik.ada(p.id), let nominal = p.nominal,
             try judulOtomatis(p.judul, context),
             // Dua pembayaran berdekatan bernominal sama: layarnya bisa milik yang lain.
             try senilai(nominal, p.tanggal, context).count == 1,
-            let nama = Pembaca.namaDariLayar(baris: baris, nominal: nominal), try !bukanToko(nama, context)
+            let nama = Pembaca.namaDariLayar(baris: baris, nominal: nominal, tertutup: tertutup), try !bukanToko(nama, context)
         else { return false }
         try isiNama(nama, p, keOrang: Pembaca.keOrang(baris.joined(separator: "\n")), context)
         return true
