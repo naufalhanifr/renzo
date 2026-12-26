@@ -330,14 +330,22 @@ extension Pembaca {
             if isi.memuat(#"\p{L}{2}"#) { nama = isi }
         }
         // Nama toko tanpa label: baris atas yang jelas nama usaha. Selain itu lebih baik kosong.
+        // Jam tanpa tanggal di baris pertama: status bar, jadi gambar ini screenshot.
+        let adaStatusBar = baris.first.map { $0.memuat(polaJamBaris) && !$0.memuat(polaTanggalBaris) } ?? false
         if nama == nil, !masuk, !isiSaldo {
-            nama = baris.prefix(4).first {
+            // Tautan kembali sebaris jam atau tepat di bawahnya; iOS membaca "◀" sebagai angka.
+            let calon = baris.prefix(4).enumerated().filter {
+                !(adaStatusBar && ($0.offset == 0 || $0.offset == 1 && $0.element.memuat(#"^\S\s"#)))
+            }.map { $0.element.ganti(sapaan, "") }
+            nama = calon.first {
                 $0.memuat(#"^(toko|warung|kedai|resto|rumah makan|cafe|kafe|depot|apotek|salon|laundry|bakery|swalayan|minimarket)\b|\b(mart|store|shop|studio)$"#)
                     && angkaBaris($0) == nil
             }
         }
-        // Struk: baris teratas biasanya nama toko.
-        if nama == nil, semua.memuat(#"\b(subtotal|kembali(an)?|tunai|kasir)\b"#) {
+        // Foto struk kertas: baris teratas biasanya nama toko. Di halaman app tebakan itu lebih sering salah.
+        let halamanApp = adaStatusBar
+            || baris.contains { $0.memuat(#"\b(berhasil|sukses|successful|diterima|sudah dibayar)\b|^\W*(kembali ke|lihat (rincian|detail))\b"#) }
+        if nama == nil, !halamanApp, semua.memuat(#"\b(subtotal|kembali(an)?|tunai|kasir)\b"#) {
             nama = namaTeratas(baris)
         }
         if tunai { nama = "Tunai" }
@@ -394,26 +402,32 @@ extension Pembaca {
         for (i, b) in baris.prefix(5).enumerated() {
             // Daftar barang, alamat, dan isian pembayaran sudah mulai: nama toko tidak ada di bawahnya.
             if angkaBaris(b) != nil
-                || b.memuat(#"^\W*(jl|jln|jalan|metode|sumber dana|status|subtotal|sub total)\b|^\W*(total|harga)\W*$"#)
+                || b.memuat(#"^\W*(jl|jln|jalan|metode|sumber dana|subtotal|sub total)\b|^\W*(total|harga)\W*$"#)
                 || (i + 1 < baris.count && baris[i + 1].memuat(#"^\d+\s*[x×@]"#))
             { return nil }
             // Sapaan yang berdiri sendiri dilewati; yang menyebut tokonya disisakan namanya.
             let nama = b.ganti(sapaan, "")
-            // Tautan kembali dan status bar, tanggal, lalu judul halaman: tidak tersisa kata lain.
+            // Tautan kembali, jam, baris berisi tanggal saja, lalu judul halaman: tidak tersisa kata lain.
             if nama.memuat(#"\p{L}{3}"#),
-                !b.memuat(#"^\s*[◀◁◂‹«<←❮•·]|\b([01]?\d|2[0-3])[:.][0-5]\d\b"#),
-                !b.memuat(#"\b\d{1,2} (jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)|\b(struk|receipt|bukti)\b"#),
+                !b.memuat(#"^\s*[◀◁◂‹«<←❮•·]|\b(struk|receipt|bukti)\b"#), !b.memuat(polaJamBaris), !b.memuat(polaTanggalSaja),
                 nama.ganti(kataJudul, "").memuat(#"\p{L}"#)
             { return nama }
         }
         return nil
     }
 
+    private static let polaJamBaris = #"\b([01]?\d|2[0-3])[:.][0-5]\d\b"#
+    private static let bulan =
+        #"(jan(uar[iy])?|feb(ruar[iy])?|mar(et|ch)?|apr(il)?|mei|may|jun[ie]?|jul[iy]?|agu(stus)?|aug(ust)?|sep(tember)?|okt(ober)?|oct(ober)?|nov(ember)?|des(ember)?|dec(ember)?)\b"#
+    private static let polaTanggalBaris = #"\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\b\d{1,2}[ -]"# + bulan
+    private static let polaTanggalSaja =
+        #"^\W*((tanggal|tgl|date|senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu)\W+)*\d{1,2}[ -]"# + bulan + #"[\W\d]*$"#
+
     private static let sapaan =
-        #"^\W*(selamat datang di|welcome to)\b\W*|^\W*(selamat (datang|pagi|siang|sore|malam)|welcome)\W*$"#
+        #"^\W*(selamat datang di|welcome to)\b\W*|^\W*(selamat (datang|pagi|siang|sore|malam)|welcome)\W*$|^\W*(terima kasih|thank you)\b.*"#
 
     private static let kataJudul =
-        #"\b(berhasil|sukses|selesai|successful|success|completed|pembayaran|payment|transaksi|transfer|bayar|rincian|detail|details|ringkasan|summary|pesanan(mu)?|order|tagihan|belanja|pembelian|invoice|nota|kuitansi|resi|konfirmasi|checkout|lunas|info(rmasi)?|kamu|anda|telah|sudah|yeay|hore|terima|kasih|qris|kasir|tunai|kembali(an)?)\b"#
+        #"\b(selesai|success|completed|pembayaran|payment|transaksi|transfer|bayar|rincian|detail|details|ringkasan|summary|pesanan|order|tagihan|belanja|pembelian|invoice|nota|kuitansi|resi|konfirmasi|checkout|lunas|status|info(rmasi)?|qris|kasir|tunai|kembali(an)?)\b"#
 
     static func keOrang(_ semua: String) -> Bool {
         semua.ganti(#"\bbiaya (transfer|admin\w*)\b"#, "").memuat(#"\btransfer\b|\b(rekening|bank) (tujuan|penerima)\b"#)
