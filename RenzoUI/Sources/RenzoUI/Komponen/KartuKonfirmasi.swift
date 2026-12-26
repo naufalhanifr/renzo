@@ -205,17 +205,17 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                 pesan: "Catatan pasangannya sudah punya Refund atau terhubung ke Bills. Ubah Jenis jadi Pemasukan atau Pengeluaran.",
                 nada: .peringatan, radius: Radius.isi)
         } else if let nominalLama, let nominal {
-            Banner("", pesan: "Mirip: \(Rupiah.teks(nominalLama)) jadi \(Rupiah.teks(nominal))", nada: .peringatan, radius: Radius.isi, jarak: Spasi.s8)
+            Banner("", pesan: "Mirip: \(Rupiah.teks(nominalLama)) jadi \(Rupiah.teks(nominal))".rpUtuh, nada: .peringatan, radius: Radius.isi, jarak: Spasi.s8)
         } else if let mirip, tombolSistem {
             let jam = Tanggal.jam(mirip.tanggal)
             Banner("", pesan: miripMenunggu ? "Mirip: jam \(jam), belum dikonfirmasi" : "Mirip: sudah tercatat jam \(jam)", nada: .peringatan, radius: Radius.isi, jarak: Spasi.s8)
         } else if let mirip {
             Banner(
                 "Mirip Transaksi Lain",
-                pesan: "\(ringkas ? "" : mirip.judul + " ")\(Rupiah.teks(mirip.nominal)) "
+                pesan: ("\(ringkas ? "" : mirip.judul + " ")\(Rupiah.teks(mirip.nominal)) "
                     + (miripMenunggu
                         ? "jam \(Tanggal.jam(mirip.tanggal)), belum dikonfirmasi."
-                        : "sudah tercatat jam \(Tanggal.jam(mirip.tanggal))."),
+                        : "sudah tercatat jam \(Tanggal.jam(mirip.tanggal)).")).rpUtuh,
                 nada: .peringatan, radius: Radius.isi, jarak: ringkas ? Spasi.s8 : 13)
         }
         if transferTerikat { barisMenggantikan }
@@ -331,7 +331,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     }
 
     private var asal: String? {
-        pengeluaranAsal.map { "\(Tanggal.pendek($0.tanggal)) · \(Rupiah.teks($0.nominal))" }
+        pengeluaranAsal.map { "\(Tanggal.pendek($0.tanggal)) · \(Rupiah.teks($0.nominal))".rpUtuh }
     }
 
     private var kepala: String { jenis.kepalaKonfirmasi }

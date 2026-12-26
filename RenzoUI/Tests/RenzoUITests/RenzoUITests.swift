@@ -169,21 +169,22 @@ import UIKit
     "mirip+lebihBesar+biaya", "berubah+biaya", "berubah+lebihBesar", "refund", "refund+mirip", "subKosong",
     "namaPanjang", "namaPanjang+mirip+biaya", "namaPanjang+lebihBesar+biaya", "namaPanjang+mirip+lebihBesar+biaya", "mirip+menunggu",
     "mirip+tanpaApp", "transfer+mirip+biaya", "belumPasti", "tanpaNominal",
-    "tanpaNominal+biaya",
+    "tanpaNominal+biaya", "berubah+biaya+besar", "namaPanjang+mirip+biaya+besar", "refund+mirip+besar",
 ]) func popupMuatDiUkuranBawaan(isi: String) {
     let ada = Set(isi.split(separator: "+").map(String.init))
     let jenis: JenisTransaksi = ada.contains("transfer") ? .transfer : ada.contains("refund") ? .refund : .pengeluaran
+    let besar = ada.contains("besar") ? 999_999_999_999 : nil
     let judul = ada.contains("namaPanjang")
         ? "Bayar Warung Contoh Cabang Pasar Baru Sebelah Toko Karangan" : "Bayar Warung Contoh"
     let kartu = KartuKonfirmasi(
-        nominal: ada.contains("tanpaNominal") ? nil : 250_000, jenis: jenis, judul: judul,
+        nominal: ada.contains("tanpaNominal") ? nil : besar ?? 250_000, jenis: jenis, judul: judul,
         kategori: ada.contains("subKosong") ? nil : "Makan", pocket: "Bank Contoh", tanggal: ContohData.hariIni,
         pocketTujuan: "Dompet Contoh",
-        mirip: ada.contains("mirip") ? (judul, 250_000, ContohData.hariIni) : nil,
+        mirip: ada.contains("mirip") ? (judul, besar ?? 250_000, ContohData.hariIni) : nil,
         menggantikan: jenis == .transfer ? "Bayar Warung Contoh" : nil,
         ringkas: true, tombolSistem: true, belumPasti: ada.contains("belumPasti"),
         subKategori: ada.contains("subKosong") ? nil : "Jajan", adaSub: jenis == .pengeluaran, dariApp: ada.contains("tanpaApp") ? nil : "Bank Contoh",
-        biaya: ada.contains("biaya") ? 2_500 : nil, nominalLama: ada.contains("berubah") ? 200_000 : nil,
+        biaya: ada.contains("biaya") ? 2_500 : nil, nominalLama: ada.contains("berubah") ? besar.map { $0 - 1 } ?? 200_000 : nil,
         miripMenunggu: ada.contains("menunggu"), lebihBesar: ada.contains("lebihBesar")
     // Tombol sungguhan seperti di popup: tanpa `Button`, gaya tombolnya (tinggi 44) tidak ikut terukur.
     ) { _, label in Button {} label: { label } }
