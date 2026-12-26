@@ -397,15 +397,20 @@ extension Pembaca {
                 || b.memuat(#"^\W*(jl|jln|jalan|metode|sumber dana|status|subtotal|sub total)\b|^\W*(total|harga)\W*$"#)
                 || (i + 1 < baris.count && baris[i + 1].memuat(#"^\d+\s*[x×@]"#))
             { return nil }
+            // Sapaan yang berdiri sendiri dilewati; yang menyebut tokonya disisakan namanya.
+            let nama = b.ganti(sapaan, "")
             // Tautan kembali dan status bar, tanggal, lalu judul halaman: tidak tersisa kata lain.
-            if b.memuat(#"\p{L}{3}"#),
+            if nama.memuat(#"\p{L}{3}"#),
                 !b.memuat(#"^\s*[◀◁◂‹«<←❮•·]|\b([01]?\d|2[0-3])[:.][0-5]\d\b"#),
                 !b.memuat(#"\b\d{1,2} (jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)|\b(struk|receipt|bukti)\b"#),
-                b.ganti(kataJudul, "").memuat(#"\p{L}"#)
-            { return b }
+                nama.ganti(kataJudul, "").memuat(#"\p{L}"#)
+            { return nama }
         }
         return nil
     }
+
+    private static let sapaan =
+        #"^\W*(selamat datang di|welcome to)\b\W*|^\W*(selamat (datang|pagi|siang|sore|malam)|welcome)\W*$"#
 
     private static let kataJudul =
         #"\b(berhasil|sukses|selesai|successful|success|completed|pembayaran|payment|transaksi|transfer|bayar|rincian|detail|details|ringkasan|summary|pesanan(mu)?|order|tagihan|belanja|pembelian|invoice|nota|kuitansi|resi|konfirmasi|checkout|lunas|info(rmasi)?|kamu|anda|telah|sudah|yeay|hore|terima|kasih|qris|kasir|tunai|kembali(an)?)\b"#

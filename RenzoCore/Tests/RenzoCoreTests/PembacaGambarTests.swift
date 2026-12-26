@@ -39,6 +39,13 @@ private let kasusNamaTeratas: [([String], String?)] = [
     (["TOKO CONTOH", "Roti 25.000", "Subtotal 25.000", "Total 25.000"], "Toko Contoh"),
     (["SUMBER REJEKI", "Jl. Contoh 1", "Roti 25.000", "Subtotal 25.000"], "Sumber Rejeki"),
     (["10:15", "SUMBER REJEKI 2", "Kasir: 01", "Subtotal 25.000"], "Sumber Rejeki 2"),
+    (["SELAMAT DATANG", "SUMBER REJEKI", "Roti 25.000", "Subtotal 25.000"], "Sumber Rejeki"),
+    (["Selamat Datang di", "SUMBER REJEKI", "Subtotal 25.000"], "Sumber Rejeki"),
+    (["Welcome", "Welcome to", "SUMBER REJEKI", "Subtotal 25.000"], "Sumber Rejeki"),
+    (["Selamat Malam!", "SUMBER REJEKI", "Subtotal 25.000"], "Sumber Rejeki"),
+    (["SELAMAT DATANG DI SUMBER REJEKI", "Subtotal 25.000"], "Sumber Rejeki"),
+    (["Toko Selamat", "Subtotal 25.000"], "Toko Selamat"),
+    (["PAGI SORE", "Subtotal 25.000"], "Pagi Sore"),
 ]
 
 @Test(arguments: kasusNamaTeratas)
