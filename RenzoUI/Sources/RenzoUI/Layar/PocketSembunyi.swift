@@ -18,12 +18,16 @@ struct PocketSembunyi: View {
         HalamanIsian("Pocket Disembunyikan", kembali: { tutup() }) {
             ForEach(pocket) { p in
                 VStack(spacing: Spasi.s8) {
-                    HStack(spacing: 0) {
-                        // Nama panjang dipotong; jenisnya tetap utuh di baris yang sama.
-                        Text(p.nama).gaya(.body, Warna.teksSecondary).lineLimit(1)
-                        Text(" · \(p.jenis.label)").gaya(.body, Warna.teksSecondary).fixedSize()
-                        Spacer(minLength: Spasi.s12)
-                        Text(sembunyi ? "Rp ••••••" : Rupiah.teks(Hitung.saldo(p))).gaya(.body).fixedSize()
+                    Tumpuk(jarak: Spasi.s12) {
+                        HStack(spacing: 0) {
+                            // Nama panjang dipotong; jenisnya tetap utuh di baris yang sama.
+                            Text(p.nama).gaya(.body, Warna.teksSecondary).lineLimit(1)
+                            Text(" · \(p.jenis.label)").gaya(.body, Warna.teksSecondary).fixedSize()
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        // Saldo mengambil lebarnya dulu; di huruf sangat besar ia turun ke bawah nama.
+                        Text(sembunyi ? "Rp ••••••" : Rupiah.teks(Hitung.saldo(p))).gaya(.body)
+                            .nominalUtuh().layoutPriority(1)
                     }
                     .padding(Spasi.s12)
                     .accessibilityElement(children: .combine)

@@ -32,6 +32,7 @@ struct HalamanIsian<Isi: View, Kanan: View, Aksi: View>: View {
                     .padding(.bottom, Spasi.s24)
             }
             .scrollDismissesKeyboard(.interactively)
+            .ikutKetikan()
             AreaBawah { aksi }
         }
         .sampaiDasar()

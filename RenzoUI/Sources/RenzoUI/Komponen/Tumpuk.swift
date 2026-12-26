@@ -18,6 +18,20 @@ struct Tumpuk<Isi: View>: View {
 extension View {
     /// Nominal yang tidak muat mengecil, tidak patah di tengah angka.
     func nominalUtuh() -> some View { lineLimit(1).minimumScaleFactor(0.5) }
+
+    /// Di huruf sangat besar, kata yang lebih lebar dari barisnya mengecil, tidak patah di tengah.
+    func kataUtuh(_ teks: String) -> some View { modifier(KataUtuh(jumlahKata: teks.split(separator: " ").count)) }
+}
+
+private struct KataUtuh: ViewModifier {
+    let jumlahKata: Int
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
+
+    func body(content: Content) -> some View {
+        let besar = ukuranHuruf.isAccessibilitySize
+        // Baris sebanyak kata: kalau satu kata butuh dua baris, SwiftUI mengecilkan hurufnya.
+        content.lineLimit(besar ? jumlahKata : nil).minimumScaleFactor(besar ? 0.5 : 1)
+    }
 }
 
 extension String {

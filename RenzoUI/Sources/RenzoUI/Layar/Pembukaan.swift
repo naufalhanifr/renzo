@@ -237,6 +237,7 @@ public struct Pembukaan: View {
                 // Isi yang digulir tidak boleh menimpa status bar.
                 .clipped()
                 .scrollDismissesKeyboard(.interactively)
+                .ikutKetikan()
             }
             AreaBawah { aksi }
                 // "Lewati" berganti "Lanjut" setelah Shortcuts dibuka.

@@ -47,6 +47,7 @@ public struct BarisIsian: View {
         HStack(spacing: Spasi.s12) {
             susunan {
                 Text(label).gaya(.body, galat ? Warna.bahaya : Warna.teksSecondary)
+                    .kataUtuh(label)
                     // Label mengambil lebarnya dulu; tanpa ini lebar dibagi dua dan label panjang patah.
                     .layoutPriority(1)
                 Text(nilai)
@@ -226,6 +227,18 @@ private struct MenuPilih<Nilai: Hashable>: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Menggulir layar sampai isian dengan id ini terlihat. Diisi oleh `ikutKetikan`.
+    @Entry fileprivate var gulirKeIsian: (UUID) -> Void = { _ in }
+}
+
+extension View {
+    /// Dipasang di `ScrollView` berisi `BarisTeks`: nama yang turun ke baris kedua tidak tersembunyi di balik tombol.
+    func ikutKetikan() -> some View {
+        ScrollViewReader { gulir in environment(\.gulirKeIsian) { gulir.scrollTo($0) } }
+    }
+}
+
 /// Baris isian yang diketik langsung di tempatnya.
 public struct BarisTeks: View {
     let label: String
@@ -237,6 +250,8 @@ public struct BarisTeks: View {
     /// Label VoiceOver, bila `label` yang terlihat dipakai juga oleh baris lain.
     var suara: String?
     @FocusState private var fokus: Bool
+    @State private var id = UUID()
+    @Environment(\.gulirKeIsian) private var gulirKeIsian
     @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
     public init(
@@ -278,6 +293,8 @@ public struct BarisTeks: View {
                     .submitLabel(.done)
                     .focused($fokus)
                     .accessibilityLabel(suara ?? label)
+                    .id(id)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { _ in ikuti() }
             }
         }
         .animation(Gerak.pudar, value: galat)
@@ -291,7 +308,9 @@ public struct BarisTeks: View {
             PenutupKeyboard.bersama.tahan()
             fokus = true
         }
+        .onChange(of: fokus) { ikuti() }
         .onChange(of: teks) {
+            ikuti()
             guard !angka else { return }
             // Isian bersumbu tegak menulis baris baru saat tombol selesai ditekan.
             if teks.contains("\n") {
@@ -300,6 +319,12 @@ public struct BarisTeks: View {
             }
             teks.batasiNama()
         }
+    }
+
+    /// Sesudah tata letaknya selesai, gulir seperlunya; isian yang sudah terlihat tidak bergerak.
+    private func ikuti() {
+        guard fokus else { return }
+        Task { if fokus { gulirKeIsian(id) } }
     }
 }
 

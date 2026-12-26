@@ -480,9 +480,17 @@ private struct PengaturanPengingat: View {
                                 HStack(spacing: Spasi.s12) {
                                     Ubin(ikon: d.bills.ikon, ukuran: .baris)
                                     VStack(alignment: .leading, spacing: Spasi.s2) {
-                                        Text(d.bills.nama).gaya(.body)
-                                        Text("\(Tanggal.tanpaHari(d.tempo)) · \(Rupiah.teks(d.bills.nominal))")
-                                            .gaya(.label, Warna.teksSecondary)
+                                        Text(d.bills.nama).gaya(.body).kataUtuh(d.bills.nama)
+                                        // Tidak muat sebaris: nominalnya turun utuh, "Rp" tidak terpisah dari angkanya.
+                                        ViewThatFits(in: .horizontal) {
+                                            Text("\(Tanggal.tanpaHari(d.tempo)) · \(Rupiah.teks(d.bills.nominal))").lineLimit(1)
+                                            VStack(alignment: .leading, spacing: 0) {
+                                                Text(Tanggal.tanpaHari(d.tempo))
+                                                Text(Rupiah.teks(d.bills.nominal)).nominalUtuh()
+                                            }
+                                            .fixedSize(horizontal: false, vertical: true)
+                                        }
+                                        .gaya(.label, Warna.teksSecondary)
                                     }
                                 }
                             }

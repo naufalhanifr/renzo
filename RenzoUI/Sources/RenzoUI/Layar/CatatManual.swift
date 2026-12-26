@@ -107,6 +107,7 @@ struct CatatManual: View, @MainActor Equatable {
                 .padding(.vertical, Spasi.s12)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .ikutKetikan()
             // Huruf sangat besar: di dalam gulir nominalnya tertutup keypad. Yang sedang diketik harus terlihat.
             if ukuranHuruf.isAccessibilitySize {
                 NominalBesar(nilai: nominal, galat: galat)
