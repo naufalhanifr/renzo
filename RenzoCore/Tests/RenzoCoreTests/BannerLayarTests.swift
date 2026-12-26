@@ -36,8 +36,9 @@ func kataSelesaiSoalPesananBukanBukti(kata: String) {
 }
 
 @Test func daerahBannerMengikutiUkuranTeks() {
-    // Jarak dari atas layar: 0,06; 0,13; 0,20; 0,44; 0,50.
-    let baris = [0.94, 0.87, 0.80, 0.56, 0.50].map { (teks: "x", atas: CGFloat($0)) }
-    #expect(PembacaGambar.tertutup(baris, teksBesar: false) == 2)
-    #expect(PembacaGambar.tertutup(baris, teksBesar: true) == 4)
+    // Jarak dari atas layar: 0,06; 0,13; 0,19; 0,30; 0,44; 0,50.
+    let baris = [0.94, 0.87, 0.81, 0.70, 0.56, 0.50].map { (teks: "x", atas: CGFloat($0)) }
+    #expect(PembacaGambar.tertutup(baris, ukuran: .biasa) == 2)
+    #expect(PembacaGambar.tertutup(baris, ukuran: .sedang) == 3)
+    #expect(PembacaGambar.tertutup(baris, ukuran: .besar) == 5)
 }

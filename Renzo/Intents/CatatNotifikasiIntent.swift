@@ -88,10 +88,14 @@ struct LengkapiNamaIntent: AppIntent {
         guard let id, UUID(uuidString: id) != nil, let context = try? Penyimpanan.wadah().mainContext else { return .result() }
         var (baris, tertutup) = ([String](), 0)
         if (try? cariHasilBaca(id, context)) != nil, let data = gambar?.data {
-            // Banner notifikasi ikut membesar bersama ukuran teks. Yang tidak dikenali dianggap besar.
-            let biasa: [UIContentSizeCategory] = [.extraSmall, .small, .medium, .large]
-            (baris, tertutup) = await barisGambar(
-                data, teksBesar: !biasa.contains(UIApplication.shared.preferredContentSizeCategory))
+            // Yang tidak dikenali dianggap besar.
+            let ukuran: PembacaGambar.UkuranTeks =
+                switch UIApplication.shared.preferredContentSizeCategory {
+                case .extraSmall, .small, .medium, .large: .biasa
+                case .extraLarge, .extraExtraLarge, .extraExtraExtraLarge: .sedang
+                default: .besar
+                }
+            (baris, tertutup) = await barisGambar(data, ukuran: ukuran)
         }
         // Diambil sesudah membaca gambar: selagi itu bisa sudah diurus di Renzo.
         let perluDicek = try? cariHasilBaca(id, context)
@@ -110,9 +114,9 @@ struct LengkapiNamaIntent: AppIntent {
 }
 
 /// Baca gambar dibatasi: iOS memutus aksi di latar belakang sekitar 30 detik, dan popup masih harus tampil.
-@MainActor private func barisGambar(_ data: Data, teksBesar: Bool) async -> (baris: [String], tertutup: Int) {
+@MainActor private func barisGambar(_ data: Data, ukuran: PembacaGambar.UkuranTeks) async -> (baris: [String], tertutup: Int) {
     let (hasil, kirim) = AsyncStream.makeStream(of: (baris: [String], tertutup: Int).self)
-    let baca = Task { kirim.yield((try? await PembacaGambar.barisLayar(dari: data, teksBesar: teksBesar)) ?? ([], 0)) }
+    let baca = Task { kirim.yield((try? await PembacaGambar.barisLayar(dari: data, ukuran: ukuran)) ?? ([], 0)) }
     let batas = Task {
         try await Task.sleep(for: .seconds(8))
         kirim.yield(([], 0))

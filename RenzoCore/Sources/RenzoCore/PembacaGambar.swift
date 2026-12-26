@@ -11,19 +11,31 @@ public enum PembacaGambar {
         try await potongan(dari: gambar).map(\.teks)
     }
 
-    /// Untuk potret layar otomatis: `tertutup` banyaknya baris teratas di daerah banner notifikasi.
-    public static func barisLayar(dari gambar: Data, teksBesar: Bool) async throws -> (baris: [String], tertutup: Int) {
-        let hasil = try await potongan(dari: gambar)
-        return (hasil.map(\.teks), tertutup(hasil, teksBesar: teksBesar))
+    /// Ukuran teks yang sedang dipakai iPhone; banner notifikasi ikut membesar bersamanya.
+    public enum UkuranTeks: Sendable {
+        /// Sampai Large, XL sampai XXXL, dan ukuran aksesibilitas atau yang tidak dikenali.
+        case biasa, sedang, besar
     }
 
-    /// Tepi bawah banner iOS, diukur di simulator sebagai bagian dari tinggi layar. Teks biasa: 0,131 (SE), 0,141
-    /// (390), 0,157 (Dynamic Island). Teks terbesar: 0,41 (SE), 0,36 (390), 0,44 (Dynamic Island). Dipakai nilai
-    /// tertinggi plus sedikit jarak: salah ke arah ini hanya membuat namanya kosong. Ukuran di atas standar tetapi di
-    /// bawah aksesibilitas belum diukur, jadi ikut batas besar.
+    /// Untuk potret layar otomatis: `tertutup` banyaknya baris teratas di daerah banner notifikasi.
+    public static func barisLayar(dari gambar: Data, ukuran: UkuranTeks) async throws -> (baris: [String], tertutup: Int) {
+        let hasil = try await potongan(dari: gambar)
+        return (hasil.map(\.teks), tertutup(hasil, ukuran: ukuran))
+    }
+
+    /// Tepi bawah banner iOS (isi 2 baris), diukur di simulator sebagai bagian dari tinggi layar: SE, 390, Dynamic
+    /// Island. Large: 0,131, 0,141, 0,157. XL: 0,141, 0,148, 0,165. XXL: 0,151, 0,156, 0,173. XXXL: 0,162, 0,164,
+    /// 0,181. Aksesibilitas terbesar: 0,41, 0,36, 0,44. Dipakai nilai tertinggi tiap tingkat plus sedikit jarak:
+    /// salah ke arah ini hanya membuat namanya kosong.
     /// `atas`: tepi atas baris, dihitung dari bawah gambar (0 sampai 1).
-    static func tertutup(_ baris: [(teks: String, atas: CGFloat)], teksBesar: Bool) -> Int {
-        baris.prefix { 1 - $0.atas < (teksBesar ? 0.45 : 0.17) }.count
+    static func tertutup(_ baris: [(teks: String, atas: CGFloat)], ukuran: UkuranTeks) -> Int {
+        let batas: CGFloat =
+            switch ukuran {
+            case .biasa: 0.17
+            case .sedang: 0.2
+            case .besar: 0.45
+            }
+        return baris.prefix { 1 - $0.atas < batas }.count
     }
 
     private static func potongan(dari gambar: Data) async throws -> [(teks: String, atas: CGFloat)] {
