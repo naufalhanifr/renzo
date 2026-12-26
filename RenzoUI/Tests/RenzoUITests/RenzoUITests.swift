@@ -198,7 +198,10 @@ import UIKit
     ("Kopi Susu Aren", "\n Susu Aren", "Kopi Susu Aren"), ("Kopi Susu Aren", "Kopi \n Aren", "Kopi Susu Aren"),
     ("Kopi Susu Aren", "Kopi Susu \n", "Kopi Susu Aren"), ("Kopi Susu Aren", "\n", "Kopi Susu Aren"),
     ("Kopi", "Kopi\n", "Kopi"), ("Kopi", "Ko\npi", "Kopi"),
-    ("", "Kopi\nSusu", "KopiSusu"), ("Teh", "TehKopi\nSusu", "TehKopiSusu"),
+    ("", "Kopi\nSusu", "Kopi Susu"), ("Teh", "TehKopi\nSusu", "TehKopi Susu"),
+    // Tempelan beberapa baris (QA No 225): baris baru menjadi spasi, yang di ujung dibuang.
+    ("", "Baris Satu\r\nBaris Dua", "Baris Satu Baris Dua"), ("", "Satu\n\nDua\n", "Satu Dua"),
+    ("", "Kopi \n \n Susu", "Kopi Susu"),
 ])
 func tombolSelesaiTidakMenghapusPilihan(lama: String, baru: String, hasil: String) {
     var teks = baru

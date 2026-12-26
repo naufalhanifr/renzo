@@ -86,7 +86,7 @@ private struct GambarTambahShortcut: View {
     private func baris(_ teks: String) -> some View {
         HStack {
             Text(teks).gaya(.label)
-            Spacer(minLength: 0)
+            Spacer(minLength: Spasi.s4)
             Text("›").gaya(.label, Warna.teksSecondary)
         }
         .padding(.horizontal, Spasi.s6)

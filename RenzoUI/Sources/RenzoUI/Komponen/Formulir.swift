@@ -55,7 +55,8 @@ public struct JudulBagian: View {
 
     public var body: some View {
         Tumpuk {
-            Text(judul).gaya(.bodyMedium, Warna.teksSecondary).frame(maxWidth: .infinity, alignment: .leading)
+            Text(judul).gaya(.bodyMedium, Warna.teksSecondary).kataUtuh(judul)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if let keterangan {
                 Text(keterangan).gaya(.bodyMedium, Warna.teksSecondary).nominalUtuh().angkaBergerak(keterangan)
             }

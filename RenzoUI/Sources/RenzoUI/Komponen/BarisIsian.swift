@@ -365,8 +365,8 @@ public struct BarisTeks: View {
 }
 
 extension String {
-    /// Membuang baris baru. Bila baris baru itu datang dari tombol selesai yang menimpa kata terpilih (hasilnya
-    /// awal dan akhir teks lama dengan satu "\n" di antaranya), teks lama dikembalikan utuh.
+    /// Baris baru dari tempelan menjadi satu spasi. Bila baris baru itu datang dari tombol selesai yang menimpa kata
+    /// terpilih (hasilnya awal dan akhir teks lama dengan satu "\n" di antaranya), teks lama dikembalikan utuh.
     mutating func selesaikanBaris(sebelumnya lama: String) {
         let bagian = split(separator: "\n", omittingEmptySubsequences: false)
         if bagian.count == 2, lama.hasPrefix(bagian[0]), lama.hasSuffix(bagian[1]),
@@ -374,7 +374,8 @@ extension String {
         {
             self = lama
         } else {
-            removeAll(where: \.isNewline)
+            self = split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }.joined(separator: " ")
         }
     }
 

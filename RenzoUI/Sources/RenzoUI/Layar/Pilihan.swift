@@ -199,9 +199,9 @@ struct LembarPengeluaranAsal: View {
             }
             ForEach(daftar) { t in
                 BarisLembar(terakhir: t === daftar.last) { pilih(t) } isi: {
-                    HStack(spacing: Spasi.s12) {
+                    Tumpuk(jarak: Spasi.s12) {
                         VStack(alignment: .leading, spacing: Spasi.s2) {
-                            Text(t.judul).gaya(.body)
+                            Text(t.judul).gaya(.body).kataUtuh(t.judul)
                             Text(Tanggal.lengkap(t.tanggal)).gaya(.label, Warna.teksSecondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
