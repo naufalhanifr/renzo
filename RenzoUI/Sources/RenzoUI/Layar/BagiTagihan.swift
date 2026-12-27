@@ -340,7 +340,7 @@ struct EditorSplit: View, @MainActor Equatable {
                     nama: orang.nama, namaLain: isian.filter { $0.id != id }.map(\.nama),
                     sudahBayar: sudahBayar(id),
                     hapus: {
-                        for i in pesanan?.item.indices ?? 0..<0 { pesanan?.item[i].pemesan.removeAll { $0.bagian == id } }
+                        pesanan?.cabut(id)
                         isian.removeAll { $0.id == id }
                         lembar = nil
                     }

@@ -213,3 +213,13 @@ func tombolSelesaiTidakMenghapusPilihan(lama: String, baru: String, hasil: Strin
     teks.selesaikanBaris(sebelumnya: lama)
     #expect(teks == hasil)
 }
+
+@Test func hapusOrangMeratakanPorsiPesanannyaSaja() {
+    let (saya, budi, ani) = (UUID(), UUID(), UUID())
+    func item(_ pemesan: [(UUID, Int)]) -> PesananSplit.Item {
+        .init(nama: "Es Teh", jumlah: 4, harga: 5_000, pemesan: pemesan.map { .init(bagian: $0.0, porsi: $0.1) })
+    }
+    var p = PesananSplit(item: [item([(saya, 2), (budi, 1), (ani, 1)]), item([(saya, 3), (budi, 1)])])
+    p.cabut(ani)
+    #expect(p.item == [item([(saya, 1), (budi, 1)]), item([(saya, 3), (budi, 1)])])
+}

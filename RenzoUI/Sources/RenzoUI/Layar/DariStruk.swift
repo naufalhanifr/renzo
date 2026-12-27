@@ -10,6 +10,22 @@ extension PesananSplit {
     }
 }
 
+extension PesananSplit.Item {
+    /// Menambah atau mencabut pemesan mengembalikan porsinya jadi rata.
+    mutating func gantiPemesan(_ id: UUID) {
+        var ada = pemesan.map(\.bagian)
+        if ada.contains(id) { ada.removeAll { $0 == id } } else { ada.append(id) }
+        pemesan = ada.map { .init(bagian: $0) }
+    }
+}
+
+extension PesananSplit {
+    /// Orang yang dihapus dari split: pesanan yang tidak dia ikuti tidak berubah.
+    mutating func cabut(_ id: UUID) {
+        for i in item.indices where item[i].pemesan.contains(where: { $0.bagian == id }) { item[i].gantiPemesan(id) }
+    }
+}
+
 /// Daftar pesanan di layar "Dari Struk".
 struct KartuPesanan: View {
     @Binding var pesanan: PesananSplit
@@ -58,7 +74,7 @@ struct KartuPesanan: View {
                     let porsi = item.pemesan.first { $0.bagian == o.id }?.porsi
                     Button {
                         Getar.pilih()
-                        pilih(o.id, di: i)
+                        pesanan.item[i].gantiPemesan(o.id)
                     } label: {
                         LabelChip(
                             nama: porsi.map { rata ? o.nama : "\(o.nama) · \($0)" } ?? o.nama, ikon: nil,
@@ -81,13 +97,6 @@ struct KartuPesanan: View {
         }
         .padding(Spasi.s12)
         .overlay(alignment: .bottom) { Garis() }
-    }
-
-    /// Menambah atau mencabut pemesan mengembalikan porsinya jadi rata.
-    private func pilih(_ id: UUID, di i: Int) {
-        var pemesan = pesanan.item[i].pemesan.map(\.bagian)
-        if pemesan.contains(id) { pemesan.removeAll { $0 == id } } else { pemesan.append(id) }
-        pesanan.item[i].pemesan = pemesan.map { .init(bagian: $0) }
     }
 }
 

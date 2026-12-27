@@ -37,9 +37,9 @@ struct Bagikan: View {
                 .accessibilityElement(children: .combine)
             }
             Text(
-                tujuan?.nomor.isEmpty == false
-                    ? "Semua yang punya link bisa melihat nama, nominal, dan nomor ini. Link yang sudah dikirim tidak bisa ditarik."
-                    : "Semua yang punya link bisa melihat nama dan nominal ini. Link yang sudah dikirim tidak bisa ditarik."
+                tujuan == nil
+                    ? "Halaman link juga menampilkan tanggal, bagian saya, dan jumlah yang sudah dibayar tiap orang. Semua yang punya link bisa melihatnya, dan link yang sudah dikirim tidak bisa ditarik."
+                    : "Halaman link juga menampilkan tanggal, bagian saya, jumlah yang sudah dibayar tiap orang, dan tujuan transfer di atas. Semua yang punya link bisa melihatnya, dan link yang sudah dikirim tidak bisa ditarik."
             )
             .gaya(.label, Warna.teksSecondary)
             if link == nil {
