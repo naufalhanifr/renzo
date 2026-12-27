@@ -45,7 +45,7 @@ extension SplitBill {
 
     public static func punyaSplit(_ t: Transaksi) -> Bool { !bagian(t).isEmpty }
 
-    private static func satu(_ id: UUID, _ context: ModelContext) throws -> (orang: BagianSplit, asal: Transaksi) {
+    static func satu(_ id: UUID, _ context: ModelContext) throws -> (orang: BagianSplit, asal: Transaksi) {
         guard let b = try context.fetch(FetchDescriptor<BagianSplit>(predicate: #Predicate { $0.id == id })).first
         else { throw GalatSplit.tidakAda }
         let asal = b.transaksi
@@ -55,7 +55,7 @@ extension SplitBill {
         return (b, t)
     }
 
-    private static func sisa(_ b: BagianSplit, _ asal: Transaksi) -> Int {
+    static func sisa(_ b: BagianSplit, _ asal: Transaksi) -> Int {
         b.saya || b.diikhlaskan ? 0 : max(0, b.nominal - pembayaran(b, asal).reduce(0) { $0 + $1.nominal })
     }
 
@@ -104,7 +104,10 @@ extension SplitBill {
                 context.insert(b)
             }
         }
-        for b in lama where !ids.contains(b.id) { context.delete(b) }
+        for b in lama where !ids.contains(b.id) {
+            try lepasKartu(b, context)
+            context.delete(b)
+        }
         let id = t.id
         let struk = try context.fetch(FetchDescriptor<StrukSplit>(predicate: #Predicate { $0.transaksi == id }))
         if let pesanan {
@@ -134,11 +137,19 @@ extension SplitBill {
         guard baris.allSatisfy({ pembayaran($0, t).isEmpty }) else { throw GalatSplit.sudahAdaPembayaran }
         let id = t.id
         let struk = try context.fetch(FetchDescriptor<StrukSplit>(predicate: #Predicate { $0.transaksi == id }))
+        for b in baris { try lepasKartu(b, context) }
         let urungan = Urungan.split(baris, struk.first)
         baris.forEach(context.delete)
         struk.forEach(context.delete)
         try context.simpanAtauBatal()
         Urungan.terakhir = urungan
+    }
+
+    /// Kartu yang masih menunggu sebagai pembayaran orang yang dihapus kembali jadi Pemasukan biasa.
+    private static func lepasKartu(_ b: BagianSplit, _ context: ModelContext) throws {
+        for p in try context.fetch(FetchDescriptor<PerluDicek>()) where b.pembayaran.contains(p.id) {
+            try pilihOrang(nil, untuk: p, context)
+        }
     }
 
     // MARK: Pembayaran
@@ -149,7 +160,7 @@ extension SplitBill {
         return aktif.first { $0.jenis == .tunai } ?? aktif.first { $0.id == terakhir } ?? aktif.first
     }
 
-    private static func judul(_ nama: String) -> String { "\(nama) bayar Split Bill" }
+    static func judul(_ nama: String) -> String { "\(nama) bayar Split Bill" }
 
     /// "Tandai Sudah Bayar": sisa orang itu masuk ke `pocket` sebagai pembayaran. Bisa di-Undo.
     @discardableResult
@@ -231,6 +242,9 @@ extension SplitBill {
             }
             t.kategori = asal.kategori
             t.refundDari = asal
+            // Satu uang: waktu catat yang sama mengenali potongannya lagi (`uangTerpecah`).
+            t.dibuat = pemasukan.dibuat
+            try lepas(t.id, context)
             b.pembayaran.append(t.id)
             hasil.append(t)
             milik.append(b.id)

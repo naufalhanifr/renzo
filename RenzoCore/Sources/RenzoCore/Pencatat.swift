@@ -375,7 +375,10 @@ public enum Pencatat {
             (autodebet ? tandaAutodebet : bukanBayar ? tandaBukanBayar : "")
             + (bukanPindah(teks, hasil) ? tandaBukanPindah : "") + (sebutPindah ? "" : tandaTanpaSebutan)
         let baca = try simpanBaca(hasil, app: app, sumber: .notifikasi, sidikSumber: tanda + sidik, teks: kalimat, context)
-        if let utama = baca.utama { try isiDariBills(utama, context) }
+        if let utama = baca.utama {
+            try SplitBill.cocokkan(utama, context)
+            try isiDariBills(utama, context)
+        }
         // Biaya yang menempel tampil di popup induknya.
         let sendiri = baca.biaya?.indukBiaya == nil ? baca.biaya : nil
         return [baca.utama, sendiri].compactMap { $0 }.map { p in
@@ -629,7 +632,10 @@ public enum Pencatat {
         }
         let baru = try simpanKePerluDicek(hasil, app: "", sumber: sumber, pocketCadangan: pocket, context)
         baru?.sidikGambar = (hasil.jamPasti ? "" : tandaJamKira) + (hasil.nominalRagu ? tandaRagu : "") + sidik
-        if let baru { try isiDariBills(baru, context) }
+        if let baru {
+            try SplitBill.cocokkan(baru, context)
+            try isiDariBills(baru, context)
+        }
         try context.simpanAtauBatal()
         return baru
     }
@@ -669,7 +675,7 @@ public enum Pencatat {
     }
 
     /// `nil` bila judulnya bergantung pada Kategori (Pengeluaran tanpa nama).
-    private static func judulPilihan(_ jenis: JenisTransaksi, _ nama: String?) -> String? {
+    static func judulPilihan(_ jenis: JenisTransaksi, _ nama: String?) -> String? {
         switch jenis {
         case .pengeluaran: nama.map { "Bayar " + JudulOtomatis.rapikan($0) }
         case .pemasukan: nama.map { "Transfer dari " + JudulOtomatis.rapikan($0) } ?? "Pemasukan"
@@ -766,6 +772,9 @@ public enum Pencatat {
         let nama = perluDicek.namaTerbaca
         var otomatis = ["", nama, judulPilihan(perluDicek.jenis, nama)].contains(perluDicek.judul)
         if !otomatis { otomatis = try judulPasanganPocket(perluDicek.judul, context) }
+        if !otomatis, let orang = try SplitBill.orangBayar(perluDicek.id, context) {
+            otomatis = perluDicek.judul == SplitBill.judul(orang.nama)
+        }
         // Tanpa nama, "Bayar <Kategori>" buatan Renzo; Kategorinya bisa sudah diganti sesudah judul dibuat.
         if !otomatis, nama == nil { otomatis = try judulKategori(perluDicek.judul, context) }
         // Judul jadwal Pemasukan tidak ikut ke Jenis lain.
@@ -812,6 +821,7 @@ public enum Pencatat {
             perluDicek.pocketTujuan = semua.first { $0.id == asli.1 }
         }
         perluDicek.refundDari = nil
+        try SplitBill.lepas(id, context)
         // Transfer dan Refund tidak memakai Kategori: dibiarkan, supaya masih ada bila Jenisnya dikembalikan.
         if jenis == .pengeluaran || jenis == .pemasukan {
             let golongan: JenisKategori = jenis == .pemasukan ? .pemasukan : .pengeluaran
@@ -916,9 +926,11 @@ public enum Pencatat {
             FetchDescriptor<Transaksi>(
                 predicate: #Predicate { $0.nominal == nominal && $0.tanggal >= awal && $0.tanggal <= akhir },
                 sortBy: [SortDescriptor(\.tanggal)]))
-        let dekat = senominal.first { t in
+        func cocok(_ t: Transaksi) -> Bool {
             berdekatan(t.tanggal, t.sidikGambar, perluDicek.tanggal, perluDicek.sidikGambar) && t.id != sendiri && t.id != diganti && t.jenis != .penyesuaian && [t.pocket, t.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true }
         }
+        let dekat = try senominal.first { try cocok($0) && !SplitBill.orangBerbeda(sendiri, $0.id, context) }
+            ?? SplitBill.uangTerpecah(nominal, dari: awal, sampai: akhir, context).first(where: cocok)
         if let dekat { return dekat }
         return try kabarTerlambat(perluDicek, nominal, diganti, context)
     }
@@ -970,7 +982,7 @@ public enum Pencatat {
     }
 
     /// Sama, sebelum Kategorinya diperhitungkan: yang mengisi popup.
-    private static func billsMirip(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Bills? {
+    static func billsMirip(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Bills? {
         guard [.pengeluaran, .pemasukan].contains(perluDicek.jenis), let nominal = perluDicek.nominal,
             let pocket = perluDicek.pocket,
             perluDicek.sidikGambar?.hasPrefix(tandaBukanBayar) != true, try miripBills(perluDicek, context) == nil
@@ -1030,13 +1042,21 @@ public enum Pencatat {
         return try context.fetch(FetchDescriptor<PerluDicek>(sortBy: [SortDescriptor(\.dibuat)])).first { p in
             p !== perluDicek && p.dibuat < perluDicek.dibuat && p.id != perluDicek.gantikan && p.gantikan != perluDicek.id
                 && p.indukBiaya == nil && perluDicek.indukBiaya != p.id && p.judul != Pembaca.judulBiaya
-                && p.nominal == nominal && (p.jenis == perluDicek.jenis || sisiTransfer(p, perluDicek))
+                && p.nominal == nominal
+                && (p.jenis == perluDicek.jenis || sisiTransfer(p, perluDicek)
+                    || uangMasuk(p, context) && uangMasuk(perluDicek, context))
+                && (try? SplitBill.orangBerbeda(p.id, perluDicek.id, context)) != true
                 && berdekatan(p.tanggal, p.sidikGambar, perluDicek.tanggal, perluDicek.sidikGambar)
                 // Salah satunya belum ber-Pocket (app dengan beberapa Pocket): app yang sama sudah cukup.
                 && (pocket.isEmpty || p.pocket == nil && p.pocketTujuan == nil
                     ? p.namaApp == perluDicek.namaApp
                     : [p.pocket, p.pocketTujuan].contains { $0.map { pocket.contains($0.id) } == true })
         }
+    }
+
+    /// Pemasukan, atau kartu yang sudah dikenali sebagai pembayaran Split Bill: uang yang sama bisa dikabarkan dua kali.
+    private static func uangMasuk(_ p: PerluDicek, _ context: ModelContext) -> Bool {
+        p.jenis == .pemasukan || p.jenis == .refund && (try? SplitBill.orangBayar(p.id, context)) != nil
     }
 
     /// Uang keluar atau masuk tanpa nama yang tidak menyebut pindahan, di sisi Transfer yang masih menunggu (SE No 77).
@@ -1163,7 +1183,10 @@ public enum Pencatat {
                 context.insert(AplikasiNotifikasi(namaApp: AplikasiDidukung.cocokkan(app) ?? app, pocket: milik))
             }
         }
-        if perluDicek.jenisDipilih, let sidik = perluDicek.sidik {
+        // Pembayaran Split Bill tidak diajarkan sebagai kebiasaan nama itu.
+        let bayarSplit = try asal != nil && SplitBill.orangBayar(id, context) != nil
+        if jenis != .refund { try SplitBill.lepas(id, context) }
+        if perluDicek.jenisDipilih, !bayarSplit, let sidik = perluDicek.sidik {
             // Pilihan terbaru menimpa yang lama (sidik unik).
             if let masuk = Kebiasaan.arah(sidik) {
                 if let nama = perluDicek.namaTerbaca { try Kebiasaan.ingat(nama, masuk: masuk, jenis, context) }

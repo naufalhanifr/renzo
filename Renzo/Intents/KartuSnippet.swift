@@ -111,6 +111,24 @@ struct KartuSnippet: SnippetIntent {
                     Button(intent: PilihIntent(id: id, pilihan: dipilih)) { label }
                 })
         }
+        if isian == .orang {
+            let halaman = DaftarPilihan.halaman(
+                try SplitBill.calonOrang(hasil, context), ke: BukaPilihanIntent.halaman[id] ?? 0)
+            // Sudah dipilih: bisa dikembalikan jadi Pemasukan biasa.
+            let bukan: [(id: UUID, nama: String, ikon: String?)] =
+                hasil.jenis == .refund ? [(IsianPilihan.bukanSplit, "Bukan Split Bill", nil)] : []
+            return AnyView(
+                KartuPilihan(
+                    judul: "Pilih Orang",
+                    pilihan: bukan + halaman.isi.map { ($0.id, "\($0.nama) · \($0.transaksi.judul)", nil) },
+                    terpilih: nil,
+                    ringkasan: [hasil.judul, hasil.nominal.map(Rupiah.teks) ?? ""].filter { !$0.isEmpty }
+                        .joined(separator: " · "),
+                    lain: halaman.adaLain ? lain("Orang Lain") : nil
+                ) { dipilih, label in
+                    Button(intent: PilihIntent(id: id, pilihan: dipilih)) { label }
+                })
+        }
         if isian == .pocket || isian == .pocketTujuan {
             return AnyView(try daftarPocket(tujuan: isian == .pocketTujuan, hasil, bolehLewati: bolehLewati, context))
         }

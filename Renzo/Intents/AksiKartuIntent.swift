@@ -5,13 +5,16 @@ import SwiftData
 
 /// Isian yang pilihannya tampil di dalam kartu snippet.
 enum IsianPilihan: String, AppEnum {
-    case kategori, subKategori, pocket, pocketTujuan, jenis, namaSendiri
+    case kategori, subKategori, pocket, pocketTujuan, jenis, namaSendiri, orang
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Isian"
     static let caseDisplayRepresentations: [IsianPilihan: DisplayRepresentation] = [
         .kategori: "Kategori", .subKategori: "Sub Kategori", .pocket: "Pocket", .pocketTujuan: "Pocket tujuan", .jenis: "Jenis",
-        .namaSendiri: "Nama sendiri",
+        .namaSendiri: "Nama sendiri", .orang: "Orang Split Bill",
     ]
+
+    /// "Bukan Split Bill" di daftar orang, juga dengan id tetap.
+    static let bukanSplit = UUID(uuid: (3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
 
     /// Jawaban "Ini nama kamu sendiri?", juga dengan id tetap.
     static let pilihanSendiri: [(id: UUID, ya: Bool, nama: String)] = [
@@ -162,6 +165,8 @@ struct PilihIntent: AppIntent {
                 try Kebiasaan.jawabNamaSendiri(hasil, ya: jawaban.ya, context)
                 bukaSisiKosong(hasil)
             }
+        case .orang:
+            try SplitBill.pilihOrang(dipilih == IsianPilihan.bukanSplit ? nil : dipilih, untuk: hasil, context)
         case nil: break
         }
         try context.save()
