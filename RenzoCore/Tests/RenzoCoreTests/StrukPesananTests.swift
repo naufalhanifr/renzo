@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 
 @testable import RenzoCore
@@ -28,5 +29,38 @@ struct StrukPesananTests {
         #expect(Pembaca.pesanan(baris: ["Transfer Berhasil", "Nominal Rp 50.000 termasuk PPN"]).item.count <= 1)
         let besar = PesananSplit(item: (0..<300).map { _ in .init(nama: "A", jumlah: .max, harga: .max) })
         #expect(besar.jumlahTertulis == Rupiah.maksimum)
+    }
+
+    @Test func angkaDiAtasBatasDianggapTidakTerbaca() {
+        let liar = "9.000.000.000.000.000.000"
+        #expect(Pembaca.pesanan(baris: ["Pajak \(liar)", "PPN \(liar)"]).pajak == 0)
+        let p = Pembaca.pesanan(baris: ["Kopi Contoh 2 x \(liar)", "Teh Contoh 1 x 5.000"])
+        #expect(p.item.map(\.nama) == ["Teh Contoh"])
+    }
+
+    @Test func jumlahPajakLayananDiskonBerhentiDiBatas() {
+        let batas = "999.999.999.999"
+        let p = Pembaca.pesanan(
+            baris: ["Pajak", "Service", "Diskon"].flatMap { ["\($0) \(batas)", "\($0) \(batas)"] })
+        #expect([p.pajak, p.layanan, p.diskon] == Array(repeating: Rupiah.maksimum, count: 3))
+    }
+
+    @Test @MainActor func pesananTersimpanYangLiarDisaringSaatDibaca() throws {
+        let context = try wadahUji().mainContext
+        let t = Transaksi(
+            jenis: .pengeluaran, nominal: 50_000, judul: "Makan Uji", tanggal: .now,
+            pocket: Pocket(nama: "Tunai Uji", jenis: .tunai), sumber: .manual)
+        context.insert(t)
+        let a = UUID()
+        let liar = PesananSplit(
+            item: [
+                .init(nama: "Meluap", jumlah: 2, harga: .max), .init(nama: "Minus", jumlah: -1, harga: 1000),
+                .init(nama: "Nol", jumlah: 0, harga: 1000), .init(nama: "Harga minus", harga: -1),
+                .init(nama: "Baik", harga: 1000, pemesan: [.init(bagian: a, porsi: .max), .init(bagian: a, porsi: 0)]),
+            ], pajak: .max, layanan: .min, diskon: 500)
+        context.insert(StrukSplit(transaksi: t.id, pesanan: try JSONEncoder().encode(liar)))
+        #expect(
+            SplitBill.pesanan(t)
+                == PesananSplit(item: [.init(nama: "Baik", harga: 1000)], diskon: 500))
     }
 }

@@ -131,7 +131,7 @@ extension SplitBill {
         let id = t.id
         let query = FetchDescriptor<StrukSplit>(predicate: #Predicate { $0.transaksi == id })
         return (try? t.modelContext?.fetch(query))?.first
-            .flatMap { try? JSONDecoder().decode(PesananSplit.self, from: $0.pesanan) }
+            .flatMap { try? JSONDecoder().decode(PesananSplit.self, from: $0.pesanan) }?.wajar
     }
 
     /// Hanya bila belum ada yang membayar. Bisa di-Undo.

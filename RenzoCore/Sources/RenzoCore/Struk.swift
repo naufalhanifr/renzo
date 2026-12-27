@@ -1,6 +1,18 @@
 import Foundation
 
 extension PesananSplit {
+    /// Data tersimpan bisa datang dari cadangan yang diubah: angka liar dibuang sebelum dipakai layar.
+    var wajar: PesananSplit {
+        func nominal(_ n: Int) -> Int { (0...Rupiah.maksimum).contains(n) ? n : 0 }
+        var hasil = PesananSplit(item: [], pajak: nominal(pajak), layanan: nominal(layanan), diskon: nominal(diskon))
+        hasil.item = item.filter { (1...999).contains($0.jumlah) && (0...Rupiah.maksimum).contains($0.harga) }.map {
+            var i = $0
+            i.pemesan.removeAll { !(1...999).contains($0.porsi) }
+            return i
+        }
+        return hasil
+    }
+
     /// Total menurut daftar pesanannya: semua item + pajak + layanan − diskon.
     public var jumlahTertulis: Int {
         func batasi(_ n: Int) -> Int { min(max(n, 0), Rupiah.maksimum) }
@@ -32,7 +44,10 @@ extension Pembaca {
             guard hasil.item.count < 200, jumlah > 0, !nama.isEmpty else { return }
             hasil.item.append(.init(nama: nama, jumlah: jumlah, harga: harga))
         }
-        func angka(_ teks: String?) -> Int? { teks.flatMap { Int($0.filter(\.isNumber)) } }
+        // Di atas batas nominal dianggap tidak terbaca.
+        func angka(_ teks: String?) -> Int? {
+            teks.flatMap { Int($0.filter(\.isNumber)) }.flatMap { $0 <= Rupiah.maksimum ? $0 : nil }
+        }
         for mentah in tanpaBilahStatus(baris).prefix(500) {
             let satu = String(mentah.prefix(200)).trimmingCharacters(in: .whitespaces)
             let nama = namaSebelumnya
@@ -44,7 +59,9 @@ extension Pembaca {
             if satu.memuat(bukanPesanan) || satu.memuat(sudahDihitung) || satu.memuat(#"\btermasuk\b"#) { continue }
             if potongan || pajak || layanan {
                 guard let n = angka(satu.semua(uang + #"\)?\s*$"#).last?.grup[0] ?? nil) else { continue }
-                if potongan { hasil.diskon += n } else if pajak { hasil.pajak += n } else { hasil.layanan += n }
+                // Jumlahnya juga tidak melewati batas.
+                func tambahkan(_ ke: inout Int) { ke = min(ke + n, Rupiah.maksimum) }
+                if potongan { tambahkan(&hasil.diskon) } else if pajak { tambahkan(&hasil.pajak) } else { tambahkan(&hasil.layanan) }
             } else if let c = satu.semua(#"^"# + kali + uang + #"(?:\s+"# + uang + #")?$"#).first {
                 if let nama, let q = angka(c.grup[0]), let harga = angka(c.grup[1]) { tambah(nama, q, harga) }
             } else if let c = satu.semua(#"^(.*?\p{L}.*?)\s+"# + kali + uang + #"(?:\s+"# + uang + #")?$"#).first {
