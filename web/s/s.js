@@ -54,7 +54,7 @@ function tampil() {
   if (d.galat) return main.replaceChildren(el('h1', '', 'Split Bill'), el('p', '', d.galat));
 
   const orang = d.orang.map(([nama, bagian, dibayar, ikhlas], i) => {
-    let keterangan = i === 0 ? 'Yang bayar' : dibayar > 0 && dibayar !== bagian ? 'Bayar ' + rupiah(dibayar) : null;
+    let keterangan = i === 0 ? (nama === 'Yang bayar' ? null : 'Yang bayar') : dibayar > 0 && dibayar !== bagian ? 'Bayar ' + rupiah(dibayar) : null;
     let tanda = null;
     if (i > 0) {
       const [kelas, isi] = ikhlas ? ['netral', 'Tidak ditagih']
