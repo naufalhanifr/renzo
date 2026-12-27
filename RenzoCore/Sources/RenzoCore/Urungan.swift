@@ -105,13 +105,14 @@ public struct Urungan {
                         !kini.contains(where: { $0.jenis == .penyesuaian && $0.pocket?.id == id && $0.dibuat > dihapus })
                     else { return false }
                 }
-                // Pembayaran Split Bill tidak ikut diperiksa jumlahnya.
+                // Hanya Refund toko yang dijumlahkan: uang Split Bill boleh membuat totalnya melewati nominal.
                 let split = Set((try? semua(BagianSplit.self, context))?.flatMap(\.pembayaran) ?? [])
                 for (asal, refund) in Dictionary(
                     grouping: baris.filter { $0.asal != nil && !split.contains($0.t.id) }, by: { $0.asal! })
                 where !ikut.contains(asal) {
                     let induk = petaKini[asal]!
-                    if Pencatat.totalRefund(induk) + refund.reduce(0, { $0 + $1.t.nominal }) > induk.nominal { return false }
+                    let toko = induk.refund.reduce(0) { split.contains($1.id) ? $0 : $0 + $1.nominal }
+                    if toko + refund.reduce(0, { $0 + $1.t.nominal }) > induk.nominal { return false }
                 }
                 return true
             }

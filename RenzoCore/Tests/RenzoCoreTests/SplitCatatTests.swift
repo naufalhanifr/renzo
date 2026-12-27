@@ -113,6 +113,21 @@ struct SplitCatatTests {
         #expect(try ringkas(d.makan).orang[2].status == .lunas)
     }
 
+    @Test func undoRefundTokoMengembalikanKeadaanYangMelewatiNominal() throws {
+        let d = try isi()
+        let toko = Transaksi(
+            jenis: .refund, nominal: 30_000, judul: "Refund Toko", tanggal: .now - 3_600, pocket: d.bank, sumber: .manual)
+        d.context.insert(toko)
+        toko.refundDari = d.makan
+        try d.context.save()
+        try SplitBill.tandaiSudahBayar(d.ids[1], ke: d.tunai, d.context)
+        try SplitBill.tandaiSudahBayar(d.ids[2], ke: d.tunai, d.context)
+
+        _ = try Pencatat.hapusTransaksi(toko, d.context)
+        try #require(Urungan.terakhir).kembalikan(d.context)
+        #expect(d.makan.refund.count == 3 && Hitung.saldo(d.bank) == 430_000)
+    }
+
     @Test func konfirmasiPembayaranSplitBolehMelewatiSisaTetapiRefundBiasaTidak() throws {
         let d = try isi()
         try SplitBill.tandaiSudahBayar(d.ids[2], ke: d.tunai, d.context)
