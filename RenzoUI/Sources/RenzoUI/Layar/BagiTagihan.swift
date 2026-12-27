@@ -305,17 +305,20 @@ struct EditorSplit: View, @MainActor Equatable {
                 lembar = nil
             }
         case .pesanan(let i):
-            LembarPesanan(
-                awal: i.flatMap { pesanan?.item[$0] }, batal: { lembar = nil },
-                hapus: i.map { i in
-                    {
-                        lembar = nil
-                        pesanan?.item.remove(at: i)
+            // Selama lembarnya menutup sesudah Hapus, `i` sudah di luar daftar.
+            if i.map({ $0 < pesanan?.item.count ?? 0 }) ?? true {
+                LembarPesanan(
+                    awal: i.flatMap { pesanan?.item[$0] }, batal: { lembar = nil },
+                    hapus: i.map { i in
+                        {
+                            lembar = nil
+                            pesanan?.item.remove(at: i)
+                        }
                     }
+                ) { item in
+                    if let i { pesanan?.item[i] = item } else { pesanan?.item.append(item) }
+                    lembar = nil
                 }
-            ) { item in
-                if let i { pesanan?.item[i] = item } else { pesanan?.item.append(item) }
-                lembar = nil
             }
         case .jumlah(let i):
             if let item = pesanan?.item[i] {
