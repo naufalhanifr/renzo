@@ -57,7 +57,11 @@ extension SplitBill {
     }
 
     static func sisa(_ b: BagianSplit, _ asal: Transaksi) -> Int {
-        b.saya || b.diikhlaskan ? 0 : max(0, b.nominal - pembayaran(b, asal).reduce(0) { $0 + $1.nominal })
+        sisa(b, pembayaran(b, asal))
+    }
+
+    static func sisa(_ b: BagianSplit, _ bayar: [Transaksi]) -> Int {
+        b.saya || b.diikhlaskan ? 0 : max(0, b.nominal - bayar.reduce(0) { $0 + $1.nominal })
     }
 
     // MARK: Simpan dan hapus

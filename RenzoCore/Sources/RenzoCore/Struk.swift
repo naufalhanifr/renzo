@@ -49,7 +49,8 @@ extension Pembaca {
             teks.flatMap { Int($0.filter(\.isNumber)) }.flatMap { $0 <= Rupiah.maksimum ? $0 : nil }
         }
         for mentah in tanpaBilahStatus(baris).prefix(500) {
-            let satu = String(mentah.prefix(200)).trimmingCharacters(in: .whitespaces)
+            // Spasi berulang dirapatkan dulu: deretan panjang membuat regex di bawah mundur berkali-kali.
+            let satu = mentah.prefix(200).split(whereSeparator: \.isWhitespace).joined(separator: " ")
             let nama = namaSebelumnya
             namaSebelumnya = nil
             // Pajak, layanan, dan diskon: angka terakhir di barisnya. "Sudah termasuk" tidak ditambahkan lagi.
@@ -64,13 +65,13 @@ extension Pembaca {
                 if potongan { tambahkan(&hasil.diskon) } else if pajak { tambahkan(&hasil.pajak) } else { tambahkan(&hasil.layanan) }
             } else if let c = satu.semua(#"^"# + kali + uang + #"(?:\s+"# + uang + #")?$"#).first {
                 if let nama, let q = angka(c.grup[0]), let harga = angka(c.grup[1]) { tambah(nama, q, harga) }
-            } else if let c = satu.semua(#"^(.*?\p{L}.*?)\s+"# + kali + uang + #"(?:\s+"# + uang + #")?$"#).first {
+            } else if let c = satu.semua(#"^([^\p{L}]*\p{L}.*?)\s+"# + kali + uang + #"(?:\s+"# + uang + #")?$"#).first {
                 if let q = angka(c.grup[1]), let harga = angka(c.grup[2]) { tambah(c.grup[0]!, q, harga) }
             } else if let c = satu.semua(#"^(\d{1,2})\s*[x×]?\s+(\p{L}.*?)\s+"# + uang + #"$"#).first {
                 guard let q = angka(c.grup[0]), q > 0, let total = angka(c.grup[2]) else { continue }
                 // Tidak habis dibagi: satu baris seharga totalnya.
                 if total % q == 0 { tambah(c.grup[1]!, q, total / q) } else { tambah("\(q)× \(c.grup[1]!)", 1, total) }
-            } else if let c = satu.semua(#"^(.*?\p{L}.*?)\s+(?:(?:Rp|IDR)\.?\s*)?(\d{1,3}(?:[.,]\d{3})+)(?:[.,]\d{2})?$"#).first {
+            } else if let c = satu.semua(#"^([^\p{L}]*\p{L}.*?)\s+(?:(?:Rp|IDR)\.?\s*)?(\d{1,3}(?:[.,]\d{3})+)(?:[.,]\d{2})?$"#).first {
                 if let harga = angka(c.grup[1]) { tambah(c.grup[0]!, 1, harga) }
             } else if satu.memuat(#"\p{L}"#), satu.semua(uang).isEmpty {
                 namaSebelumnya = satu

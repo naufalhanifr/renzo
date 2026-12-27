@@ -122,9 +122,10 @@ public enum SplitBill {
         let id = transaksi.id
         let milik = bagian.filter { $0.transaksi == id }
         guard !milik.isEmpty else { return nil }
+        let bayar = pembayaran(milik, transaksi)
         return RingkasanSplit(
             transaksi: transaksi,
-            orang: milik.sorted { ($0.urutan, $0.dibuat) < ($1.urutan, $1.dibuat) }.map { orang($0, transaksi) })
+            orang: milik.sorted { ($0.urutan, $0.dibuat) < ($1.urutan, $1.dibuat) }.map { orang($0, bayar[$0.id] ?? []) })
     }
 
     /// Semua split yang Transaksinya ada: yang belum lunas dulu, di tiap kelompok yang terbaru di atas.
@@ -150,12 +151,20 @@ public enum SplitBill {
 
     /// Pembayaran orang ini: Refund Transaksinya yang id-nya tercatat di barisnya.
     static func pembayaran(_ b: BagianSplit, _ asal: Transaksi) -> [Transaksi] {
-        let ids = Set(b.pembayaran)
-        return asal.refund.filter { ids.contains($0.id) }
+        pembayaran([b], asal)[b.id] ?? []
     }
 
-    private static func orang(_ b: BagianSplit, _ asal: Transaksi) -> OrangSplit {
-        let bayar = pembayaran(b, asal)
+    /// Sama, untuk banyak orang satu Pengeluaran sekaligus (kuncinya `BagianSplit.id`): Refund-nya dibaca sekali.
+    static func pembayaran(_ baris: [BagianSplit], _ asal: Transaksi) -> [UUID: [Transaksi]] {
+        var pemilik: [UUID: [UUID]] = [:]
+        for b in baris { for id in Set(b.pembayaran) { pemilik[id, default: []].append(b.id) } }
+        var hasil: [UUID: [Transaksi]] = [:]
+        if pemilik.isEmpty { return hasil }
+        for t in asal.refund { for orang in pemilik[t.id] ?? [] { hasil[orang, default: []].append(t) } }
+        return hasil
+    }
+
+    private static func orang(_ b: BagianSplit, _ bayar: [Transaksi]) -> OrangSplit {
         let dibayar = bayar.reduce(0) { $0 + $1.nominal }
         let status: StatusBagian? =
             b.saya

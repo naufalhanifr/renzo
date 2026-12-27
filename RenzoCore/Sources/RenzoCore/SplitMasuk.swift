@@ -23,9 +23,13 @@ extension SplitBill {
         let asal = Dictionary(
             try context.fetch(FetchDescriptor<Transaksi>()).filter { $0.jenis == .pengeluaran }.map { ($0.id, $0) },
             uniquingKeysWith: { a, _ in a })
+        var bayar: [UUID: [Transaksi]] = [:]
+        for (id, orang) in Dictionary(grouping: baris, by: \.transaksi) {
+            if let t = asal[id] { bayar.merge(pembayaran(orang, t)) { a, _ in a } }
+        }
         let calon = baris.compactMap { b -> CalonOrang? in
             guard let t = asal[b.transaksi] else { return nil }
-            let tagihan = sisa(b, t)
+            let tagihan = sisa(b, bayar[b.id] ?? [])
             guard tagihan > 0 else { return nil }
             return CalonOrang(
                 id: b.id, nama: b.nama, sisa: tagihan, transaksi: t, cocokNama: cocok(b.nama, p.namaTerbaca))

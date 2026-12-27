@@ -36,10 +36,11 @@ public enum Hitung {
     /// Transfer dan Penyesuaian tidak dihitung. Refund mengurangi Pengeluaran di Periode Pengeluaran asalnya,
     /// jadi `transaksi` harus memuat refund walaupun tanggal refund-nya di luar Periode.
     public static func total(_ transaksi: [Transaksi], di periode: Periode) -> Total {
-        transaksi.reduce(into: Total()) { hasil, t in
+        var pengurang = Pengurang()
+        return transaksi.reduce(into: Total()) { hasil, t in
             switch t.jenis {
             case .pemasukan where periode.memuat(t.tanggal): hasil.pemasukan += t.nominal
-            default: hasil.pengeluaran += pengeluaran(t, periode)
+            default: hasil.pengeluaran += pengeluaran(t, periode, &pengurang)
             }
         }
     }
@@ -47,10 +48,11 @@ public enum Hitung {
     /// Terpakai per Budget di Periode itu; Budget Kategori menghitung semua sub-nya. Aturan refund sama dengan `total`.
     public static func pemakaianBudget(_ budget: Budget, _ transaksi: [Transaksi], di periode: Periode) -> Int {
         let sasaran = budget.kategori?.id
+        var pengurang = Pengurang()
         return transaksi.reduce(0) { jumlah, t in
             let kategori = t.jenis == .refund ? t.refundDari?.kategori : t.kategori
             let cocok = kategori?.id == sasaran || sasaran != nil && kategori?.induk?.id == sasaran
-            return cocok ? jumlah + pengeluaran(t, periode) : jumlah
+            return cocok ? jumlah + pengeluaran(t, periode, &pengurang) : jumlah
         }
     }
 
@@ -63,21 +65,35 @@ public enum Hitung {
         }
     }
 
-    private static func pengeluaran(_ t: Transaksi, _ periode: Periode) -> Int {
+    private static func pengeluaran(_ t: Transaksi, _ periode: Periode, _ pengurang: inout Pengurang) -> Int {
         switch t.jenis {
         case .pengeluaran where periode.memuat(t.tanggal): t.nominal
         case .refund where t.refundDari.map({ periode.memuat($0.tanggal) }) == true:
-            -terhitung(t, dari: t.refundDari!)
+            -pengurang.terhitung(t, dari: t.refundDari!)
         default: 0
         }
     }
 
-    /// Bagian satu Refund yang mengurangi Pengeluaran: Refund dan uang Split Bill bersama tidak pernah melebihi
+    /// Bagian tiap Refund yang mengurangi Pengeluaran: Refund dan uang Split Bill bersama tidak pernah melebihi
     /// nominal asalnya. Yang lebih dulu dihitung lebih dulu. Saldo tetap memakai nominal penuh.
-    private static func terhitung(_ refund: Transaksi, dari asal: Transaksi) -> Int {
-        let ini = (refund.tanggal, refund.dibuat, refund.id.uuidString)
-        let sebelum = asal.refund.reduce(0) { ($1.tanggal, $1.dibuat, $1.id.uuidString) < ini ? $0 + $1.nominal : $0 }
-        return min(refund.nominal, max(0, asal.nominal - sebelum))
+    /// Dihitung sekali per Pengeluaran asal: menjumlahkan ulang di tiap Refund naik kuadrat.
+    private struct Pengurang {
+        private var nilai: [UUID: Int] = [:]
+        private var sudah: Set<UUID> = []
+
+        mutating func terhitung(_ refund: Transaksi, dari asal: Transaksi) -> Int {
+            if sudah.insert(asal.id).inserted {
+                let urut = asal.refund.map { (kunci: ($0.tanggal, $0.dibuat, $0.id.uuidString), id: $0.id, nominal: $0.nominal) }
+                    .sorted { $0.kunci < $1.kunci }
+                let batas = asal.nominal
+                var sebelum = 0
+                for r in urut {
+                    nilai[r.id] = min(r.nominal, max(0, batas - sebelum))
+                    sebelum += r.nominal
+                }
+            }
+            return nilai[refund.id] ?? 0
+        }
     }
 
     // MARK: Bills

@@ -358,6 +358,23 @@ public enum Cadangan {
                     && urut($0.urutan) && $0.pembayaran.count <= 1_000
             }
             && struk.allSatisfy { berSplit.contains($0.transaksi) && $0.pesanan.count <= 100_000 }
+            && splitMasukAkal(split, isi.transaksi)
+    }
+
+    /// Aturan yang dijaga `SplitBill.simpan`, dan satu pembayaran hanya untuk satu orang (kalau tidak, orang kedua
+    /// tampil Lunas tanpa uang). Id pembayaran tanpa Transaksi, atau yang Pengeluaran asalnya sudah dipindah, tidak
+    /// ditolak: app sendiri bisa meninggalkannya (pembayarannya dihapus atau diubah) dan tidak pernah dihitung.
+    private static func splitMasukAkal(_ split: [Isi.X], _ transaksi: [Isi.T]) -> Bool {
+        let nominal = Dictionary(transaksi.map { ($0.id, $0.nominal) }) { a, _ in a }
+        let bayaran = split.flatMap(\.pembayaran)
+        return Set(bayaran).count == bayaran.count
+            && Dictionary(grouping: split, by: \.transaksi).allSatisfy { id, orang in
+                let nama = orang.map { SplitBill.kunci($0.nama) }
+                return orang.count >= 2 && orang.filter(\.saya).count == 1
+                    && !nama.contains("") && Set(nama).count == nama.count
+                    && orang.allSatisfy { $0.saya || $0.nominal >= 1 }
+                    && orang.reduce(0) { $0 + $1.nominal } == nominal[id]
+            }
     }
 
     private static func pasang(_ isi: Isi, faceID: Bool, _ context: ModelContext) throws {

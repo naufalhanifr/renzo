@@ -63,4 +63,15 @@ struct StrukPesananTests {
             SplitBill.pesanan(t)
                 == PesananSplit(item: [.init(nama: "Baik", harga: 1000)], diskon: 500))
     }
+
+    /// No 80: deretan spasi panjang tidak membekukan pembaca, dan hasilnya sama.
+    @Test func spasiPanjangDirapatkan() {
+        let lebar = String(repeating: " ", count: 190)
+        let mulai = Date.now
+        _ = Pembaca.pesanan(baris: Array(repeating: "a" + lebar + "b", count: 500))
+        #expect(Date.now.timeIntervalSince(mulai) < 3)
+        #expect(
+            Pembaca.pesanan(baris: ["Kopi    Contoh   2 x   25.000    50.000", "PB1     5.000"])
+                == Pembaca.pesanan(baris: ["Kopi Contoh 2 x 25.000 50.000", "PB1 5.000"]))
+    }
 }
