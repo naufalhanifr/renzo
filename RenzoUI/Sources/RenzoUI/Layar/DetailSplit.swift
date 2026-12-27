@@ -24,7 +24,7 @@ private struct AlurDetailSplit: ViewModifier {
                     dibuka = nil
                 }
                 .onDisappear(perform: hapus)
-                .environment(\.toastInduk, induk?.transaksi === t ? induk : ToastInduk(transaksi: t) { pesan = $0 })
+                .environment(\.toastInduk, induk?.transaksi === t ? induk : ToastInduk(transaksi: t, tutup: { dibuka = nil }) { pesan = $0 })
             }
             .toast($pesan)
     }

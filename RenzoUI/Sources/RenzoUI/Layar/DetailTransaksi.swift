@@ -10,9 +10,11 @@ extension View {
     }
 }
 
-/// Toast dari layar di bawah semua layar tentang `transaksi`: layar di atasnya ikut tertutup saat ia dihapus.
+/// Layar paling bawah tentang `transaksi`. Menghapusnya dari layar di atas: `tutup` semua layar itu sekaligus, baru
+/// hapus, lalu `tampil` toast di sini. Layar di tengah tumpukan tidak selalu bisa menutup dirinya sendiri.
 struct ToastInduk {
     let transaksi: Transaksi
+    let tutup: @MainActor () -> Void
     let tampil: @MainActor (PesanToast?) -> Void
 }
 
@@ -33,11 +35,11 @@ private struct AlurDetail: ViewModifier {
             .navigationDestination(item: $dibuka) { t in
                 DetailTransaksi(transaksi: t) {
                     dibuang = t
-                    dibuka = nil
+                    if let induk, induk.transaksi === t { induk.tutup() } else { dibuka = nil }
                 }
                 // Baru dihapus setelah layarnya benar-benar tertutup.
                 .onDisappear(perform: hapus)
-                .environment(\.toastInduk, induk?.transaksi === t ? induk : ToastInduk(transaksi: t) { pesan = $0 })
+                .environment(\.toastInduk, induk?.transaksi === t ? induk : ToastInduk(transaksi: t, tutup: { dibuka = nil }) { pesan = $0 })
             }
             .toast($pesan)
     }

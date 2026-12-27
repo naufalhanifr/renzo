@@ -112,6 +112,8 @@ private struct BukaKabar: ViewModifier {
                         dibuang = t
                         tutup()
                     }
+                    // Bukan `tutup()`: dengan layar lain di atasnya, penutupnya tertinggal dan menelan ketukan.
+                    .environment(\.toastInduk, ToastInduk(transaksi: t, tutup: { layar = nil }) { pesan = $0 })
                 case .perluDicek: DaftarPerluDicek()
                 case .bills(let item, let lanjut):
                     DetailBills(
