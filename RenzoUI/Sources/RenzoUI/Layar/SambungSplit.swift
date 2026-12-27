@@ -39,9 +39,6 @@ struct SambungSplit: View {
     private var layar: some View {
         let semua = calon
         let potong = rencana(dipilih)
-        let lebih = potong.reduce(0) { jumlah, p in
-            jumlah + max(0, p.nominal - (semua.first { $0.id == p.bagian }?.orang.sisa ?? 0))
-        }
         return HalamanIsian("Sambungkan", kembali: { tutup() }) {
             KartuBaris {
                 Tumpuk(jarak: Spasi.s12) {
@@ -74,11 +71,6 @@ struct SambungSplit: View {
                         }
                     }
                 }
-            }
-            if lebih > 0, let pocket = pemasukan.pocket {
-                Text("Kelebihan \(Rupiah.teks(lebih)) masuk Saldo \(pocket.nama), tidak mengurangi pengeluaran.".rpUtuh)
-                    .gaya(.body, Warna.teksSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         } aksi: {
             Button("Simpan", action: simpan).buttonStyle(.utama).tunggu(potong.isEmpty ? "Pilih orang dulu." : nil)

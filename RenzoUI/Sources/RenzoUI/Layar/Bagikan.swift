@@ -78,11 +78,12 @@ private struct LembarTujuan: View {
     @State private var atasNama = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spasi.s12) {
+        LembarIsian {
             Text("Tujuan Transfer").gaya(.subtitle).accessibilityAddTraits(.isHeader)
             Input("Bank atau e-wallet", nilai: $bank)
             Input("Nomor", nilai: $nomor).keyboardType(.numbersAndPunctuation)
             Input("Atas nama", nilai: $atasNama)
+        } aksi: {
             Button("Simpan") {
                 let isi = [bank, nomor, atasNama].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 simpan(isi.allSatisfy(\.isEmpty) ? nil : TujuanTransfer(bank: isi[0], nomor: isi[1], atasNama: isi[2]))

@@ -203,6 +203,7 @@ private struct LembarOrangSplit: View {
     @Environment(\.dynamicTypeSize) private var ukuranHuruf
     @Environment(\.modelContext) private var context
     @Query private var bagian: [BagianSplit]
+    @Query private var kartu: [PerluDicek]
     @Query(filter: #Predicate<Pocket> { !$0.disembunyikan }, sort: \Pocket.urutan) private var semuaPocket: [Pocket]
     let transaksi: Transaksi
     let orang: OrangSplit
@@ -214,6 +215,12 @@ private struct LembarOrangSplit: View {
     private var pembayaran: [Transaksi] {
         let ids = Set(bagian.first { $0.id == orang.id }?.pembayaran ?? [])
         return transaksi.refund.filter { ids.contains($0.id) }.sorted { ($0.tanggal, $0.dibuat) > ($1.tanggal, $1.dibuat) }
+    }
+
+    /// Uang masuk atas nama orang ini yang belum dikonfirmasi.
+    private var menunggu: Int {
+        let ids = Set(bagian.first { $0.id == orang.id }?.pembayaran ?? [])
+        return kartu.filter { ids.contains($0.id) }.reduce(0) { $0 + ($1.nominal ?? 0) }
     }
 
     private var judul: String {
@@ -292,6 +299,12 @@ private struct LembarOrangSplit: View {
         }
         if let pocket {
             Text("Saldo \(pocket.nama) bertambah \(Rupiah.teks(orang.sisa)).".rpUtuh).gaya(.body, Warna.teksSecondary)
+        }
+        if menunggu > 0 {
+            Banner(
+                "",
+                pesan: "\(Rupiah.teks(menunggu)) dari \(orang.nama) sudah masuk dan menunggu Konfirmasi. Cek dulu supaya tidak tercatat dua kali."
+                    .rpUtuh, nada: .peringatan)
         }
         pasangan {
             Button("Batal") { tahap = .menu }.buttonStyle(.kedua)

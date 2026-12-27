@@ -382,7 +382,6 @@ private struct LembarOrang: View {
     var hapus: (() -> Void)?
     let simpan: (String) -> Void
     @State private var isian = ""
-    @State private var tinggi: CGFloat = 0
 
     private var bersih: String { isian.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -394,32 +393,27 @@ private struct LembarOrang: View {
         let kembar = sama(bersih)
         let mati: String? = bersih.isEmpty ? "Isi Nama dulu." : kembar.map { "\($0) sudah ada di split ini." }
         let daftar = pernah.filter { sama($0) == nil }
-        VStack(alignment: .leading, spacing: Spasi.s12) {
+        LembarIsian {
             Text(nama == nil ? "Tambah Orang" : "Ubah Orang").gaya(.subtitle).accessibilityAddTraits(.isHeader)
             Input("Nama", contoh: "Nama teman", nilai: $isian, galat: kembar == nil ? nil : mati, langsungKetik: nama == nil)
             if !daftar.isEmpty {
                 Text("Pernah dipakai").gaya(.label, Warna.teksSecondary)
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(daftar, id: \.self) { n in
-                            BarisLembar(terakhir: n == daftar.last, aksi: { simpan(n) }) {
-                                HStack(spacing: Spasi.s12) {
-                                    Inisial(nama: n)
-                                    Text(n).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
-                                    Image(ikon: "plus")
-                                }
+                VStack(spacing: 0) {
+                    ForEach(daftar, id: \.self) { n in
+                        BarisLembar(terakhir: n == daftar.last, aksi: { simpan(n) }) {
+                            HStack(spacing: Spasi.s12) {
+                                Inisial(nama: n)
+                                Text(n).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
+                                Image(ikon: "plus")
                             }
                         }
                     }
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { tinggi = $0 }
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .frame(height: min(tinggi, 200))
-                .preference(key: DaftarTergulir.self, value: tinggi > 200)
             }
             if sudahBayar {
                 Text("\(nama ?? "") sudah membayar, jadi tidak bisa dihapus.").gaya(.label, Warna.teksSecondary)
             }
+        } aksi: {
             BarisTombol {
                 if let hapus {
                     Button(action: hapus) { Text("Hapus").foregroundStyle(sudahBayar ? Warna.teksDisabled : Warna.bahaya) }

@@ -68,3 +68,29 @@ struct DaftarTergulir: PreferenceKey {
     static let defaultValue = false
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
+
+/// Lembar berisian: tombolnya selalu utuh di atas keyboard, isian di atasnya yang mengalah dan digulir.
+struct LembarIsian<Isi: View, Aksi: View>: View {
+    @ViewBuilder let isi: Isi
+    @ViewBuilder let aksi: Aksi
+    @Environment(\.tinggiLayarLembar) private var tinggiLayar
+    @State private var tinggi: CGFloat = 0
+    @State private var tinggiAksi: CGFloat = 0
+
+    var body: some View {
+        // 68: celah di atas lembar 16, garis atas 24, tepi bawah 16, jarak 12.
+        let batas = max(0, tinggiLayar - tinggiAksi - 68)
+        VStack(spacing: Spasi.s12) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Spasi.s12) { isi }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { tinggi = $0 }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: tinggi == 0 ? nil : min(tinggi, batas))
+            aksi.onGeometryChange(for: CGFloat.self, of: \.size.height) { tinggiAksi = $0 }
+        }
+        .preference(key: DaftarTergulir.self, value: tinggi > batas)
+        .preference(key: LembarPenuh.self, value: true)
+    }
+}

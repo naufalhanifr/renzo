@@ -162,6 +162,12 @@ private struct AlurLembar<Nilai: Equatable, Isi: View>: ViewModifier {
     }
 }
 
+/// Lembar berisian boleh hampir penuh: saat keyboard terbuka ruangnya sempit.
+struct LembarPenuh: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 /// `true`: ada isian di lembar ini yang hilang bila ditutup sendiri.
 struct IsianBelumDisimpan: PreferenceKey {
     static let defaultValue = false
@@ -180,13 +186,14 @@ private struct PanelLembar<Isi: View>: View {
     @ViewBuilder let isi: Isi
     @State private var tinggi: CGFloat = 0
     @State private var berarea = false
+    @State private var penuh = false
     @State private var abu = false
     @Environment(\.accessibilityReduceMotion) private var diam
 
     var body: some View {
         GeometryReader { layar in
             // Lembar bertombol boleh hampir penuh, supaya tombolnya tidak tergulir keluar layar.
-            let batas = berarea ? layar.size.height - Spasi.s16 : layar.size.height * 0.85
+            let batas = berarea || penuh ? layar.size.height - Spasi.s16 : layar.size.height * 0.85
             ZStack(alignment: .bottom) {
                 Warna.tirai.opacity(naik ? 1 : 0).ignoresSafeArea()
                     .onTapGesture { if !PenutupKeyboard.bersama.tadiTerbuka { tutup() } }
@@ -209,6 +216,7 @@ private struct PanelLembar<Isi: View>: View {
                     .tarikTutup(latar: abu ? Warna.page : Warna.card, muat: tinggi <= batas, tutup: tutup)
                     .onPreferenceChange(AdaAreaBawah.self) { berarea = $0 }
                     .onPreferenceChange(LembarAbu.self) { abu = $0 }
+                    .onPreferenceChange(LembarPenuh.self) { penuh = $0 }
                     .ignoresSafeArea(.container, edges: berarea ? .bottom : [])
                     .transition(.luncur)
                     // Tanpa ini, panel yang sedang turun digambar di belakang tirai.

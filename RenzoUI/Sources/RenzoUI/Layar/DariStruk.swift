@@ -132,7 +132,7 @@ struct LembarPesanan: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spasi.s12) {
+        LembarIsian {
             Text(awal == nil ? "Tambah Pesanan" : "Ubah Pesanan").gaya(.subtitle).accessibilityAddTraits(.isHeader)
             Input("Nama", contoh: "Nama pesanan", nilai: $nama, langsungKetik: awal == nil)
             Input("Jumlah", nilai: $jumlah).keyboardType(.numberPad)
@@ -143,6 +143,7 @@ struct LembarPesanan: View {
                 )
                 .gaya(.label, Warna.teksSecondary)
             }
+        } aksi: {
             BarisTombol {
                 if let hapus {
                     Button(action: hapus) { Text("Hapus").foregroundStyle(Warna.bahaya) }.buttonStyle(.kedua)
