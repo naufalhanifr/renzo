@@ -66,6 +66,8 @@ public struct KartuRingkasan: View {
                     kotak("Pemasukan", pemasukan, Warna.pemasukanOnInverse)
                     kotak("Pengeluaran", pengeluaran, Warna.pengeluaranOnInverse)
                 }
+                // Kedua kotak setinggi yang tertinggi, juga saat satu angkanya mengecil.
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(Spasi.s16)
@@ -89,7 +91,7 @@ public struct KartuRingkasan: View {
             Text(nilai).gaya(.bodyMedium, warna).nominalUtuh().angkaBergerak(nilai)
         }
         .padding(Spasi.s12)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Warna.kacaGelapIsi, in: .rect(cornerRadius: Radius.isi))
         .overlay {
             RoundedRectangle(cornerRadius: Radius.isi).strokeBorder(Warna.kacaGelapGaris)
