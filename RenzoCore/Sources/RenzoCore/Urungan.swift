@@ -18,6 +18,8 @@ public struct Urungan {
     /// Memeriksa semua syarat dulu; `nil` berarti ditolak, selain itu pemasangnya.
     private let siapkan: (ModelContext) throws -> (() -> Void)?
 
+    init(siapkan: @escaping (ModelContext) throws -> (() -> Void)?) { self.siapkan = siapkan }
+
     public func kembalikan(_ context: ModelContext) throws {
         guard dibuatPada == Self.generasi, let pasang = try siapkan(context) else { throw GalatUrungan.berubah }
         pasang()
@@ -103,7 +105,10 @@ public struct Urungan {
                         !kini.contains(where: { $0.jenis == .penyesuaian && $0.pocket?.id == id && $0.dibuat > dihapus })
                     else { return false }
                 }
-                for (asal, refund) in Dictionary(grouping: baris.filter { $0.asal != nil }, by: { $0.asal! })
+                // Pembayaran Split Bill tidak ikut diperiksa jumlahnya.
+                let split = Set((try? semua(BagianSplit.self, context))?.flatMap(\.pembayaran) ?? [])
+                for (asal, refund) in Dictionary(
+                    grouping: baris.filter { $0.asal != nil && !split.contains($0.t.id) }, by: { $0.asal! })
                 where !ikut.contains(asal) {
                     let induk = petaKini[asal]!
                     if Pencatat.totalRefund(induk) + refund.reduce(0, { $0 + $1.t.nominal }) > induk.nominal { return false }

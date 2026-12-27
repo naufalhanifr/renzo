@@ -64,6 +64,8 @@ public struct RingkasanSplit: Identifiable {
         teman.reduce(0) { $0 + ($1.status == .diikhlaskan ? min($1.dibayar, $1.nominal) : $1.nominal) }
     }
     public var lebih: Int { teman.reduce(0) { $0 + max(0, $1.dibayar - $1.nominal) } }
+    /// Split hanya bisa dihapus bila belum ada yang membayar.
+    public var bisaDihapus: Bool { sudahKembali == 0 }
     /// Yang masih dihitung pengeluaran: nominal dikurangi Refund toko dan uang kembali, paling rendah 0.
     public var pengeluaran: Int { max(0, transaksi.nominal - Pencatat.totalRefund(transaksi)) }
 }

@@ -17,6 +17,10 @@ public enum GalatCatat: Error, Equatable {
     case refundMelebihi(sisa: Int)
     /// Pengeluaran yang punya Refund tidak boleh di bawah `minimal` (total Refund-nya), atau ganti Jenis.
     case dibawahRefund(minimal: Int)
+    /// Jenis Pengeluaran ber-split tidak bisa diganti: "Hapus Split Bill dulu".
+    case adaSplit
+    /// Nominal diganti tanpa mencocokkan bagiannya: lewat `SplitBill.simpan(nominal:)`.
+    case splitBelumCocok
 }
 
 /// Mengubah hasil baca menjadi Perlu dicek, lalu menjadi Transaksi setelah dikonfirmasi pemilik.
@@ -496,7 +500,7 @@ public enum Pencatat {
 
     /// Hanya catatan notifikasi yang belum disentuh pemilik yang boleh digantikan.
     private static func bolehDigantikan(_ t: Transaksi) -> Bool {
-        t.sumber == .notifikasi && t.bills == nil && t.refund.isEmpty && bolehPasang(t.sidikGambar)
+        t.sumber == .notifikasi && t.bills == nil && !terikat(t) && bolehPasang(t.sidikGambar)
             && (t.jejakOtomatis == jejak(t) || t.jejakOtomatis == tandaKartu + jejak(t))
     }
 
@@ -567,7 +571,7 @@ public enum Pencatat {
         func bolehNama(_ nama: String?) throws -> Bool { try nama.map { try Kebiasaan.mungkinSendiri($0, context) } ?? true }
         return try context.fetch(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.nominal == nominal && $0.tanggal >= awal && $0.tanggal <= akhir })).first { t in
             guard t.id != sendiri, t.id != diganti, t.sumber == .notifikasi, !t.notifikasiDibuang, let lain = t.pengirim ?? t.pocket?.id, lain != sisi,
-                t.bills == nil, t.refund.isEmpty, bolehPasang(t.sidikGambar), try p.jenis == .transfer && p.jenisDipilih && (t.namaTerbaca == nil || p.namaTerbaca == nil) || awalSama(p.namaTerbaca, t.namaTerbaca) || (bolehNama(t.namaTerbaca) && bolehNama(p.namaTerbaca)) else { return false }
+                t.bills == nil, !terikat(t), bolehPasang(t.sidikGambar), try p.jenis == .transfer && p.jenisDipilih && (t.namaTerbaca == nil || p.namaTerbaca == nil) || awalSama(p.namaTerbaca, t.namaTerbaca) || (bolehNama(t.namaTerbaca) && bolehNama(p.namaTerbaca)) else { return false }
             func cocok(_ transferDari: Pocket?, _ transferKe: Pocket?, _ jenis: JenisTransaksi, _ pocket: Pocket?) -> Bool { jenis == .pengeluaran && pocket != nil && pocket === transferDari || jenis == .pemasukan && pocket != nil && pocket === transferKe }
             switch (p.jenis, t.jenis) {
             case (.transfer, .transfer): return p.pocket === t.pocket && p.pocketTujuan === t.pocketTujuan
@@ -993,7 +997,7 @@ public enum Pencatat {
     /// "Mirip" bertombol utama "Sama, ganti" (`gantiNominal`) dan "Beda, simpan" (`konfirmasi`).
     public static func nominalDiganti(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Transaksi? {
         guard perluDicek.namaApp.map(punyaChat) != true, let t = try miripBills(perluDicek, context),
-            t.jejakOtomatis == tandaLunas, let nominal = perluDicek.nominal, t.nominal != nominal,
+            t.jejakOtomatis == tandaLunas, !SplitBill.punyaSplit(t), let nominal = perluDicek.nominal, t.nominal != nominal,
             (totalRefund(t)...Rupiah.maksimum).contains(nominal), nominal > 0
         else { return nil }
         return t
@@ -1089,7 +1093,10 @@ public enum Pencatat {
         if jenis == .transfer, tujuan == nil || tujuan === pocket { throw GalatCatat.pocketTujuanKosong }
         let asal = jenis == .refund && perluDicek.refundDari?.jenis == .pengeluaran ? perluDicek.refundDari : nil
         if jenis == .refund, asal == nil { throw GalatCatat.pengeluaranAsalKosong }
-        if let asal, nominal > asal.nominal - totalRefund(asal) {
+        // Pembayaran Split Bill boleh melewati sisa: uangnya nyata, hitungannya yang dibatasi.
+        if let asal, !SplitBill.bagian(asal).contains(where: { $0.pembayaran.contains(id) }),
+            nominal > asal.nominal - totalRefund(asal)
+        {
             throw GalatCatat.refundMelebihi(sisa: max(asal.nominal - totalRefund(asal), 0))
         }
         let kategori = jenis == .refund ? asal?.kategori : jenis == .transfer ? nil : perluDicek.kategori
@@ -1111,7 +1118,7 @@ public enum Pencatat {
         // Tidak disimpan diam-diam: peringatkan dulu (QA 141). Yang punya Refund atau Bills tidak bisa digantikan,
         // jadi Transfer akan menghitung uangnya dua kali (QA 142).
         if let berubah = try pasanganBerubah(perluDicek, context) {
-            if !berubah.refund.isEmpty || berubah.bills?.pemasukan == false { throw GalatCatat.pasanganTerikat }
+            if terikat(berubah) || berubah.bills?.pemasukan == false { throw GalatCatat.pasanganTerikat }
             if sudahDiperingatkan.withLock({ $0.insert(perluDicek.id).inserted }) { throw GalatCatat.pasanganBerubah }
         }
         // "Sudah" bisa ditekan selagi popup menunggu: diperingatkan dulu, tidak dicatat dua kali.
@@ -1298,10 +1305,23 @@ public enum Pencatat {
         return kartu
     }
 
-    public static func totalRefund(_ pengeluaran: Transaksi) -> Int { pengeluaran.refund.reduce(0) { $0 + $1.nominal } }
+    /// Refund toko dan uang Split Bill, paling banyak sebesar nominalnya.
+    public static func totalRefund(_ pengeluaran: Transaksi) -> Int {
+        min(pengeluaran.nominal, pengeluaran.refund.reduce(0) { $0 + $1.nominal })
+    }
+
+    /// Ber-Refund atau ber-Split Bill: tidak boleh dilebur ke Transfer.
+    public static func terikat(_ t: Transaksi) -> Bool { !t.refund.isEmpty || SplitBill.punyaSplit(t) }
 
     /// Dipanggil sebelum mengubah Transaksi yang sudah tercatat.
     public static func periksaUbah(_ t: Transaksi, jenis: JenisTransaksi, nominal: Int) throws {
+        let split = SplitBill.bagian(t)
+        if !split.isEmpty {
+            if jenis != .pengeluaran { throw GalatCatat.adaSplit }
+            if nominal != t.nominal, nominal != split.reduce(0, { $0 + $1.nominal }) {
+                throw GalatCatat.splitBelumCocok
+            }
+        }
         if t.kompensasi != nil && jenis != t.jenis
             || t.modelContext.map({ KelolaBills.pembayaran(penyeimbang: t, $0) != nil }) == true
         {
@@ -1449,7 +1469,7 @@ public enum Pencatat {
         for (sisi, arah) in [(dari, JenisTransaksi.pengeluaran), (ke, .pemasukan)] where sisi.id != pengirim {
             let calon = dekat.filter { t in
                 t.jenis == arah && t.pocket === sisi && t.sumber == .notifikasi && t.namaTerbaca == nil
-                    && t.judul != Pembaca.judulBiaya && t.bills?.pemasukan != false && t.refund.isEmpty
+                    && t.judul != Pembaca.judulBiaya && t.bills?.pemasukan != false && !terikat(t)
                     // Yang dikonfirmasi lewat kartu juga boleh, tetapi penggantinya selalu lewat kartu.
                     && (t.jejakOtomatis == jejak(t) || t.jejakOtomatis == tandaKartu + jejak(t))
             }
@@ -1588,7 +1608,7 @@ public enum Pencatat {
             return p.id
         }
         return try transaksi(nominal, dekat: tanggal, context).first { t in
-            t.jenis == arah && t.sumber == .notifikasi && t.namaTerbaca == nil && t.judul != Pembaca.judulBiaya && t.bills?.pemasukan != false && t.refund.isEmpty
+            t.jenis == arah && t.sumber == .notifikasi && t.namaTerbaca == nil && t.judul != Pembaca.judulBiaya && t.bills?.pemasukan != false && !terikat(t)
                 && t.pocket === pocket && !terpakai.contains(t.id) && !dibedakan(t)
         }?.id
     }
@@ -1610,7 +1630,7 @@ public enum Pencatat {
         }
         let t = try context.fetch(FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == id })).first
         // Yang diedit tetap digantikan: kalau tidak, uang yang sama tercatat dua kali.
-        return t.map { !dibedakan($0) && $0.refund.isEmpty && $0.bills?.pemasukan != false && cocok($0.jenis, $0.nominal, $0.pocket) } ?? false
+        return t.map { !dibedakan($0) && !terikat($0) && $0.bills?.pemasukan != false && cocok($0.jenis, $0.nominal, $0.pocket) } ?? false
     }
 
     // MARK: Transfer antar rekening sendiri
@@ -1691,7 +1711,7 @@ public enum Pencatat {
             }
         }
         for t in try transaksi(nominal, dekat: tanggal, context)
-        where t.sumber == .notifikasi && t.jenis == arah && t.bills?.pemasukan != false && t.refund.isEmpty
+        where t.sumber == .notifikasi && t.jenis == arah && t.bills?.pemasukan != false && !terikat(t)
             && t.judul != Pembaca.judulBiaya && bolehPasang(t.sidikGambar) && !terpakai.contains(t.id) && !dibedakan(t)
         {
             // Catatan tidak menyimpan app-nya: bila sisi ini belum diketahui, Pocket milik app ini dianggap app sama.

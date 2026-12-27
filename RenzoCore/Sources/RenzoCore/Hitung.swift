@@ -66,9 +66,18 @@ public enum Hitung {
     private static func pengeluaran(_ t: Transaksi, _ periode: Periode) -> Int {
         switch t.jenis {
         case .pengeluaran where periode.memuat(t.tanggal): t.nominal
-        case .refund where t.refundDari.map({ periode.memuat($0.tanggal) }) == true: -t.nominal
+        case .refund where t.refundDari.map({ periode.memuat($0.tanggal) }) == true:
+            -terhitung(t, dari: t.refundDari!)
         default: 0
         }
+    }
+
+    /// Bagian satu Refund yang mengurangi Pengeluaran: Refund dan uang Split Bill bersama tidak pernah melebihi
+    /// nominal asalnya. Yang lebih dulu dihitung lebih dulu. Saldo tetap memakai nominal penuh.
+    private static func terhitung(_ refund: Transaksi, dari asal: Transaksi) -> Int {
+        let ini = (refund.tanggal, refund.dibuat, refund.id.uuidString)
+        let sebelum = asal.refund.reduce(0) { ($1.tanggal, $1.dibuat, $1.id.uuidString) < ini ? $0 + $1.nominal : $0 }
+        return min(refund.nominal, max(0, asal.nominal - sebelum))
     }
 
     // MARK: Bills
