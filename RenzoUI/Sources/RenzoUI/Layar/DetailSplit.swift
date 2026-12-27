@@ -50,6 +50,7 @@ struct DetailSplit: View {
     @State private var bukaNanti: Transaksi?
     @State private var dilihat: Transaksi?
     @State private var edit = false
+    @State private var bagikan = false
     @State private var dialog = false
     @State private var pesan: PesanToast?
 
@@ -84,7 +85,10 @@ struct DetailSplit: View {
                     pesan = PesanToast("Sudah ada yang membayar, jadi split tidak bisa dihapus.", nada: .info)
                 }
             }
+        } aksi: {
+            Button("Bagikan") { bagikan = true }.buttonStyle(.utama)
         }
+        .navigationDestination(isPresented: $bagikan) { Bagikan(transaksi: transaksi) }
         .lapisan(dialog) {
             Dialog("Hapus Split Bill?", isi: "Transaksinya tetap ada.", bahaya: true) {
                 Button("Batal") { dialog = false }.buttonStyle(.kedua)
