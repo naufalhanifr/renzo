@@ -148,18 +148,19 @@ import UIKit
     #expect(berikutnya(sesudah: id[0], di: id, sisa: []) == nil)
 }
 
-@MainActor @Test(arguments: [true, false]) func hurufPopupMembesarSejauhMuat(mirip: Bool) {
+@MainActor @Test(arguments: [true, false], [true, false]) func hurufPopupMembesarSejauhMuat(mirip: Bool, orang: Bool) {
     let kartu = KartuKonfirmasi(
         nominal: 250_000, jenis: .pengeluaran, judul: "Bayar Warung Contoh", kategori: "Makan", pocket: "Bank Contoh",
         tanggal: ContohData.hariIni, mirip: mirip ? ("Bayar Warung Contoh", 250_000, ContohData.hariIni) : nil,
-        ringkas: true, tombolSistem: true, subKategori: "Jajan", adaSub: true, dariApp: "Bank Contoh"
+        ringkas: true, tombolSistem: true, subKategori: "Jajan", adaSub: true, dariApp: "Bank Contoh",
+        orang: orang ? .terpilih("Teman Karangan") : nil
     ) { _, label in label }
     let ukuran = hurufPopup(kartu, diminta: .accessibility5)
     let tinggi = UIHostingController(rootView: kartu.environment(\.dynamicTypeSize, ukuran))
         .sizeThatFits(in: CGSize(width: 320, height: 2000)).height
     #expect(ukuran == .large || ukuran > .large && tinggi <= 340)
     // Tanpa banner ada ruang untuk membesar; ukuran pemilik yang kecil tidak diubah.
-    #expect(mirip || ukuran > .large)
+    #expect(mirip || orang || ukuran > .large)
     #expect(hurufPopup(kartu, diminta: .small) == .small)
 }
 
@@ -169,6 +170,7 @@ import UIKit
     "mirip+lebihBesar+biaya", "berubah+biaya", "berubah+lebihBesar", "refund", "refund+mirip", "subKosong",
     "namaPanjang", "namaPanjang+mirip+biaya", "namaPanjang+lebihBesar+biaya", "namaPanjang+mirip+lebihBesar+biaya", "mirip+menunggu",
     "mirip+tanpaApp", "transfer+mirip+biaya", "belumPasti", "tanpaNominal",
+    "orang", "orang+mirip", "orangKosong+mirip", "orang+namaPanjang+mirip", "refund+split", "refund+split+mirip", "orang+mirip+besar",
     "tanpaNominal+biaya", "berubah+biaya+besar", "namaPanjang+mirip+biaya+besar", "refund+mirip+besar",
 ]) func popupMuatDiUkuranBawaan(isi: String) {
     let ada = Set(isi.split(separator: "+").map(String.init))
@@ -185,7 +187,9 @@ import UIKit
         ringkas: true, tombolSistem: true, belumPasti: ada.contains("belumPasti"),
         subKategori: ada.contains("subKosong") ? nil : "Jajan", adaSub: jenis == .pengeluaran, dariApp: ada.contains("tanpaApp") ? nil : "Bank Contoh",
         biaya: ada.contains("biaya") ? 2_500 : nil, nominalLama: ada.contains("berubah") ? besar.map { $0 - 1 } ?? 200_000 : nil,
-        miripMenunggu: ada.contains("menunggu"), lebihBesar: ada.contains("lebihBesar")
+        miripMenunggu: ada.contains("menunggu"), lebihBesar: ada.contains("lebihBesar"),
+        orang: ada.contains("orangKosong") ? .kosong : ada.contains("orang") ? .terpilih("Teman Karangan") : nil,
+        splitBill: ada.contains("split") ? "Teman Karangan" : nil
     // Tombol sungguhan seperti di popup: tanpa `Button`, gaya tombolnya (tinggi 44) tidak ikut terukur.
     ) { _, label in Button {} label: { label } }
     let tinggi = UIHostingController(rootView: kartu.environment(\.dynamicTypeSize, .large))
