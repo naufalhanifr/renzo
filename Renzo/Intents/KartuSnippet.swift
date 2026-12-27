@@ -49,6 +49,7 @@ struct KartuSnippet: SnippetIntent {
         let adaSub =
             try kategori.map { $0.induk != nil || !$0.subAktif.isEmpty }
             ?? context.fetch(FetchDescriptor<Kategori>()).contains { $0.induk != nil && !$0.dihapus }
+        let orang = try SplitBill.barisOrang(hasil, context)
         return .result(
             view: KartuKonfirmasi(
                 nominal: hasil.nominal, jenis: hasil.jenis,
@@ -61,7 +62,9 @@ struct KartuSnippet: SnippetIntent {
                 subKategori: kategori.flatMap { $0.induk == nil ? nil : $0.nama }, adaSub: adaSub,
                 dariApp: hasil.sumber == .notifikasi ? hasil.namaApp : nil,
                 biaya: try Pencatat.biaya(hasil, context)?.nominal, nominalLama: ganti?.nominal,
-                miripMenunggu: tercatat == nil, lebihBesar: try Kebiasaan.lebihBesar(hasil, context)
+                miripMenunggu: tercatat == nil, lebihBesar: try Kebiasaan.lebihBesar(hasil, context),
+                orang: orang,
+                splitBill: { if case .terpilih = orang { hasil.refundDari?.judul } else { nil } }()
             ) { aksi, label in
                 switch aksi {
                 case .kategori: Button(intent: BukaPilihanIntent(id: id, isian: .kategori)) { label }
@@ -78,6 +81,7 @@ struct KartuSnippet: SnippetIntent {
                     } else {
                         Button(intent: UbahDiRenzoIntent(id: id, ubahNama: true)) { label }
                     }
+                case .orang: Button(intent: BukaPilihanIntent(id: id, isian: .orang)) { label }
                 case .subKategori: Button(intent: BukaPilihanIntent(id: id, isian: .subKategori)) { label }
                 case .bedaSimpan: Button(intent: BedaSimpanIntent(id: id)) { label }
                 case .jenis: Button(intent: BukaPilihanIntent(id: id, isian: .jenis)) { label }
@@ -121,9 +125,8 @@ struct KartuSnippet: SnippetIntent {
                 KartuPilihan(
                     judul: "Pilih Orang",
                     pilihan: bukan + halaman.isi.map { ($0.id, "\($0.nama) · \($0.transaksi.judul)", nil) },
-                    terpilih: nil,
-                    ringkasan: [hasil.judul, hasil.nominal.map(Rupiah.teks) ?? ""].filter { !$0.isEmpty }
-                        .joined(separator: " · "),
+                    terpilih: try SplitBill.orangBayar(hasil.id, context)?.id,
+                    ringkasan: hasil.judul.isEmpty ? nil : hasil.judul,
                     lain: halaman.adaLain ? lain("Orang Lain") : nil
                 ) { dipilih, label in
                     Button(intent: PilihIntent(id: id, pilihan: dipilih)) { label }

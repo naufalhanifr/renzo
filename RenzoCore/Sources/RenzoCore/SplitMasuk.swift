@@ -95,7 +95,7 @@ extension SplitBill {
     // MARK: Klaim
 
     /// Baris orang yang memuat id pembayaran ini.
-    static func orangBayar(_ id: UUID, _ context: ModelContext) throws -> BagianSplit? {
+    public static func orangBayar(_ id: UUID, _ context: ModelContext) throws -> BagianSplit? {
         try context.fetch(FetchDescriptor<BagianSplit>()).first { $0.pembayaran.contains(id) }
     }
 
