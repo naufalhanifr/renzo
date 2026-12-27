@@ -13,5 +13,17 @@ for (const rusak of [
   link([...baik.slice(0, 4), Array(51).fill(['A', 1, 0, 0]), null]), link([...baik.slice(0, 4), [['A', -1, 0, 0]], null]),
   link(['A', '2026-13-01', ...baik.slice(2)]), link([...baik.slice(0, 5), ['a', 'b']]), '#1.' + 'A'.repeat(20000),
 ]) assert.ok(baca(rusak).galat, rusak.slice(0, 60));
+// Karakter tak terlihat dibuang (bukan ditolak), emoji gabungan tetap utuh.
+const keluarga = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}';
+const siasat = baca(link([
+  'Makan\u202E Malam\u0007', baik[1], baik[2], baik[3],
+  [['Bu\u200Bdi', 25000, 0, 0], [keluarga, 25000, 0, 0]],
+  ['Ja\uFEFFgo', '\u202E2109 \u200D8765 4321', 'Rama\u2066 Contoh'],
+]));
+assert.equal(siasat.judul, 'Makan Malam');
+assert.deepEqual(siasat.orang.map((o) => o[0]), ['Budi', keluarga]);
+assert.deepEqual(siasat.tujuan, ['Jago', '2109 8765 4321', 'Rama Contoh']);
+assert.ok(baca(link(['A', '2026-02-31', ...baik.slice(2)])).galat);
+assert.equal(baca(link(['A', '2028-02-29', ...baik.slice(2)])).galat, undefined);
 if (process.argv[2]) assert.equal(baca(new URL(process.argv[2]).hash).galat, undefined, 'link dari app ditolak');
 console.log('ok');

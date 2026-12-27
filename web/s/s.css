@@ -18,5 +18,7 @@ b { font-weight: 500; }
 .netral { background: #f1f2f4; color: #3a3d45; }
 .tujuan { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem; }
 .tujuan b { font-size: 1.125rem; }
+/* Nomor tampil sesuai urutan yang disalin, juga bila berisi huruf kanan-ke-kiri. */
+.tujuan b { direction: ltr; unicode-bidi: bidi-override; }
 button { font: inherit; font-weight: 500; color: inherit; background: #fff; border: 1px solid #c9ccd3; border-radius: .75rem; padding: .625rem 1.25rem; min-height: 44px; cursor: pointer; flex: none; }
 button:focus-visible { outline: 2px solid #17181c; outline-offset: 2px; }

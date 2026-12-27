@@ -4,6 +4,11 @@
 
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
+// Karakter tak terlihat (kontrol, pembalik arah, lebar nol) dibuang: yang tampil harus sama dengan yang disalin.
+// U+200D yang menyambung emoji dipertahankan.
+const bersih = (s) => s.replace(/(?!\u200D)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '')
+  .replace(/(?<![\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D|\u200D(?!\p{Extended_Pictographic})/gu, '');
+
 function baca(hash) {
   const cocok = /^#(\d{1,3})\.([A-Za-z0-9_-]{1,12000})$/.exec(hash);
   if (!cocok) return { galat: 'Link ini tidak lengkap atau rusak.' };
@@ -16,12 +21,19 @@ function baca(hash) {
     if (!Array.isArray(isi) || isi.length !== 6) throw 0;
     const [judul, tanggal, total, menit, orang, tujuan] = isi;
     const hari = teks(tanggal, 10) && /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.exec(tanggal);
-    const sah = teks(judul, 100) && hari && uang(total) && uang(menit) && menit < 100_000_000
+    // Tanggal yang tidak ada (31 Februari) ikut ditolak.
+    const ada = hari && new Date(Date.UTC(hari[1], hari[2] - 1, hari[3])).getUTCDate() === Number(hari[3]);
+    const sah = teks(judul, 100) && ada && uang(total) && uang(menit) && menit < 100_000_000
       && Array.isArray(orang) && orang.length >= 1 && orang.length <= 50
       && orang.every((o) => Array.isArray(o) && o.length === 4 && teks(o[0], 40) && uang(o[1]) && uang(o[2]) && (o[3] === 0 || o[3] === 1))
       && (tujuan === null || Array.isArray(tujuan) && tujuan.length === 3 && teks(tujuan[0], 40) && teks(tujuan[1], 40) && teks(tujuan[2], 60));
     if (!sah) throw 0;
-    return { judul, tanggal: `${Number(hari[3])} ${BULAN[hari[2] - 1]} ${hari[1]}`, total, menit, orang, tujuan };
+    return {
+      judul: bersih(judul), tanggal: `${Number(hari[3])} ${BULAN[hari[2] - 1]} ${hari[1]}`, total, menit,
+      orang: orang.map(([nama, ...angka]) => [bersih(nama), ...angka]),
+      // Di nomor U+200D pun dibuang.
+      tujuan: tujuan && [bersih(tujuan[0]), bersih(tujuan[1]).replace(/\u200D/g, ''), bersih(tujuan[2])],
+    };
   } catch {
     return { galat: 'Link ini tidak lengkap atau rusak.' };
   }
@@ -82,6 +94,7 @@ function tampil() {
     el('p', 'sub', `${d.tanggal} · Total ${rupiah(d.total)}`),
     el('ul', 'kartu', null, ...orang),
     tujuan,
+    el('p', 'sub', 'Siapa pun bisa membuat halaman ini dan Renzo tidak memeriksa isinya. Sebelum transfer, pastikan nomornya langsung ke temanmu.'),
     el('p', 'sub', `Status saat link ini dibuat, ${kapan}.`),
   ].filter(Boolean));
 }
