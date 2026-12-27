@@ -149,7 +149,7 @@ struct KartuAlur: ViewModifier {
             return nil
         }
         let cari = FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == id })
-        return (try? context.fetch(cari))?.first { !$0.refund.isEmpty || $0.bills != nil }
+        return (try? context.fetch(cari))?.first { Pencatat.terikat($0) || $0.bills != nil }
     }
 
     private func gantiJenis(_ p: PerluDicek, _ jenis: JenisTransaksi) {

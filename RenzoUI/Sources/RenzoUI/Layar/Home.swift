@@ -11,6 +11,8 @@ public struct Home: View {
     @Query private var perluDicek: [PerluDicek]
     @Query private var pengaturan: [Pengaturan]
     @Query private var pocket: [Pocket]
+    @Query private var bagian: [BagianSplit]
+    @State private var split = false
     @State private var tampilan = Tampilan.daily
     @State private var kategori = false
     @State private var budget = false
@@ -51,6 +53,7 @@ public struct Home: View {
         let tanggalMulai = pengaturan.first?.tanggalMulaiPeriode ?? 1
         let periode = Periode(tanggalMulai: tanggalMulai, memuat: dipilih ?? hariIni)
         let semuaPeriode = Periode.daftar(transaksi, tanggalMulai: tanggalMulai, hariIni: hariIni)
+        let belumLunas = SplitBill.daftar(transaksi, bagian).filter { !$0.lunas }
         VStack(spacing: 0) {
             HeaderLayar(sub: "Periode", judul: periode.label, terbuka: pilihPeriode, ketukJudul: { pilihPeriode = true }) {
                 TombolIkon(ikon: "search20", label: "Cari") { cari = true }
@@ -59,7 +62,7 @@ public struct Home: View {
             ScrollView {
                 LazyVStack(spacing: Spasi.s12) {
                     ringkasan(periode).masuk(0, sudah: Gerak.homeSudahMasuk)
-                    pintasan
+                    pintasan(split: belumLunas.count)
                     if !mulaiSelesai {
                         MulaiDiSini(
                             adaPocket: !pocket.isEmpty, adaNotifikasi: transaksi.contains { $0.sumber == .notifikasi },
@@ -108,6 +111,10 @@ public struct Home: View {
             .geserTab()
         }
         .background(Warna.page)
+        .environment(
+            \.lencanaSplit,
+            Dictionary(uniqueKeysWithValues: belumLunas.map { ($0.id, "\($0.sudahBayar) dari \($0.perluBayar) sudah bayar") })
+        )
         // Gerak masuk hanya sekali per proses: sesudah ini kartu baru langsung tampil.
         .task(id: menungguKunci) {
             guard !menungguKunci else { return }
@@ -125,6 +132,7 @@ public struct Home: View {
         }
         .navigationDestination(isPresented: $kategori) { DaftarKategori() }
         .navigationDestination(isPresented: $budget) { LayarBudget(hariIni: hariIni) }
+        .navigationDestination(isPresented: $split) { LayarSplit() }
         .navigationDestination(isPresented: $cek) { DaftarPerluDicek() }
         .navigationDestination(isPresented: $cari) { Cari() }
         .navigationDestination(isPresented: $bills) { DaftarBills(hariIni: hariIni) }
@@ -148,13 +156,15 @@ public struct Home: View {
             pengeluaran: Rupiah.teks(total.pengeluaran))
     }
 
-    private var pintasan: some View {
+    private func pintasan(split jumlah: Int) -> some View {
         HStack(alignment: .top, spacing: 0) {
             TilePintasan(ikon: "bills", label: "Jadwal") { bills = true }
             Spacer(minLength: 0)
             TilePintasan(ikon: "budget", label: "Budget") { budget = true }
             Spacer(minLength: 0)
             TilePintasan(ikon: "kategori", label: "Kategori") { kategori = true }
+            Spacer(minLength: 0)
+            TilePintasan(ikon: "kat-users", label: "Split Bill", jumlah: jumlah) { split = true }
             Spacer(minLength: 0)
             TilePintasan(ikon: "warning", label: "Cek", jumlah: Pencatat.tampil(perluDicek).count) { cek = true }
         }

@@ -241,7 +241,7 @@ struct DetailPocket: View {
         for t in semua where t.jenis == .pengeluaran && t.pocket === pocket && periode.memuat(t.tanggal) {
             // Yang sudah dihapus tidak digabung dengan Kategori baru bernama sama.
             let nama = t.kategori.map { $0.utama.dihapus ? "\($0.utama.nama) · Dihapus" : $0.utama.nama }
-            per[nama ?? "Lainnya", default: 0] += t.nominal - t.refund.reduce(0) { $0 + $1.nominal }
+            per[nama ?? "Lainnya", default: 0] += t.nominal - Pencatat.totalRefund(t)
         }
         return porsiTeratas(per.map { ($0.key, $0.value) }, banyak: 4)
     }

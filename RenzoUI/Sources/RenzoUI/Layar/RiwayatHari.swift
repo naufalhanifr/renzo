@@ -37,7 +37,7 @@ struct RiwayatHari: Identifiable {
                 for case .transaksi(let t) in baris {
                     switch t.jenis {
                     case .pemasukan: masuk += t.nominal
-                    case .pengeluaran: keluar += t.nominal - t.refund.reduce(0) { $0 + $1.nominal }
+                    case .pengeluaran: keluar += t.nominal - Pencatat.totalRefund(t)
                     case .transfer, .penyesuaian, .refund: break
                     }
                 }

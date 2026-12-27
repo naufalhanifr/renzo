@@ -46,6 +46,9 @@ struct CatatManual: View, @MainActor Equatable {
     var milik: Transaksi?
     /// Diisi dari gambar yang nominalnya tidak terbaca.
     var dariGambar = false
+    /// Nominal baru Transaksi ber-split: bagiannya diatur dulu, lalu semuanya disimpan bersamaan.
+    @State private var totalBaru: Int?
+    @State private var terbagi = false
     let tersimpan: (PesanToast) -> Void
 
     init(ubah t: Transaksi, tersimpan: @escaping (PesanToast) -> Void) {
@@ -127,7 +130,19 @@ struct CatatManual: View, @MainActor Equatable {
         .background(Warna.page)
         // Keyboard untuk Judul cukup menutupi keypad; keduanya tidak perlu bertumpuk.
         .ignoresSafeArea(.keyboard)
-        .onAppear(perform: isiAwal)
+        .onAppear {
+            if terbagi { return beres() }
+            isiAwal()
+        }
+        .navigationDestination(item: $totalBaru) { total in
+            if let milik {
+                EditorSplit(transaksi: milik, total: total, sebelum: { terapkan(milik, nominal: nil) }) {
+                    terbagi = true
+                    totalBaru = nil
+                }
+                .equatable()
+            }
+        }
         .onChange(of: nominal) { galat = nil }
         .onChange(of: galat) { if galat != nil { Getar.galat() } }
         .onChange(of: jenis) {
@@ -203,6 +218,48 @@ struct CatatManual: View, @MainActor Equatable {
         if jenis == .transfer, tujuan == nil { return lembar = .tujuan }
         if jenis != .transfer, kategori == nil { return lembar = .kategori }
 
+        if let milik {
+            do {
+                try Pencatat.periksaUbah(milik, jenis: jenis.transaksi, nominal: nominal)
+            } catch GalatCatat.splitBelumCocok {
+                totalBaru = nominal
+                return
+            } catch GalatCatat.adaSplit {
+                galat = "Hapus Split Bill dulu."
+                return
+            } catch {
+                galat =
+                    jenis.transaksi == .pengeluaran
+                    ? "Minimal \(Rupiah.teks(Pencatat.totalRefund(milik))) karena sudah ada Refund.".rpUtuh
+                    : "Jenis tidak bisa diubah karena sudah ada Refund."
+                return
+            }
+            terapkan(milik, nominal: nominal)
+        } else {
+            let isi = isianJadi(pocket)
+            context.insert(
+                Transaksi(
+                    jenis: jenis.transaksi, nominal: nominal, judul: isi.judul, tanggal: isi.tanggal, pocket: pocket,
+                    pocketTujuan: isi.ke, kategori: isi.golongan))
+            (try? RenzoStore.pengaturan(context))?.pocketTerakhir = pocket.id
+        }
+        do {
+            try context.save()
+        } catch {
+            context.rollback()
+            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+            return
+        }
+        beres()
+    }
+
+    private func beres() {
+        terbagi = false
+        tersimpan(PesanToast(jenis == .transfer && milik == nil ? "Transfer tersimpan" : "Transaksi tersimpan"))
+        tutup()
+    }
+
+    private func isianJadi(_ pocket: Pocket) -> (judul: String, tanggal: Date, ke: Pocket?, golongan: Kategori?) {
         let ketik = JudulOtomatis.ketikan(judul.trimmingCharacters(in: .whitespacesAndNewlines), lama: milik?.judul)
         let judulAkhir =
             switch jenis {
@@ -213,40 +270,21 @@ struct CatatManual: View, @MainActor Equatable {
         let tanggal = Pencatat.tanggalSah(self.tanggal)
         let ke = jenis == .transfer ? tujuan : nil
         let golongan = jenis == .transfer ? nil : kategori
-        if let milik {
-            do {
-                try Pencatat.periksaUbah(milik, jenis: jenis.transaksi, nominal: nominal)
-            } catch {
-                galat =
-                    jenis.transaksi == .pengeluaran
-                    ? "Minimal \(Rupiah.teks(Pencatat.totalRefund(milik))) karena sudah ada Refund.".rpUtuh
-                    : "Jenis tidak bisa diubah karena sudah ada Refund."
-                return
-            }
-            milik.jenis = jenis.transaksi
-            milik.nominal = nominal
-            milik.judul = judulAkhir
-            milik.tanggal = tanggal
-            milik.pocket = pocket
-            milik.pocketTujuan = ke
-            milik.kategori = golongan
-            for refund in milik.refund { refund.kategori = golongan }
-            Pencatat.samakanPenyeimbang(milik)
-        } else {
-            context.insert(
-                Transaksi(
-                    jenis: jenis.transaksi, nominal: nominal, judul: judulAkhir, tanggal: tanggal, pocket: pocket,
-                    pocketTujuan: ke, kategori: golongan))
-            (try? RenzoStore.pengaturan(context))?.pocketTerakhir = pocket.id
-        }
-        do {
-            try context.save()
-        } catch {
-            context.rollback()
-            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
-            return
-        }
-        tersimpan(PesanToast(jenis == .transfer && milik == nil ? "Transfer tersimpan" : "Transaksi tersimpan"))
-        tutup()
+        return (judulAkhir, tanggal, ke, golongan)
+    }
+
+    /// Menulis isian ke Transaksi yang diedit, belum disimpan. `nominal`: `nil` bila disimpan lewat Split Bill.
+    private func terapkan(_ milik: Transaksi, nominal: Int?) {
+        guard let pocket else { return }
+        let isi = isianJadi(pocket)
+        milik.jenis = jenis.transaksi
+        if let nominal { milik.nominal = nominal }
+        milik.judul = isi.judul
+        milik.tanggal = isi.tanggal
+        milik.pocket = pocket
+        milik.pocketTujuan = isi.ke
+        milik.kategori = isi.golongan
+        for refund in milik.refund { refund.kategori = isi.golongan }
+        Pencatat.samakanPenyeimbang(milik)
     }
 }

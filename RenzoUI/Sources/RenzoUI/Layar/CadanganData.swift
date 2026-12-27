@@ -37,6 +37,7 @@ struct CadanganData: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var tutup
     @Environment(\.billsBerubah) private var billsBerubah
+    @Query private var bagian: [BagianSplit]
     @State private var pilihFile = false
     /// Isi file yang menunggu konfirmasi.
     @State private var isiFile: Data?
@@ -52,6 +53,11 @@ struct CadanganData: View {
             )
             .gaya(.body, Warna.teksSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
+            if !bagian.isEmpty {
+                Text("File ini memuat nama orang di Split Bill.")
+                    .gaya(.body, Warna.teksSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             BarisTombol {
                 Button { pilihFile = true } label: {
                     if berjalan { ProgressView() } else { Text("Impor cadangan") }

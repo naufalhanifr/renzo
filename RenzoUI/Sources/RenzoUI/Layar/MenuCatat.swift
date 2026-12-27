@@ -80,22 +80,35 @@ private struct AlurCatat: ViewModifier {
     private var menu: some View {
         VStack(alignment: .leading, spacing: Spasi.s12) {
             Text("Catat Transaksi").gaya(.subtitle).accessibilityAddTraits(.isHeader)
-            baris("edit", "Catat Manual", "Isi sendiri nominal dan Kategori") {
+            BarisMenu("edit", "Catat Manual", "Isi sendiri nominal dan Kategori") {
                 mau = .manual
                 tampil = false
             }
-            baris("camera", "Scan Struk", "Foto struk, angka terisi sendiri") {
+            BarisMenu("camera", "Scan Struk", "Foto struk, angka terisi sendiri") {
                 mau = .struk
                 tampil = false
             }
-            baris("screenshot", "Dari Screenshot", "Baca bukti transfer atau bayar") {
+            BarisMenu("screenshot", "Dari Screenshot", "Baca bukti transfer atau bayar") {
                 mau = .screenshot
                 tampil = false
             }
         }
     }
+}
 
-    private func baris(_ ikon: String, _ judul: String, _ isi: String, aksi: @escaping () -> Void) -> some View {
+/// Baris pilihan bergambar di lembar. `terpilih`: centang menggantikan panah.
+struct BarisMenu: View {
+    let ikon: String
+    let judul: String
+    let isi: String
+    var terpilih = false
+    let aksi: () -> Void
+
+    init(_ ikon: String, _ judul: String, _ isi: String, terpilih: Bool = false, aksi: @escaping () -> Void) {
+        (self.ikon, self.judul, self.isi, self.terpilih, self.aksi) = (ikon, judul, isi, terpilih, aksi)
+    }
+
+    var body: some View {
         Button(action: aksi) {
             HStack(spacing: Spasi.s12) {
                 Ubin(ikon: ikon, ukuran: .pintasan)
@@ -105,7 +118,8 @@ private struct AlurCatat: ViewModifier {
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
+                Image(ikon: terpilih ? "check" : "chevronRight")
+                    .foregroundStyle(terpilih ? Warna.ikonPrimary : Warna.ikonSecondary)
             }
             .padding(Spasi.s12)
             .permukaan(Warna.card, elevasi: .satu)
@@ -113,5 +127,6 @@ private struct AlurCatat: ViewModifier {
         }
         .buttonStyle(.kartu)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(terpilih ? .isSelected : [])
     }
 }

@@ -60,6 +60,11 @@ let teksPenyeimbang = "Penyesuaian ini mengikuti pembayaran Bills. Ubah atau hap
 private let teksPenyeimbangMasuk = "Penyesuaian ini mengikuti pemasukan terjadwal. Ubah atau hapus pemasukannya."
 
 struct DetailTransaksi: View {
+    @Query private var bagian: [BagianSplit]
+    @Query private var semua: [Transaksi]
+    @State private var bagi: Transaksi?
+    @State private var splitDilihat: Transaksi?
+    @State private var sambung = false
     @Environment(\.dismiss) private var tutup
     @Environment(\.modelContext) private var context
     @Environment(\.billsBerubah) private var billsBerubah
@@ -72,7 +77,11 @@ struct DetailTransaksi: View {
 
     private var akibatHapus: String {
         let refund = Pencatat.totalRefund(transaksi)
-        let ikut = refund > 0 ? "Refund \(Rupiah.teks(refund)) ikut terhapus. " : ""
+        let kembali = transaksi.refund.reduce(0) { $0 + $1.nominal }
+        let ikut =
+            SplitBill.punyaSplit(transaksi)
+            ? (kembali > 0 ? "Split Bill dan uang kembali \(Rupiah.teks(kembali)) ikut terhapus. " : "Split Bill ikut terhapus. ")
+            : refund > 0 ? "Refund \(Rupiah.teks(refund)) ikut terhapus. " : ""
         let biaya = (try? Pencatat.biayaTercatat(transaksi, context)).flatMap { $0 }
         let admin = biaya.map { "Biaya admin \(Rupiah.teks($0.nominal)) ikut terhapus." } ?? ""
         return "Saldo Pocket dihitung ulang. \(ikut)\(admin)".rpUtuh
@@ -85,6 +94,10 @@ struct DetailTransaksi: View {
         // Penyeimbang "udah termasuk di Saldo" hanya berubah lewat pembayarannya.
         let pembayaran = t.jenis == .penyesuaian ? KelolaBills.pembayaran(penyeimbang: t, context) : nil
         let bills = (pembayaran ?? t).bills
+        let split = SplitBill.ringkasan(t, bagian)
+        let bisaSambung =
+            t.jenis == .pemasukan && t.bills == nil && t.kompensasi == nil
+            && SplitBill.daftar(semua, bagian).contains { !$0.lunas }
         HalamanIsian("Detail Transaksi", kembali: { tutup() }) {
             Text(t.jenis.teks(t.nominal)).gaya(.display, t.jenis.warna).nominalUtuh()
                 .frame(maxWidth: .infinity)
@@ -106,6 +119,18 @@ struct DetailTransaksi: View {
                 baris("Tanggal", Tanggal.lengkap(t.tanggal), pemisah: bills != nil)
                 if let bills { baris(bills.pemasukan ? "Jadwal" : "Bills", bills.nama, pemisah: false) }
             }
+            if let split {
+                KartuBaris {
+                    Button { splitDilihat = t } label: {
+                        BarisIsian(
+                            "Split Bill",
+                            nilai: split.lunas ? "Lunas" : "\(split.sudahBayar) dari \(split.perluBayar) sudah bayar")
+                    }
+                    .buttonStyle(.baris)
+                    BarisIsian("Sudah kembali", nilai: Rupiah.teks(split.sudahKembali), panah: false)
+                    BarisIsian("Dihitung pengeluaran", nilai: Rupiah.teks(split.pengeluaran), pemisah: false, panah: false)
+                }
+            }
             if pembayaran != nil {
                 Text(bills?.pemasukan == true ? teksPenyeimbangMasuk : teksPenyeimbang).gaya(.label, Warna.teksSecondary).frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -118,6 +143,12 @@ struct DetailTransaksi: View {
         } aksi: {
             if let b = t.bills {
                 Button(b.pemasukan ? "Lepas dari Jadwal" : "Lepas dari Bills") { lepas = true }.buttonStyle(.kedua)
+            }
+            if t.jenis == .pengeluaran && split == nil {
+                Button("Split Bill") { bagi = t }.buttonStyle(.kedua)
+            }
+            if bisaSambung {
+                Button("Sambungkan ke Split Bill") { sambung = true }.buttonStyle(.kedua)
             }
         }
         .lapisan(lepas) {
@@ -142,6 +173,9 @@ struct DetailTransaksi: View {
                 }.buttonStyle(.utama)
             }
         }
+        .bagiTagihan($bagi) { pesan = PesanToast("Split Bill tersimpan") }
+        .detailSplit($splitDilihat)
+        .navigationDestination(isPresented: $sambung) { SambungSplit(pemasukan: transaksi) { pesan = $0 } }
         .navigationDestination(isPresented: $edit) { CatatManual(ubah: transaksi) { pesan = $0 }.equatable() }
         .toast($pesan)
     }
