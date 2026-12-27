@@ -1366,6 +1366,9 @@ public enum Pencatat {
         let biaya = try biayaTercatat(t, context)
         let semua = t.refund + [t] + [KelolaBills.penyeimbang(t)].compactMap { $0 } + (biaya.map { $0.refund + [$0] } ?? [])
         let id = semua.map(\.id)
+        // Kartu pembayaran yang masih menunggu kembali jadi uang masuk biasa. Sebelum salinan Undo dibuat, supaya
+        // Undo tidak menempelkan Pengeluaran asal lagi.
+        for x in semua { for b in SplitBill.bagian(x) { try SplitBill.lepasKartu(b, context) } }
         let urungan = Urungan.transaksi(semua)
         semua.forEach(context.delete)
         try context.simpanAtauBatal()

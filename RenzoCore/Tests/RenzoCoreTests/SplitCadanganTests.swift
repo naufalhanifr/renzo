@@ -128,9 +128,10 @@ struct SplitCadanganWajarTests {
             return Int((benih >> 33) % UInt64(max(n, 1)))
         }
         // Simpan, bayar, dan sambungkan diberi bobot lebih.
-        let tindakan = [0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 5, 6, 7, 8, 9, 10]
+        let tindakan = [0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 5, 5, 6, 7, 8, 9, 10, 11, 11, 11]
+        var menunggu = 0
         var dibayar = 0
-        for putaran in 0..<12 {
+        for putaran in 0..<24 {
             let context = try wadahUji().mainContext
             try RenzoStore.isiAwal(context)
             context.insert(Pocket(nama: "Tunai Uji", jenis: .tunai))
@@ -193,7 +194,22 @@ struct SplitCadanganWajarTests {
                         t.nominal = baru
                         try context.save()
                     }
+                case 11 where !teman.isEmpty:
+                    // Kartu uang masuk yang masih menunggu, sebagai pembayaran seorang teman.
+                    let kartu = PerluDicek(
+                        sumber: .notifikasi, nominal: 1_000, jenis: .pemasukan, judul: "Uang Uji", tanggal: .now,
+                        pocket: pocket)
+                    context.insert(kartu)
+                    try? SplitBill.pilihOrang(teman[acak(teman.count)].id, untuk: kartu, context)
                 default: break
+                }
+                // No 235: kartu yang menunggu tidak pernah menunjuk split yang Pengeluarannya sudah hilang.
+                let ada = Set(try context.fetch(FetchDescriptor<Transaksi>()).map(\.id))
+                let orang = try context.fetch(FetchDescriptor<BagianSplit>())
+                for p in try context.fetch(FetchDescriptor<PerluDicek>()) {
+                    let milik = orang.filter { $0.pembayaran.contains(p.id) }
+                    #expect(milik.allSatisfy { ada.contains($0.transaksi) }, "putaran \(putaran) langkah \(langkah)")
+                    menunggu += milik.count
                 }
                 if langkah % 6 == 5 {
                     let data = try Cadangan.ekspor(context)
@@ -207,5 +223,6 @@ struct SplitCadanganWajarTests {
         }
         // Tanpa ini tesnya bisa lulus tanpa pernah punya pembayaran.
         #expect(dibayar > 100)
+        #expect(menunggu > 100)
     }
 }

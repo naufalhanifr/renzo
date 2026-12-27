@@ -154,8 +154,8 @@ extension SplitBill {
     }
 
     /// Kartu yang masih menunggu sebagai pembayaran orang yang dihapus kembali jadi Pemasukan biasa.
-    private static func lepasKartu(_ b: BagianSplit, _ context: ModelContext) throws {
-        for p in try context.fetch(FetchDescriptor<PerluDicek>()) where b.pembayaran.contains(p.id) {
+    static func lepasKartu(_ b: BagianSplit, _ context: ModelContext) throws {
+        for p in try context.fetch(FetchDescriptor<PerluDicek>()) where p.jenis == .refund && b.pembayaran.contains(p.id) {
             try pilihOrang(nil, untuk: p, context)
         }
     }

@@ -83,6 +83,27 @@ struct SplitMasukTests {
         #expect(d.ids.indices.allSatisfy { SplitBill.bagian(d.makan)[$0 + 1].pembayaran.isEmpty })
     }
 
+    /// No 235: hapus Pengeluarannya selagi kartu pembayaran menunggu, lalu Undo.
+    @Test func hapusPengeluaranMelepasKartuMenungguDanUndoMemulihkanSplit() throws {
+        let d = try isi()
+        let budi = try masuk(d, "BUDI SANTOSO", "25.000")
+        let citra = try masuk(d, "CITRA LESTARI", "25.000", detik: 600)
+        NamaDiketik.tandai(citra.id)
+        citra.judul = "Ketikan Uji"
+        _ = try Pencatat.hapusTransaksi(d.makan, d.context)
+        for p in [budi, citra] { #expect(p.jenis == .pemasukan && p.refundDari == nil) }
+        #expect(budi.judul == "Transfer dari Budi Santoso" && citra.judul == "Ketikan Uji")
+        #expect(try SplitBill.barisOrang(budi, d.context) == nil)
+
+        try Urungan.terakhir?.kembalikan(d.context)
+        let makan = try #require(
+            try d.context.fetch(FetchDescriptor<Transaksi>()).first { $0.judul == "Makan Malam" })
+        #expect(SplitBill.bagian(makan).map(\.nama) == ["Saya", "Budi", "Citra"])
+        #expect(SplitBill.bagian(makan).allSatisfy { $0.pembayaran.isEmpty })
+        #expect(budi.jenis == .pemasukan && budi.refundDari == nil)
+        #expect(try SplitBill.barisOrang(budi, d.context) == .kosong)
+    }
+
     @Test func gantiJenisMelepasKlaimDanJudulnya() throws {
         let d = try isi()
         let p = try masuk(d, "BUDI SANTOSO", "25.000")
