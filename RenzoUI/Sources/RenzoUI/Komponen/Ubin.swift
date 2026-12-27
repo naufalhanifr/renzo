@@ -45,11 +45,13 @@ struct Lencana: View {
     let teks: String
     let nada: Nada
     var ikon: String?
+    /// Dibaca VoiceOver sebagai ganti `teks` yang disingkat.
+    var baca: String?
 
     var body: some View {
         HStack(spacing: Spasi.s4) {
             if let ikon { Image(ikon: ikon).resizable().frame(width: 16, height: 16) }
-            Text(teks).gaya(.label, nada.warna)
+            Text(teks).gaya(.label, nada.warna).accessibilityLabel(baca ?? teks)
         }
         .foregroundStyle(nada.warna)
         .padding(.leading, Spasi.s8)

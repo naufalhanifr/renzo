@@ -23,6 +23,18 @@ extension View {
     func kataUtuh(_ teks: String) -> some View { modifier(KataUtuh(jumlahKata: teks.split(separator: " ").count)) }
 }
 
+/// Lencana tidak pernah dua baris; teks di sebelahnya yang turun. Di huruf sangat besar ia mengecil bila tetap tidak muat.
+struct LencanaUtuh: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
+
+    func body(content: Content) -> some View {
+        content
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .fixedSize(horizontal: !ukuranHuruf.isAccessibilitySize, vertical: false)
+    }
+}
+
 private struct KataUtuh: ViewModifier {
     let jumlahKata: Int
     @Environment(\.dynamicTypeSize) private var ukuranHuruf

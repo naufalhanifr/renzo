@@ -4,6 +4,8 @@ import UIKit
 
 public enum AksiKartu {
     case nominal, judul, kategori, subKategori, pocket, pocketTujuan, pengeluaranAsal, tanggal
+    /// Baris "Orang" dan "Split Bill" pada uang masuk yang membayar Split Bill.
+    case orang
     case nanti, konfirmasi
     case samaLewati, bedaSimpan, samaGanti
     /// Hanya kartu iOS.
@@ -56,6 +58,10 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     let lebihBesar: Bool
     /// Hanya kartu di app: digeser ke bawah untuk menutup.
     let tutup: (() -> Void)?
+    /// `nil`: kartu tanpa baris "Orang".
+    let orang: SplitBill.BarisOrang?
+    /// Judul Pengeluaran yang ditagih; baris "Split Bill" menggantikan "Pengeluaran Asal".
+    let splitBill: String?
     let tombol: (AksiKartu, AnyView) -> Tombol
 
     public init(
@@ -64,7 +70,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         menggantikan: String? = nil, ringkas: Bool = false, tombolSistem: Bool = false, belumPasti: Bool = false, ubahJenis: (() -> Void)? = nil,
         hapus: (() -> Void)? = nil, menempel: Bool = false,
         subKategori: String? = nil, adaSub: Bool = false, dariApp: String? = nil, biaya: Int? = nil, nominalLama: Int? = nil,
-        miripMenunggu: Bool = false, transferTerikat: Bool = false, lebihBesar: Bool = false, tutup: (() -> Void)? = nil,
+        miripMenunggu: Bool = false, transferTerikat: Bool = false, lebihBesar: Bool = false, orang: SplitBill.BarisOrang? = nil, splitBill: String? = nil, tutup: (() -> Void)? = nil,
         @ViewBuilder tombol: @escaping (AksiKartu, AnyView) -> Tombol
     ) {
         self.nominal = nominal
@@ -93,6 +99,8 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         self.transferTerikat = transferTerikat
         self.lebihBesar = lebihBesar
         self.tutup = tutup
+        self.orang = orang
+        self.splitBill = splitBill
         self.tombol = tombol
     }
 
@@ -142,7 +150,8 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     /// Popup dengan baris "Nama". Selagi "Mirip", baris itu menggantikan baris "Jenis" (Jenis lewat "Ubah di Renzo").
     /// Tanpa nominal tidak muat, jadi judulnya tetap di bawah "Rp –".
     private var barisNama: Bool {
-        tombolSistem && nominalLama == nil && nominal != nil && jenis != .transfer && !judul.isEmpty
+        // Dengan baris "Orang", Nama dan Jenis tidak muat: keduanya lewat "Ubah di Renzo".
+        tombolSistem && orang == nil && nominalLama == nil && nominal != nil && jenis != .transfer && !judul.isEmpty
             && !(mirip != nil && belumPasti)
     }
     /// Popup berbanner tanpa baris "Nama" ("Sama, ganti"): nama app naik ke baris nama transaksi, supaya muat.
@@ -151,7 +160,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     }
     private var batasHuruf: DynamicTypeSize { !tombolSistem ? .accessibility5 : adaBanner ? .xLarge : .xxLarge }
     private var jarak: CGFloat { tombolSistem || ringkas ? Spasi.s4 : Spasi.s8 }
-    private var tegak: CGFloat { !tombolSistem ? tepi : adaBanner || barisNama ? Spasi.s4 : Spasi.s12 }
+    private var tegak: CGFloat { !tombolSistem ? tepi : adaBanner || barisNama || orang != nil ? Spasi.s4 : Spasi.s12 }
 
     @ViewBuilder private var rincian: some View {
         if let app = namaSebaris {
@@ -227,15 +236,21 @@ public struct KartuKonfirmasi<Tombol: View>: View {
             .buttonStyle(.plain)
         } else if tombolSistem {
             if barisNama { baris(.judul, "Nama", judul) }
-            if !barisNama || mirip == nil { baris(.jenis, "Jenis", belumPasti ? "Pilih Jenis" : jenis.nama) }
+            if orang == nil, !barisNama || mirip == nil { baris(.jenis, "Jenis", belumPasti ? "Pilih Jenis" : jenis.nama) }
         }
         if !transferTerikat { barisMenggantikan }
+        if let orang {
+            baris(.orang, "Orang", namaOrang(orang))
+        }
         switch jenis {
         case _ where belumPasti:
             baris(.pocket, "Pocket", pocket ?? "Pilih Pocket")
         case .transfer:
             baris(.pocket, "Dari", pocket ?? "Pilih Pocket")
             baris(.pocketTujuan, "Ke", pocketTujuan ?? "Pilih Pocket")
+        case .refund where splitBill != nil:
+            baris(.orang, "Split Bill", splitBill ?? "")
+            baris(.pocket, "Pocket", pocket ?? "Pilih Pocket")
         case .refund:
             // Di kartu sistem baris ini tidak bisa diketuk, jadi tanpa panah.
             baris(
@@ -258,6 +273,10 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         if !tombolSistem {
             isian(.tanggal) { BarisIsian("Tanggal", nilai: Tanggal.lengkap(tanggal), ringkas: ringkas) }
         }
+    }
+
+    private func namaOrang(_ baris: SplitBill.BarisOrang) -> String {
+        if case .terpilih(let nama) = baris { nama } else { "Pilih" }
     }
 
     private var isiNominal: some View {

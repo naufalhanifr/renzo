@@ -17,6 +17,7 @@ struct LayarSplit: View {
     @State private var catatNanti = false
     @State private var terlihat = false
     @State private var bagi: Transaksi?
+    @State private var pesananBaru: PesananSplit?
     @State private var dilihat: Transaksi?
     @State private var pesan: PesanToast?
     @Environment(\.dynamicTypeSize) private var ukuranHuruf
@@ -61,9 +62,9 @@ struct LayarSplit: View {
                 pesan = PesanToast("Split Bill tersimpan")
             }
         }
-        .menuCatat(tampil: $catat, kartu: $kartu)
+        .menuCatat(tampil: $catat, kartu: $kartu, terbaca: $pesananBaru)
         .kartuKonfirmasi($kartu)
-        .bagiTagihan($bagi) { pesan = PesanToast("Split Bill tersimpan") }
+        .bagiTagihan($bagi, pesanan: pesananBaru) { pesan = PesanToast("Split Bill tersimpan") }
         .detailSplit($dilihat)
         .onAppear {
             terlihat = true
@@ -82,6 +83,7 @@ struct LayarSplit: View {
 
     private func transaksiBaru() {
         sebelum = Set(transaksi.map(\.id))
+        pesananBaru = nil
         catat = true
     }
 

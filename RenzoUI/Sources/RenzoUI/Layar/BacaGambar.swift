@@ -14,7 +14,8 @@ struct IsiManual {
 }
 
 enum HasilGambar {
-    case kartu(PerluDicek)
+    /// Pesanan hanya diisi untuk Scan Struk yang menjadi Pengeluaran.
+    case kartu(PerluDicek, PesananSplit?)
     /// `nil`: form kosong.
     case manual(IsiManual?)
     case sudahTercatat
@@ -30,6 +31,9 @@ struct BacaGambar: View {
     @Environment(\.openURL) private var buka
     let sumber: Sumber
     let selesai: (HasilGambar) -> Void
+    /// Diisi: hanya membaca pesanan ("Dari Struk"), tanpa membuat Transaksi.
+    private var bacaPesanan: ((PesananSplit) -> Void)?
+    private var kembali: (() -> Void)?
     @State private var tahap: Tahap
     @State private var item: PhotosPickerItem?
     @State private var foto: Data?
@@ -44,6 +48,12 @@ struct BacaGambar: View {
         _tahap = State(initialValue: sumber == .struk ? .kamera : .membaca)
     }
 
+    init(pesanan: @escaping (PesananSplit) -> Void, kembali: @escaping () -> Void) {
+        self.init(.struk) { _ in }
+        bacaPesanan = pesanan
+        self.kembali = kembali
+    }
+
     private var struk: Bool { sumber == .struk }
 
     var body: some View {
@@ -51,7 +61,7 @@ struct BacaGambar: View {
             HeaderHalaman(
                 tahap == .membaca ? (struk ? "Membaca Struk" : "Membaca Screenshot")
                     : struk ? "Scan Struk" : "Dari Screenshot",
-                kembali: { tutup() }) { EmptyView() }
+                kembali: { if let kembali { kembali() } else { tutup() } }) { EmptyView() }
             isi.frame(maxHeight: .infinity)
         }
         .sampaiDasar()
@@ -76,15 +86,17 @@ struct BacaGambar: View {
                 kanan: ("Buka Settings", { buka(URL(string: UIApplication.openSettingsURLString)!) }))
         case .gagal:
             kosong(
-                "warning32", struk ? "Struk Tidak Terbaca" : "Screenshot Tidak Terbaca",
-                struk
-                    ? "Nominalnya tidak ketemu. Foto ulang, atau isi sendiri."
+                bacaPesanan != nil ? "receipt" : "warning32", struk ? "Struk Tidak Terbaca" : "Screenshot Tidak Terbaca",
+                bacaPesanan != nil ? "Pesanannya tidak ketemu. Foto ulang, atau isi sendiri."
+                    : struk ? "Nominalnya tidak ketemu. Foto ulang, atau isi sendiri."
                     : "Nominalnya tidak ketemu. Pilih gambar lain, atau isi sendiri.",
                 kiri: (struk ? "Foto ulang" : "Pilih gambar lain", {
                     (item, foto) = (nil, nil)
                     if struk { tahap = .kamera } else { galeri = true }
                 }),
-                kanan: ("Isi manual", { akhiri(.manual(nil)) }))
+                kanan: ("Isi manual", {
+                    if let bacaPesanan { bacaPesanan(PesananSplit(item: [])) } else { akhiri(.manual(nil)) }
+                }))
         }
     }
 
@@ -191,12 +203,18 @@ struct BacaGambar: View {
         // Ditutup selagi membaca: jangan catat apa pun.
         guard !Task.isCancelled else { return }
         foto = nil
+        if let bacaPesanan {
+            let pesanan = Pembaca.pesanan(baris: baris)
+            return pesanan.item.isEmpty ? tahap = .gagal : bacaPesanan(pesanan)
+        }
         guard let hasil = Pembaca.baca(baris: baris, diterima: .now) else { return tahap = .gagal }
         do {
             guard let p = try Pencatat.simpanDariGambar(hasil, baris: baris, sumber: sumber, context) else {
                 return akhiri(.sudahTercatat)
             }
-            guard p.nominal == nil else { return akhiri(.kartu(p)) }
+            guard p.nominal == nil else {
+                return akhiri(.kartu(p, struk && p.jenis == .pengeluaran ? Pembaca.pesanan(baris: baris) : nil))
+            }
             let isiManual = IsiManual(
                 jenis: p.jenis, pocket: p.pocket, kategori: p.kategori, judul: p.judul, tanggal: p.tanggal)
             try Pencatat.lewati(p, context)

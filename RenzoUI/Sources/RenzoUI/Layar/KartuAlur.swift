@@ -5,7 +5,7 @@ import SwiftUI
 /// Kartu Konfirmasi di dalam app beserta lembar-lembar untuk mengubah isinya.
 struct KartuAlur: ViewModifier {
     private enum Ubah: String, Identifiable {
-        case nominal, judul, jenis, kategori, subKategori, pocket, pocketTujuan, pengeluaranAsal, tanggal
+        case nominal, judul, jenis, orang, kategori, subKategori, pocket, pocketTujuan, pengeluaranAsal, tanggal
         var id: String { rawValue }
     }
 
@@ -100,6 +100,8 @@ struct KartuAlur: ViewModifier {
         let menunggu = terikat == nil && tercatat == nil ? (try? Pencatat.miripMenunggu(p, context)) ?? nil : nil
         // Sudah dicatat lewat "Sudah"/"Tandai lunas" dengan nominal lain: notifikasinya menawarkan penggantian.
         let lama = (try? Pencatat.nominalDiganti(p, context)) ?? nil
+        let orang = (try? SplitBill.barisOrang(p, context)) ?? nil
+        let terpilih = if case .terpilih = orang { true } else { false }
         return KartuKonfirmasi(
             nominal: p.nominal, jenis: p.jenis, judul: lama?.bills.map { $0.pemasukan ? $0.nama : "Bills: \($0.nama)" } ?? p.judul, kategori: p.kategori?.utama.nama, pocket: p.pocket?.nama,
             tanggal: p.tanggal, pocketTujuan: p.pocketTujuan?.nama,
@@ -113,6 +115,7 @@ struct KartuAlur: ViewModifier {
             biaya: (try? Pencatat.biaya(p, context))?.nominal,
             nominalLama: lama?.nominal, miripMenunggu: menunggu != nil, transferTerikat: terikat != nil,
             lebihBesar: (try? Kebiasaan.lebihBesar(p, context)) ?? false,
+            orang: orang, splitBill: terpilih ? p.refundDari?.judul : nil,
             // Digeser ke bawah sama dengan "Nanti": kartunya tetap menunggu di Perlu dicek.
             tutup: { kartu = nil }
         ) { aksi, label in
@@ -120,6 +123,7 @@ struct KartuAlur: ViewModifier {
                 switch aksi {
                 case .nominal: ubah = .nominal
                 case .judul: ubah = .judul
+                case .orang: ubah = .orang
                 case .kategori:
                     mungkin = mungkin ?? (try? Kebiasaan.kategoriMungkin(p, context))
                     ubah = .kategori
@@ -186,6 +190,14 @@ struct KartuAlur: ViewModifier {
                 do { try Pencatat.ketikNama($0, untuk: p, context) } catch {
                     pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
                 }
+                ubah = nil
+            }
+        case .orang:
+            LembarPilihOrang(kartu: p) {
+                do { try SplitBill.pilihOrang($0, untuk: p, context) } catch {
+                    pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
+                }
+                mungkin = nil
                 ubah = nil
             }
         case .kategori, .subKategori:
@@ -390,6 +402,36 @@ private struct LembarJenis: View {
         VStack(alignment: .leading, spacing: Spasi.s12) {
             Text("Pilih Jenis").gaya(.subtitle).accessibilityAddTraits(.isHeader)
             DaftarJenis(terpilih: terpilih, pilih: pilih)
+        }
+    }
+}
+
+/// "Pilih Orang": semua yang belum lunas. `pilih(nil)`: bukan Split Bill.
+private struct LembarPilihOrang: View {
+    @Environment(\.modelContext) private var context
+    let kartu: PerluDicek
+    let pilih: (UUID?) -> Void
+
+    var body: some View {
+        let calon = (try? SplitBill.calonOrang(kartu, context)) ?? []
+        let dipilih: UUID? =
+            if case .terpilih(let nama) = (try? SplitBill.barisOrang(kartu, context)) ?? nil {
+                calon.first { $0.nama == nama && $0.transaksi === kartu.refundDari }?.id
+            } else {
+                nil
+            }
+        LembarDaftar(judul: "Pilih Orang", sasaran: dipilih) {
+            ForEach(calon) { c in
+                BarisLembar(terpilih: c.id == dipilih, terakhir: c.id == calon.last?.id && kartu.jenis != .refund) {
+                    pilih(c.id)
+                } isi: {
+                    Text("\(c.nama) · \(c.transaksi.judul)").gaya(c.id == dipilih ? .bodyMedium : .body)
+                }
+                .id(c.id)
+            }
+            if kartu.jenis == .refund {
+                BarisLembar(terakhir: true, aksi: { pilih(nil) }) { Text("Bukan Split Bill").gaya(.body) }
+            }
         }
     }
 }

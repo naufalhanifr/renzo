@@ -68,7 +68,7 @@ struct DetailSplit: View {
                     }
                 }
                 KartuBaris {
-                    Button { dilihat = transaksi } label: { BarisIsian("Transaksi", nilai: transaksi.judul) }
+                    Button { dilihat = transaksi } label: { BarisIsian("Transaksi", nilai: transaksi.judul, pemisah: true) }
                         .buttonStyle(.baris)
                     BarisIsian(
                         "Bagian saya", nilai: Rupiah.teks(split.orang.first { $0.saya }?.nominal ?? 0), pemisah: false,
@@ -127,7 +127,7 @@ struct DetailSplit: View {
             Text("Belum kembali").gaya(.label, Warna.teksOnPrimary)
             Text(Rupiah.teks(s.belumKembali)).gaya(.display, Warna.teksOnPrimary).nominalUtuh()
             GeometryReader { ruang in
-                Warna.sukses.frame(width: ruang.size.width * rasio).clipShape(.capsule)
+                Warna.teksOnPrimary.frame(width: ruang.size.width * rasio).clipShape(.capsule)
             }
             .frame(height: 8)
             .background(Warna.kacaGelapIsi, in: .capsule)
@@ -159,7 +159,7 @@ struct DetailSplit: View {
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                LencanaBagian(orang: o).fixedSize(horizontal: !ukuranHuruf.isAccessibilitySize, vertical: false)
+                LencanaBagian(orang: o).modifier(LencanaUtuh())
             }
             Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
         }
@@ -196,6 +196,7 @@ private struct LencanaBagian: View {
 private struct LembarOrangSplit: View {
     private enum Tahap { case menu, tandai, pocket }
 
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
     @Environment(\.modelContext) private var context
     @Query private var bagian: [BagianSplit]
     @Query(filter: #Predicate<Pocket> { !$0.disembunyikan }, sort: \Pocket.urutan) private var semuaPocket: [Pocket]
@@ -288,9 +289,9 @@ private struct LembarOrangSplit: View {
         if let pocket {
             Text("Saldo \(pocket.nama) bertambah \(Rupiah.teks(orang.sisa)).".rpUtuh).gaya(.body, Warna.teksSecondary)
         }
-        BarisTombol {
+        pasangan {
             Button("Batal") { tahap = .menu }.buttonStyle(.kedua)
-            Button("Tandai Sudah Bayar") {
+            Button {
                 guard let pocket else { return }
                 do {
                     try SplitBill.tandaiSudahBayar(orang.id, ke: pocket, context)
@@ -299,9 +300,20 @@ private struct LembarOrangSplit: View {
                 } catch {
                     selesai(PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya))
                 }
+            } label: {
+                Text("Tandai Sudah Bayar").lineLimit(1).minimumScaleFactor(0.8)
             }
             .buttonStyle(.utama)
             .tunggu(pocket == nil ? "Pilih Pocket dulu." : nil)
+        }
+    }
+
+    /// Berdampingan sama lebar; ditumpuk (`BarisTombol`) hanya di huruf sangat besar.
+    @ViewBuilder private func pasangan(@ViewBuilder _ tombol: () -> some View) -> some View {
+        if ukuranHuruf.isAccessibilitySize {
+            BarisTombol { tombol() }
+        } else {
+            HStack(spacing: Spasi.s12) { tombol() }
         }
     }
 

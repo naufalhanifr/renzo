@@ -3,12 +3,25 @@ import SwiftData
 import SwiftUI
 
 enum CaraBagi: String, CaseIterable, Identifiable {
-    case rata = "Bagi Rata", isi = "Isi Sendiri"
+    case rata = "Bagi Rata", isi = "Isi Sendiri", struk = "Dari Struk"
     var id: Self { self }
-    var ikon: String { self == .rata ? "kat-users" : "edit" }
-    var penjelasan: String { self == .rata ? "Semua orang bayar sama besar" : "Ketik sendiri bagian tiap orang" }
+    var ikon: String {
+        switch self {
+        case .rata: "kat-users"
+        case .isi: "edit"
+        case .struk: "receipt"
+        }
+    }
 
-    /// Caranya tidak disimpan: bagian yang persis rata dianggap "Bagi Rata".
+    var penjelasan: String {
+        switch self {
+        case .rata: "Semua orang bayar sama besar"
+        case .isi: "Ketik sendiri bagian tiap orang"
+        case .struk: "Sesuai pesanan tiap orang"
+        }
+    }
+
+    /// Caranya tidak disimpan: split berdaftar pesanan selalu "Dari Struk"; selain itu bagian yang persis rata dianggap "Bagi Rata".
     static func dari(_ isian: [IsiBagian], total: Int) -> Self {
         isian.map(\.nominal) == SplitBill.bagiRata(total: total, orang: isian.count) ? .rata : .isi
     }
@@ -16,8 +29,11 @@ enum CaraBagi: String, CaseIterable, Identifiable {
 
 extension View {
     /// Transaksi yang diisi membuka lembar "Bagi Tagihan", lalu layar cara yang dipilih. `selesai`: sesudah tersimpan.
-    func bagiTagihan(_ transaksi: Binding<Transaksi?>, selesai: @escaping () -> Void = {}) -> some View {
-        modifier(AlurBagi(transaksi: transaksi, selesai: selesai))
+    /// `pesanan`: yang sudah terbaca dari Scan Struk, dipakai "Dari Struk" tanpa scan lagi.
+    func bagiTagihan(
+        _ transaksi: Binding<Transaksi?>, pesanan: PesananSplit? = nil, selesai: @escaping () -> Void = {}
+    ) -> some View {
+        modifier(AlurBagi(transaksi: transaksi, pesanan: pesanan, selesai: selesai))
     }
 }
 
@@ -28,6 +44,7 @@ private struct AlurBagi: ViewModifier {
     }
 
     @Binding var transaksi: Transaksi?
+    let pesanan: PesananSplit?
     let selesai: () -> Void
     @State private var lembar = false
     @State private var mau: CaraBagi?
@@ -43,7 +60,7 @@ private struct AlurBagi: ViewModifier {
                 }
             }
             .navigationDestination(item: $tujuan) { n in
-                EditorSplit(transaksi: n.t, cara: n.cara) {
+                EditorSplit(transaksi: n.t, cara: n.cara, pesanan: pesanan) {
                     transaksi = nil
                     tujuan = nil
                     selesai()
@@ -62,6 +79,8 @@ private struct AlurBagi: ViewModifier {
 
 private struct LembarCaraBagi: View {
     var terpilih: CaraBagi?
+    /// Ada daftar pesanan yang akan terbuang bila disimpan dengan cara lain.
+    var berpesanan = false
     let pilih: (CaraBagi) -> Void
 
     var body: some View {
@@ -70,16 +89,20 @@ private struct LembarCaraBagi: View {
             ForEach(CaraBagi.allCases) { c in
                 BarisMenu(c.ikon, c.rawValue, c.penjelasan, terpilih: c == terpilih) { pilih(c) }
             }
+            if berpesanan {
+                Text("Menyimpan dengan cara lain membuang daftar pesanan.").gaya(.label, Warna.teksSecondary)
+            }
         }
     }
 }
 
-/// Layar "Bagi Rata" / "Isi Sendiri".
+/// Layar "Bagi Rata" / "Isi Sendiri" / "Dari Struk".
 struct EditorSplit: View, @MainActor Equatable {
     /// Closure tidak bisa dibandingkan; lihat `CatatManual`.
     static func == (a: Self, b: Self) -> Bool { a.transaksi === b.transaksi && a.total == b.total }
 
-    private enum Lembar: Equatable { case cara, tambah, ubah(UUID) }
+    /// `pesanan(nil)`: tambah pesanan.
+    private enum Lembar: Equatable { case cara, tambah, ubah(UUID), pesanan(Int?), jumlah(Int) }
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var tutup
@@ -94,13 +117,17 @@ struct EditorSplit: View, @MainActor Equatable {
     let selesai: () -> Void
     @State private var cara: CaraBagi
     @State private var isian: [IsiBagian]
+    /// `nil`: belum pernah dibaca, jadi "Dari Struk" membuka kamera dulu.
+    @State private var pesanan: PesananSplit?
+    /// Cara sebelum pindah ke "Dari Struk", untuk "Kembali" dari kamera.
+    @State private var caraSebelum: CaraBagi?
     @State private var lembar: Lembar?
     @State private var pesan: PesanToast?
 
     /// `cara`: `nil` untuk split yang sudah ada. `total`: diisi bila nominal Transaksinya sedang diganti.
     init(
-        transaksi: Transaksi, cara: CaraBagi? = nil, total: Int? = nil, sebelum: @escaping () -> Void = {},
-        selesai: @escaping () -> Void
+        transaksi: Transaksi, cara: CaraBagi? = nil, pesanan: PesananSplit? = nil, total: Int? = nil,
+        sebelum: @escaping () -> Void = {}, selesai: @escaping () -> Void
     ) {
         self.transaksi = transaksi
         self.total = total ?? transaksi.nominal
@@ -110,16 +137,26 @@ struct EditorSplit: View, @MainActor Equatable {
             IsiBagian(id: $0.id, nama: $0.nama, nominal: $0.nominal, saya: $0.saya)
         }
         ubah = !lama.isEmpty
-        _cara = State(initialValue: cara ?? .dari(lama, total: transaksi.nominal))
+        let daftar = lama.isEmpty ? pesanan : SplitBill.pesanan(transaksi)
+        _pesanan = State(initialValue: daftar)
+        _cara = State(initialValue: cara ?? (daftar != nil ? .struk : .dari(lama, total: transaksi.nominal)))
         _isian = State(
             initialValue: lama.isEmpty ? [IsiBagian(nama: "Saya", nominal: total ?? transaksi.nominal, saya: true)] : lama)
     }
 
     private var tampil: [IsiBagian] {
-        guard cara == .rata else { return isian }
-        return zip(isian, SplitBill.bagiRata(total: total, orang: isian.count)).map { orang, nominal in
+        let nominal: [Int]
+        switch cara {
+        case .isi: return isian
+        case .rata: nominal = SplitBill.bagiRata(total: total, orang: isian.count)
+        case .struk:
+            guard let saya = isian.first(where: \.saya)?.id else { return isian }
+            let hasil = pesanan?.bagian(total: total, orang: isian.map(\.id), saya: saya) ?? [:]
+            nominal = isian.map { hasil[$0.id] ?? 0 }
+        }
+        return zip(isian, nominal).map { orang, n in
             var o = orang
-            o.nominal = nominal
+            o.nominal = n
             return o
         }
     }
@@ -130,7 +167,11 @@ struct EditorSplit: View, @MainActor Equatable {
         if orang.count < 2 { return "Tambah paling sedikit satu teman." }
         let kembali = Pencatat.totalRefund(transaksi)
         if total != transaksi.nominal, total < kembali {
-            return "Minimal \(Rupiah.teks(kembali)) karena sudah ada Refund.".rpUtuh
+            return "Minimal \(Rupiah.teks(kembali)) karena sudah ada uang yang kembali.".rpUtuh
+        }
+        if cara == .struk {
+            guard let item = pesanan?.item, !item.isEmpty else { return "Tambah pesanan dulu." }
+            if let tanpa = item.first(where: \.pemesan.isEmpty) { return "\(tanpa.nama) belum ada pemesannya." }
         }
         if let kosong = orang.first(where: { !$0.saya && $0.nominal == 0 }) {
             return "Bagian \(kosong.nama) masih Rp 0.".rpUtuh
@@ -140,7 +181,19 @@ struct EditorSplit: View, @MainActor Equatable {
         return selisih < 0 ? "Lebih \(Rupiah.teks(-selisih)) dari total.".rpUtuh : nil
     }
 
-    var body: some View { SelamaAda(data: transaksi) { layar } }
+    var body: some View {
+        SelamaAda(data: transaksi) {
+            if cara == .struk, pesanan == nil {
+                BacaGambar(pesanan: { pesanan = $0 }) {
+                    // Dari "Cara Bagi": kembali ke cara sebelumnya; selain itu ke lembar Bagi Tagihan.
+                    if let caraSebelum { cara = caraSebelum } else { tutup() }
+                }
+                .toolbar(.hidden, for: .navigationBar)
+            } else {
+                layar
+            }
+        }
+    }
 
     private var layar: some View {
         HalamanIsian(cara.rawValue, kembali: { tutup() }) {
@@ -163,17 +216,23 @@ struct EditorSplit: View, @MainActor Equatable {
                         .buttonStyle(.baris)
                 }
             }
+            if cara == .struk, let daftar = Binding($pesanan) {
+                if daftar.wrappedValue.item.isEmpty {
+                    KartuBaris {
+                        Button { lembar = .pesanan(nil) } label: { LabelTambah(teks: "Tambah Pesanan") }
+                            .buttonStyle(.baris)
+                    }
+                } else {
+                    KartuPesanan(
+                        pesanan: daftar, orang: isian, ubah: { lembar = .pesanan($0) }, atur: { lembar = .jumlah($0) },
+                        tambah: { lembar = .pesanan(nil) })
+                }
+                selisih(daftar.wrappedValue)
+            }
             KartuBaris {
                 ForEach(tampil) { orang in baris(orang) }
-                Button { lembar = .tambah } label: {
-                    HStack(spacing: Spasi.s8) {
-                        Image(ikon: "plus")
-                        Text("Tambah Orang").gaya(.bodyMedium)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 56)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.baris)
+                Button { lembar = .tambah } label: { LabelTambah(teks: "Tambah Orang") }
+                    .buttonStyle(.baris)
             }
             if ukuranHuruf.isAccessibilitySize { alasan }
         } aksi: {
@@ -185,6 +244,17 @@ struct EditorSplit: View, @MainActor Equatable {
         }
         .lembar(item: Binding(get: { lembar.map(Terbuka.init) }, set: { lembar = $0?.lembar })) { isiLembar($0.lembar) }
         .toast($pesan)
+    }
+
+    /// Peringatan saja; Simpan tetap boleh.
+    @ViewBuilder private func selisih(_ p: PesananSplit) -> some View {
+        let beda = p.selisih(dari: total)
+        if !p.item.isEmpty, beda != 0 {
+            Banner(
+                "",
+                pesan: "Pesanan dan pajak \(Rupiah.teks(p.jumlahTertulis)), total transaksi \(Rupiah.teks(total)). Selisih \(Rupiah.teks(abs(beda))) ikut dibagi menurut besar pesanan."
+                    .rpUtuh, nada: .peringatan)
+        }
     }
 
     @ViewBuilder private var alasan: some View {
@@ -227,11 +297,32 @@ struct EditorSplit: View, @MainActor Equatable {
     @ViewBuilder private func isiLembar(_ l: Lembar) -> some View {
         switch l {
         case .cara:
-            LembarCaraBagi(terpilih: cara) {
+            LembarCaraBagi(terpilih: cara, berpesanan: pesanan?.item.isEmpty == false) {
                 // "Isi Sendiri" mulai dari angka yang sedang tampil.
                 isian = tampil
+                if $0 == .struk, cara != .struk { caraSebelum = cara }
                 cara = $0
                 lembar = nil
+            }
+        case .pesanan(let i):
+            LembarPesanan(
+                awal: i.flatMap { pesanan?.item[$0] }, batal: { lembar = nil },
+                hapus: i.map { i in
+                    {
+                        lembar = nil
+                        pesanan?.item.remove(at: i)
+                    }
+                }
+            ) { item in
+                if let i { pesanan?.item[i] = item } else { pesanan?.item.append(item) }
+                lembar = nil
+            }
+        case .jumlah(let i):
+            if let item = pesanan?.item[i] {
+                LembarJumlah(item: item, orang: isian, batal: { lembar = nil }) {
+                    pesanan?.item[i].pemesan = $0
+                    lembar = nil
+                }
             }
         case .tambah:
             LembarOrang(
@@ -246,6 +337,7 @@ struct EditorSplit: View, @MainActor Equatable {
                     nama: orang.nama, namaLain: isian.filter { $0.id != id }.map(\.nama),
                     sudahBayar: sudahBayar(id),
                     hapus: {
+                        for i in pesanan?.item.indices ?? 0..<0 { pesanan?.item[i].pemesan.removeAll { $0.bagian == id } }
                         isian.removeAll { $0.id == id }
                         lembar = nil
                     }
@@ -265,7 +357,8 @@ struct EditorSplit: View, @MainActor Equatable {
         if transaksi.terhapus { return }
         do {
             sebelum()
-            try SplitBill.simpan(tampil, nominal: total, untuk: transaksi, context)
+            try SplitBill.simpan(
+                tampil, pesanan: cara == .struk ? pesanan : nil, nominal: total, untuk: transaksi, context)
         } catch {
             context.rollback()
             Getar.galat()

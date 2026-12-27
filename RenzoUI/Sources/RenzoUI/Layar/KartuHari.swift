@@ -31,12 +31,12 @@ struct KartuHari: View {
 
     private func baris(_ t: Transaksi, pemisah: Bool) -> BarisTransaksi {
         var baris = BarisTransaksi(t, pemisah: pemisah)
-        baris.lencana = lencanaSplit[t.id].map { Lencana(teks: $0, nada: .peringatan) }
+        baris.lencana = lencanaSplit[t.id].map { Lencana(teks: $0.teks, nada: .peringatan, baca: $0.baca) }
         return baris
     }
 }
 
 extension EnvironmentValues {
-    /// Id Transaksi ke "x dari y sudah bayar", diisi Home.
-    @Entry var lencanaSplit: [UUID: String] = [:]
+    /// Id Transaksi ke "1/3 bayar" beserta bacaan VoiceOver-nya, diisi Home.
+    @Entry var lencanaSplit: [UUID: (teks: String, baca: String)] = [:]
 }

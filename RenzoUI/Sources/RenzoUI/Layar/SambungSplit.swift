@@ -131,11 +131,11 @@ struct SambungSplit: View {
                 VStack(alignment: ukuranHuruf.isAccessibilitySize ? .leading : .trailing, spacing: Spasi.s4) {
                     Text(Rupiah.teks(uang)).gaya(.bodyMedium).nominalUtuh()
                     if uang == sisa {
-                        Lencana(teks: "Lunas", nada: .sukses)
+                        Lencana(teks: "Lunas", nada: .sukses).modifier(LencanaUtuh())
                     } else if uang < sisa {
-                        Lencana(teks: "Kurang \(Rupiah.teks(sisa - uang))".rpUtuh, nada: .peringatan)
+                        Lencana(teks: "Kurang \(Rupiah.teks(sisa - uang))".rpUtuh, nada: .peringatan).modifier(LencanaUtuh())
                     } else {
-                        Lencana(teks: "Lebih \(Rupiah.teks(uang - sisa))".rpUtuh, nada: .sukses)
+                        Lencana(teks: "Lebih \(Rupiah.teks(uang - sisa))".rpUtuh, nada: .sukses).modifier(LencanaUtuh())
                     }
                 }
             }

@@ -113,7 +113,9 @@ public struct Home: View {
         .background(Warna.page)
         .environment(
             \.lencanaSplit,
-            Dictionary(uniqueKeysWithValues: belumLunas.map { ($0.id, "\($0.sudahBayar) dari \($0.perluBayar) sudah bayar") })
+            Dictionary(uniqueKeysWithValues: belumLunas.map {
+                ($0.id, ("\($0.sudahBayar)/\($0.perluBayar) bayar", "\($0.sudahBayar) dari \($0.perluBayar) sudah bayar"))
+            })
         )
         // Gerak masuk hanya sekali per proses: sesudah ini kartu baru langsung tampil.
         .task(id: menungguKunci) {

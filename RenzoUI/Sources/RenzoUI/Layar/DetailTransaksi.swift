@@ -128,10 +128,10 @@ struct DetailTransaksi: View {
                     } label: {
                         BarisIsian(
                             "Split Bill",
-                            nilai: split.lunas ? "Lunas" : "\(split.sudahBayar) dari \(split.perluBayar) sudah bayar")
+                            nilai: split.lunas ? "Lunas" : "\(split.sudahBayar) dari \(split.perluBayar) sudah bayar", pemisah: true)
                     }
                     .buttonStyle(.baris)
-                    BarisIsian("Sudah kembali", nilai: Rupiah.teks(split.sudahKembali), panah: false)
+                    BarisIsian("Sudah kembali", nilai: Rupiah.teks(split.sudahKembali), pemisah: true, panah: false)
                     BarisIsian("Dihitung pengeluaran", nilai: Rupiah.teks(split.pengeluaran), pemisah: false, panah: false)
                 }
             }

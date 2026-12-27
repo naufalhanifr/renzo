@@ -1,5 +1,6 @@
 import PhotosUI
 import RenzoCore
+import SwiftData
 import SwiftUI
 
 extension View {
@@ -7,13 +8,25 @@ extension View {
     public func menuCatat(tampil: Binding<Bool>, kartu: Binding<PerluDicek?>) -> some View {
         modifier(AlurCatat(tampil: tampil, kartu: kartu))
     }
+
+    /// `terbaca`: layar yang membuka "Bagi Tagihan" sendiri menerima pesanan struknya, tanpa tawaran.
+    func menuCatat(tampil: Binding<Bool>, kartu: Binding<PerluDicek?>, terbaca: Binding<PesananSplit?>) -> some View {
+        modifier(AlurCatat(tampil: tampil, kartu: kartu, terbaca: terbaca))
+    }
 }
 
 private struct AlurCatat: ViewModifier {
     private enum Pilihan { case manual, struk, screenshot }
 
+    @Environment(\.modelContext) private var context
     @Binding var tampil: Bool
     @Binding var kartu: PerluDicek?
+    var terbaca: Binding<PesananSplit?>?
+    /// Struk yang menunggu Konfirmasi; sesudahnya Split Bill ditawarkan. Daftarnya hanya di memori.
+    @State private var struk: (id: UUID, pesanan: PesananSplit)?
+    @State private var tawaran: Transaksi?
+    @State private var bagi: Transaksi?
+    @State private var pesanan: PesananSplit?
     @State private var mau: Pilihan?
     @State private var manual: Manual?
     @State private var baca: Baca?
@@ -54,7 +67,30 @@ private struct AlurCatat: ViewModifier {
                 BacaGambar(b.sumber, item: b.item) { hasil = $0 }
                     .onDisappear(perform: terima)
             }
+            .onChange(of: kartu) { tawarkan() }
+            .lapisan(tawaran != nil) {
+                Dialog("Split Bill?", isi: "Bagi tagihan ini dengan teman.") {
+                    Button("Tidak") { (tawaran, pesanan) = (nil, nil) }.buttonStyle(.kedua)
+                    Button("Split Bill") {
+                        bagi = tawaran
+                        tawaran = nil
+                    }
+                    .buttonStyle(.utama)
+                }
+            }
+            .bagiTagihan($bagi, pesanan: pesanan) { pesan = PesanToast("Split Bill tersimpan") }
             .toast($pesan)
+    }
+
+    private func tawarkan() {
+        guard kartu == nil, let s = struk else { return }
+        struk = nil
+        let id = s.id
+        let cari = FetchDescriptor<Transaksi>(predicate: #Predicate { $0.id == id })
+        // Tidak ada: "Nanti" atau dihapus.
+        guard let t = (try? context.fetch(cari))?.first, t.jenis == .pengeluaran else { return }
+        pesanan = s.pesanan.item.isEmpty ? nil : s.pesanan
+        tawaran = t
     }
 
     private func lanjut() {
@@ -69,7 +105,13 @@ private struct AlurCatat: ViewModifier {
 
     private func terima() {
         switch hasil {
-        case .kartu(let p): kartu = p
+        case .kartu(let p, let terbacaStruk):
+            if let terbaca {
+                terbaca.wrappedValue = terbacaStruk.flatMap { $0.item.isEmpty ? nil : $0 }
+            } else if let terbacaStruk {
+                struk = (p.id, terbacaStruk)
+            }
+            kartu = p
         case .manual(let isi): manual = Manual(isi: isi)
         case .sudahTercatat: pesan = PesanToast("Transaksi ini sudah tercatat.", nada: .info)
         case nil: break
