@@ -25,5 +25,7 @@ assert.deepEqual(siasat.orang.map((o) => o[0]), ['Budi', keluarga]);
 assert.deepEqual(siasat.tujuan, ['Jago', '2109 8765 4321', 'Rama Contoh']);
 assert.ok(baca(link(['A', '2026-02-31', ...baik.slice(2)])).galat);
 assert.equal(baca(link(['A', '2028-02-29', ...baik.slice(2)])).galat, undefined);
+// Lookbehind mengosongkan halaman di Safari di bawah 16.4.
+assert.doesNotMatch(require('node:fs').readFileSync(__dirname + '/s/s.js', 'utf8'), /\(\?<[=!]/);
 if (process.argv[2]) assert.equal(baca(new URL(process.argv[2]).hash).galat, undefined, 'link dari app ditolak');
 console.log('ok');

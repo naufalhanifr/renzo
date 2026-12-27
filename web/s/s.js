@@ -5,9 +5,8 @@
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
 // Karakter tak terlihat (kontrol, pembalik arah, lebar nol) dibuang: yang tampil harus sama dengan yang disalin.
-// U+200D yang menyambung emoji dipertahankan.
-const bersih = (s) => s.replace(/(?!\u200D)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '')
-  .replace(/(?<![\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D|\u200D(?!\p{Extended_Pictographic})/gu, '');
+// U+200D penyambung emoji dipertahankan. Tanpa lookbehind: Safari di bawah 16.4 menolak seluruh script.
+const bersih = (s) => s.replace(/(?!\u200D)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '');
 
 function baca(hash) {
   const cocok = /^#(\d{1,3})\.([A-Za-z0-9_-]{1,12000})$/.exec(hash);
