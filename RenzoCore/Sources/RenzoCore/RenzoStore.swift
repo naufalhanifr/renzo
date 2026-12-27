@@ -11,15 +11,24 @@ public enum SkemaV1: VersionedSchema {
     }
 }
 
+/// 0.5.0: hanya menambah model Split Bill. Model lama sama persis, jadi `SkemaV1` masih menggambarkan store 0.4.0;
+/// kalau model lama kelak diubah, bekukan dulu `SkemaV1` sebagai salinan kelas.
+public enum SkemaV2: VersionedSchema {
+    public static let versionIdentifier = Schema.Version(2, 0, 0)
+    public static var models: [any PersistentModel.Type] { SkemaV1.models + [BagianSplit.self, StrukSplit.self] }
+}
+
+/// Tanpa `stages`: SwiftData bermigrasi ringan sendiri. Stage yang ditulis tangan membuat store yang lebih lama dari
+/// 0.4.0 ditolak ("unknown model version").
 public enum RencanaMigrasi: SchemaMigrationPlan {
-    public static var schemas: [any VersionedSchema.Type] { [SkemaV1.self] }
+    public static var schemas: [any VersionedSchema.Type] { [SkemaV1.self, SkemaV2.self] }
     public static var stages: [MigrationStage] { [] }
 }
 
 public enum RenzoStore {
     /// Tanpa iCloud: data hanya di HP.
     public static func container(inMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {
-        let skema = Schema(versionedSchema: SkemaV1.self)
+        let skema = Schema(versionedSchema: SkemaV2.self)
         let wadah = try ModelContainer(
             for: skema, migrationPlan: RencanaMigrasi.self,
             configurations: url.map { ModelConfiguration(schema: skema, url: $0, cloudKitDatabase: .none) }
@@ -51,8 +60,19 @@ public enum RenzoStore {
         if try context.fetchCount(FetchDescriptor<Kategori>()) == 0 { try Migrasi.ubah(context) }
         // Sekali saja, supaya pemilik bisa menamainya "Biaya Admin" lagi.
         if !penanda.bool(forKey: "kategoriAdmin") { try namaiAdmin(context) }
+        try bersihkanSplit(context)
         try context.save()
         penanda.set(true, forKey: "kategoriAdmin")
+    }
+
+    /// Split milik Transaksi yang sudah dihapus. Dibiarkan sampai app dibuka lagi supaya Undo memulihkannya.
+    private static func bersihkanSplit(_ context: ModelContext) throws {
+        let bagian = try context.fetch(FetchDescriptor<BagianSplit>())
+        let struk = try context.fetch(FetchDescriptor<StrukSplit>())
+        guard !bagian.isEmpty || !struk.isEmpty else { return }
+        let ada = Set(try context.fetch(FetchDescriptor<Transaksi>()).map(\.id))
+        for b in bagian where !ada.contains(b.transaksi) { context.delete(b) }
+        for s in struk where !ada.contains(s.transaksi) { context.delete(s) }
     }
 
     /// Kategori bawaan "Biaya admin" menjadi "Admin", kecuali "Admin" sudah ada. Isinya tidak berubah.

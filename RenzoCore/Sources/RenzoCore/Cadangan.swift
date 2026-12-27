@@ -10,7 +10,7 @@ public enum GalatCadangan: Error, Equatable {
 /// Cadangan data: satu file JSON berisi semua data, tidak terenkripsi. Layar yang membagikannya harus
 /// memberi tahu pemilik, dan menghapus file sementaranya setelah dibagikan atau dibatalkan.
 public enum Cadangan {
-    static let versi = 5
+    static let versi = 6
     /// Jauh di atas pemakaian wajar; lebih dari ini tiap notifikasi jadi lambat. Ekspor tidak pernah melewatinya.
     static let batasPerluDicek = 5_000, batasPemberitahuan = 10_000
     /// Lebih longgar daripada ekspor manual, supaya cadangan otomatis sebelum migrasi selalu bisa dipulihkan.
@@ -18,8 +18,10 @@ public enum Cadangan {
     /// Versi terendah yang memuat isinya, supaya build lama hanya menolak yang tidak bisa dibacanya utuh:
     /// 4 bila ada isian versi 4, 3 bila ada app yang tersambung ke lebih dari satu Pocket.
     private static func versiIsi(_ isi: Isi) -> Int {
+        // Versi lama membuang Split Bill diam-diam bila nomornya tidak dinaikkan.
+        if isi.split != nil { return 6 }
         // Versi lama menolak jadwal Pemasukan; dengan nomor ini pesannya "versi lebih baru", bukan "rusak".
-        if isi.bills.contains(where: { $0.jenis == .pemasukan }) { return versi }
+        if isi.bills.contains(where: { $0.jenis == .pemasukan }) { return 5 }
         if isi.kategori.contains(where: { $0.induk != nil || $0.dihapus != nil || $0.tanda != nil })
             || isi.perluDicek.contains(where: { $0.indukBiaya != nil })
             || isi.transaksi.contains(where: { $0.nominalBillsSebelum != nil || $0.kompensasi != nil })
@@ -46,6 +48,15 @@ public enum Cadangan {
         var pemberitahuan: [N]
         var pengaturan: S
         var ingatan: [I]
+        /// Versi 6, hanya bila ada Split Bill.
+        var split: [X]?
+        var struk: [R]?
+
+        struct X: Codable {
+            var id: UUID, transaksi: UUID, nama: String, nominal: Int, saya: Bool, urutan: Int, diikhlaskan: Bool
+            var dibuat: Date, pembayaran: [UUID]
+        }
+        struct R: Codable { var transaksi: UUID, pesanan: Data }
 
         struct I: Codable { var sidik: String, jenis: JenisTransaksi }
         struct P: Codable {
@@ -167,6 +178,20 @@ public enum Cadangan {
             // Nama orang (koreksi per nama, nama sendiri) tidak pernah ikut file.
             ingatan: try semua(IngatanJenis.self, context).filter { !Kebiasaan.pribadi($0.sidik) }
                 .map { .init(sidik: $0.sidik, jenis: $0.jenis) })
+        // Hanya split yang Pengeluarannya ikut ditulis; sisanya milik Transaksi yang sudah dihapus.
+        let pengeluaran = Set(isi.transaksi.filter { $0.jenis == .pengeluaran }.map(\.id))
+        let split = try semua(BagianSplit.self, context).filter { pengeluaran.contains($0.transaksi) }.map {
+            Isi.X(
+                id: $0.id, transaksi: $0.transaksi, nama: $0.nama, nominal: $0.nominal, saya: $0.saya,
+                urutan: $0.urutan, diikhlaskan: $0.diikhlaskan, dibuat: $0.dibuat, pembayaran: $0.pembayaran)
+        }
+        if !split.isEmpty {
+            isi.split = split
+            let berSplit = Set(split.map(\.transaksi))
+            let struk = try semua(StrukSplit.self, context).filter { berSplit.contains($0.transaksi) }
+                .map { Isi.R(transaksi: $0.transaksi, pesanan: $0.pesanan) }
+            if !struk.isEmpty { isi.struk = struk }
+        }
         isi.versi = versiIsi(isi)
         return try JSONEncoder().encode(isi)
     }
@@ -194,6 +219,8 @@ public enum Cadangan {
             try semua(Pemberitahuan.self, context).forEach(context.delete)
             try semua(Pengaturan.self, context).forEach(context.delete)
             try semua(IngatanJenis.self, context).forEach(context.delete)
+            try semua(BagianSplit.self, context).forEach(context.delete)
+            try semua(StrukSplit.self, context).forEach(context.delete)
             try pasang(isi, faceID: faceID, context)
             // Cadangan dari sebelum dua tingkat: dimigrasi dalam simpan yang sama.
             try Migrasi.ubah(context)
@@ -276,10 +303,15 @@ public enum Cadangan {
             return baris.count <= KelolaBills.batasDiingat && baris.allSatisfy(KelolaBills.bisaDiingat)
         }
 
+        let split = isi.split ?? []
+        let struk = isi.struk ?? []
+        let berSplit = Set(split.map(\.transaksi))
+
         // Saldo dan total dijumlahkan sebagai Int; file yang jumlahnya bisa meluap ditolak.
         let jumlah =
             isi.pocket.reduce(0) { $0 + abs(Double($1.saldoAwal)) }
             + isi.transaksi.reduce(0) { $0 + abs(Double($1.nominal)) }
+            + split.reduce(0) { $0 + abs(Double($1.nominal)) }
 
         return jumlah <= 4e18 && isi.pocket.count <= 1_000 && isi.kategori.count <= 1_000 && isi.bills.count <= 1_000
             // Jauh di atas pemakaian wajar; file yang lebih besar membuat tiap notifikasi lambat.
@@ -320,6 +352,12 @@ public enum Cadangan {
             }
             && isi.budget.allSatisfy { wajar($0.nominal) && kategori.contains($0.kategori) }
             && isi.pemberitahuan.allSatisfy { pendek($0.judul, $0.isi) }
+            && split.count <= 50_000 && unik(split.map(\.id)) && unik(struk.map(\.transaksi))
+            && split.allSatisfy {
+                pengeluaran.contains($0.transaksi) && pendek($0.nama) && ($0.nominal == 0 || wajar($0.nominal))
+                    && urut($0.urutan) && $0.pembayaran.count <= 1_000
+            }
+            && struk.allSatisfy { berSplit.contains($0.transaksi) && $0.pesanan.count <= 100_000 }
     }
 
     private static func pasang(_ isi: Isi, faceID: Bool, _ context: ModelContext) throws {
@@ -407,6 +445,13 @@ public enum Cadangan {
         for i in isi.ingatan where !Kebiasaan.pribadi(i.sidik) {
             context.insert(IngatanJenis(sidik: i.sidik, jenis: i.jenis))
         }
+        for x in isi.split ?? [] {
+            let baru = BagianSplit(
+                transaksi: x.transaksi, nama: x.nama, nominal: x.nominal, saya: x.saya, urutan: x.urutan)
+            (baru.id, baru.diikhlaskan, baru.dibuat, baru.pembayaran) = (x.id, x.diikhlaskan, x.dibuat, x.pembayaran)
+            context.insert(baru)
+        }
+        for r in isi.struk ?? [] { context.insert(StrukSplit(transaksi: r.transaksi, pesanan: r.pesanan)) }
         let s = try RenzoStore.pengaturan(context)
         (s.tanggalMulaiPeriode, s.faceID, s.saldoDisembunyikan, s.pocketTerakhir, s.pembukaanSelesai) =
             (isi.pengaturan.tanggalMulaiPeriode, faceID, isi.pengaturan.saldoDisembunyikan,
