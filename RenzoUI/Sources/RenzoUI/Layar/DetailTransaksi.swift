@@ -121,7 +121,11 @@ struct DetailTransaksi: View {
             }
             if let split {
                 KartuBaris {
-                    Button { splitDilihat = t } label: {
+                    Button {
+                        // Toast lama muncul lagi sepulang dari detail split dan menutupi "Undo".
+                        pesan = nil
+                        splitDilihat = t
+                    } label: {
                         BarisIsian(
                             "Split Bill",
                             nilai: split.lunas ? "Lunas" : "\(split.sudahBayar) dari \(split.perluBayar) sudah bayar")

@@ -83,6 +83,7 @@ struct EditorSplit: View, @MainActor Equatable {
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var tutup
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
     @Query private var semuaBagian: [BagianSplit]
     let transaksi: Transaksi
     let total: Int
@@ -174,14 +175,20 @@ struct EditorSplit: View, @MainActor Equatable {
                 }
                 .buttonStyle(.baris)
             }
-            if let kurang {
-                Banner("", pesan: kurang, nada: isian.count < 2 ? .info : .peringatan)
-            }
+            if ukuranHuruf.isAccessibilitySize { alasan }
         } aksi: {
-            Button("Simpan", action: simpan).buttonStyle(.utama).tunggu(kurang)
+            VStack(spacing: Spasi.s12) {
+                // Di atas tombol, supaya tetap terlihat saat keyboard terbuka.
+                if !ukuranHuruf.isAccessibilitySize { alasan }
+                Button("Simpan", action: simpan).buttonStyle(.utama).tunggu(kurang)
+            }
         }
         .lembar(item: Binding(get: { lembar.map(Terbuka.init) }, set: { lembar = $0?.lembar })) { isiLembar($0.lembar) }
         .toast($pesan)
+    }
+
+    @ViewBuilder private var alasan: some View {
+        if let kurang { Banner("", pesan: kurang, nada: isian.count < 2 ? .info : .peringatan) }
     }
 
     private struct Terbuka: Equatable {
@@ -190,16 +197,12 @@ struct EditorSplit: View, @MainActor Equatable {
 
     private func baris(_ orang: IsiBagian) -> some View {
         Tumpuk(jarak: Spasi.s12) {
-            Button { lembar = .ubah(orang.id) } label: {
-                HStack(spacing: Spasi.s12) {
-                    Inisial(nama: orang.nama)
-                    Text(orang.nama).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(minHeight: 44)
-                .contentShape(.rect)
+            // Baris Saya tidak bisa diubah, dan tidak diredupkan.
+            if orang.saya {
+                namaBaris(orang)
+            } else {
+                Button { lembar = .ubah(orang.id) } label: { namaBaris(orang) }.buttonStyle(.baris)
             }
-            .buttonStyle(.baris)
-            .disabled(orang.saya)
             if cara == .isi, let i = isian.firstIndex(where: { $0.id == orang.id }) {
                 KotakNominal(nama: orang.nama, nilai: $isian[i].nominal)
             } else {
@@ -210,6 +213,15 @@ struct EditorSplit: View, @MainActor Equatable {
         .padding(.vertical, Spasi.s4)
         .frame(minHeight: 56)
         .overlay(alignment: .bottom) { Garis() }
+    }
+
+    private func namaBaris(_ orang: IsiBagian) -> some View {
+        HStack(spacing: Spasi.s12) {
+            Inisial(nama: orang.nama)
+            Text(orang.nama).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minHeight: 44)
+        .contentShape(.rect)
     }
 
     @ViewBuilder private func isiLembar(_ l: Lembar) -> some View {

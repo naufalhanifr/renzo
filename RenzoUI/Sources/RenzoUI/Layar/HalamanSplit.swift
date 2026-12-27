@@ -19,6 +19,7 @@ struct LayarSplit: View {
     @State private var bagi: Transaksi?
     @State private var dilihat: Transaksi?
     @State private var pesan: PesanToast?
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
     var body: some View {
         let daftar = SplitBill.daftar(transaksi, bagian)
@@ -99,6 +100,8 @@ struct LayarSplit: View {
                 ForEach(daftar) { s in
                     Button {
                         sebelum = nil
+                        // Toast lama muncul lagi sepulang dari detail dan menutupi "Undo".
+                        pesan = nil
                         dilihat = s.transaksi
                     } label: {
                         baris(s, pemisah: s.id != daftar.last?.id)
@@ -126,7 +129,7 @@ struct LayarSplit: View {
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: Spasi.s4) {
+                VStack(alignment: ukuranHuruf.isAccessibilitySize ? .leading : .trailing, spacing: Spasi.s4) {
                     Text(Rupiah.teks(s.lunas ? s.sudahKembali : s.belumKembali)).gaya(.bodyMedium).nominalUtuh()
                     if s.lunas {
                         Lencana(teks: "Lunas", nada: .sukses)

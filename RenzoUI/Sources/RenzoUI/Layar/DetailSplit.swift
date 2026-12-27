@@ -40,6 +40,7 @@ private struct AlurDetailSplit: ViewModifier {
 }
 
 struct DetailSplit: View {
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
     @Environment(\.dismiss) private var tutup
     @Environment(\.modelContext) private var context
     @Query private var bagian: [BagianSplit]
@@ -158,7 +159,7 @@ struct DetailSplit: View {
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                LencanaBagian(orang: o)
+                LencanaBagian(orang: o).fixedSize(horizontal: !ukuranHuruf.isAccessibilitySize, vertical: false)
             }
             Image(ikon: "chevronRight").foregroundStyle(Warna.ikonSecondary)
         }

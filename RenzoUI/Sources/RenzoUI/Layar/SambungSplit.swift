@@ -12,6 +12,7 @@ struct SambungSplit: View {
     let tersimpan: @MainActor (PesanToast?) -> Void
     @State private var dipilih: Set<UUID> = []
     @State private var pesan: PesanToast?
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
     private struct Calon: Identifiable {
         let split: Transaksi
@@ -127,7 +128,7 @@ struct SambungSplit: View {
                     Text(c.split.judul).gaya(.label, Warna.teksSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: Spasi.s4) {
+                VStack(alignment: ukuranHuruf.isAccessibilitySize ? .leading : .trailing, spacing: Spasi.s4) {
                     Text(Rupiah.teks(uang)).gaya(.bodyMedium).nominalUtuh()
                     if uang == sisa {
                         Lencana(teks: "Lunas", nada: .sukses)
