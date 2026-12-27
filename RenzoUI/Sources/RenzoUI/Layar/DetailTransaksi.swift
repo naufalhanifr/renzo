@@ -10,9 +10,20 @@ extension View {
     }
 }
 
+/// Toast dari layar di bawah semua layar tentang `transaksi`: layar di atasnya ikut tertutup saat ia dihapus.
+struct ToastInduk {
+    let transaksi: Transaksi
+    let tampil: @MainActor (PesanToast?) -> Void
+}
+
+extension EnvironmentValues {
+    @Entry var toastInduk: ToastInduk?
+}
+
 private struct AlurDetail: ViewModifier {
     @Environment(\.modelContext) private var context
     @Environment(\.billsBerubah) private var billsBerubah
+    @Environment(\.toastInduk) private var induk
     @Binding var dibuka: Transaksi?
     @State private var dibuang: Transaksi?
     @State private var pesan: PesanToast?
@@ -26,6 +37,7 @@ private struct AlurDetail: ViewModifier {
                 }
                 // Baru dihapus setelah layarnya benar-benar tertutup.
                 .onDisappear(perform: hapus)
+                .environment(\.toastInduk, induk?.transaksi === t ? induk : ToastInduk(transaksi: t) { pesan = $0 })
             }
             .toast($pesan)
     }
@@ -33,7 +45,9 @@ private struct AlurDetail: ViewModifier {
     private func hapus() {
         guard let t = dibuang else { return }
         dibuang = nil
-        pesan = hapusTransaksi(t, context, billsBerubah) { pesan = $0 }
+        let sendiri: @MainActor (PesanToast?) -> Void = { pesan = $0 }
+        let tampil = induk?.transaksi === t ? induk!.tampil : sendiri
+        tampil(hapusTransaksi(t, context, billsBerubah, tampil: tampil))
     }
 }
 

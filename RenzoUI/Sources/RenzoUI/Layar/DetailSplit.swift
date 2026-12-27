@@ -10,6 +10,7 @@ extension View {
 }
 
 private struct AlurDetailSplit: ViewModifier {
+    @Environment(\.toastInduk) private var induk
     @Environment(\.modelContext) private var context
     @Binding var dibuka: Transaksi?
     @State private var dibuang: Transaksi?
@@ -23,6 +24,7 @@ private struct AlurDetailSplit: ViewModifier {
                     dibuka = nil
                 }
                 .onDisappear(perform: hapus)
+                .environment(\.toastInduk, induk?.transaksi === t ? induk : ToastInduk(transaksi: t) { pesan = $0 })
             }
             .toast($pesan)
     }

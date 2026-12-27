@@ -57,5 +57,14 @@ public struct Input: View {
         }
         .animation(Gerak.pudar, value: fokus)
         .geserGalat(galat)
+        // `LembarIsian` menggulir ke kolom yang sedang diketik.
+        .id(IsianFokus.Id(label: label))
+        .preference(key: IsianFokus.self, value: fokus ? label : nil)
     }
+}
+
+struct IsianFokus: PreferenceKey {
+    struct Id: Hashable { let label: String }
+    static let defaultValue: String? = nil
+    static func reduce(value: inout String?, nextValue: () -> String?) { value = value ?? nextValue() }
 }
