@@ -26,6 +26,7 @@ public enum GalatSplit: Error, Equatable {
     /// Orang ini sudah lunas atau diikhlaskan.
     case sudahLunas
     case bukanPemasukan, terhubungJadwal
+    case pesananTerlaluPanjang
 }
 
 extension SplitBill {
@@ -94,6 +95,10 @@ extension SplitBill {
             if !isian.contains(where: { $0.id == b.id && !$0.saya }) { throw GalatSplit.orangSudahBayar(nama: b.nama) }
         }
 
+        // Diperiksa sebelum apa pun diubah; batas yang sama dengan cadangan.
+        let data = try pesanan.map { try JSONEncoder().encode($0) }
+        if (data?.count ?? 0) > 100_000 { throw GalatSplit.pesananTerlaluPanjang }
+
         for (urutan, isi) in isian.enumerated() {
             if let b = lama.first(where: { $0.id == isi.id }) {
                 (b.nama, b.nominal, b.saya, b.urutan) = (nama[urutan], isi.nominal, isi.saya, urutan)
@@ -110,8 +115,7 @@ extension SplitBill {
         }
         let id = t.id
         let struk = try context.fetch(FetchDescriptor<StrukSplit>(predicate: #Predicate { $0.transaksi == id }))
-        if let pesanan {
-            let data = try JSONEncoder().encode(pesanan)
+        if let data {
             if let ada = struk.first { ada.pesanan = data } else { context.insert(StrukSplit(transaksi: id, pesanan: data)) }
         } else {
             struk.forEach(context.delete)
