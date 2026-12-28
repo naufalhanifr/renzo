@@ -245,6 +245,34 @@ import Testing
         }
     }
 
+    /// No 244: uang masuk bernominal persis jadwal yang belum masuk dikenali sebagai jadwal itu, bukan "Mirip"
+    /// dengan catatan "Sudah" jadwal lain.
+    @Test func jadwalBelumMasukPersisTidakDipasangkanKeSudahJadwalLain() throws {
+        _ = try KelolaPocket.buat(nama: "Dompet Uji", jenis: .tunai, saldoAwal: 7_200_000, context)
+        let semua = { try self.context.fetch(FetchDescriptor<Pocket>()) }
+        #expect(try Hitung.saldoTotal(semua()) == 8_200_000)
+        let sewa = try jadwal("Sewa Uji", 300_000, geser(-1))
+        let sudah = try #require(try KelolaBills.tandaiLunas(sewa, jatuhTempo: geser(-1), context))
+        let bonus = try jadwal("Bonus Uji", 2_000_000, geser(-2))
+        let p = try kartu(2_000_000, .pemasukan, nama: "Pengirim Uji")
+        #expect(try Pencatat.mirip(p, context) == nil)
+        #expect(try Pencatat.nominalDiganti(p, context) == nil)
+        #expect(try Pencatat.billsCocok(p, context) === bonus)
+        let t = try Pencatat.konfirmasi(p, context)
+        #expect(t.bills === bonus && sudah.nominal == 300_000)
+        #expect(try Hitung.saldoTotal(semua()) == 10_500_000)
+    }
+
+    /// Dua catatan "Sudah" calon Mirip: yang nominalnya persis didahulukan; tanpa yang persis tidak ditebak.
+    @Test func miripLebihDariSatuSudahNominalPersisDidahulukan() throws {
+        let sewa = try jadwal("Sewa Uji", 300_000, geser(-1))
+        _ = try #require(try KelolaBills.tandaiLunas(sewa, jatuhTempo: geser(-1), context))
+        let bonus = try jadwal("Bonus Uji", 2_000_000, geser(-2))
+        let catatBonus = try #require(try KelolaBills.tandaiLunas(bonus, jatuhTempo: geser(-2), context))
+        #expect(try Pencatat.mirip(try kartu(2_000_000, .pemasukan), context) === catatBonus)
+        #expect(try Pencatat.miripBills(try kartu(1_200_000, .pemasukan), context) == nil)
+    }
+
     @Test func cashbackTidakPernahDicocokkan() throws {
         try PengenalPocket.$suite.withValue(suite) {
             _ = try jadwal("Toko Uji", 50_000)

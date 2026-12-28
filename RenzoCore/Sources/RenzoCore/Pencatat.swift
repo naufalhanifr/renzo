@@ -948,10 +948,16 @@ public enum Pencatat {
         // Sudah "Tandai lunas": notifikasinya bisa datang berhari-hari kemudian.
         let selang = TimeInterval(KelolaBills.selangCalon * 86_400)
         let id = perluDicek.id
-        return try context.fetch(
+        // Jadwal belum masuk yang nominalnya persis: uang ini miliknya, bukan catatan "Sudah" jadwal lain (No 244).
+        let jadwalPersis =
+            perluDicek.jenis == .pemasukan
+            ? try KelolaBills.belumDibayarCocok(
+                nominal, pocket, tanggal, nama: nil, chat: false, jenis: .pemasukan, context
+            ).map(\.0) : []
+        let calon = try context.fetch(
             FetchDescriptor<Transaksi>(
                 predicate: #Predicate { $0.jatuhTempoDibayar != nil }, sortBy: [SortDescriptor(\.tanggal)])
-        ).first { t in
+        ).filter { t in
             guard t.id != id, lunasBelumDicocokkan(t), t.pocket === pocket, let bills = t.bills,
                 t.jenis == perluDicek.jenis, let tempo = t.jatuhTempoDibayar
             else { return false }
@@ -973,6 +979,11 @@ public enum Pencatat {
             return !chat && (-KelolaBills.sebelum(bills)...KelolaBills.sesudahTempo).contains(jarak)
                 && KelolaBills.cocokIsi(bills, nominal, nama: perluDicek.namaTerbaca, chat: false)
         }
+        .filter { t in jadwalPersis.isEmpty || jadwalPersis.contains { $0 === t.bills } }
+        // Lebih dari satu: yang nominalnya persis bila tepat satu; selain itu tidak ditebak, pemilik memilih.
+        if calon.count <= 1 { return calon.first }
+        let persis = calon.filter { $0.nominal == nominal }
+        return persis.count == 1 ? persis[0] : nil
     }
 
     /// Bills yang akan dilunasi bila kartu ini dikonfirmasi. Kategori yang diganti pemilik jadi beda dengan milik

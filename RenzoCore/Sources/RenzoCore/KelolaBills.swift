@@ -364,17 +364,25 @@ public enum KelolaBills {
         _ nominal: Int, _ pocket: Pocket, _ tanggal: Date, nama: String?, chat: Bool, jenis: JenisTransaksi,
         _ context: ModelContext
     ) throws -> (Bills, Date)? {
+        let calon = try belumDibayarCocok(nominal, pocket, tanggal, nama: nama, chat: chat, jenis: jenis, context)
+        return calon.count == 1 ? calon[0] : nil
+    }
+
+    /// Semua jatuh tempo belum dibayar yang cocok dengan uang itu. Tanpa nama: hanya yang nominalnya persis.
+    static func belumDibayarCocok(
+        _ nominal: Int, _ pocket: Pocket, _ tanggal: Date, nama: String?, chat: Bool, jenis: JenisTransaksi,
+        _ context: ModelContext
+    ) throws -> [(Bills, Date)] {
         let kalender = Calendar.renzo
         let hari = kalender.startOfDay(for: tanggal)
         let sejak = kalender.date(byAdding: .day, value: -sesudahTempo, to: hari)!
-        let calon: [(Bills, Date)] = try context.fetch(FetchDescriptor<Bills>()).compactMap { b in
+        return try context.fetch(FetchDescriptor<Bills>()).compactMap { b in
             guard b.jenisTransaksi == jenis, b.pocket === pocket, cocokIsi(b, nominal, nama: nama, chat: chat),
                 let tempo = tempoCocok(b, hari: hari, sejak: sejak, kalender),
                 tempo < kalender.date(byAdding: .day, value: sebelum(b) + 1, to: hari)!
             else { return nil }
             return (b, tempo)
         }
-        return calon.count == 1 ? calon[0] : nil
     }
 
     /// Pemasukan mingguan dan harian: hanya tanggal jadwal yang paling dekat, tidak pernah tanggal lain.
