@@ -263,14 +263,53 @@ import Testing
         #expect(try Hitung.saldoTotal(semua()) == 10_500_000)
     }
 
-    /// Dua catatan "Sudah" calon Mirip: yang nominalnya persis didahulukan; tanpa yang persis tidak ditebak.
+    /// Dua catatan "Sudah" calon Mirip: yang nominalnya persis didahulukan; tanpa yang persis "Mirip" tanpa catatan.
     @Test func miripLebihDariSatuSudahNominalPersisDidahulukan() throws {
         let sewa = try jadwal("Sewa Uji", 300_000, geser(-1))
         _ = try #require(try KelolaBills.tandaiLunas(sewa, jatuhTempo: geser(-1), context))
         let bonus = try jadwal("Bonus Uji", 2_000_000, geser(-2))
         let catatBonus = try #require(try KelolaBills.tandaiLunas(bonus, jatuhTempo: geser(-2), context))
-        #expect(try Pencatat.mirip(try kartu(2_000_000, .pemasukan), context) === catatBonus)
-        #expect(try Pencatat.miripBills(try kartu(1_200_000, .pemasukan), context) == nil)
+        let persis = try kartu(2_000_000, .pemasukan)
+        #expect(try Pencatat.mirip(persis, context) === catatBonus)
+        #expect(try !Pencatat.miripTanpaPilihan(persis, context))
+        let ragu = try kartu(1_200_000, .pemasukan)
+        #expect(try Pencatat.miripTanpaPilihan(ragu, context))
+        #expect(try Pencatat.mirip(ragu, context) == nil)
+    }
+
+    /// No 84: "Sudah" Gaji dan Sewa, uang masuk sedikit beda dari Gaji: Mirip tanpa catatan, tanpa "Sama, ganti";
+    /// "Beda, simpan" mencatat Pemasukan biasa sesudah diperingatkan.
+    @Test func duaSudahTanpaYangPersisMiripTanpaCatatan() throws {
+        let gaji = try jadwal("Gaji Uji", 5_000_000, geser(-1))
+        let catatGaji = try #require(try KelolaBills.tandaiLunas(gaji, jatuhTempo: geser(-1), context))
+        let sewa = try jadwal("Sewa Uji", 300_000, geser(-2))
+        _ = try #require(try KelolaBills.tandaiLunas(sewa, jatuhTempo: geser(-2), context))
+        let saldo = Hitung.saldo(bank)
+        let p = try kartu(4_800_000, .pemasukan)
+        #expect(try Pencatat.mirip(p, context) == nil)
+        #expect(try Pencatat.nominalDiganti(p, context) == nil)
+        #expect(try Pencatat.billsCocok(p, context) == nil)
+        // Belum diperingatkan: Konfirmasi ditahan sekali.
+        #expect(throws: GalatCatat.miripBills) { try Pencatat.konfirmasi(p, context) }
+        #expect(try Pencatat.miripTanpaPilihan(p, context))
+        let t = try Pencatat.konfirmasi(p, context)
+        #expect(t.bills == nil && catatGaji.nominal == 5_000_000)
+        #expect(Hitung.saldo(bank) == saldo + 4_800_000)
+    }
+
+    /// No 85: "Sudah" Sewa yang persis dan Bonus belum masuk yang juga persis: tidak ditebak, popup tidak diisi.
+    @Test func sudahPersisDanJadwalPersisTidakDitebak() throws {
+        let sewa = try jadwal("Sewa Uji", 2_000_000, geser(-1))
+        let catatSewa = try #require(try KelolaBills.tandaiLunas(sewa, jatuhTempo: geser(-1), context))
+        _ = try jadwal("Bonus Uji", 2_000_000, geser(-2))
+        let p = try kartu(2_000_000, .pemasukan)
+        #expect(try Pencatat.miripTanpaPilihan(p, context))
+        #expect(try Pencatat.mirip(p, context) == nil)
+        #expect(try Pencatat.billsCocok(p, context) == nil)
+        try Pencatat.isiDariBills(p, context)
+        #expect(p.judul == "Uji")
+        let t = try Pencatat.konfirmasi(p, context)
+        #expect(t.bills == nil && catatSewa.nominal == 2_000_000)
     }
 
     @Test func cashbackTidakPernahDicocokkan() throws {

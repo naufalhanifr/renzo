@@ -909,6 +909,8 @@ public enum Pencatat {
             sudahDiperingatkan.withLock { _ = $0.insert(perluDicek.id) }
             return lunas
         }
+        // Tidak ditebak: tidak ada catatan yang disebut (`miripTanpaPilihan`).
+        if try putusanBills(perluDicek, context).ragu { return nil }
         if let berubah = try pasanganBerubah(perluDicek, context) {
             sudahDiperingatkan.withLock { _ = $0.insert(perluDicek.id) }
             return berubah
@@ -938,9 +940,40 @@ public enum Pencatat {
     /// Catatan "Sudah"/"Tandai lunas" yang notifikasinya baru datang: Pocket sama, lalu nominal persis dalam 7 hari,
     /// atau cocok seperti aturan popup. Tanpa ini pembayarannya tercatat dua kali.
     static func miripBills(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Transaksi? {
+        try putusanBills(perluDicek, context).pasti
+    }
+
+    /// "Mirip" tanpa catatan: calonnya lebih dari satu dan tidak ditebak (No 84, 85). Popup memperingatkan tanpa
+    /// menyebut catatan, hanya "Sama, lewati" dan "Beda, simpan"; "Beda, simpan" mencatat Pemasukan biasa.
+    public static func miripTanpaPilihan(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Bool {
+        guard try putusanBills(perluDicek, context).ragu else { return false }
+        sudahDiperingatkan.withLock { _ = $0.insert(perluDicek.id) }
+        return true
+    }
+
+    /// Satu catatan "Sudah" yang pasti, atau ragu bila calonnya lebih dari satu: catatan "Sudah" dan jadwal belum
+    /// masuk yang nominalnya persis ikut dihitung sebagai calon.
+    static func putusanBills(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> (
+        pasti: Transaksi?, ragu: Bool
+    ) {
+        let (semua, jadwal) = try calonBills(perluDicek, context)
+        // Bills: yang paling awal, seperti sebelumnya.
+        guard perluDicek.jenis == .pemasukan else { return (semua.first, false) }
+        let milikJadwal = { (t: Transaksi) in jadwal.contains { $0 === t.bills } }
+        // Jadwal belum masuk yang persis menang atas "Sudah" jadwal lain, kecuali yang juga persis (No 244, 85).
+        let calon = jadwal.isEmpty ? semua : semua.filter { milikJadwal($0) || $0.nominal == perluDicek.nominal }
+        if !jadwal.isEmpty, calon.contains(where: { !milikJadwal($0) }) { return (nil, true) }
+        if calon.count <= 1 { return (calon.first, false) }
+        let persis = calon.filter { $0.nominal == perluDicek.nominal }
+        return persis.count == 1 ? (persis[0], false) : (nil, true)
+    }
+
+    private static func calonBills(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> (
+        [Transaksi], [Bills]
+    ) {
         guard [.pengeluaran, .pemasukan].contains(perluDicek.jenis), let nominal = perluDicek.nominal,
             let pocket = perluDicek.pocket
-        else { return nil }
+        else { return ([], []) }
         let chat = perluDicek.namaApp.map(punyaChat) == true
         let kalender = Calendar.renzo
         let tanggal = perluDicek.tanggal
@@ -948,7 +981,7 @@ public enum Pencatat {
         // Sudah "Tandai lunas": notifikasinya bisa datang berhari-hari kemudian.
         let selang = TimeInterval(KelolaBills.selangCalon * 86_400)
         let id = perluDicek.id
-        // Jadwal belum masuk yang nominalnya persis: uang ini miliknya, bukan catatan "Sudah" jadwal lain (No 244).
+        // Jadwal belum masuk yang nominalnya persis.
         let jadwalPersis =
             perluDicek.jenis == .pemasukan
             ? try KelolaBills.belumDibayarCocok(
@@ -979,11 +1012,7 @@ public enum Pencatat {
             return !chat && (-KelolaBills.sebelum(bills)...KelolaBills.sesudahTempo).contains(jarak)
                 && KelolaBills.cocokIsi(bills, nominal, nama: perluDicek.namaTerbaca, chat: false)
         }
-        .filter { t in jadwalPersis.isEmpty || jadwalPersis.contains { $0 === t.bills } }
-        // Lebih dari satu: yang nominalnya persis bila tepat satu; selain itu tidak ditebak, pemilik memilih.
-        if calon.count <= 1 { return calon.first }
-        let persis = calon.filter { $0.nominal == nominal }
-        return persis.count == 1 ? persis[0] : nil
+        return (calon, jadwalPersis)
     }
 
     /// Bills yang akan dilunasi bila kartu ini dikonfirmasi. Kategori yang diganti pemilik jadi beda dengan milik
@@ -996,7 +1025,8 @@ public enum Pencatat {
     static func billsMirip(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Bills? {
         guard [.pengeluaran, .pemasukan].contains(perluDicek.jenis), let nominal = perluDicek.nominal,
             let pocket = perluDicek.pocket,
-            perluDicek.sidikGambar?.hasPrefix(tandaBukanBayar) != true, try miripBills(perluDicek, context) == nil
+            perluDicek.sidikGambar?.hasPrefix(tandaBukanBayar) != true,
+            case (nil, false) = try putusanBills(perluDicek, context)
         else { return nil }
         return try KelolaBills.cocok(
             nominal, pocket, perluDicek.tanggal, nama: perluDicek.namaTerbaca,
@@ -1153,8 +1183,8 @@ public enum Pencatat {
             if sudahDiperingatkan.withLock({ $0.insert(perluDicek.id).inserted }) { throw GalatCatat.pasanganBerubah }
         }
         // "Sudah" bisa ditekan selagi popup menunggu: diperingatkan dulu, tidak dicatat dua kali.
-        let lunas = try miripBills(perluDicek, context)
-        if lunas != nil, sudahDiperingatkan.withLock({ $0.insert(perluDicek.id).inserted }) {
+        let (lunas, ragu) = try putusanBills(perluDicek, context)
+        if lunas != nil || ragu, sudahDiperingatkan.withLock({ $0.insert(perluDicek.id).inserted }) {
             throw GalatCatat.miripBills
         }
         let lama = try akanDiganti(perluDicek, context)
@@ -1206,7 +1236,7 @@ public enum Pencatat {
             }
         }
         // Di atas catatan lunas yang mirip, ini "Beda, simpan": Pengeluaran biasa, tanpa kaitan ke Bills.
-        if lunas == nil, perluDicek.sidikGambar?.hasPrefix(tandaBukanBayar) != true {
+        if lunas == nil, !ragu, perluDicek.sidikGambar?.hasPrefix(tandaBukanBayar) != true {
             try KelolaBills.hubungkan(transaksi, chat: perluDicek.namaApp.map(punyaChat) == true, context)
         }
         var digantikan: UUID?

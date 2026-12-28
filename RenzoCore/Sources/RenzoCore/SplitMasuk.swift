@@ -91,7 +91,8 @@ extension SplitBill {
     static func cocokkan(_ p: PerluDicek, _ context: ModelContext) throws {
         guard p.jenis == .pemasukan else { return }
         let calon = try calonOrang(p, context).filter { $0.cocokNama && $0.sisa == p.nominal }
-        guard calon.count == 1, try Pencatat.miripBills(p, context) == nil, try Pencatat.billsMirip(p, context) == nil
+        guard calon.count == 1, case (nil, false) = try Pencatat.putusanBills(p, context),
+            try Pencatat.billsMirip(p, context) == nil
         else { return }
         try pilihOrang(calon[0].id, untuk: p, context)
     }
