@@ -285,6 +285,11 @@ import Testing
         let sewa = try jadwal("Sewa Uji", 300_000, geser(-2))
         _ = try #require(try KelolaBills.tandaiLunas(sewa, jatuhTempo: geser(-2), context))
         let saldo = Hitung.saldo(bank)
+        // Popup sistem: banner "Mirip: lebih dari satu catatan", tombol "Beda, simpan", tanpa "Sama, ganti".
+        let popup = try kartu(4_800_000, .pemasukan)
+        let tampil = try Pencatat.keadaanPopup(popup, context)
+        #expect(tampil.mirip && tampil.lebihDariSatu && !tampil.ganti)
+        #expect(try Pencatat.konfirmasi(popup, context).bills == nil)
         let p = try kartu(4_800_000, .pemasukan)
         #expect(try Pencatat.mirip(p, context) == nil)
         #expect(try Pencatat.nominalDiganti(p, context) == nil)
@@ -294,7 +299,7 @@ import Testing
         #expect(try Pencatat.miripTanpaPilihan(p, context))
         let t = try Pencatat.konfirmasi(p, context)
         #expect(t.bills == nil && catatGaji.nominal == 5_000_000)
-        #expect(Hitung.saldo(bank) == saldo + 4_800_000)
+        #expect(Hitung.saldo(bank) == saldo + 2 * 4_800_000)
     }
 
     /// No 85: "Sudah" Sewa yang persis dan Bonus belum masuk yang juga persis: tidak ditebak, popup tidak diisi.

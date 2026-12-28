@@ -951,6 +951,16 @@ public enum Pencatat {
         return true
     }
 
+    /// Popup sistem: banner "Mirip" (dengan catatan, atau `lebihDariSatu` tanpa catatan) dan tombol "Sama, ganti".
+    /// Menandai kartu sudah diperingatkan, jadi "Beda, simpan" sesudahnya mencatat.
+    public static func keadaanPopup(_ p: PerluDicek, _ context: ModelContext) throws -> (
+        mirip: Bool, lebihDariSatu: Bool, ganti: Bool
+    ) {
+        let banyak = try miripTanpaPilihan(p, context)
+        let ada = try banyak || mirip(p, context) != nil || miripMenunggu(p, context) != nil
+        return (ada, banyak, try nominalDiganti(p, context) != nil)
+    }
+
     /// Satu catatan "Sudah" yang pasti, atau ragu bila calonnya lebih dari satu: catatan "Sudah" dan jadwal belum
     /// masuk yang nominalnya persis ikut dihitung sebagai calon.
     static func putusanBills(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> (

@@ -76,11 +76,8 @@ extension AppIntent {
             guard let hasil = try cariHasilBaca(id.uuidString, context) else { return true }
             // Yang tertulis di tombol sistem tidak berubah selama popup tampil.
             func keadaan(_ p: PerluDicek) throws -> (mirip: Bool, ganti: Bool) {
-                (
-                    try Pencatat.mirip(p, context) != nil || Pencatat.miripMenunggu(p, context) != nil
-                        || Pencatat.miripTanpaPilihan(p, context),
-                    try Pencatat.nominalDiganti(p, context) != nil
-                )
+                let k = try Pencatat.keadaanPopup(p, context)
+                return (k.mirip, k.ganti)
             }
             let tampil = try keadaan(hasil)
             tombolTampil[id.uuidString] = tampil

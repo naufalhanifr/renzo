@@ -42,6 +42,8 @@ struct KartuSnippet: SnippetIntent {
         let cocok = try tercatat
             ?? Pencatat.miripMenunggu(hasil, context).flatMap { p in p.nominal.map { (p.judul, $0, p.tanggal) } }
         let mirip = tombol?.mirip == false ? nil : cocok
+        // Lebih dari satu catatan "Sudah": banner tanpa catatan, sebelum "Beda, simpan" bisa mencatat (No 84, 85).
+        let lebihDariSatu = try tombol?.mirip != false && Pencatat.keadaanPopup(hasil, context).lebihDariSatu
         // Catatan "Sudah"/"Tandai lunas" yang nominalnya berubah: tombol sistem "Sama, ganti".
         let ganti = tombol?.ganti == false ? nil : try Pencatat.nominalDiganti(hasil, context)
         let kategori = hasil.kategori
@@ -62,7 +64,7 @@ struct KartuSnippet: SnippetIntent {
                 subKategori: kategori.flatMap { $0.induk == nil ? nil : $0.nama }, adaSub: adaSub,
                 dariApp: hasil.sumber == .notifikasi ? hasil.namaApp : nil,
                 biaya: try Pencatat.biaya(hasil, context)?.nominal, nominalLama: ganti?.nominal,
-                miripMenunggu: tercatat == nil, lebihBesar: try Kebiasaan.lebihBesar(hasil, context),
+                miripMenunggu: tercatat == nil, miripLebihDariSatu: lebihDariSatu, lebihBesar: try Kebiasaan.lebihBesar(hasil, context),
                 orang: orang,
                 splitBill: { if case .terpilih = orang { hasil.refundDari?.judul } else { nil } }()
             ) { aksi, label in
