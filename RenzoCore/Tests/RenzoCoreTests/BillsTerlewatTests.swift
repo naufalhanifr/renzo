@@ -88,4 +88,26 @@ import Testing
         let p = try kartu(nominal, tanggal(12, 28), nama: "Listrik Uji")
         #expect((try Pencatat.billsCocok(p, context) === b) == cocok)
     }
+
+    /// No 256: nama lain yang terbaca tidak pernah mengisi dari Bills, di seluruh jendela.
+    @Test(arguments: [(11, 10), (12, 27)])
+    func namaLainTidakDiisiDariBills(bulan: Int, hari: Int) throws {
+        _ = try bills("Asuransi Contoh", tanggal(bulan, hari), kali: 1)
+        let p = try kartu(120_000, tanggal(12, 28), nama: "Toko Contoh")
+        #expect(try Pencatat.billsCocok(p, context) == nil)
+        try Pencatat.isiDariBills(p, context)
+        #expect(p.judul == "Uji")
+        #expect(try Pencatat.konfirmasi(p, context).bills == nil)
+    }
+
+    /// No 256, §2: autodebet dalam 3 hari tetap mengisi dari Bills walau namanya lain; lebih dari itu tidak.
+    @Test(arguments: [(26, true), (20, false)])
+    func autodebetNamaLainDalamTigaHari(hari: Int, cocok: Bool) throws {
+        let b = try bills("Asuransi Contoh", tanggal(12, hari), kali: 1)
+        let p = try kartu(120_000, tanggal(12, 28), nama: "Toko Contoh")
+        p.sidikGambar = Pencatat.tandaAutodebet + "uji"
+        #expect((try Pencatat.billsCocok(p, context) === b) == cocok)
+        try Pencatat.isiDariBills(p, context)
+        #expect((try Pencatat.konfirmasi(p, context).bills === b) == cocok)
+    }
 }

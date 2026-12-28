@@ -65,7 +65,10 @@ import Testing
 
     @Test func namaDiingatDipakaiDanDilupakanSaatLepas() throws {
         let b = try bills()
+        // Nama lain tidak mengisi dari Bills (No 256): diingat saat pemilik menautkannya sendiri.
         let t = try Pencatat.konfirmasi(try kartu(50_000, "TOKO.KARANGAN"), context)
+        #expect(t.bills == nil && b.namaDiingat == nil)
+        #expect(try KelolaBills.hubungkanPembayaran(t, ke: b, jatuhTempo: jam, context))
         #expect(b.namaDiingat == "TOKO.KARANGAN")
         #expect(KelolaBills.cocokIsi(b, 55_000, nama: "toko.karangan", chat: false))
         #expect(!KelolaBills.cocokIsi(b, 55_000, nama: "toko.karangan", chat: true))
@@ -77,7 +80,7 @@ import Testing
 
     @Test func gantiKategoriBerartiBukanBillsItu() throws {
         let b = try bills()
-        let p = try kartu(50_000, "TOKO.KARANGAN")
+        let p = try kartu(50_000)
         try Pencatat.isiDariBills(p, context)
         #expect(p.judul == "Bayar Musik Uji")
         let lain = try #require(

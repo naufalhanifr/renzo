@@ -34,12 +34,14 @@ import Testing
         try context.fetch(FetchDescriptor<Transaksi>(sortBy: [SortDescriptor(\.tanggal)]))
     }
 
-    /// 1. Nama berbeda: nominal, Pocket, dan tanggal cukup, jadi "Tandai lunas" tidak mencatat lagi.
+    /// 1. Nama berbeda tidak mengisi dari Bills (No 256): "Tandai lunas" menawarkan catatan itu lebih dulu
+    /// ("Sudah Tercatat?"), jadi tidak tercatat dua kali.
     @Test func tandaiLunasTidakMencatatDuaKali() throws {
         let b = try bills()
         try kirim("Pembayaran ke Provider Karangan Rp150.000 berhasil.")
-        #expect(try KelolaBills.tandaiLunas(b, jatuhTempo: jam, tanggal: jam, context) == nil)
-        #expect(try transaksi().map { $0.bills?.id } == [b.id])
+        let ada = try transaksi()
+        #expect(ada.count == 1 && ada[0].bills == nil)
+        #expect(try KelolaBills.calonPembayaran(b, jatuhTempo: jam, context).map(\.id) == ada.map(\.id))
     }
 
     /// 2. Notifikasi datang sesudah "Tandai lunas", berhari-hari kemudian.

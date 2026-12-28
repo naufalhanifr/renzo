@@ -412,7 +412,9 @@ public enum KelolaBills {
 
     static func cocokIsi(_ b: Bills, _ nominal: Int, nama: String?, chat: Bool) -> Bool {
         if chat { return b.nominal == nominal && nama.map { NamaTeks.sama($0, b.nama) } == true }
-        return b.nominal == nominal || nama.map { namaCocok(b, $0) } == true && abs(nominal - b.nominal) * 5 <= b.nominal
+        if let nama, namaCocok(b, nama) { return abs(nominal - b.nominal) * 5 <= b.nominal }
+        // Nama lain yang terbaca tidak pernah mengisi dari Bills; autodebet lewat `calonAutodebet` (No 256).
+        return b.nominal == nominal && (nama == nil || b.pemasukan)
     }
 
     /// Nama Bills atau yang pernah diingat.
@@ -438,11 +440,15 @@ public enum KelolaBills {
     }
 
     /// Menghubungkan Pengeluaran yang baru dikonfirmasi lewat popup. Nominal asli jadi nominal Bills.
-    static func hubungkan(_ transaksi: Transaksi, chat: Bool = false, _ context: ModelContext) throws {
+    static func hubungkan(
+        _ transaksi: Transaksi, chat: Bool = false, autodebet: Bool = false, _ context: ModelContext
+    ) throws {
         guard transaksi.bills == nil, let pocket = transaksi.pocket,
             let (bills, tempo) = try cocok(
                 transaksi.nominal, pocket, transaksi.tanggal, nama: transaksi.namaTerbaca, chat: chat,
-                jenis: transaksi.jenis, context),
+                jenis: transaksi.jenis, context)
+                ?? (autodebet && transaksi.jenis == .pengeluaran
+                    ? calonAutodebet(transaksi.nominal, pocket, transaksi.tanggal, context) : nil),
             !bedaKategori(transaksi.kategori, bills)
         else { return }
         transaksi.bills = bills

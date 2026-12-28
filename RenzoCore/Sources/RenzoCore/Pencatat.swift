@@ -1048,9 +1048,12 @@ public enum Pencatat {
             perluDicek.sidikGambar?.hasPrefix(tandaBukanBayar) != true,
             case (nil, false) = try putusanBills(perluDicek, context)
         else { return nil }
+        // Autodebet (§2): dalam 3 hari dan nominal persis, walau namanya lain.
+        let autodebet = perluDicek.jenis == .pengeluaran && perluDicek.sidikGambar?.hasPrefix(tandaAutodebet) == true
         return try KelolaBills.cocok(
             nominal, pocket, perluDicek.tanggal, nama: perluDicek.namaTerbaca,
             chat: perluDicek.namaApp.map(punyaChat) == true, jenis: perluDicek.jenis, context)?.0
+            ?? (autodebet ? KelolaBills.calonAutodebet(nominal, pocket, perluDicek.tanggal, context)?.0 : nil)
     }
 
     /// Judul "Bayar <Bills>" tidak tinggal pada kartu yang bukan pembayaran Bills itu lagi: kembali ke hasil baca.
@@ -1266,7 +1269,9 @@ public enum Pencatat {
             }
             Kabar.lupakanDariSudah(id)
         } else if lunas == nil, !ragu, perluDicek.sidikGambar?.hasPrefix(tandaBukanBayar) != true {
-            try KelolaBills.hubungkan(transaksi, chat: perluDicek.namaApp.map(punyaChat) == true, context)
+            try KelolaBills.hubungkan(
+                transaksi, chat: perluDicek.namaApp.map(punyaChat) == true,
+                autodebet: perluDicek.sidikGambar?.hasPrefix(tandaAutodebet) == true, context)
         }
         var digantikan: UUID?
         var pasangan: UUID?
@@ -1587,7 +1592,7 @@ public enum Pencatat {
     /// Di depan `sidikGambar`: nominalnya perlu dicek pemilik.
     private static let tandaRagu = "ragu\n"
     /// Di depan `sidikGambar`: teks notifikasinya menyebut autodebet atau tagihan.
-    private static let tandaAutodebet = "autodebet\n"
+    static let tandaAutodebet = "autodebet\n"
     /// Di depan `sidikGambar`: teksnya bukan bukti pembayaran, jadi tidak melunasi Bills.
     private static let tandaBukanBayar = "bukanbayar\n"
     /// Di depan `sidikGambar`: belanja, tagihan, atau uang masuk yang bukan pindahan; tidak dipasangkan jadi Transfer.
