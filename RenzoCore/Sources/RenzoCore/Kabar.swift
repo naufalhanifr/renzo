@@ -325,6 +325,17 @@ public enum Kabar {
         return p
     }
 
+    /// Susulan "mirip": kartu Perlu Dicek yang dibuka (lewat `bukaDariSudah`) bila tidak ada catatan yang bisa
+    /// dipilih, atau bila tidak ada catatan bernominal persis tetapi kartunya persis (PRD §4.8, No 258).
+    /// `nil`: "Sudah Tercatat?" dengan `KelolaBills.calonPembayaran`.
+    public static func kartuDariSudah(_ bills: Bills, tempo: Date, _ context: ModelContext) throws -> PerluDicek? {
+        let calon = try KelolaBills.calonPembayaran(bills, jatuhTempo: tempo, context)
+        guard let p = try perluDicekMirip(bills, tempo: tempo, context),
+            calon.isEmpty || p.nominal == bills.nominal && !calon.contains(where: { $0.nominal == bills.nominal })
+        else { return nil }
+        return try bukaDariSudah(bills, tempo: tempo, context)
+    }
+
     /// Bills dan jatuh tempo yang dijawab "Sudah" untuk kartu ini, selama jenisnya sama dan belum Lunas.
     static func dariSudah(_ p: PerluDicek, _ context: ModelContext) throws -> (Bills, Date)? {
         guard let nilai = (simpan.dictionary(forKey: kunciDariSudah) as? [String: String])?[p.id.uuidString]

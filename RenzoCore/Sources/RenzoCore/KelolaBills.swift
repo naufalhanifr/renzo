@@ -166,13 +166,16 @@ public enum KelolaBills {
         func jarak(_ t: Transaksi) -> (Int, TimeInterval) {
             (abs(t.nominal - bills.nominal), abs(t.tanggal.timeIntervalSince(jatuhTempo)))
         }
-        // Yang boleh dipindah dari tanggal lain ditawarkan paling dulu.
+        // Nominal persis selalu pertama (No 258), lalu yang boleh dipindah dari tanggal lain.
         func pindahan(_ t: Transaksi) -> Bool { bisaDipindah(t, ke: bills, jatuhTempo: jatuhTempo) }
+        func persis(_ t: Transaksi) -> Bool { t.nominal == bills.nominal }
         let calon = try context.fetch(
             FetchDescriptor<Transaksi>(predicate: #Predicate { $0.tanggal >= awal && $0.tanggal < akhir })
         )
         .filter { $0.jenis == bills.jenisTransaksi && ($0.bills == nil && cocok($0) || pindahan($0)) }
-        .sorted { a, b in pindahan(a) != pindahan(b) ? pindahan(a) : jarak(a) < jarak(b) }
+        .sorted { a, b in
+            persis(a) != persis(b) ? persis(a) : pindahan(a) != pindahan(b) ? pindahan(a) : jarak(a) < jarak(b)
+        }
         return Array(calon.prefix(5))
     }
 

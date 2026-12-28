@@ -493,6 +493,37 @@ import Testing
         }
     }
 
+    /// No 258: tanpa catatan bernominal persis, kartu Perlu Dicek yang persis dibuka, bukan "Sudah Tercatat?".
+    @Test func kartuPersisDidahulukanAtasCatatanJauh() throws {
+        try Kabar.$suite.withValue(suite) {
+            let jauh = try Pencatat.konfirmasi(try kartu(3_500_000, .pemasukan), context)
+            let gaji = try jadwal("Gaji Uji", 4_000_000, geser(-1))
+            let p = try kartu(4_000_000, .pemasukan)
+            guard case .adaMirip = try Kabar.jawabSudah(gaji.id, tempo: geser(-1), context) else {
+                Issue.record("bukan adaMirip")
+                return
+            }
+            // Batas 50% tetap: yang jauh masih calon, tetapi kartu persis yang dibuka.
+            #expect(try KelolaBills.calonPembayaran(gaji, jatuhTempo: geser(-1), context).map(\.id) == [jauh.id])
+            #expect(try Kabar.kartuDariSudah(gaji, tempo: geser(-1), context) === p)
+            #expect(try Pencatat.konfirmasi(p, context).bills === gaji)
+        }
+    }
+
+    /// No 258: catatan bernominal persis selalu pertama di "Sudah Tercatat?", dan kartunya tidak dibuka.
+    @Test func catatanPersisSelaluPertama() throws {
+        try Kabar.$suite.withValue(suite) {
+            let jauh = try Pencatat.konfirmasi(try kartu(3_900_000, .pemasukan), context)
+            jauh.tanggal = geser(-1)
+            let ada = try Pencatat.konfirmasi(try kartu(4_000_000, .pemasukan), context)
+            try context.save()
+            let gaji = try jadwal("Gaji Uji", 4_000_000, geser(-1))
+            _ = try kartu(4_000_000, .pemasukan)
+            #expect(try KelolaBills.calonPembayaran(gaji, jatuhTempo: geser(-1), context).map(\.id) == [ada.id, jauh.id])
+            #expect(try Kabar.kartuDariSudah(gaji, tempo: geser(-1), context) == nil)
+        }
+    }
+
     @Test func cashbackTidakPernahDicocokkan() throws {
         try PengenalPocket.$suite.withValue(suite) {
             _ = try jadwal("Toko Uji", 50_000)
