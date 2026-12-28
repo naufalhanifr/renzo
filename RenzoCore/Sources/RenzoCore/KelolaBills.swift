@@ -351,7 +351,8 @@ public enum KelolaBills {
 
     // MARK: Pencocokan
 
-    /// Popup: tempo paling jauh 3 hari di depan dan 7 hari di belakang tanggal bayar.
+    /// Popup: tempo paling jauh 3 hari di depan dan 7 hari di belakang tanggal bayar, atau lebih lama selama
+    /// masih tampil Terlewat (`belumDibayarCocok`).
     static let sebelumTempo = 3
     static let sesudahTempo = 7
     /// Uang masuk juga dikenali sampai 7 hari lebih awal.
@@ -376,18 +377,17 @@ public enum KelolaBills {
         let kalender = Calendar.renzo
         let hari = kalender.startOfDay(for: tanggal)
         let sejak = kalender.date(byAdding: .day, value: -sesudahTempo, to: hari)!
-        // Pemasukan Terlambat tetap dikenali selama masih tampil: paling jauh awal Periode sebelumnya (No 246).
+        // Terlewat atau Terlambat tetap dikenali selama masih tampil: paling jauh awal Periode sebelumnya (No 246, 254).
         let mulai = try context.fetch(FetchDescriptor<Pengaturan>()).first?.tanggalMulaiPeriode ?? 1
         let ini = Periode(tanggalMulai: mulai, memuat: hari, kalender: kalender)
         let sejakMasuk = min(sejak, Periode(tanggalMulai: mulai, memuat: ini.mulai - 1, kalender: kalender).mulai)
         return try context.fetch(FetchDescriptor<Bills>()).compactMap { b in
             guard b.jenisTransaksi == jenis, b.pocket === pocket, cocokIsi(b, nominal, nama: nama, chat: chat),
-                // "Sekali" yang Terlambat tetap tampil sampai tercatat, jadi juga dikenali selama itu (No 249).
+                // "Sekali" tetap tampil sampai tercatat, jadi juga dikenali selama itu (No 249, 254).
                 let tempo = tempoCocok(
                     b, hari: hari,
-                    sejak: !b.pemasukan ? sejak
-                        : b.berakhirSetelah == 1 ? min(sejakMasuk, kalender.startOfDay(for: b.jatuhTempoPertama))
-                        : sejakMasuk,
+                    sejak: b.berakhirSetelah == 1
+                        ? min(sejakMasuk, kalender.startOfDay(for: b.jatuhTempoPertama)) : sejakMasuk,
                     kalender),
                 tempo < kalender.date(byAdding: .day, value: sebelum(b) + 1, to: hari)!
             else { return nil }
@@ -395,9 +395,9 @@ public enum KelolaBills {
         }
     }
 
-    /// Pemasukan mingguan dan harian: hanya tanggal jadwal yang paling dekat, tidak pernah tanggal lain.
+    /// Mingguan dan harian: hanya tanggal jadwal yang paling dekat, tidak pernah tanggal lain.
     private static func tempoCocok(_ b: Bills, hari: Date, sejak: Date, _ kalender: Calendar) -> Date? {
-        guard b.pemasukan, b.ulang.perTanggal else {
+        guard b.ulang.perTanggal else {
             return Hitung.belumDibayar(b, sejak: sejak, kalender).first { _ in true }
         }
         guard let dekat = Hitung.terdekat(b, hari, kalender) else { return nil }

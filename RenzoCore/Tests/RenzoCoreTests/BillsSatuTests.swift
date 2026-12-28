@@ -56,7 +56,8 @@ import Testing
         #expect(Hitung.statusBills(b, jatuhTempo: jam, hariIni: jam) != .lunas)
     }
 
-    @Test(arguments: [(60_001, 0.0), (50_000, -4.0), (50_000, 8.0)])
+    // Lebih dari 7 hari sesudah jatuh tempo masih dikenali selama tampil Terlewat (No 254, BillsTerlewatTests).
+    @Test(arguments: [(60_001, 0.0), (50_000, -4.0)])
     func diLuarBatasPopupBiasa(nominal: Int, selang: Double) throws {
         _ = try bills()
         #expect(try Pencatat.konfirmasi(try kartu(nominal, "Musik Uji", selang: selang), context).bills == nil)

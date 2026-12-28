@@ -317,7 +317,7 @@ import Testing
         #expect(t.bills == nil && catatSewa.nominal == 2_000_000)
     }
 
-    /// No 246: Pemasukan Terlambat lebih dari 7 hari tetap dikenali selama masih tampil; Bills tetap 7 hari.
+    /// No 246: Pemasukan Terlambat lebih dari 7 hari tetap dikenali selama masih tampil; Bills Terlewat juga (No 254).
     @Test func pemasukanTerlambatLebihDariSemingguTetapDikenali() throws {
         let sewa = try jadwal("Sewa Uji", 300_000, geser(-1))
         _ = try #require(try KelolaBills.tandaiLunas(sewa, jatuhTempo: geser(-1), context))
@@ -325,8 +325,8 @@ import Testing
         let p = try kartu(2_000_000, .pemasukan, nama: "Pengirim Uji")
         #expect(try !Pencatat.miripTanpaPilihan(p, context))
         #expect(try Pencatat.billsCocok(p, context) === bonus)
-        _ = try jadwal("Listrik Uji", 400_000, geser(-8), jenis: .bills)
-        #expect(try Pencatat.billsCocok(try kartu(400_000, .pengeluaran), context) == nil)
+        let listrik = try jadwal("Listrik Uji", 400_000, geser(-8), jenis: .bills)
+        #expect(try KelolaBills.cocok(400_000, bank, hariIni, nama: nil, chat: false, jenis: .pengeluaran, context)?.0 === listrik)
     }
 
     /// No 247: Mirip lebih dari satu catatan: Kategori dari ingatan nama pengirim tidak diisi.
