@@ -215,12 +215,33 @@ import Testing
 
     @Test func tanggalSudah() throws {
         try Kabar.$suite.withValue(suite) {
-            let gaji = try jadwal("Gaji Uji", 5_000_000, geser(-2))
-            #expect(Kabar.tanggalSudah(gaji, tempo: geser(-2)) == geser(-2))
+            let sekarang = tgl(2026, 12, 28, 10, 0)
+            let gaji = try jadwal("Gaji Uji", 5_000_000, tgl(2026, 12, 20))
+            #expect(Kabar.tanggalSudah(gaji, tempo: tgl(2026, 12, 20), sekarang: sekarang) == tgl(2026, 12, 20, 12, 0))
             // Ditandai sebelum tanggalnya: tidak pernah bertanggal masa depan.
-            #expect(Kabar.tanggalSudah(gaji, tempo: geser(3)) <= Date.now)
-            Kabar.jawabBelum(gaji.id, tempo: geser(-2))
-            #expect(Calendar.renzo.isDateInToday(Kabar.tanggalSudah(gaji, tempo: geser(-2))))
+            #expect(Kabar.tanggalSudah(gaji, tempo: tgl(2026, 12, 30), sekarang: sekarang) == sekarang)
+            // Periode 25 Des – 24 Jan: jadwal 20 Des di Periode lalu, jadi hari ini supaya tampil di Daily.
+            try RenzoStore.pengaturan(context).tanggalMulaiPeriode = 25
+            #expect(Kabar.tanggalSudah(gaji, tempo: tgl(2026, 12, 20), sekarang: sekarang) == sekarang)
+            #expect(Kabar.tanggalSudah(gaji, tempo: tgl(2026, 12, 26), sekarang: sekarang) == tgl(2026, 12, 26, 12, 0))
+            Kabar.jawabBelum(gaji.id, tempo: tgl(2026, 12, 26), sekarang: sekarang)
+            #expect(Kabar.tanggalSudah(gaji, tempo: tgl(2026, 12, 26), sekarang: sekarang) == sekarang)
+            // Bills (Pengeluaran) tetap bertanggal jatuh temponya.
+            let listrik = try jadwal("Listrik Uji", 300_000, tgl(2026, 12, 20), jenis: .bills)
+            #expect(Kabar.tanggalSudah(listrik, tempo: tgl(2026, 12, 20), sekarang: sekarang) == tgl(2026, 12, 20, 12, 0))
+        }
+    }
+
+    @Test func sudahPeriodeLaluNotifikasiMenyusulTidakDobel() throws {
+        try Kabar.$suite.withValue(suite) {
+            let tempo = geser(-40)
+            let gaji = try jadwal("Gaji Uji", 5_000_000, tempo)
+            let catat = try #require(
+                try KelolaBills.tandaiLunas(
+                    gaji, jatuhTempo: tempo, tanggal: Kabar.tanggalSudah(gaji, tempo: tempo), context))
+            #expect(Calendar.renzo.isDateInToday(catat.tanggal) && catat.jatuhTempoDibayar == tempo)
+            let p = try kartu(5_000_000, .pemasukan)
+            #expect(try Pencatat.mirip(p, context) === catat)
         }
     }
 

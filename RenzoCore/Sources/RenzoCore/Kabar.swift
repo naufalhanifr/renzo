@@ -309,11 +309,15 @@ public enum Kabar {
     }
 
     /// Tanggal catatan "Sudah" dan "Tandai Sudah Masuk". Bills: tanggal jatuh temponya. Pemasukan: juga tanggal
-    /// jadwalnya, kecuali pernah dijawab "Belum" (hari ini), dan tidak pernah di masa depan.
+    /// jadwalnya, kecuali pernah dijawab "Belum" atau jadwalnya di Periode sebelum Periode berjalan (hari ini,
+    /// supaya tampil di Daily), dan tidak pernah di masa depan.
     public static func tanggalSudah(_ bills: Bills, tempo: Date, sekarang: Date = .now) -> Date {
         let jadwal = Calendar.renzo.siang(tempo)
         guard bills.pemasukan else { return jadwal }
-        return jawabanBelum()[kunciBelum(bills.id, tempo, .renzo)] != nil ? sekarang : min(jadwal, sekarang)
+        let mulai = bills.modelContext.flatMap { try? RenzoStore.pengaturan($0).tanggalMulaiPeriode } ?? 1
+        let periodeLalu = tempo < Periode(tanggalMulai: mulai, memuat: sekarang).mulai
+        let belum = jawabanBelum()[kunciBelum(bills.id, tempo, .renzo)] != nil
+        return belum || periodeLalu ? sekarang : min(jadwal, sekarang)
     }
 
     /// "Belum": tidak mencatat; ditanya lagi tiap hari. Menekan lagi tidak memperpanjang.
