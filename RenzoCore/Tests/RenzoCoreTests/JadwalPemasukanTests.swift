@@ -317,6 +317,51 @@ import Testing
         #expect(t.bills == nil && catatSewa.nominal == 2_000_000)
     }
 
+    /// No 246: Pemasukan Terlambat lebih dari 7 hari tetap dikenali selama masih tampil; Bills tetap 7 hari.
+    @Test func pemasukanTerlambatLebihDariSemingguTetapDikenali() throws {
+        let sewa = try jadwal("Sewa Uji", 300_000, geser(-1))
+        _ = try #require(try KelolaBills.tandaiLunas(sewa, jatuhTempo: geser(-1), context))
+        let bonus = try jadwal("Bonus Uji", 2_000_000, geser(-8))
+        let p = try kartu(2_000_000, .pemasukan, nama: "Pengirim Uji")
+        #expect(try !Pencatat.miripTanpaPilihan(p, context))
+        #expect(try Pencatat.billsCocok(p, context) === bonus)
+        _ = try jadwal("Listrik Uji", 400_000, geser(-8), jenis: .bills)
+        #expect(try Pencatat.billsCocok(try kartu(400_000, .pengeluaran), context) == nil)
+    }
+
+    /// No 247: Mirip lebih dari satu catatan: Kategori dari ingatan nama pengirim tidak diisi.
+    @Test func miripLebihDariSatuKategoriIngatanKosong() throws {
+        let lain = try #require(
+            try context.fetch(FetchDescriptor<Kategori>()).first {
+                $0.jenis == .pemasukan && $0.bisaDipilih && $0 !== kategori
+            })
+        let dulu = try kartu(100_000, .pemasukan, nama: "Pengirim Uji")
+        dulu.kategori = lain
+        _ = try Pencatat.konfirmasi(dulu, context)
+        let ingatan = try #require(
+            try Pencatat.kategoriDisarankan(nama: "Pengirim Uji", jenis: .pemasukan, tebakan: nil, context))
+        let sewa = try jadwal("Sewa Uji", 500_000, geser(-1))
+        _ = try #require(try KelolaBills.tandaiLunas(sewa, jatuhTempo: geser(-1), context))
+        _ = try jadwal("Bonus Uji", 500_000, geser(-2))
+        let p = try kartu(500_000, .pemasukan, nama: "Pengirim Uji")
+        p.kategori = ingatan
+        try Pencatat.isiDariBills(p, context)
+        #expect(try Pencatat.miripTanpaPilihan(p, context) && p.kategori == nil)
+        // Dipilih pemilik: tetap.
+        p.kategori = kategori
+        try Pencatat.isiDariBills(p, context)
+        #expect(p.kategori === kategori)
+    }
+
+    /// No 248: "Belum Masuk Periode Ini" tanpa tanggal Terlambat dari Periode lalu.
+    @Test func belumMasukHanyaPeriodeBerjalan() throws {
+        let hari = tgl(2026, 12, 28, 10, 0)
+        let bonus = try jadwal("Bonus Uji", 2_000_000, tgl(2026, 12, 20))
+        let periode = Periode(tanggalMulai: 25, memuat: hari)
+        #expect(Hitung.jatuhTempoDitagih(bonus, di: periode, hariIni: hari).count == 2)
+        #expect(Hitung.belumMasuk([bonus], di: periode, hariIni: hari) == 2_000_000)
+    }
+
     @Test func cashbackTidakPernahDicocokkan() throws {
         try PengenalPocket.$suite.withValue(suite) {
             _ = try jadwal("Toko Uji", 50_000)
@@ -352,8 +397,9 @@ import Testing
             let periode = Periode(tanggalMulai: 1, memuat: hariIni)
             #expect(Hitung.ringkasBills(b, di: periode, berikutnya: true).map(\.status) == [.terlewat])
             #expect(Hitung.ringkasBills(b, di: periode, berikutnya: true).map(\.jumlah) == [1])
+            // "Belum Masuk Periode Ini" hanya tanggal di Periode itu (No 248); Bills tetap menagihnya.
             let belum = jenis == .bills ? Hitung.billsBelumLunas([b], di: periode) : Hitung.belumMasuk([b], di: periode)
-            #expect(belum == 100_000)
+            #expect(belum == (jenis == .bills ? 100_000 : 0))
             _ = try KelolaBills.tandaiLunas(b, jatuhTempo: geser(-100), context)
             #expect(Hitung.selesai(b) && Hitung.ringkasBills(b, di: periode).isEmpty)
         }

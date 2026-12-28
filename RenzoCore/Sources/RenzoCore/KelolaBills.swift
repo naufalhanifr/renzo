@@ -376,9 +376,13 @@ public enum KelolaBills {
         let kalender = Calendar.renzo
         let hari = kalender.startOfDay(for: tanggal)
         let sejak = kalender.date(byAdding: .day, value: -sesudahTempo, to: hari)!
+        // Pemasukan Terlambat tetap dikenali selama masih tampil: paling jauh awal Periode sebelumnya (No 246).
+        let mulai = try context.fetch(FetchDescriptor<Pengaturan>()).first?.tanggalMulaiPeriode ?? 1
+        let ini = Periode(tanggalMulai: mulai, memuat: hari, kalender: kalender)
+        let sejakMasuk = min(sejak, Periode(tanggalMulai: mulai, memuat: ini.mulai - 1, kalender: kalender).mulai)
         return try context.fetch(FetchDescriptor<Bills>()).compactMap { b in
             guard b.jenisTransaksi == jenis, b.pocket === pocket, cocokIsi(b, nominal, nama: nama, chat: chat),
-                let tempo = tempoCocok(b, hari: hari, sejak: sejak, kalender),
+                let tempo = tempoCocok(b, hari: hari, sejak: b.pemasukan ? sejakMasuk : sejak, kalender),
                 tempo < kalender.date(byAdding: .day, value: sebelum(b) + 1, to: hari)!
             else { return nil }
             return (b, tempo)

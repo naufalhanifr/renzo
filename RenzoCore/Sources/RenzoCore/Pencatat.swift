@@ -881,6 +881,13 @@ public enum Pencatat {
             if !NamaDiketik.ada(p.id) { p.judul = KelolaBills.judul(bills) }
         } else {
             try lepasJudulBills(p, context)
+            // Mirip lebih dari satu catatan: Kategori dari ingatan nama pengirim tidak diisi (No 247). Pilihan
+            // pemilik yang lain tetap.
+            if p.jenis == .pemasukan, let k = p.kategori, try putusanBills(p, context).ragu,
+                try kategoriDisarankan(nama: p.namaTerbaca, jenis: .pemasukan, tebakan: nil, context) === k
+            {
+                p.kategori = nil
+            }
         }
         try context.simpanAtauBatal()
     }

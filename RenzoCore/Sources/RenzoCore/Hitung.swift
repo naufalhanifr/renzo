@@ -186,11 +186,14 @@ public enum Hitung {
         belumTercatat(bills.tagihan, periode, hariIni, kalender)
     }
 
-    /// "Belum Masuk Periode Ini", hanya untuk tab Pemasukan: tidak ikut hitungan lain.
+    /// "Belum Masuk Periode Ini", hanya untuk tab Pemasukan: tidak ikut hitungan lain. Hanya tanggal di Periode itu;
+    /// yang Terlambat dari Periode lalu tidak ikut (No 248).
     public static func belumMasuk(
         _ bills: [Bills], di periode: Periode, hariIni: Date = .now, kalender: Calendar = .renzo
     ) -> Int {
-        belumTercatat(bills.jadwalPemasukan, periode, hariIni, kalender)
+        bills.jadwalPemasukan.reduce(0) { jumlah, b in
+            jumlah + b.nominal * belumLunas(b, jatuhTempo(b, di: periode, kalender: kalender), kalender).count
+        }
     }
 
     private static func belumTercatat(
