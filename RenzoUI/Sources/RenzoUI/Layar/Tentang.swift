@@ -6,6 +6,15 @@ let versiApp = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionStr
 /// Isi "Yang Baru", versi terbaru di atas. Isi saat menaikkan `MARKETING_VERSION`; diperiksa tes app.
 public let yangBaru: [(versi: String, perubahan: [String])] = [
     (
+        "0.5.1",
+        [
+            "Pemasukan dari jadwal yang ditandai Sudah masuk sekarang tampil di Daily.",
+            "Uang masuk dari notifikasi bank tidak lagi tercatat dua kali dengan jadwalnya.",
+            "Pembayaran Bills yang terlambat tetap dikenali selama Bills masih tampil Terlewat.",
+            "Notifikasi \"Udah ada catatan yang mirip\" langsung membuka kartu yang dimaksud.",
+        ]
+    ),
+    (
         "0.5.0",
         [
             "Split Bill: bagi tagihan, lalu lihat siapa yang sudah bayar.",
