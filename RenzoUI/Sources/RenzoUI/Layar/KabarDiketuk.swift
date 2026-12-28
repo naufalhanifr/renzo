@@ -142,13 +142,11 @@ private struct BukaKabar: ViewModifier {
                 case .bills(let id, let tempo, let lanjut):
                     if let b = try? Kabar.masihDitanya(id, tempo: tempo, context) {
                         let calon = try? KelolaBills.calonPembayaran(b, jatuhTempo: tempo, context)
-                        if lanjut == "mirip", calon?.isEmpty == true {
-                            // Yang mirip masih di Perlu Dicek: kartunya langsung dibuka (PRD §4.4).
-                            if let p = try? Kabar.bukaDariSudah(b, tempo: tempo, context) {
-                                tampilkan(p, ubahNama: false)
-                            } else {
-                                layar = .perluDicek
-                            }
+                        if lanjut == "mirip", let p = try? Kabar.kartuDariSudah(b, tempo: tempo, context) {
+                            // Kartu persis atau tanpa catatan yang bisa dipilih: kartunya langsung dibuka (PRD §4.4, §4.8).
+                            tampilkan(p, ubahNama: false)
+                        } else if lanjut == "mirip", calon?.isEmpty == true {
+                            layar = .perluDicek
                         } else {
                             layar = .bills(TempoBills(bills: b, tempo: tempo), lanjut: lanjut)
                         }
