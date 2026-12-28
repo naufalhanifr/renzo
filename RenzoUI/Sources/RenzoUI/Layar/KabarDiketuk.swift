@@ -144,7 +144,7 @@ private struct BukaKabar: ViewModifier {
                         let calon = try? KelolaBills.calonPembayaran(b, jatuhTempo: tempo, context)
                         if lanjut == "mirip", calon?.isEmpty == true {
                             // Yang mirip masih di Perlu Dicek: kartunya langsung dibuka (PRD §4.4).
-                            if let p = try? Kabar.perluDicekMirip(b, tempo: tempo, context) {
+                            if let p = try? Kabar.bukaDariSudah(b, tempo: tempo, context) {
                                 tampilkan(p, ubahNama: false)
                             } else {
                                 layar = .perluDicek
