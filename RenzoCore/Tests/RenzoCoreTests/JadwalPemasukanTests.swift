@@ -399,6 +399,23 @@ import Testing
         }
     }
 
+    /// PRD §4.4: "mirip" yang hanya dari hasil baca di Perlu Dicek membuka kartu itu; yang tanggalnya paling dekat.
+    @Test func sudahDenganHasilBacaMiripMembukaKartunya() throws {
+        try Kabar.$suite.withValue(suite) {
+            let jauh = try kartu(5_000_000, .pemasukan, nama: "Pengirim Uji")
+            jauh.tanggal = geser(-5)
+            let dekat = try kartu(5_000_000, .pemasukan, nama: "Pengirim Uji")
+            _ = try kartu(5_000_000, .pengeluaran)
+            let gaji = try jadwal("Gaji Uji", 5_000_000, geser(-1))
+            guard case .adaMirip = try Kabar.jawabSudah(gaji.id, tempo: geser(-1), context) else {
+                Issue.record("bukan adaMirip")
+                return
+            }
+            #expect(try KelolaBills.calonPembayaran(gaji, jatuhTempo: geser(-1), context).isEmpty)
+            #expect(try Kabar.perluDicekMirip(gaji, tempo: geser(-1), context) === dekat)
+        }
+    }
+
     @Test func cashbackTidakPernahDicocokkan() throws {
         try PengenalPocket.$suite.withValue(suite) {
             _ = try jadwal("Toko Uji", 50_000)

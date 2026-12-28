@@ -285,19 +285,31 @@ public enum Kabar {
         return bills
     }
 
-    /// "Sudah": dicatat sesuai isi Bills bertanggal jatuh tempo.
-    public static func jawabSudah(_ id: UUID, tempo: Date, _ context: ModelContext) throws -> HasilSudah {
-        guard let bills = try masihDitanya(id, tempo: tempo, context) else { return .basi }
+    /// Hasil baca di Perlu Dicek yang mirip jatuh tempo ini: nominalnya sama lebih dulu, lalu yang tanggalnya
+    /// paling dekat. Susulan "mirip" tanpa catatan yang bisa dipilih membuka kartu ini.
+    public static func perluDicekMirip(_ bills: Bills, tempo: Date, _ context: ModelContext) throws -> PerluDicek? {
         let kalender = Calendar.renzo
         let awal = kalender.date(byAdding: .day, value: -KelolaBills.selangCalon, to: kalender.startOfDay(for: tempo))!
-        let menunggu = try context.fetch(FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.tanggal >= awal }))
-            .contains { p in
+        return try context.fetch(FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.tanggal >= awal }))
+            .filter { p in
                 p.jenis == bills.jenisTransaksi
                     && (p.nominal == bills.nominal
                         || p.nominal.map { KelolaBills.kiraKira(bills, $0, dari: bills.nominal) } == true
                         || p.namaTerbaca.map { KelolaBills.namaCocok(bills, $0) } == true)
             }
-        if try menunggu || !KelolaBills.calonPembayaran(bills, jatuhTempo: tempo, context).isEmpty {
+            .min { a, b in
+                let sa = a.nominal == bills.nominal, sb = b.nominal == bills.nominal
+                if sa != sb { return sa }
+                return abs(a.tanggal.timeIntervalSince(tempo)) < abs(b.tanggal.timeIntervalSince(tempo))
+            }
+    }
+
+    /// "Sudah": dicatat sesuai isi Bills bertanggal jatuh tempo.
+    public static func jawabSudah(_ id: UUID, tempo: Date, _ context: ModelContext) throws -> HasilSudah {
+        guard let bills = try masihDitanya(id, tempo: tempo, context) else { return .basi }
+        if try perluDicekMirip(bills, tempo: tempo, context) != nil
+            || !KelolaBills.calonPembayaran(bills, jatuhTempo: tempo, context).isEmpty
+        {
             return .adaMirip(bills)
         }
         if try KelolaBills.perluTanyaSaldo(bills, jatuhTempo: tempo, context) { return .tanyaSaldo(bills) }
