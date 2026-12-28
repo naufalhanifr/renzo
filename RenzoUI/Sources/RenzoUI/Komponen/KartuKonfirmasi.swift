@@ -52,6 +52,8 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     let nominalLama: Int?
     /// Kembarannya masih menunggu, belum tercatat.
     let miripMenunggu: Bool
+    /// Mirip dengan lebih dari satu catatan "Sudah": banner tanpa catatan, `mirip` kosong.
+    let miripLebihDariSatu: Bool
     /// Hanya kartu di app: catatan pasangannya punya Refund atau Bills, jadi Transfer tidak bisa disimpan.
     let transferTerikat: Bool
     /// Nominalnya jauh di atas biasanya untuk nama itu. Hanya tanda.
@@ -70,7 +72,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         menggantikan: String? = nil, ringkas: Bool = false, tombolSistem: Bool = false, belumPasti: Bool = false, ubahJenis: (() -> Void)? = nil,
         hapus: (() -> Void)? = nil, menempel: Bool = false,
         subKategori: String? = nil, adaSub: Bool = false, dariApp: String? = nil, biaya: Int? = nil, nominalLama: Int? = nil,
-        miripMenunggu: Bool = false, transferTerikat: Bool = false, lebihBesar: Bool = false, orang: SplitBill.BarisOrang? = nil, splitBill: String? = nil, tutup: (() -> Void)? = nil,
+        miripMenunggu: Bool = false, miripLebihDariSatu: Bool = false, transferTerikat: Bool = false, lebihBesar: Bool = false, orang: SplitBill.BarisOrang? = nil, splitBill: String? = nil, tutup: (() -> Void)? = nil,
         @ViewBuilder tombol: @escaping (AksiKartu, AnyView) -> Tombol
     ) {
         self.nominal = nominal
@@ -96,6 +98,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         self.biaya = jenis == .pengeluaran || jenis == .transfer ? biaya : nil
         self.nominalLama = nominalLama
         self.miripMenunggu = miripMenunggu
+        self.miripLebihDariSatu = miripLebihDariSatu
         self.transferTerikat = transferTerikat
         self.lebihBesar = lebihBesar
         self.tutup = tutup
@@ -127,7 +130,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                     // "Beda, simpan" (atau "Konfirmasi") dan "Nanti" sudah dari tombol bawaan sistem.
                     if nominalLama != nil {
                         tombolPopup(.bedaSimpan, "Beda, simpan")
-                    } else if mirip != nil {
+                    } else if adaMirip {
                         tombolPopup(.samaLewati, "Sama, lewati")
                     }
                     tombolPopup(.ubahDiRenzo, "Ubah di Renzo")
@@ -155,13 +158,14 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         return miripMenunggu ? "\(waktu), belum tercatat" : "sudah tercatat \(waktu)"
     }
 
-    private var adaBanner: Bool { mirip != nil || nominalLama != nil }
+    private var adaMirip: Bool { mirip != nil || miripLebihDariSatu }
+    private var adaBanner: Bool { adaMirip || nominalLama != nil }
     /// Popup dengan baris "Nama". Selagi "Mirip", baris itu menggantikan baris "Jenis" (Jenis lewat "Ubah di Renzo").
     /// Tanpa nominal tidak muat, jadi judulnya tetap di bawah "Rp –".
     private var barisNama: Bool {
         // Dengan baris "Orang", Nama dan Jenis tidak muat: keduanya lewat "Ubah di Renzo".
         tombolSistem && orang == nil && nominalLama == nil && nominal != nil && jenis != .transfer && !judul.isEmpty
-            && !(mirip != nil && belumPasti)
+            && !(adaMirip && belumPasti)
     }
     /// Popup berbanner tanpa baris "Nama" ("Sama, ganti"): nama app naik ke baris nama transaksi, supaya muat.
     private var namaSebaris: String? {
@@ -224,6 +228,12 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                 nada: .peringatan, radius: Radius.isi)
         } else if let nominalLama, let nominal {
             Banner("", pesan: "Mirip: \(Rupiah.teks(nominalLama)) jadi \(Rupiah.teks(nominal))".rpUtuh, nada: .peringatan, radius: Radius.isi, jarak: Spasi.s8)
+        } else if miripLebihDariSatu, tombolSistem {
+            Banner("", pesan: "Mirip: lebih dari satu catatan", nada: .peringatan, radius: Radius.isi, jarak: Spasi.s8)
+        } else if miripLebihDariSatu {
+            Banner(
+                "Mirip Transaksi Lain", pesan: "Uang masuk ini mirip dengan lebih dari satu catatan yang sudah tercatat.",
+                nada: .peringatan, radius: Radius.isi, jarak: ringkas ? Spasi.s8 : 13)
         } else if let mirip, tombolSistem {
             Banner("", pesan: "Mirip: \(teksMirip(mirip.tanggal))", nada: .peringatan, radius: Radius.isi, jarak: Spasi.s8)
         } else if let mirip {
@@ -241,7 +251,7 @@ public struct KartuKonfirmasi<Tombol: View>: View {
             .buttonStyle(.plain)
         } else if tombolSistem {
             if barisNama { baris(.judul, "Nama", judul) }
-            if orang == nil, !barisNama || mirip == nil { baris(.jenis, "Jenis", belumPasti ? "Pilih Jenis" : jenis.nama) }
+            if orang == nil, !barisNama || !adaMirip { baris(.jenis, "Jenis", belumPasti ? "Pilih Jenis" : jenis.nama) }
         }
         if !transferTerikat { barisMenggantikan }
         if let orang {
@@ -263,13 +273,14 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                 panah: !tombolSistem)
             baris(.pocket, "Pocket", pocket ?? "Pilih Pocket")
         case .pengeluaran, .pemasukan, .penyesuaian:
-            baris(.kategori, "Kategori", kategori ?? "Pilih Kategori")
+            // Di app isian kosong berwarna sekunder; popup iOS tidak berubah.
+            baris(.kategori, "Kategori", kategori ?? "Pilih Kategori", redup: kategori == nil && !tombolSistem)
             if adaSub {
                 if kategori == nil {
                     // Belum bisa diketuk sebelum Kategori dipilih.
-                    BarisIsian("Sub Kategori", nilai: "Pilih Sub Kategori", pemisah: true, panah: false, ringkas: barisRingkas, satuBaris: tombolSistem)
+                    BarisIsian("Sub Kategori", nilai: "Pilih Sub Kategori", pemisah: true, panah: false, ringkas: barisRingkas, redup: !tombolSistem, satuBaris: tombolSistem)
                 } else {
-                    baris(.subKategori, "Sub Kategori", subKategori ?? "Pilih Sub Kategori")
+                    baris(.subKategori, "Sub Kategori", subKategori ?? "Pilih Sub Kategori", redup: subKategori == nil && !tombolSistem)
                 }
             }
             baris(.pocket, "Pocket", pocket ?? "Pilih Pocket")
@@ -338,9 +349,9 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     }
 
     @ViewBuilder private var pasanganBiasa: some View {
-        tombol(mirip == nil ? .nanti : .samaLewati, AnyView(Text(mirip == nil ? "Nanti" : "Sama, lewati")))
+        tombol(adaMirip ? .samaLewati : .nanti, AnyView(Text(adaMirip ? "Sama, lewati" : "Nanti")))
             .buttonStyle(.kedua)
-        tombol(mirip == nil ? .konfirmasi : .bedaSimpan, AnyView(Text(mirip == nil ? "Konfirmasi" : "Beda, simpan")))
+        tombol(adaMirip ? .bedaSimpan : .konfirmasi, AnyView(Text(adaMirip ? "Beda, simpan" : "Konfirmasi")))
             .buttonStyle(.utama)
             .disabled(!lengkap)
     }
@@ -360,9 +371,9 @@ public struct KartuKonfirmasi<Tombol: View>: View {
 
     private var kepala: String { jenis.kepalaKonfirmasi }
 
-    private func baris(_ aksi: AksiKartu, _ label: String, _ nilai: String, panah: Bool = true) -> some View {
+    private func baris(_ aksi: AksiKartu, _ label: String, _ nilai: String, panah: Bool = true, redup: Bool = false) -> some View {
         isian(aksi) {
-            BarisIsian(label, nilai: nilai, pemisah: true, panah: panah, ringkas: barisRingkas, satuBaris: tombolSistem)
+            BarisIsian(label, nilai: nilai, pemisah: true, panah: panah, ringkas: barisRingkas, redup: redup, satuBaris: tombolSistem)
         }
     }
 

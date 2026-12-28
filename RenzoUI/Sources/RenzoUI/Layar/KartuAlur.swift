@@ -95,6 +95,8 @@ struct KartuAlur: ViewModifier {
 
     private func tampilan(_ p: PerluDicek) -> some View {
         let terikat = pasanganTerikat(p)
+        // Lebih dari satu catatan "Sudah": tanpa catatan pilihan, `mirip` dan `miripMenunggu` ikut kosong.
+        let banyak = terikat == nil && ((try? Pencatat.miripTanpaPilihan(p, context)) ?? false)
         let tercatat = terikat == nil ? (try? Pencatat.mirip(p, context)) ?? nil : nil
         // Sama dengan popup: kembarannya yang masih menunggu juga diperingatkan.
         let menunggu = terikat == nil && tercatat == nil ? (try? Pencatat.miripMenunggu(p, context)) ?? nil : nil
@@ -113,7 +115,7 @@ struct KartuAlur: ViewModifier {
             subKategori: p.kategori?.induk == nil ? nil : p.kategori?.nama,
             adaSub: p.kategori.map { !$0.utama.subAktif.isEmpty } ?? false,
             biaya: (try? Pencatat.biaya(p, context))?.nominal,
-            nominalLama: lama?.nominal, miripMenunggu: menunggu != nil, transferTerikat: terikat != nil,
+            nominalLama: lama?.nominal, miripMenunggu: menunggu != nil, miripLebihDariSatu: banyak, transferTerikat: terikat != nil,
             lebihBesar: (try? Kebiasaan.lebihBesar(p, context)) ?? false,
             orang: orang, splitBill: terpilih ? p.refundDari?.judul : nil,
             // Digeser ke bawah sama dengan "Nanti": kartunya tetap menunggu di Perlu dicek.
