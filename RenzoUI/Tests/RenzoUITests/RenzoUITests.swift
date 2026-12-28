@@ -203,6 +203,18 @@ import UIKit
     #expect(tinggi <= 340)
 }
 
+/// Segmen sama lebar: lebar idealnya label terpanjang kali jumlah segmen, tiap segmen sepertiga (QA No 251).
+@MainActor @Test func segmenSamaLebar() {
+    let pendek = Text("A").fixedSize(), panjang = Text("Pengeluaran Contoh").fixedSize()
+    let satu = UIHostingController(rootView: panjang).sizeThatFits(in: CGSize(width: 2000, height: 100)).width
+    let ideal = UIHostingController(rootView: SamaLebar { pendek; panjang; pendek }.fixedSize())
+        .sizeThatFits(in: CGSize(width: 2000, height: 100)).width
+    #expect(abs(ideal - satu * 3) < 1)
+    let tetap = UIHostingController(rootView: SamaLebar { pendek; panjang; pendek })
+        .sizeThatFits(in: CGSize(width: 300, height: 100)).width
+    #expect(tetap == 300)
+}
+
 /// Tombol selesai menyisipkan "\n" di tempat kursor, menimpa yang sedang dipilih (QA No 220).
 @Test(arguments: [
     ("Kopi Susu Aren", "\n Susu Aren", "Kopi Susu Aren"), ("Kopi Susu Aren", "Kopi \n Aren", "Kopi Susu Aren"),
