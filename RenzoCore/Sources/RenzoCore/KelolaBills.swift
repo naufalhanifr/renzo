@@ -382,7 +382,13 @@ public enum KelolaBills {
         let sejakMasuk = min(sejak, Periode(tanggalMulai: mulai, memuat: ini.mulai - 1, kalender: kalender).mulai)
         return try context.fetch(FetchDescriptor<Bills>()).compactMap { b in
             guard b.jenisTransaksi == jenis, b.pocket === pocket, cocokIsi(b, nominal, nama: nama, chat: chat),
-                let tempo = tempoCocok(b, hari: hari, sejak: b.pemasukan ? sejakMasuk : sejak, kalender),
+                // "Sekali" yang Terlambat tetap tampil sampai tercatat, jadi juga dikenali selama itu (No 249).
+                let tempo = tempoCocok(
+                    b, hari: hari,
+                    sejak: !b.pemasukan ? sejak
+                        : b.berakhirSetelah == 1 ? min(sejakMasuk, kalender.startOfDay(for: b.jatuhTempoPertama))
+                        : sejakMasuk,
+                    kalender),
                 tempo < kalender.date(byAdding: .day, value: sebelum(b) + 1, to: hari)!
             else { return nil }
             return (b, tempo)

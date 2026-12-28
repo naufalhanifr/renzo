@@ -418,7 +418,9 @@ public enum Pencatat {
 
     /// Isi notifikasi "Pencatatan … Berhasil": biaya admin yang ikut tercatat disebut, yang ditahan juga.
     public static func ringkasanHasil(_ t: Transaksi, _ context: ModelContext) throws -> String {
-        var bagian = [lunasLewatKartu(t) ? "\(Rupiah.teks(t.nominal)) · \(t.pocket?.nama ?? "")" : ringkasan(t)]
+        // "{Bills} Lunas": nominal dan Pocket. Pemasukan jadwal sama dengan "Sudah": nominal, Pocket, dan Kategori.
+        let billsLunas = lunasLewatKartu(t) && t.bills?.pemasukan == false
+        var bagian = [billsLunas ? "\(Rupiah.teks(t.nominal)) · \(t.pocket?.nama ?? "")" : ringkasan(t)]
         if let biaya = try biayaTercatat(t, context) { bagian.append("Biaya admin \(Rupiah.teks(biaya.nominal))") }
         let id: UUID? = t.id
         let ditahan = try context.fetchCount(FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.indukBiaya == id }))

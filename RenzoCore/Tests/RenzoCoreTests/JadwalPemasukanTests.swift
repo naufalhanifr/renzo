@@ -362,6 +362,43 @@ import Testing
         #expect(Hitung.belumMasuk([bonus], di: periode, hariIni: hari) == 2_000_000)
     }
 
+    /// No 249: "Sekali" yang Terlambat lebih dari satu Periode tetap dikenali selama masih tampil.
+    @Test func sekaliTerlambatLamaTetapDikenali() throws {
+        let lama = try jadwal("Lama Uji", 800_000, geser(-100))
+        lama.berakhirSetelah = 1
+        try context.save()
+        #expect(try Pencatat.billsCocok(try kartu(800_000, .pemasukan, nama: "Pengirim Uji"), context) === lama)
+    }
+
+    /// Notifikasi hasil sesudah Konfirmasi popup untuk jadwal Pemasukan: nominal, Pocket, dan Kategori, sama dengan "Sudah".
+    @Test func notifikasiHasilPemasukanJadwalMenyebutKategori() throws {
+        let gaji = try jadwal()
+        let p = try kartu(5_000_000, .pemasukan, nama: "Gaji Uji")
+        try Pencatat.isiDariBills(p, context)
+        let t = try Pencatat.konfirmasi(p, context)
+        #expect(t.bills === gaji && Pencatat.lunasLewatKartu(t))
+        let isi = try Pencatat.ringkasanHasil(t, context)
+        let kategori = try #require(t.kategori).namaTampil
+        #expect(isi == Pencatat.ringkasan(t) && isi.contains(kategori))
+        let sudah = try #require(try KelolaBills.tandaiLunas(try jadwal("Bonus Uji", 1_000_000), jatuhTempo: hariIni, context))
+        #expect(Kabar.tercatat(sudah, context).isi == Pencatat.ringkasan(sudah))
+    }
+
+    /// Susulan "Udah ada catatan yang mirip" dari "Sudah": app membuka "Sudah Tercatat?" dari `calonPembayaran`.
+    @Test func sudahDenganCatatanMiripMenawarkanCalon() throws {
+        try Kabar.$suite.withValue(suite) {
+            let p = try kartu(5_000_000, .pemasukan, nama: "Pengirim Uji")
+            let ada = try Pencatat.konfirmasi(p, context)
+            let gaji = try jadwal("Gaji Uji", 5_000_000, geser(-1))
+            guard case .adaMirip(let b) = try Kabar.jawabSudah(gaji.id, tempo: geser(-1), context) else {
+                Issue.record("bukan adaMirip")
+                return
+            }
+            #expect(b === gaji)
+            #expect(try KelolaBills.calonPembayaran(gaji, jatuhTempo: geser(-1), context).first === ada)
+        }
+    }
+
     @Test func cashbackTidakPernahDicocokkan() throws {
         try PengenalPocket.$suite.withValue(suite) {
             _ = try jadwal("Toko Uji", 50_000)
