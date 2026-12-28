@@ -387,6 +387,7 @@ public enum Kabar {
     static func lupakanBelum() {
         simpan.removeObject(forKey: kunciSimpan)
         simpan.removeObject(forKey: kunciJadwal)
+        simpan.removeObject(forKey: kunciDariSudah)
     }
 
     /// Diisi tes, supaya tidak memakai penyimpanan app.

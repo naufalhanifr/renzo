@@ -468,6 +468,31 @@ import Testing
         }
     }
 
+    /// SE No 86: tautan kartu dari "Sudah" hilang sesudah cadangan dipulihkan, dilewati, atau dihapus.
+    @Test(arguments: ["pulihkan", "lewati", "hapus"])
+    func tautanKartuDariSudahDilupakan(cara: String) throws {
+        try Kabar.$suite.withValue(suite) {
+            _ = try jadwal("Fee F Contoh", 1_200_000, geser(-1))
+            let g = try jadwal("Fee G Contoh", 1_200_000, geser(-1))
+            let p = try kartu(1_200_000, .pemasukan)
+            _ = try #require(try Kabar.bukaDariSudah(g, tempo: geser(-1), context))
+            #expect(try Kabar.dariSudah(p, context)?.0 === g)
+            let id = p.id
+            switch cara {
+            case "pulihkan": Kabar.lupakanBelum()
+            case "lewati": try Pencatat.lewati(p, context)
+            default: try Pencatat.lewati(p, dihapus: true, context)
+            }
+            // Kartu dengan id yang sama, seperti dari cadangan: tidak terisi atau tertaut ke Bills lama.
+            let sama = cara == "pulihkan" ? p : try kartu(1_200_000, .pemasukan)
+            sama.id = id
+            try context.save()
+            #expect(try Kabar.dariSudah(sama, context) == nil)
+            #expect(try Pencatat.billsCocok(sama, context) == nil)
+            #expect(try Pencatat.konfirmasi(sama, context).bills == nil)
+        }
+    }
+
     @Test func cashbackTidakPernahDicocokkan() throws {
         try PengenalPocket.$suite.withValue(suite) {
             _ = try jadwal("Toko Uji", 50_000)

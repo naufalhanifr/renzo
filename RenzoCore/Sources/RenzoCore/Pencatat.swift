@@ -1095,6 +1095,7 @@ public enum Pencatat {
         context.delete(perluDicek)
         try context.simpanAtauBatal()
         PengenalPocket.selesai(id)
+        Kabar.lupakanDariSudah(id)
         return t
     }
 
@@ -1483,6 +1484,7 @@ public enum Pencatat {
         if let anak { context.delete(anak) }
         context.delete(perluDicek)
         try context.simpanAtauBatal()
+        Kabar.lupakanDariSudah(id)
         Urungan.terakhir = urungan
     }
 
@@ -1554,6 +1556,7 @@ public enum Pencatat {
         }
         try context.simpanAtauBatal()
         PengenalPocket.selesai(id)
+        Kabar.lupakanDariSudah(id)
         PengenalPocket.lewatkan(tunggu.pengenal, app: tunggu.app)
         Urungan.terakhir = urungan
         return tunggu.pengenal
