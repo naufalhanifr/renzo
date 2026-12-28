@@ -337,7 +337,7 @@ struct DetailBills: View {
                     BarisSakelar(masuk ? "Tanya Kalau Belum Masuk" : "Pengingat H-1", nyala: Binding(get: { bills.pengingat }, set: ingatkan))
                 }
             }
-            if banyak, !selesai { jatuhTempoPeriode(daftar) }
+            if banyak, !selesai { jatuhTempoPeriode(daftar, periode) }
             // Disembunyikan bila semua pembayarannya sudah tampil di daftar jatuh tempo.
             if !riwayat.isEmpty || bills.pembayaran.isEmpty {
                 Text(masuk ? "Riwayat Masuk" : "Riwayat Pembayaran").gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
@@ -420,8 +420,10 @@ struct DetailBills: View {
         .toast($pesan)
     }
 
-    @ViewBuilder private func jatuhTempoPeriode(_ daftar: [(tempo: Date, status: StatusBills)]) -> some View {
-        Text(bills.pemasukan ? "Tanggal Masuk Periode Ini" : "Jatuh Tempo Periode Ini").gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
+    @ViewBuilder private func jatuhTempoPeriode(_ daftar: [(tempo: Date, status: StatusBills)], _ periode: Periode) -> some View {
+        // Ada tanggal dari Periode lalu: tanpa "Periode Ini".
+        let ini = daftar.allSatisfy { $0.tempo >= periode.mulai } ? " Periode Ini" : ""
+        Text((bills.pemasukan ? "Tanggal Masuk" : "Jatuh Tempo") + ini).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
         LazyVStack(spacing: 0) {
             ForEach(daftar, id: \.tempo) { d in
