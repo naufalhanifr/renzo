@@ -290,9 +290,17 @@ public enum Kabar {
     public static func perluDicekMirip(_ bills: Bills, tempo: Date, _ context: ModelContext) throws -> PerluDicek? {
         let kalender = Calendar.renzo
         let awal = kalender.date(byAdding: .day, value: -KelolaBills.selangCalon, to: kalender.startOfDay(for: tempo))!
+        let lain = try context.fetch(FetchDescriptor<Bills>()).filter {
+            $0 !== bills && $0.jenisTransaksi == bills.jenisTransaksi
+        }
+        // Nama atau Judul milik Bills atau jadwal lain, bukan milik yang ini: bukan mirip (No 255).
+        func milik(_ b: Bills, _ p: PerluDicek) -> Bool {
+            p.judul == KelolaBills.judul(b) || p.namaTerbaca.map { KelolaBills.namaCocok(b, $0) } == true
+        }
         return try context.fetch(FetchDescriptor<PerluDicek>(predicate: #Predicate { $0.tanggal >= awal }))
             .filter { p in
                 p.jenis == bills.jenisTransaksi
+                    && (milik(bills, p) || !lain.contains { milik($0, p) })
                     && (p.nominal == bills.nominal
                         || p.nominal.map { KelolaBills.kiraKira(bills, $0, dari: bills.nominal) } == true
                         || p.namaTerbaca.map { KelolaBills.namaCocok(bills, $0) } == true)
@@ -302,6 +310,39 @@ public enum Kabar {
                 if sa != sb { return sa }
                 return abs(a.tanggal.timeIntervalSince(tempo)) < abs(b.tanggal.timeIntervalSince(tempo))
             }
+    }
+
+    private static let kunciDariSudah = "kartuDariSudah"
+
+    /// Susulan "mirip" tanpa catatan yang bisa dipilih: kartu Perlu Dicek yang mirip, terisi dari Bills yang dijawab
+    /// "Sudah", dan saat dikonfirmasi tertaut ke jatuh tempo itu (PRD §4.4 "Tidak dobel", No 255).
+    public static func bukaDariSudah(_ bills: Bills, tempo: Date, _ context: ModelContext) throws -> PerluDicek? {
+        guard let p = try perluDicekMirip(bills, tempo: tempo, context) else { return nil }
+        var isi = simpan.dictionary(forKey: kunciDariSudah) as? [String: String] ?? [:]
+        isi[p.id.uuidString] = kunciBelum(bills.id, tempo, .renzo)
+        simpan.set(isi, forKey: kunciDariSudah)
+        try Pencatat.isiDariBills(p, context)
+        return p
+    }
+
+    /// Bills dan jatuh tempo yang dijawab "Sudah" untuk kartu ini, selama jenisnya sama dan belum Lunas.
+    static func dariSudah(_ p: PerluDicek, _ context: ModelContext) throws -> (Bills, Date)? {
+        guard let nilai = (simpan.dictionary(forKey: kunciDariSudah) as? [String: String])?[p.id.uuidString]
+        else { return nil }
+        let bagian = nilai.split(separator: "|")
+        guard bagian.count == 2, let id = UUID(uuidString: String(bagian[0])), let detik = TimeInterval(bagian[1])
+        else { return nil }
+        let tempo = Date(timeIntervalSince1970: detik)
+        guard let b = try context.fetch(FetchDescriptor<Bills>(predicate: #Predicate { $0.id == id })).first,
+            b.jenisTransaksi == p.jenis, Hitung.statusBills(b, jatuhTempo: tempo, hariIni: .now) != .lunas
+        else { return nil }
+        return (b, tempo)
+    }
+
+    static func lupakanDariSudah(_ id: UUID) {
+        var isi = simpan.dictionary(forKey: kunciDariSudah) as? [String: String] ?? [:]
+        guard isi.removeValue(forKey: id.uuidString) != nil else { return }
+        simpan.set(isi, forKey: kunciDariSudah)
     }
 
     /// "Sudah": dicatat sesuai isi Bills bertanggal jatuh tempo.

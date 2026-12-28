@@ -416,6 +416,58 @@ import Testing
         }
     }
 
+    /// No 255: hasil baca bernama jadwal lain bukan mirip; "Sudah" untuk jadwal ini langsung mencatat.
+    @Test func hasilBacaMilikJadwalLainBukanMirip() throws {
+        try Kabar.$suite.withValue(suite) {
+            let f = try jadwal("Fee F Contoh", 1_200_000, geser(-1))
+            let g = try jadwal("Fee G Contoh", 1_200_000, geser(-1))
+            let kartuF = try kartu(1_200_000, .pemasukan, nama: "Fee F Contoh")
+            #expect(try Kabar.perluDicekMirip(f, tempo: geser(-1), context) === kartuF)
+            #expect(try Kabar.perluDicekMirip(g, tempo: geser(-1), context) == nil)
+            guard case .tercatat(let t) = try Kabar.jawabSudah(g.id, tempo: geser(-1), context) else {
+                Issue.record("bukan tercatat")
+                return
+            }
+            #expect(t.bills === g)
+        }
+    }
+
+    /// No 255: kartu yang dibuka dari susulan "Sudah" terisi dari jadwal yang dijawab dan tertaut ke sana.
+    @Test func kartuDariSudahTertautKeJadwalYangDijawab() throws {
+        try Kabar.$suite.withValue(suite) {
+            _ = try jadwal("Fee F Contoh", 1_200_000, geser(-1))
+            let g = try jadwal("Fee G Contoh", 1_200_000, geser(-1))
+            let p = try kartu(1_200_000, .pemasukan)
+            guard case .adaMirip = try Kabar.jawabSudah(g.id, tempo: geser(-1), context) else {
+                Issue.record("bukan adaMirip")
+                return
+            }
+            #expect(try Kabar.bukaDariSudah(g, tempo: geser(-1), context) === p)
+            #expect(p.judul == "Fee G Contoh" && p.kategori === g.kategori)
+            #expect(try Pencatat.billsCocok(p, context) === g)
+            let t = try Pencatat.konfirmasi(p, context)
+            #expect(t.bills === g)
+            #expect(t.jatuhTempoDibayar.map { Calendar.renzo.isDate($0, inSameDayAs: geser(-1)) } == true)
+            #expect(Hitung.statusBills(g, jatuhTempo: geser(-1), hariIni: hariIni) == .lunas)
+        }
+    }
+
+    /// No 255: Kategori diganti sesudah dibuka dari "Sudah": "Salah cocok", tidak tertaut.
+    @Test func kartuDariSudahKategoriDigantiTidakTertaut() throws {
+        try Kabar.$suite.withValue(suite) {
+            _ = try jadwal("Fee F Contoh", 1_200_000, geser(-1))
+            let g = try jadwal("Fee G Contoh", 1_200_000, geser(-1))
+            let p = try kartu(1_200_000, .pemasukan)
+            _ = try #require(try Kabar.bukaDariSudah(g, tempo: geser(-1), context))
+            p.kategori = try #require(
+                try context.fetch(FetchDescriptor<Kategori>()).first {
+                    $0.jenis == .pemasukan && $0.bisaDipilih && $0 !== kategori
+                })
+            #expect(try Pencatat.billsCocok(p, context) == nil)
+            #expect(try Pencatat.konfirmasi(p, context).bills == nil)
+        }
+    }
+
     @Test func cashbackTidakPernahDicocokkan() throws {
         try PengenalPocket.$suite.withValue(suite) {
             _ = try jadwal("Toko Uji", 50_000)

@@ -1042,6 +1042,7 @@ public enum Pencatat {
 
     /// Sama, sebelum Kategorinya diperhitungkan: yang mengisi popup.
     static func billsMirip(_ perluDicek: PerluDicek, _ context: ModelContext) throws -> Bills? {
+        if let (bills, _) = try Kabar.dariSudah(perluDicek, context) { return bills }
         guard [.pengeluaran, .pemasukan].contains(perluDicek.jenis), let nominal = perluDicek.nominal,
             let pocket = perluDicek.pocket,
             perluDicek.sidikGambar?.hasPrefix(tandaBukanBayar) != true,
@@ -1255,7 +1256,16 @@ public enum Pencatat {
             }
         }
         // Di atas catatan lunas yang mirip, ini "Beda, simpan": Pengeluaran biasa, tanpa kaitan ke Bills.
-        if lunas == nil, !ragu, perluDicek.sidikGambar?.hasPrefix(tandaBukanBayar) != true {
+        // Dibuka dari susulan "Sudah": jatuh tempo yang dijawab, kecuali Kategorinya diganti ("Salah cocok").
+        if let (bills, tempo) = try Kabar.dariSudah(perluDicek, context) {
+            if !KelolaBills.bedaKategori(kategori, bills) {
+                transaksi.bills = bills
+                transaksi.jatuhTempoDibayar = Calendar.renzo.siang(tempo)
+                KelolaBills.ingat(transaksi.namaTerbaca, bills)
+                Kabar.sudahDibayar(bills, context)
+            }
+            Kabar.lupakanDariSudah(id)
+        } else if lunas == nil, !ragu, perluDicek.sidikGambar?.hasPrefix(tandaBukanBayar) != true {
             try KelolaBills.hubungkan(transaksi, chat: perluDicek.namaApp.map(punyaChat) == true, context)
         }
         var digantikan: UUID?
