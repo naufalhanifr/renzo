@@ -146,14 +146,12 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     /// Biaya di samping nominal. Di popup selalu, karena baris sendiri melewati tinggi yang diberi iOS; di app
     /// turun ke barisnya sendiri pada huruf aksesibilitas, supaya nominalnya tidak terjepit.
     private var biayaSebaris: Bool { tombolSistem || !ukuranHuruf.isAccessibilitySize }
-    /// Hari ini: `sudah tercatat jam 12.00` / `jam 12.00, belum dikonfirmasi`.
+    /// Hari ini: `sudah tercatat jam 12.00` / `jam 12.00, belum tercatat`.
     /// Hari lain: `sudah tercatat 26 Des 12.00` / `26 Des 12.00, belum tercatat`, tanggal dan bulan tidak dipisah baris.
     private func teksMirip(_ tanggal: Date) -> String {
         let jam = Tanggal.jam(tanggal)
-        guard !Calendar.renzo.isDateInToday(tanggal) else {
-            return miripMenunggu ? "jam \(jam), belum dikonfirmasi" : "sudah tercatat jam \(jam)"
-        }
-        let waktu = Tanggal.pendek(tanggal).replacingOccurrences(of: " ", with: "\u{00a0}") + " " + jam
+        let waktu = Calendar.renzo.isDateInToday(tanggal)
+            ? "jam \(jam)" : Tanggal.pendek(tanggal).replacingOccurrences(of: " ", with: "\u{00a0}") + " " + jam
         return miripMenunggu ? "\(waktu), belum tercatat" : "sudah tercatat \(waktu)"
     }
 
