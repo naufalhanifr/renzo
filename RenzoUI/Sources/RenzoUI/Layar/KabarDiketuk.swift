@@ -141,10 +141,17 @@ private struct BukaKabar: ViewModifier {
                 // Sudah dihapus atau lunas: tetap di Home, tanpa dialog.
                 case .bills(let id, let tempo, let lanjut):
                     if let b = try? Kabar.masihDitanya(id, tempo: tempo, context) {
-                        // Yang mirip bisa masih di Perlu Dicek: belum ada catatan yang bisa dipilih di Detail Bills.
                         let calon = try? KelolaBills.calonPembayaran(b, jatuhTempo: tempo, context)
-                        layar = lanjut == "mirip" && calon?.isEmpty == true
-                            ? .perluDicek : .bills(TempoBills(bills: b, tempo: tempo), lanjut: lanjut)
+                        if lanjut == "mirip", calon?.isEmpty == true {
+                            // Yang mirip masih di Perlu Dicek: kartunya langsung dibuka (PRD §4.4).
+                            if let p = try? Kabar.perluDicekMirip(b, tempo: tempo, context) {
+                                tampilkan(p, ubahNama: false)
+                            } else {
+                                layar = .perluDicek
+                            }
+                        } else {
+                            layar = .bills(TempoBills(bills: b, tempo: tempo), lanjut: lanjut)
+                        }
                     }
                 case nil: break
                 }
