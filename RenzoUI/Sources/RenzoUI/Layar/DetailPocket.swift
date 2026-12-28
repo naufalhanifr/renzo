@@ -48,7 +48,7 @@ struct DetailPocket: View {
                         BarisIsian(
                             "Aplikasi Notifikasi",
                             nilai: pocket.aplikasi.isEmpty ? "Pilih app" : "\(pocket.aplikasi.count) terhubung",
-                            pemisah: !pocket.aplikasi.isEmpty)
+                            pemisah: !pocket.aplikasi.isEmpty, kosong: pocket.aplikasi.isEmpty)
                     }
                     .buttonStyle(.baris)
                     if !pocket.aplikasi.isEmpty {

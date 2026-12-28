@@ -13,6 +13,8 @@ public struct BarisIsian: View {
     var ringkas = false
     /// Nilai yang tidak bisa diubah di form.
     var redup = false
+    /// Isian belum dipilih ("Pilih …"): Text/Secondary, di app dan popup.
+    var kosong = false
     /// Untuk kartu popup iOS: nilai mengecil, tidak turun ke baris kedua.
     var satuBaris = false
     /// Baris dropdown: panah ke bawah, berbalik selagi terbuka. `nil` berarti panah kanan.
@@ -21,9 +23,10 @@ public struct BarisIsian: View {
 
     public init(
         _ label: String, nilai: String, menonjol: Bool = false, pemisah: Bool = false, panah: Bool = true,
-        galat: Bool = false, ringkas: Bool = false, redup: Bool = false, terbuka: Bool? = nil,
+        galat: Bool = false, ringkas: Bool = false, redup: Bool = false, kosong: Bool = false, terbuka: Bool? = nil,
         satuBaris: Bool = false
     ) {
+        self.kosong = kosong
         self.satuBaris = satuBaris
         self.terbuka = terbuka
         self.redup = redup
@@ -53,7 +56,7 @@ public struct BarisIsian: View {
                     // Label mengambil lebarnya dulu; tanpa ini lebar dibagi dua dan label panjang patah.
                     .layoutPriority(1)
                 Text(nilai)
-                    .gaya(menonjol ? .bodyMedium : .body, redup ? Warna.teksSecondary : Warna.teksPrimary)
+                    .gaya(menonjol ? .bodyMedium : .body, redup || kosong ? Warna.teksSecondary : Warna.teksPrimary)
                     .multilineTextAlignment(bertumpuk ? .leading : .trailing)
                     .lineLimit(satuBaris || nominal ? 1 : bernominal ? 2 : nil)
                     .minimumScaleFactor(nominal || bernominal ? 0.4 : satuBaris ? 0.7 : 1)

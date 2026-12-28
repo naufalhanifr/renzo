@@ -82,14 +82,14 @@ struct BarisKategori: View {
     let buka: (_ sub: Bool) -> Void
 
     var body: some View {
-        baris("Kategori", kategori?.utama.nama ?? "Pilih Kategori", sub: false)
+        baris("Kategori", kategori?.utama.nama ?? "Pilih Kategori", sub: false, kosong: kategori == nil)
         if let kategori, !kategori.utama.subAktif.isEmpty {
-            baris("Sub Kategori", kategori.induk == nil ? "Pilih Sub Kategori" : kategori.nama, sub: true)
+            baris("Sub Kategori", kategori.induk == nil ? "Pilih Sub Kategori" : kategori.nama, sub: true, kosong: kategori.induk == nil)
         }
     }
 
-    private func baris(_ label: String, _ nilai: String, sub: Bool) -> some View {
-        Button { buka(sub) } label: { BarisIsian(label, nilai: nilai, pemisah: true) }
+    private func baris(_ label: String, _ nilai: String, sub: Bool, kosong: Bool) -> some View {
+        Button { buka(sub) } label: { BarisIsian(label, nilai: nilai, pemisah: true, kosong: kosong) }
             .buttonStyle(.baris)
     }
 }

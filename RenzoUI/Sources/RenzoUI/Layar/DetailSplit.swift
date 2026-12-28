@@ -295,7 +295,7 @@ private struct LembarOrangSplit: View {
     @ViewBuilder private var tandai: some View {
         KartuBaris {
             Button { tahap = .pocket } label: {
-                BarisIsian("Pocket", nilai: pocket?.nama ?? "Pilih Pocket", pemisah: false)
+                BarisIsian("Pocket", nilai: pocket?.nama ?? "Pilih Pocket", pemisah: false, kosong: pocket == nil)
             }
             .buttonStyle(.baris)
         }

@@ -246,44 +246,44 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         if let ubahJenis {
             Button(action: ubahJenis) {
                 BarisIsian(
-                    "Jenis", nilai: belumPasti ? "Pilih Jenis" : jenis.nama, pemisah: true, ringkas: barisRingkas)
+                    "Jenis", nilai: belumPasti ? "Pilih Jenis" : jenis.nama, pemisah: true, ringkas: barisRingkas,
+                    kosong: belumPasti)
             }
             .buttonStyle(.plain)
         } else if tombolSistem {
             if barisNama { baris(.judul, "Nama", judul) }
-            if orang == nil, !barisNama || !adaMirip { baris(.jenis, "Jenis", belumPasti ? "Pilih Jenis" : jenis.nama) }
+            if orang == nil, !barisNama || !adaMirip { baris(.jenis, "Jenis", belumPasti ? "Pilih Jenis" : jenis.nama, kosong: belumPasti) }
         }
         if !transferTerikat { barisMenggantikan }
         if let orang {
-            baris(.orang, "Orang", namaOrang(orang))
+            baris(.orang, "Orang", namaOrang(orang), kosong: orang == .kosong)
         }
         switch jenis {
         case _ where belumPasti:
-            baris(.pocket, "Pocket", pocket ?? "Pilih Pocket")
+            baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", kosong: pocket == nil)
         case .transfer:
-            baris(.pocket, "Dari", pocket ?? "Pilih Pocket")
-            baris(.pocketTujuan, "Ke", pocketTujuan ?? "Pilih Pocket")
+            baris(.pocket, "Dari", pocket ?? "Pilih Pocket", kosong: pocket == nil)
+            baris(.pocketTujuan, "Ke", pocketTujuan ?? "Pilih Pocket", kosong: pocketTujuan == nil)
         case .refund where splitBill != nil:
             baris(.orang, "Split Bill", splitBill ?? "")
-            baris(.pocket, "Pocket", pocket ?? "Pilih Pocket")
+            baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", kosong: pocket == nil)
         case .refund:
             // Di kartu sistem baris ini tidak bisa diketuk, jadi tanpa panah.
             baris(
                 .pengeluaranAsal, "Pengeluaran Asal", asal ?? (tombolSistem ? "–" : "Pilih Pengeluaran"),
-                panah: !tombolSistem)
-            baris(.pocket, "Pocket", pocket ?? "Pilih Pocket")
+                panah: !tombolSistem, kosong: asal == nil && !tombolSistem)
+            baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", kosong: pocket == nil)
         case .pengeluaran, .pemasukan, .penyesuaian:
-            // Di app isian kosong berwarna sekunder; popup iOS tidak berubah.
-            baris(.kategori, "Kategori", kategori ?? "Pilih Kategori", redup: kategori == nil && !tombolSistem)
+            baris(.kategori, "Kategori", kategori ?? "Pilih Kategori", kosong: kategori == nil)
             if adaSub {
                 if kategori == nil {
                     // Belum bisa diketuk sebelum Kategori dipilih.
-                    BarisIsian("Sub Kategori", nilai: "Pilih Sub Kategori", pemisah: true, panah: false, ringkas: barisRingkas, redup: !tombolSistem, satuBaris: tombolSistem)
+                    BarisIsian("Sub Kategori", nilai: "Pilih Sub Kategori", pemisah: true, panah: false, ringkas: barisRingkas, kosong: true, satuBaris: tombolSistem)
                 } else {
-                    baris(.subKategori, "Sub Kategori", subKategori ?? "Pilih Sub Kategori", redup: subKategori == nil && !tombolSistem)
+                    baris(.subKategori, "Sub Kategori", subKategori ?? "Pilih Sub Kategori", kosong: subKategori == nil)
                 }
             }
-            baris(.pocket, "Pocket", pocket ?? "Pilih Pocket")
+            baris(.pocket, "Pocket", pocket ?? "Pilih Pocket", kosong: pocket == nil)
         }
         // Kartu iOS tanpa Tanggal: tidak bisa diubah dari sana.
         if !tombolSistem {
@@ -371,9 +371,9 @@ public struct KartuKonfirmasi<Tombol: View>: View {
 
     private var kepala: String { jenis.kepalaKonfirmasi }
 
-    private func baris(_ aksi: AksiKartu, _ label: String, _ nilai: String, panah: Bool = true, redup: Bool = false) -> some View {
+    private func baris(_ aksi: AksiKartu, _ label: String, _ nilai: String, panah: Bool = true, kosong: Bool = false) -> some View {
         isian(aksi) {
-            BarisIsian(label, nilai: nilai, pemisah: true, panah: panah, ringkas: barisRingkas, redup: redup, satuBaris: tombolSistem)
+            BarisIsian(label, nilai: nilai, pemisah: true, panah: panah, ringkas: barisRingkas, kosong: kosong, satuBaris: tombolSistem)
         }
     }
 

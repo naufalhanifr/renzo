@@ -708,7 +708,7 @@ struct FormBills: View {
                 BarisTeks("Nama", contoh: "Nama", teks: $nama, pemisah: true, galat: galat == .namaKosong)
                 BarisNominal(pemasukan ? "Perkiraan Nominal" : "Nominal", nilai: $nominal, pemisah: true)
                 BarisKategori(kategori: kategori) { lembar = $0 ? .subKategori : .kategori }
-                tombol(pemasukan ? "Masuk ke Pocket" : "Pocket Pembayar", pocket?.nama ?? "Pilih Pocket", .pocket, pemisah: false)
+                tombol(pemasukan ? "Masuk ke Pocket" : "Pocket Pembayar", pocket?.nama ?? "Pilih Pocket", .pocket, pemisah: false, kosong: pocket == nil)
             }
             JudulBagian("Jadwal")
             KartuBaris {
@@ -813,8 +813,8 @@ struct FormBills: View {
         return Int(setiap).flatMap { (1...IsianBills.setiapMaksimum).contains($0) ? $0 : nil }
     }
 
-    private func tombol(_ label: String, _ nilai: String, _ buka: Lembar, pemisah: Bool = true) -> some View {
-        Button { lembar = buka } label: { BarisIsian(label, nilai: nilai, pemisah: pemisah) }
+    private func tombol(_ label: String, _ nilai: String, _ buka: Lembar, pemisah: Bool = true, kosong: Bool = false) -> some View {
+        Button { lembar = buka } label: { BarisIsian(label, nilai: nilai, pemisah: pemisah, kosong: kosong) }
             .buttonStyle(.baris)
     }
 
