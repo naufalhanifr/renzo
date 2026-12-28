@@ -21,7 +21,8 @@ udid=$(xcrun devicectl list devices --json-output - 2>/dev/null | jq -r '
 [ -n "$udid" ] || { echo "Harus ada tepat satu iPhone yang dipasangkan dan terhubung." >&2; exit 1; }
 
 # Log memuat Team ID dan UDID, jadi hanya ringkasan tersamar yang ditampilkan.
-ringkas() { grep -E 'error:|^\*\* ' "$log" | sed -E "s/$udid/<udid>/g; s/[^ ]+@[^ ]+/<email>/g; s/\"[^\"]*\"/\"…\"/g; s/\([A-Z0-9]{10}\)/(…)/g" | sort -u || true; }
+# Baris destinasi xcodebuild memuat id perangkat lain (misalnya Mac ini), jadi tiap `id:` dan UUID ikut disamarkan.
+ringkas() { grep -E 'error:|^\*\* ' "$log" | sed -E "s/$udid/<udid>/g; s/id:[^,} ]+/id:<id>/g; s/[0-9A-Fa-f]{8}-[0-9A-Fa-f-]{8,}/<id>/g; s/[^ ]+@[^ ]+/<email>/g; s/\"[^\"]*\"/\"…\"/g; s/\([A-Z0-9]{10}\)/(…)/g" | sort -u || true; }
 
 xcodebuild build -project Renzo.xcodeproj -scheme Renzo -configuration Release -destination "id=$udid" \
   -derivedDataPath "$hasil" -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
