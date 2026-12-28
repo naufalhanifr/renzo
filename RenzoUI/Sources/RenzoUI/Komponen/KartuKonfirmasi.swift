@@ -146,6 +146,17 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     /// Biaya di samping nominal. Di popup selalu, karena baris sendiri melewati tinggi yang diberi iOS; di app
     /// turun ke barisnya sendiri pada huruf aksesibilitas, supaya nominalnya tidak terjepit.
     private var biayaSebaris: Bool { tombolSistem || !ukuranHuruf.isAccessibilitySize }
+    /// Hari ini: `sudah tercatat jam 12.00` / `jam 12.00, belum dikonfirmasi`.
+    /// Hari lain: `sudah tercatat 26 Des 12.00` / `26 Des 12.00, belum tercatat`, tanggal dan bulan tidak dipisah baris.
+    private func teksMirip(_ tanggal: Date) -> String {
+        let jam = Tanggal.jam(tanggal)
+        guard !Calendar.renzo.isDateInToday(tanggal) else {
+            return miripMenunggu ? "jam \(jam), belum dikonfirmasi" : "sudah tercatat jam \(jam)"
+        }
+        let waktu = Tanggal.pendek(tanggal).replacingOccurrences(of: " ", with: "\u{00a0}") + " " + jam
+        return miripMenunggu ? "\(waktu), belum tercatat" : "sudah tercatat \(waktu)"
+    }
+
     private var adaBanner: Bool { mirip != nil || nominalLama != nil }
     /// Popup dengan baris "Nama". Selagi "Mirip", baris itu menggantikan baris "Jenis" (Jenis lewat "Ubah di Renzo").
     /// Tanpa nominal tidak muat, jadi judulnya tetap di bawah "Rp –".
@@ -216,15 +227,11 @@ public struct KartuKonfirmasi<Tombol: View>: View {
         } else if let nominalLama, let nominal {
             Banner("", pesan: "Mirip: \(Rupiah.teks(nominalLama)) jadi \(Rupiah.teks(nominal))".rpUtuh, nada: .peringatan, radius: Radius.isi, jarak: Spasi.s8)
         } else if let mirip, tombolSistem {
-            let jam = Tanggal.jam(mirip.tanggal)
-            Banner("", pesan: miripMenunggu ? "Mirip: jam \(jam), belum dikonfirmasi" : "Mirip: sudah tercatat jam \(jam)", nada: .peringatan, radius: Radius.isi, jarak: Spasi.s8)
+            Banner("", pesan: "Mirip: \(teksMirip(mirip.tanggal))", nada: .peringatan, radius: Radius.isi, jarak: Spasi.s8)
         } else if let mirip {
             Banner(
                 "Mirip Transaksi Lain",
-                pesan: ("\(ringkas ? "" : mirip.judul + " ")\(Rupiah.teks(mirip.nominal)) "
-                    + (miripMenunggu
-                        ? "jam \(Tanggal.jam(mirip.tanggal)), belum dikonfirmasi."
-                        : "sudah tercatat jam \(Tanggal.jam(mirip.tanggal)).")).rpUtuh,
+                pesan: "\(ringkas ? "" : mirip.judul + " ")\(Rupiah.teks(mirip.nominal)) \(teksMirip(mirip.tanggal)).".rpUtuh,
                 nada: .peringatan, radius: Radius.isi, jarak: ringkas ? Spasi.s8 : 13)
         }
         if transferTerikat { barisMenggantikan }
