@@ -10,11 +10,6 @@ extension EnvironmentValues {
 extension Bills {
     var ikon: String { kategori?.ikon ?? "bills" }
     var pembayaranTerakhir: Date? { pembayaran.map(\.tanggal).max() }
-
-    /// Jatuh tempo yang ditampilkan: milik Periode berjalan, atau yang berikutnya bila Periode ini tidak punya.
-    func tempoTampil(_ periode: Periode, hariIni: Date) -> Date {
-        Hitung.jatuhTempo(self, di: periode).first ?? Hitung.jatuhTempoBerikutnya(self, sejak: hariIni)
-    }
 }
 
 extension StatusBills {
@@ -85,7 +80,7 @@ func urutTagihan(_ semua: [Bills], periode: Periode, hariIni: Date, berikutnya: 
 /// Pengingat Bills: satu baris per Bills, karena sakelarnya per Bills.
 func urutBills(_ semua: [Bills], periode: Periode, hariIni: Date) -> [BarisTempo] {
     urut(semua.filter { !Hitung.selesai($0) }.map { b in
-        let tempo = b.tempoTampil(periode, hariIni: hariIni)
+        let tempo = Hitung.jatuhTempoTampil(b, di: periode, hariIni: hariIni)
         return (
             item: TempoBills(bills: b, tempo: tempo),
             status: Hitung.statusBills(b, jatuhTempo: tempo, hariIni: hariIni), jumlah: 1, total: b.nominal)
@@ -288,7 +283,8 @@ struct DetailBills: View {
     @ViewBuilder private var rincian: some View {
         let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
         // Tetap di tempo yang diketuk; tanggalnya mengikuti bila Bills-nya diubah.
-        let tempo = Hitung.jatuhTempo(bills, sepadan: tempoDibuka) ?? bills.tempoTampil(periode, hariIni: hariIni)
+        let tempo = Hitung.jatuhTempo(bills, sepadan: tempoDibuka)
+            ?? Hitung.jatuhTempoTampil(bills, di: periode, hariIni: hariIni)
         let status = Hitung.statusBills(bills, jatuhTempo: tempo, hariIni: hariIni)
         // Lebih dari satu jatuh tempo ditagih: semuanya didaftar, dan "Tandai lunas" membayar yang terlama.
         let ditagih = Hitung.jatuhTempoDitagih(bills, di: periode, hariIni: hariIni)
@@ -898,16 +894,16 @@ struct BillsStats: View {
     var body: some View {
         let _ = bayaran.count
         let tagihan = semua.tagihan
-        let baris = urutTagihan(tagihan, periode: periode, hariIni: hariIni, berikutnya: false)
+        let baris = urutTagihan(tagihan, periode: periode, hariIni: hariIni, berikutnya: true)
         VStack(spacing: Spasi.s8) {
             Text("Bills").gaya(.subtitle).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
             if baris.isEmpty {
                 EmptyState(
-                    ikon: "bills", judul: tagihan.isEmpty ? "Belum Ada Bills" : "Tidak Ada Bills",
+                    ikon: "bills", judul: tagihan.isEmpty ? "Belum Ada Bills" : "Semua Bills Selesai",
                     isi: tagihan.isEmpty
-                        ? "Tambahkan tagihan rutin supaya diingatkan sehari sebelum jatuh tempo."
-                        : "Tidak ada yang jatuh tempo di Periode ini.")
+                        ? "Tambahkan tagihan, cicilan, atau langganan supaya diingatkan sebelum jatuh tempo."
+                        : "Bills yang sudah selesai ada di halaman Jadwal. Tambahkan Bills baru supaya diingatkan sebelum jatuh tempo.")
             }
             LazyVStack(spacing: 0) {
                 ForEach(baris, id: \.item.id) { b in
