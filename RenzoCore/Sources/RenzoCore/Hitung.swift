@@ -36,11 +36,16 @@ public enum Hitung {
     /// Transfer dan Penyesuaian tidak dihitung. Refund mengurangi Pengeluaran di Periode Pengeluaran asalnya,
     /// jadi `transaksi` harus memuat refund walaupun tanggal refund-nya di luar Periode.
     public static func total(_ transaksi: [Transaksi], di periode: Periode) -> Total {
+        total(transaksi, di: periode.mulai..<periode.batas)
+    }
+
+    /// Sama dengan `total` untuk rentang mana pun, misalnya satu hari atau satu tahun di Tren.
+    public static func total(_ transaksi: [Transaksi], di rentang: Range<Date>) -> Total {
         var pengurang = Pengurang()
         return transaksi.reduce(into: Total()) { hasil, t in
             switch t.jenis {
-            case .pemasukan where periode.memuat(t.tanggal): hasil.pemasukan += t.nominal
-            default: hasil.pengeluaran += pengeluaran(t, periode, &pengurang)
+            case .pemasukan where rentang.contains(t.tanggal): hasil.pemasukan += t.nominal
+            default: hasil.pengeluaran += pengeluaran(t, rentang, &pengurang)
             }
         }
     }
@@ -52,7 +57,7 @@ public enum Hitung {
         return transaksi.reduce(0) { jumlah, t in
             let kategori = t.jenis == .refund ? t.refundDari?.kategori : t.kategori
             let cocok = kategori?.id == sasaran || sasaran != nil && kategori?.induk?.id == sasaran
-            return cocok ? jumlah + pengeluaran(t, periode, &pengurang) : jumlah
+            return cocok ? jumlah + pengeluaran(t, periode.mulai..<periode.batas, &pengurang) : jumlah
         }
     }
 
@@ -65,10 +70,10 @@ public enum Hitung {
         }
     }
 
-    private static func pengeluaran(_ t: Transaksi, _ periode: Periode, _ pengurang: inout Pengurang) -> Int {
+    private static func pengeluaran(_ t: Transaksi, _ rentang: Range<Date>, _ pengurang: inout Pengurang) -> Int {
         switch t.jenis {
-        case .pengeluaran where periode.memuat(t.tanggal): t.nominal
-        case .refund where t.refundDari.map({ periode.memuat($0.tanggal) }) == true:
+        case .pengeluaran where rentang.contains(t.tanggal): t.nominal
+        case .refund where t.refundDari.map({ rentang.contains($0.tanggal) }) == true:
             -pengurang.terhitung(t, dari: t.refundDari!)
         default: 0
         }
