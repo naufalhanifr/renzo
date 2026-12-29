@@ -131,10 +131,14 @@ public enum Kabar {
     /// "Hapus semua" di halaman Notifikasi (PRD §4.7): hanya baris Pemberitahuan; Transaksi, Bills, dan Perlu Dicek
     /// tetap. Kabar sampai saat itu, termasuk pengingat dan pertanyaan Bills, tidak dibuat ulang oleh `perbarui`;
     /// kabar sesudahnya tetap masuk (No 261).
-    public static func hapusSemua(_ context: ModelContext, sekarang: Date = .now) throws {
+    public static func hapusSemua(
+        _ context: ModelContext, sekarang: Date = .now, kalender: Calendar = .renzo
+    ) throws {
         let semua = try context.fetch(FetchDescriptor<Pemberitahuan>())
-        // Baris pengingat bisa bertanggal jam 09.00 hari ini walau dibuat lebih pagi.
-        let batas = ([sekarang, dihapusSampai] + semua.map(\.tanggal)).max()!
+        // Baris pengingat bisa bertanggal jam 09.00 hari ini walau dibuat lebih pagi. Paling jauh awal besok: baris
+        // bertanggal jauh di depan, misalnya dari cadangan yang diubah, tidak boleh menahan kabar sampai tanggal itu.
+        let besok = kalender.date(byAdding: .day, value: 1, to: kalender.startOfDay(for: sekarang))!
+        let batas = min(([sekarang, dihapusSampai] + semua.map(\.tanggal)).max()!, besok)
         for k in semua { context.delete(k) }
         try context.simpanAtauBatal()
         simpan.set(batas, forKey: kunciDihapus)
@@ -418,6 +422,7 @@ public enum Kabar {
         simpan.removeObject(forKey: kunciSimpan)
         simpan.removeObject(forKey: kunciJadwal)
         simpan.removeObject(forKey: kunciDariSudah)
+        simpan.removeObject(forKey: kunciDihapus)
     }
 
     /// Diisi tes, supaya tidak memakai penyimpanan app.

@@ -82,4 +82,18 @@ import Testing
             #expect(try context.fetchCount(FetchDescriptor<Pemberitahuan>()) == 1)
         }
     }
+
+    /// SE No 88: baris bertanggal jauh di depan, misalnya dari cadangan yang diubah, tidak menahan kabar sampai tanggal
+    /// itu, dan batasnya hilang saat cadangan dipulihkan.
+    @Test func batasPalingJauhAwalBesok() throws {
+        try Kabar.$suite.withValue(suite) {
+            let jauh = Pemberitahuan(jenis: .dilewati, judul: "Uji", isi: "Uji", tanggal: tgl(2100, 1, 1))
+            context.insert(jauh)
+            try context.save()
+            try Kabar.hapusSemua(context, sekarang: tgl(2026, 12, 26, 10, 0))
+            #expect(Kabar.dihapusSampai == tgl(2026, 12, 27))
+            Kabar.lupakanBelum()
+            #expect(Kabar.dihapusSampai == .distantPast)
+        }
+    }
 }
