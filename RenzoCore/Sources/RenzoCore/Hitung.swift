@@ -155,6 +155,15 @@ public enum Hitung {
         return belumLunas(bills, jatuhTempo(bills, di: lalu, kalender: kalender), kalender) + sendiri
     }
 
+    /// Jatuh tempo yang ditampilkan untuk satu Bills: yang belum Lunas di Periode berjalan, terlama dulu; bila semuanya
+    /// Lunas atau Periode ini tidak punya, yang berikutnya walau di Periode depan (No 259).
+    public static func jatuhTempoTampil(
+        _ bills: Bills, di periode: Periode, hariIni: Date = .now, kalender: Calendar = .renzo
+    ) -> Date {
+        belumLunas(bills, jatuhTempo(bills, di: periode, kalender: kalender), kalender).first
+            ?? jatuhTempoBerikutnya(bills, sejak: hariIni, kalender: kalender)
+    }
+
     /// Jatuh tempo pertama yang belum dibayar mulai `sejak`. Dipakai saat Periode ini tidak punya jatuh tempo.
     public static func jatuhTempoBerikutnya(_ bills: Bills, sejak: Date, kalender: Calendar = .renzo) -> Date {
         // Jadwalnya tidak berujung, jadi selalu ada. Yang Selesai: tanggal jadwal biasa, supaya tetap ada isinya.
@@ -208,22 +217,32 @@ public enum Hitung {
 
     /// Jatuh tempo satu Bills digabung per status, untuk baris daftar: paling banyak satu per status, urut
     /// Terlewat, Akan datang, Lunas. `jatuhTempo`: Terlewat yang terlama, Akan datang yang terdekat, Lunas yang
-    /// terbaru. `berikutnya`: bila Periode ini tidak punya jatuh tempo sendiri, yang berikutnya ikut.
+    /// terbaru. `berikutnya` (Jadwal): tanpa Lunas; bila Periode ini tidak punya jatuh tempo sendiri atau yang ada sudah
+    /// Lunas, yang berikutnya ikut sebagai Akan datang.
     public static func ringkasBills(
         _ bills: Bills, di periode: Periode, hariIni: Date = .now, berikutnya: Bool = false,
         kalender: Calendar = .renzo
     ) -> [RingkasBills] {
         guard !selesai(bills) else { return [] }
         var tempo = jatuhTempoDitagih(bills, di: periode, hariIni: hariIni, kalender: kalender)
-        if berikutnya && jatuhTempo(bills, di: periode, kalender: kalender).isEmpty {
-            let depan = jatuhTempoBerikutnya(bills, sejak: hariIni, kalender: kalender)
-            if !tempo.contains(depan) { tempo.append(depan) }
-        }
+        let sendiri = berikutnya ? jatuhTempo(bills, di: periode, kalender: kalender) : []
         // Tempo di luar sisa bayar tidak ditagih, dan bukan Lunas.
         let tanpaBayar = Set(tanpaPembayaran(bills, tempo, kalender))
-        let belum = Set(belumLunas(bills, tempo, kalender))
+        var belum = Set(belumLunas(bills, tempo, kalender))
         tempo.removeAll { tanpaBayar.contains($0) && !belum.contains($0) }
         let hari = kalender.startOfDay(for: hariIni)
+        if berikutnya {
+            // Jadwal: Lunas bukan baris sendiri. Yang Lunas, atau Periode tanpa jatuh tempo, diganti yang berikutnya
+            // sebagai Akan datang, walau di Periode depan (No 259).
+            let adaLunas = tempo.contains { !belum.contains($0) }
+            tempo.removeAll { !belum.contains($0) }
+            let tanpaAkanDatang = !tempo.contains { $0 >= hari } && tempo.count < sisaBayar(bills)
+            if (sendiri.isEmpty || adaLunas) && tanpaAkanDatang {
+                let depan = jatuhTempoBerikutnya(bills, sejak: hariIni, kalender: kalender)
+                tempo.append(depan)
+                belum.insert(depan)
+            }
+        }
         let kelompok = Dictionary(grouping: tempo) {
             !belum.contains($0) ? StatusBills.lunas : $0 < hari ? .terlewat : .akanDatang
         }
