@@ -27,12 +27,15 @@ public enum Kabar {
         // Dikelompokkan per sasaran: menelusuri seluruh daftar untuk tiap Bills melambat kuadratis.
         var ada = Dictionary(grouping: try context.fetch(FetchDescriptor<Pemberitahuan>()), by: \.sasaran)
         let dihapus = dihapusSampai
+        let dihapusDepan = simpan.dictionary(forKey: kunciDihapusDepan) ?? [:]
         func tambah(
             _ jenis: JenisPemberitahuan, _ judul: String, _ isi: String, sasaran: UUID, tanggal: Date,
             dibaca: Bool = false
         ) {
             // Yang terjadi sebelum "Hapus semua" tidak dibuat ulang. Perlu Dicek disaring dari waktu dibuatnya.
-            guard jenis == .perluDicek || tanggal > dihapus else { return }
+            guard jenis == .perluDicek
+                || (tanggal > dihapus && dihapusDepan[kejadian(jenis, sasaran, tanggal, kalender)] == nil)
+            else { return }
             guard ada[sasaran]?.contains(where: {
                 $0.jenis == jenis && kalender.isDate($0.tanggal, inSameDayAs: tanggal)
             }) != true else { return }
@@ -135,17 +138,33 @@ public enum Kabar {
         _ context: ModelContext, sekarang: Date = .now, kalender: Calendar = .renzo
     ) throws {
         let semua = try context.fetch(FetchDescriptor<Pemberitahuan>())
-        // Baris pengingat bisa bertanggal jam 09.00 hari ini walau dibuat lebih pagi. Paling jauh awal besok: baris
-        // bertanggal jauh di depan, misalnya dari cadangan yang diubah, tidak boleh menahan kabar sampai tanggal itu.
+        // Paling jauh awal besok: jam yang sempat dimajukan tidak boleh menahan kabar sampai tanggal itu (SE No 88).
         let besok = kalender.date(byAdding: .day, value: 1, to: kalender.startOfDay(for: sekarang))!
-        let batas = min(([sekarang, dihapusSampai] + semua.map(\.tanggal)).max()!, besok)
+        let batas = min(max(sekarang, dihapusSampai), besok)
+        // Baris pengingat bisa bertanggal jam 09.00 hari ini walau dibuat lebih pagi. Kejadiannya diingat satu per satu,
+        // bukan dijadikan batas, supaya kabar lain yang datang sebelum jam itu tetap masuk.
+        var depan = (simpan.dictionary(forKey: kunciDihapusDepan) as? [String: Date] ?? [:]).filter { $0.value > batas }
+        for k in semua where k.tanggal > batas {
+            if let sasaran = k.sasaran { depan[kejadian(k.jenis, sasaran, k.tanggal, kalender)] = k.tanggal }
+        }
         for k in semua { context.delete(k) }
         try context.simpanAtauBatal()
         simpan.set(batas, forKey: kunciDihapus)
+        simpan.set(depan, forKey: kunciDihapusDepan)
     }
 
+    /// Waktu "Hapus semua" terakhir.
     static var dihapusSampai: Date { simpan.object(forKey: kunciDihapus) as? Date ?? .distantPast }
     private static let kunciDihapus = "kabarDihapusSampai"
+    /// Baris yang dihapus walau bertanggal sesudah tombol ditekan, per kejadian.
+    private static let kunciDihapusDepan = "kabarDihapusDepan"
+
+    /// Sama dengan pencocokan `perbarui`: satu kabar per jenis, sasaran, dan hari.
+    private static func kejadian(
+        _ jenis: JenisPemberitahuan, _ sasaran: UUID, _ tanggal: Date, _ kalender: Calendar
+    ) -> String {
+        "\(jenis.rawValue) \(sasaran.uuidString) \(kalender.startOfDay(for: tanggal).timeIntervalSince1970)"
+    }
 
     static func isiPerluDicek(_ p: PerluDicek) -> String {
         [p.judul, p.nominal.map(Rupiah.teks) ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
@@ -423,6 +442,7 @@ public enum Kabar {
         simpan.removeObject(forKey: kunciJadwal)
         simpan.removeObject(forKey: kunciDariSudah)
         simpan.removeObject(forKey: kunciDihapus)
+        simpan.removeObject(forKey: kunciDihapusDepan)
     }
 
     /// Diisi tes, supaya tidak memakai penyimpanan app.

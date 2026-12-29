@@ -83,17 +83,46 @@ import Testing
         }
     }
 
-    /// SE No 88: baris bertanggal jauh di depan, misalnya dari cadangan yang diubah, tidak menahan kabar sampai tanggal
-    /// itu, dan batasnya hilang saat cadangan dipulihkan.
+    /// SE No 88: jam yang sempat dimajukan tidak menahan kabar lebih dari sampai besok, dan batasnya hilang saat
+    /// cadangan dipulihkan.
     @Test func batasPalingJauhAwalBesok() throws {
         try Kabar.$suite.withValue(suite) {
             let jauh = Pemberitahuan(jenis: .dilewati, judul: "Uji", isi: "Uji", tanggal: tgl(2100, 1, 1))
             context.insert(jauh)
             try context.save()
             try Kabar.hapusSemua(context, sekarang: tgl(2026, 12, 26, 10, 0))
+            #expect(Kabar.dihapusSampai == tgl(2026, 12, 26, 10, 0))
+            try Kabar.hapusSemua(context, sekarang: tgl(2100, 1, 1))
+            try Kabar.hapusSemua(context, sekarang: tgl(2026, 12, 26, 11, 0))
             #expect(Kabar.dihapusSampai == tgl(2026, 12, 27))
             Kabar.lupakanBelum()
             #expect(Kabar.dihapusSampai == .distantPast)
+        }
+    }
+
+    /// Ditekan sebelum 09.00: pengingat bertanggal 09.00 yang sudah ada tidak kembali, tetapi Perlu Dicek dan pengingat
+    /// Bills lain yang datang sesudahnya tetap masuk (PRD §4.7).
+    @Test func kabarSesudahHapusSebelumJamSembilanTetapMasuk() throws {
+        try Kabar.$suite.withValue(suite) {
+            let kategori = try KelolaKategori.penampung(.pengeluaran, context)
+            let lama = try KelolaBills.simpan(
+                IsianBills(
+                    jenis: .bills, nama: "Iuran Lama", nominal: 50_000, jatuhTempoPertama: tgl(2026, 12, 27),
+                    pocket: bank, kategori: kategori), context)
+            let awal = try buka(tgl(2026, 12, 26, 7, 0))
+            #expect(awal.map(\.jenis) == [.billsBesok] && awal.map(\.sasaran) == [lama.id])
+            #expect(awal.map(\.tanggal) == [tgl(2026, 12, 26, 9, 0)])
+
+            try Kabar.hapusSemua(context, sekarang: tgl(2026, 12, 26, 7, 30))
+            let baru = try KelolaBills.simpan(
+                IsianBills(
+                    jenis: .bills, nama: "Iuran Baru", nominal: 60_000, jatuhTempoPertama: tgl(2026, 12, 27),
+                    pocket: bank, kategori: kategori), context)
+            let p = kartu(tgl(2026, 12, 26, 7, 35))
+            try context.save()
+            let baris = try buka(tgl(2026, 12, 26, 7, 45))
+            #expect(Set(baris.compactMap(\.sasaran)) == [baru.id, p.id])
+            #expect(try buka(tgl(2026, 12, 26, 10, 0)).count == 2)
         }
     }
 }
