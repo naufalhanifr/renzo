@@ -118,6 +118,9 @@ public struct BarisTransaksi: View {
                 Text(pocket == nil && subjudul.isEmpty ? jam : " · \(jam)").lineLimit(1).fixedSize()
             }
         }
+        // VoiceOver: tanpa ini titik pemisahnya ikut dibacakan sebagai segmen kosong (No 265).
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(bagian(pocketSatuBagian: false).joined(separator: ", "))
     }
 
     private func bagian(pocketSatuBagian: Bool) -> [String] {
