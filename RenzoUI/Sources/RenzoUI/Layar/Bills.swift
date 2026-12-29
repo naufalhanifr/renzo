@@ -282,8 +282,9 @@ struct DetailBills: View {
 
     @ViewBuilder private var rincian: some View {
         let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
-        // Tetap di tempo yang diketuk; tanggalnya mengikuti bila Bills-nya diubah.
-        let tempo = Hitung.jatuhTempo(bills, sepadan: tempoDibuka)
+        // Tetap di tempo yang diketuk; tanggalnya mengikuti bila Bills-nya diubah. Sesudah ditandai di sini: pindah ke
+        // jatuh tempo berikutnya, seperti di daftar (No 262).
+        let tempo = (terakhirLunas == .distantPast ? Hitung.jatuhTempo(bills, sepadan: tempoDibuka) : nil)
             ?? Hitung.jatuhTempoTampil(bills, di: periode, hariIni: hariIni)
         let status = Hitung.statusBills(bills, jatuhTempo: tempo, hariIni: hariIni)
         // Lebih dari satu jatuh tempo ditagih: semuanya didaftar, dan "Tandai lunas" membayar yang terlama.
