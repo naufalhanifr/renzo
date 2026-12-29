@@ -25,6 +25,7 @@ private struct DaftarNotifikasi: View {
     @State private var kartu: PerluDicek?
     @State private var pesan: PesanToast?
     @State private var dialog = false
+    @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
     @Environment(\.hariIni) private var hariIni
 
@@ -52,13 +53,21 @@ private struct DaftarNotifikasi: View {
                 }
             }
         } atas: {
-            HStack(spacing: Spasi.s12) {
+            // Huruf aksesibilitas: bertumpuk rata kiri, labelnya utuh (No 264).
+            let besar = ukuranHuruf.isAccessibilitySize
+            let susunan = besar
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spasi.s8))
+                : AnyLayout(HStackLayout(spacing: Spasi.s12))
+            susunan {
                 tombolDaftar("Tandai semua dibaca", Warna.teksPrimary, aktif: semua.contains { !$0.dibaca }) {
                     tandai(semua)
                 }
-                Spacer(minLength: 0)
+                if !besar { Spacer(minLength: 0) }
                 tombolDaftar("Hapus semua", Warna.bahaya, aktif: !semua.isEmpty) { dialog = true }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Tingginya mengikuti teks, tidak ditekan ScrollView di bawahnya.
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Spasi.s16)
             // Teksnya 8 di bawah header; sisa tinggi 44 ketukan menumpang di jarak atas daftar.
             .padding(.top, Spasi.s8 - 10)
