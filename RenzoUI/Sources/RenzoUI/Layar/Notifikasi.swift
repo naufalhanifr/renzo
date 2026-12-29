@@ -24,6 +24,7 @@ private struct DaftarNotifikasi: View {
     @State private var dilihat: Transaksi?
     @State private var kartu: PerluDicek?
     @State private var pesan: PesanToast?
+    @State private var dialog = false
 
     @Environment(\.hariIni) private var hariIni
 
@@ -38,19 +39,9 @@ private struct DaftarNotifikasi: View {
             // Lazy: barisnya bisa ratusan.
             LazyVStack(spacing: Spasi.s12) {
                 ForEach(kelompok, id: \.key) { hari, daftar in
-                    Tumpuk {
-                        Text(judul(hari)).gaya(.body, Warna.teksSecondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityAddTraits(.isHeader)
-                        if hari == kelompok.first?.key, semua.contains(where: { !$0.dibaca }) {
-                            Button { tandai(semua) } label: {
-                                Text("Tandai semua sudah dibaca").gaya(.body).frame(minHeight: 44).contentShape(.rect)
-                            }
-                            .buttonStyle(.baris)
-                            .padding(.vertical, -Spasi.s12)
-                            .layoutPriority(1)
-                        }
-                    }
+                    Text(judul(hari)).gaya(.body, Warna.teksSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
                     LazyVStack(spacing: 0) {
                         ForEach(daftar) { p in
                             Button { buka(p) } label: { baris(p, pemisah: p !== daftar.last) }
@@ -59,6 +50,33 @@ private struct DaftarNotifikasi: View {
                     }
                     .permukaan(Warna.card, elevasi: .satu)
                 }
+            }
+        } atas: {
+            HStack(spacing: Spasi.s12) {
+                tombolDaftar("Tandai semua dibaca", Warna.teksPrimary, aktif: semua.contains { !$0.dibaca }) {
+                    tandai(semua)
+                }
+                Spacer(minLength: 0)
+                tombolDaftar("Hapus semua", Warna.bahaya, aktif: !semua.isEmpty) { dialog = true }
+            }
+            .padding(.horizontal, Spasi.s16)
+            // Teksnya 8 di bawah header; sisa tinggi 44 ketukan menumpang di jarak atas daftar.
+            .padding(.top, Spasi.s8 - 10)
+            .padding(.bottom, -10)
+            .zIndex(1)
+        }
+        .lapisan(dialog) {
+            Dialog(
+                "Hapus semua notifikasi?",
+                isi: "Semua baris di halaman ini dihapus. Transaksi, Bills, dan Perlu Dicek tetap ada.",
+                bahaya: true
+            ) {
+                Button("Batal") { dialog = false }.buttonStyle(.kedua)
+                Button("Hapus") {
+                    dialog = false
+                    Getar.hapus()
+                    hapusSemua()
+                }.buttonStyle(.utama)
             }
         }
         .toast($pesan)
@@ -130,6 +148,23 @@ private struct DaftarNotifikasi: View {
         case 0: "Hari ini"
         case 1: "Kemarin"
         default: Tanggal.tanpaHari(hari)
+        }
+    }
+
+    private func tombolDaftar(
+        _ label: String, _ warna: Color, aktif: Bool, aksi: @escaping () -> Void
+    ) -> some View {
+        Button(action: aksi) {
+            Text(label).gaya(.body, aktif ? warna : Warna.teksDisabled).frame(minHeight: 44).contentShape(.rect)
+        }
+        .buttonStyle(.baris)
+        .disabled(!aktif)
+    }
+
+    private func hapusSemua() {
+        do { try Kabar.hapusSemua(context) } catch {
+            context.rollback()
+            pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
         }
     }
 
