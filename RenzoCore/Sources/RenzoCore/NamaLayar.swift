@@ -13,8 +13,8 @@ extension Pembaca {
     /// Label isian lain, tombol, dan judul daftar yang bisa berada di bawah "Penerima" atau "Merchant".
     static let labelNamaLayar =
         #"^\W*(nama penerima|penerima|nama merchant|merchant name|merchant|nama toko|nama usaha|bayar ke|dibayar ke|pembayaran ke|paid to|recipient)\b\s*:?\s*"#
-    /// Baris kedua yang berupa label atau nama bank bukan lanjutan nama.
-    static let bukanSambungan = bukanNama + #"|"# + labelNamaLayar + #"|^\W*("# + bank + #")\b"#
+    /// Baris kedua yang berupa label, nama bank, atau kota QRIS ("BEKASI, ID") bukan lanjutan nama.
+    static let bukanSambungan = bukanNama + #"|"# + labelNamaLayar + #"|^\W*("# + bank + #")\b|,\s*id$"#
 
     private static let bukanNama =
         #"^(bank|rekening|no|nomor|tanggal|waktu|jam|sumber|metode|status|nominal|jumlah|total|biaya|keterangan|catatan|detail|pilih|masukkan|cari|lihat)\b|^(baru|terakhir|terdekat|populer|favorit|teman|lanjut|paket|dana|terminal|criteria)$"#
@@ -32,6 +32,19 @@ extension Pembaca {
             // juga ada di halaman hasil ("ID Pesanan", "Lihat Resi"), jadi yang dicari frasanya.
             && !baris.contains {
                 $0.memuat(#"\b((rincian|detail) pesanan|pesanan saya|pesanan (sedang )?(diproses|dikemas|dikirim|diantar|dibuat|disiapkan)|lacak (pesanan|paket|kiriman)|(alamat|opsi|jasa) pengiriman|kurir|checkout|keranjang saya|buat pesanan|subtotal produk|format (order|pemesanan)|(ketik|tulis) (pesan|balasan)|type a message)\b|^\W*(alamat( lengkap| kirim)?|pesanan|orderan)\s*:"#)
+            }
+    }
+
+    /// Halaman hasil yang jelas menyebut uang keluar: pembayaran atau transfer berhasil, tanpa tanda uang masuk.
+    /// `baris`: di luar daerah banner.
+    static func uangKeluarDiLayar(_ baris: [String]) -> Bool {
+        let baris = potong(baris).map(rapikan)
+        let teks = baris.joined(separator: "\n")
+        return !teks.memuat(
+            #"\b((dana|uang|saldo|transfer) masuk|diterima|menerima|received|incoming|refund|cashback|top ?up|isi saldo)\b"#)
+            && baris.contains {
+                $0.memuat(
+                    #"\b(pembayaran|bayar|transfer|kirim uang|payment|purchase)\b.{0,20}\b(berhasil|sukses|success|successful)\b|\b(berhasil|sukses) (dibayar|membayar|ditransfer|mentransfer|dikirim|mengirim)\b"#)
             }
     }
 
@@ -79,13 +92,24 @@ extension Pencatat {
         case sudah
     }
 
-    /// Hasil baca notifikasi yang layarnya perlu dipotret: satu popup Pengeluaran tanpa nama toko.
+    /// Hasil baca notifikasi yang layarnya perlu dipotret: satu hasil bernominal tanpa nama toko atau penerima,
+    /// Pengeluaran atau yang arahnya belum jelas (§4.11 Kapan, No 260). Pemasukan dan yang sudah bernama tidak.
     public static func perluLayar(_ catatan: [HasilCatat], _ context: ModelContext) throws -> PerluDicek? {
-        guard catatan.count == 1, case .butuhKartu(let p) = catatan[0], p.sumber == .notifikasi,
-            p.jenis == .pengeluaran, p.nominal != nil, p.namaTerbaca == nil, p.gantikan == nil,
-            try judulOtomatis(p.judul, context)
+        guard catatan.count == 1 else { return nil }
+        let p: PerluDicek
+        switch catatan[0] {
+        case .butuhKartu(let satu), .perluDicek(let satu): p = satu
+        }
+        guard p.sumber == .notifikasi, p.jenis == .pengeluaran, p.nominal != nil, p.namaTerbaca == nil,
+            p.gantikan == nil, try tanpaNama(p, context)
         else { return nil }
         return p
+    }
+
+    /// Sesudah layar dibaca: popup hanya untuk Pengeluaran yang arahnya pasti. Selain itu tetap di Perlu Dicek,
+    /// dengan kabar "Transaksi Perlu Dicek".
+    public static func kartuSesudahLayar(_ p: PerluDicek) -> Bool {
+        PopupKonfirmasi.menyala && !p.belumPasti && p.nominal != nil
     }
 
     /// Jalur otomatis: hanya `p` yang dilengkapi. `false`: tidak diubah.
@@ -94,11 +118,13 @@ extension Pencatat {
         _ p: PerluDicek, baris: [String], tertutup: Int = 0, _ context: ModelContext
     ) throws -> Bool {
         guard p.jenis == .pengeluaran, p.namaTerbaca == nil, !NamaDiketik.ada(p.id), let nominal = p.nominal,
-            try judulOtomatis(p.judul, context),
+            try tanpaNama(p, context),
             // Dua pembayaran berdekatan bernominal sama: layarnya bisa milik yang lain.
             try senilai(nominal, p.tanggal, context).count == 1,
             let nama = Pembaca.namaDariLayar(baris: baris, nominal: nominal, tertutup: tertutup), try !bukanToko(nama, context)
         else { return false }
+        // Arah dari layar: hanya halaman hasil yang jelas menyebut uang keluar, di luar daerah banner.
+        if p.belumPasti, Pembaca.uangKeluarDiLayar(Array(baris.dropFirst(tertutup))) { p.belumPasti = false }
         try isiNama(nama, p, keOrang: Pembaca.keOrang(baris.joined(separator: "\n")), context)
         return true
     }
@@ -167,7 +193,8 @@ extension Pencatat {
     /// dan waktunya tetap.
     private static func isiNama(_ nama: String, _ p: PerluDicek, keOrang: Bool, _ context: ModelContext) throws {
         p.namaTerbaca = nama
-        p.judul = judulNama(nama, keOrang: keOrang)
+        // Arah yang belum jelas: Judulnya nama saja, seperti saat dibaca dari notifikasi.
+        p.judul = p.belumPasti ? JudulOtomatis.rapikan(nama) : judulNama(nama, keOrang: keOrang)
         // Kategori yang sudah dipilih pemilik, dan Bills yang dilepasnya, tidak diisi ulang.
         let kosong = p.kategori == nil
         if kosong, let kategori = try kategoriDisarankan(
@@ -224,6 +251,11 @@ extension Pencatat {
             let kata = " " + NamaTeks.kata(n).joined(separator: " ") + " "
             return kata.count > 2 && teks.contains { $0.contains(kata) }
         }
+    }
+
+    /// Judulnya belum memuat nama: "Bayar" + Kategori, atau kosong pada yang arahnya belum jelas.
+    private static func tanpaNama(_ p: PerluDicek, _ context: ModelContext) throws -> Bool {
+        p.belumPasti ? p.judul.isEmpty : try judulOtomatis(p.judul, context)
     }
 
     /// Judul buatan Renzo tanpa nama: "Bayar <Kategori>". Yang lain berarti sudah diisi sesuatu.

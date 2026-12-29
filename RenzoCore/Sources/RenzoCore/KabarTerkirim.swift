@@ -23,7 +23,13 @@ extension Kabar {
     @discardableResult
     public static func perluDicek(_ p: PerluDicek, _ context: ModelContext, sekarang: Date = .now) -> String {
         let isi = isiPerluDicek(p)
-        if !baris(p.id, context).contains(where: { $0.jenis == .perluDicek }) {
+        if let lama = baris(p.id, context).first(where: { $0.jenis == .perluDicek }) {
+            // Nama dari layar datang sesudah kabar cadangannya ditulis.
+            if lama.isi != isi {
+                lama.isi = isi
+                try? context.simpanAtauBatal()
+            }
+        } else {
             tulis(.perluDicek, "Transaksi Perlu Dicek", isi, sasaran: p.id, tanggal: sekarang, dibaca: false, context)
         }
         return isi

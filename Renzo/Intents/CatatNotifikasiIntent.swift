@@ -108,6 +108,11 @@ struct LengkapiNamaIntent: AppIntent {
         pusat.removeDeliveredNotifications(withIdentifiers: [id])
         // Sudah dikonfirmasi atau dilewati di Renzo: tidak ada popup.
         guard let perluDicek else { return .result() }
+        // Arah yang tetap belum jelas, atau popup dimatikan: tetap di Perlu Dicek, kabarnya dikirim sekarang.
+        guard Pencatat.kartuSesudahLayar(perluDicek) else {
+            await KabarCatat.perluDicek(perluDicek)
+            return .result()
+        }
         try await tampilkanKartu(perluDicek, context)
         return .result()
     }
