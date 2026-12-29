@@ -26,10 +26,13 @@ public enum Kabar {
     public static func perbarui(_ context: ModelContext, hariIni: Date = .now, kalender: Calendar = .renzo) throws {
         // Dikelompokkan per sasaran: menelusuri seluruh daftar untuk tiap Bills melambat kuadratis.
         var ada = Dictionary(grouping: try context.fetch(FetchDescriptor<Pemberitahuan>()), by: \.sasaran)
+        let dihapus = dihapusSampai
         func tambah(
             _ jenis: JenisPemberitahuan, _ judul: String, _ isi: String, sasaran: UUID, tanggal: Date,
             dibaca: Bool = false
         ) {
+            // Yang terjadi sebelum "Hapus semua" tidak dibuat ulang. Perlu Dicek disaring dari waktu dibuatnya.
+            guard jenis == .perluDicek || tanggal > dihapus else { return }
             guard ada[sasaran]?.contains(where: {
                 $0.jenis == jenis && kalender.isDate($0.tanggal, inSameDayAs: tanggal)
             }) != true else { return }
@@ -109,7 +112,8 @@ public enum Kabar {
         }
         // Hasil baca yang tidak diselesaikan di kartu.
         let batas = hariIni - Pencatat.selangMirip
-        for p in Pencatat.tampil(try context.fetch(FetchDescriptor<PerluDicek>())) where p.dibuat < batas {
+        for p in Pencatat.tampil(try context.fetch(FetchDescriptor<PerluDicek>()))
+        where p.dibuat < batas && p.dibuat > dihapus {
             // Satu baris per hasil baca, juga bila barisnya sudah dibuat saat notifikasinya dikirim di hari lain.
             guard ada[p.id]?.contains(where: { $0.jenis == .perluDicek }) != true else { continue }
             tambah(.perluDicek, "Transaksi Perlu Dicek", isiPerluDicek(p), sasaran: p.id, tanggal: p.tanggal)
@@ -123,6 +127,21 @@ public enum Kabar {
         // Sesudah tersimpan: gagal berarti dicoba lagi saat dibuka berikutnya.
         simpanTerjadwal(terjadwal.filter { $0.waktu > hariIni })
     }
+
+    /// "Hapus semua" di halaman Notifikasi (PRD §4.7): hanya baris Pemberitahuan; Transaksi, Bills, dan Perlu Dicek
+    /// tetap. Kabar sampai saat itu, termasuk pengingat dan pertanyaan Bills, tidak dibuat ulang oleh `perbarui`;
+    /// kabar sesudahnya tetap masuk (No 261).
+    public static func hapusSemua(_ context: ModelContext, sekarang: Date = .now) throws {
+        let semua = try context.fetch(FetchDescriptor<Pemberitahuan>())
+        // Baris pengingat bisa bertanggal jam 09.00 hari ini walau dibuat lebih pagi.
+        let batas = ([sekarang, dihapusSampai] + semua.map(\.tanggal)).max()!
+        for k in semua { context.delete(k) }
+        try context.simpanAtauBatal()
+        simpan.set(batas, forKey: kunciDihapus)
+    }
+
+    static var dihapusSampai: Date { simpan.object(forKey: kunciDihapus) as? Date ?? .distantPast }
+    private static let kunciDihapus = "kabarDihapusSampai"
 
     static func isiPerluDicek(_ p: PerluDicek) -> String {
         [p.judul, p.nominal.map(Rupiah.teks) ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
