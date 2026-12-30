@@ -292,6 +292,11 @@ private struct RingkasanStats: View {
         let dipilih = titik.first { $0 == titikDipilih }
         // Hari: titiknya rapat, jadi hanya yang terakhir dan yang diketuk yang bertitik.
         let bertitik = { (t: TitikTren) in satuan != .hari || t == hasil.ini || t == dipilih }
+        // Ketuk lagi untuk kembali ke rata-rata.
+        let pilih = { (t: TitikTren) in
+            titikDipilih = t == titikDipilih ? nil : t
+            Getar.pilih()
+        }
         return kartu("Tren") {
             SegmentedControl(Arus.allCases, terpilih: $tren)
             Alir(jarak: Spasi.s8) {
@@ -324,9 +329,7 @@ private struct RingkasanStats: View {
                 .chartGesture { grafik in
                     SpatialTapGesture().onEnded { ketuk in
                         guard let x = grafik.value(atX: ketuk.location.x, as: Double.self) else { return }
-                        let t = titik[min(max(Int(x.rounded()), 0), titik.count - 1)]
-                        titikDipilih = t == titikDipilih ? nil : t
-                        Getar.pilih()
+                        pilih(titik[min(max(Int(x.rounded()), 0), titik.count - 1)])
                     }
                 }
                 .chartXScale(domain: -0.5...(Double(titik.count) - 0.5))
@@ -351,17 +354,30 @@ private struct RingkasanStats: View {
                                 .fixedSize(horizontal: satuan == .hari, vertical: false)
                         }
                     }
-                    .frame(maxWidth: .infinity)
+                    // Setinggi baris: sel Hari tanpa label tetap punya luas, supaya bisa diketuk dan dibaca VoiceOver.
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    // Label di bawah titik ikut bisa diketuk, juga lewat VoiceOver; grafiknya tersembunyi dari VoiceOver.
+                    .contentShape(.rect)
+                    .onTapGesture { pilih(t) }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(satuan.tanggal(t))
                     .accessibilityValue(Rupiah.teks(t.nilai))
+                    .accessibilityAddTraits(t == dipilih ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityAction { pilih(t) }
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
             // Batas yang sama dengan kisi Calendar, supaya label antarbulan tidak berdempetan.
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            // Periode yang sudah lewat: bukan "Hari Ini" atau "Periode Ini", tapi nama titiknya. Tahun tidak dipotong chip.
+            let lewat = satuan != .tahun && hariIni >= periode.batas
             Tumpuk(sejajar: .top) {
-                angkaKecil(satuan.lalu, hasil.lalu.map { Rupiah.teks($0.nilai) } ?? "–")
-                angkaKecil(satuan.ini, Rupiah.teks(hasil.ini.nilai), tren.warna)
+                angkaKecil(
+                    lewat ? hasil.lalu.map { satuan.namaTitik($0, tanggalMulai: tanggalMulai) } ?? satuan.lalu : satuan.lalu,
+                    hasil.lalu.map { Rupiah.teks($0.nilai) } ?? "–")
+                angkaKecil(
+                    lewat ? satuan.namaTitik(hasil.ini, tanggalMulai: tanggalMulai) : satuan.ini,
+                    Rupiah.teks(hasil.ini.nilai), tren.warna)
             }
         }
         .onChange(of: periode) { titikDipilih = nil }
@@ -557,9 +573,23 @@ extension SatuanTren {
         let hari = { (d: Date) in kalender.component(.day, from: d) }
         switch self {
         case .hari: return "\(hari(t.mulai))"
+        case .minggu where t.akhir == t.mulai: return "\(hari(t.mulai))"
         case .minggu: return "\(hari(t.mulai))–\(hari(t.akhir))"
         case .periode: return Tanggal.bulan(Periode(tanggalMulai: tanggalMulai, memuat: t.mulai).selesai)
         case .tahun: return "\(kalender.component(.year, from: t.mulai))"
+        }
+    }
+
+    /// Angka di bawah grafik untuk Periode yang sudah lewat: "27 Des", "21–27 Des", "Des".
+    fileprivate func namaTitik(_ t: TitikTren, tanggalMulai: Int) -> String {
+        let kalender = Calendar.renzo
+        switch self {
+        // Minggu yang terpotong tinggal satu hari: "30 Nov", bukan "30–30 Nov".
+        case .hari, .minggu where t.akhir == t.mulai: return Tanggal.pendek(t.mulai)
+        case .minggu where kalender.isDate(t.mulai, equalTo: t.akhir, toGranularity: .month):
+            return "\(kalender.component(.day, from: t.mulai))–\(Tanggal.pendek(t.akhir))"
+        case .minggu: return "\(Tanggal.pendek(t.mulai)) – \(Tanggal.pendek(t.akhir))"
+        case .periode, .tahun: return label(t, tanggalMulai: tanggalMulai)
         }
     }
 
@@ -569,6 +599,8 @@ extension SatuanTren {
         switch self {
         case .hari:
             return Tanggal.hariPendek(t.mulai)
+        case .minggu where t.akhir == t.mulai:
+            return Tanggal.tanpaHari(t.mulai)
         case .minggu where kalender.isDate(t.mulai, equalTo: t.akhir, toGranularity: .month):
             return "\(kalender.component(.day, from: t.mulai))–\(Tanggal.tanpaHari(t.akhir))"
         case .minggu, .periode:

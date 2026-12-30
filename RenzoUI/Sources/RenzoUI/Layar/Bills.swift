@@ -162,7 +162,8 @@ struct IsiJadwal: View {
             .setinggi(0.7)
         } else {
             KartuRingkasan(
-                label: masuk ? "Belum Masuk Periode Ini" : "Belum Dibayar Periode Ini",
+                // Periode yang sudah lewat (chip Stats): tanpa "Periode Ini".
+                label: (masuk ? "Belum Masuk" : "Belum Dibayar") + (hariIni >= periode.batas ? "" : " Periode Ini"),
                 nilai: Rupiah.teks(
                     masuk
                         ? Hitung.belumMasuk(semua, di: periode, hariIni: hariIni)
