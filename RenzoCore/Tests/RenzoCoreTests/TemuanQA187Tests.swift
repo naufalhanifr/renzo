@@ -51,15 +51,26 @@ func totalDiAtas(atas: String, tengah: String) {
     #expect(h?.nominal == 52_500 && h?.biaya == nil && h?.pasti == false)
 }
 
-/// Gambar penuh angka mirip jam atau baris "Total Biaya" tetap cepat. Batasnya longgar karena tes lain jalan
-/// bersamaan; sendirian semuanya di bawah 0,5 detik.
+/// Waktu CPU thread ini: waktu menunggu giliran saat Mac sibuk tidak ikut terhitung (No 271).
+func waktuCPU(_ kerja: () -> Void) -> Duration {
+    func sekarang() -> Duration {
+        var t = timespec()
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t)
+        return .seconds(t.tv_sec) + .nanoseconds(t.tv_nsec)
+    }
+    let awal = sekarang()
+    kerja()
+    return sekarang() - awal
+}
+
+/// Gambar penuh angka mirip jam atau baris "Total Biaya" tetap cepat. Sendirian semuanya di bawah 0,5 detik.
 @Test(arguments: [
     ("24 Des 2026", String(repeating: "14:05 ", count: 34)), ("24 Des 2026", String(repeating: "9.05 ", count: 40)),
     ("Total Rp 900.000", "Total Biaya Rp 1.000"), ("Harga Rp 9.000", "Total Biaya Rp 1.000"),
 ])
 func masukanTerburukCepat(atas: String, isi: String) {
     let baris = [atas] + Array(repeating: isi, count: 199)
-    let lama = ContinuousClock().measure { _ = Pembaca.baca(baris: baris, diterima: .now) }
+    let lama = waktuCPU { _ = Pembaca.baca(baris: baris, diterima: .now) }
     print("WAKTU TERBURUK", isi.prefix(14), lama)
     #expect(lama < .seconds(3))
 }
@@ -94,7 +105,7 @@ func masukanTerburukCepat(atas: String, isi: String) {
     let tumpuk = String(repeating: "a" + String(repeating: "\u{301}", count: 200), count: 200)
     let baris = ["Berhasil", "Total Rp 900.000"] + Array(repeating: tumpuk, count: 198)
     #expect(Pembaca.potong(baris).allSatisfy { $0.unicodeScalars.count <= 200 })
-    let lama = ContinuousClock().measure { _ = Pembaca.namaDariLayar(baris: baris, nominal: 900_000) }
+    let lama = waktuCPU { _ = Pembaca.namaDariLayar(baris: baris, nominal: 900_000) }
     #expect(lama < .seconds(3))
 }
 

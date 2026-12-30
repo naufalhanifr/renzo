@@ -105,7 +105,7 @@ func namaTokoBerawalKataIsianTetapTerbaca(nama: String) {
     let titik = String(repeating: ".", count: 64)
     let baris = "NOTA " + titik + String(repeating: "1", count: 64) + titik + ". x"
     #expect(baris.count == 200)
-    let lama = ContinuousClock().measure { _ = Pembaca.baca(baris: [baris, "Subtotal 25.000"], diterima: .now) }
+    let lama = waktuCPU { _ = Pembaca.baca(baris: [baris, "Subtotal 25.000"], diterima: .now) }
     #expect(lama < .seconds(1))
 }
 
