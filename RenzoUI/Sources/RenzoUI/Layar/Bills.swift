@@ -106,16 +106,11 @@ private func keteranganTempo(_ b: BarisTempo) -> String {
 /// Akan datang menampilkan nominal sekali bayar; Terlewat dan Lunas jumlahnya.
 private func nominalBaris(_ b: BarisTempo) -> Int { b.status == .akanDatang ? b.item.bills.nominal : b.total }
 
-private enum TabJadwal: String, CaseIterable { case bills = "Bills", pemasukan = "Pemasukan" }
+enum TabJadwal: String, CaseIterable { case bills = "Bills", pemasukan = "Pemasukan" }
 
 /// "Jadwal": Bills (tagihan, cicilan, langganan) dan Pemasukan.
 struct DaftarBills: View {
     @Environment(\.dismiss) private var tutup
-    @Query(sort: \Bills.nama) private var semua: [Bills]
-    /// Status Lunas dibaca `Hitung` lewat query sendiri; ini yang membuat layar digambar ulang.
-    /// Tanpa `#Predicate`, seperti di `PocketSembunyi`: query bersaring di layar yang didorong membuat
-    /// NavigationStack menggambar ulang tanpa henti, dan app membeku.
-    @Query private var bayaran: [Transaksi]
     @Query private var pengaturan: [Pengaturan]
     @State private var dibuka: TempoBills?
     @State private var tambah = false
@@ -125,42 +120,9 @@ struct DaftarBills: View {
     var hariIni = Date.now
 
     var body: some View {
-        let _ = bayaran.count
         let periode = Periode(tanggalMulai: pengaturan.first?.tanggalMulaiPeriode ?? 1, memuat: hariIni)
-        let masuk = tab == .pemasukan
-        let jadwal = masuk ? semua.jadwalPemasukan : semua.tagihan
-        let baris = urutTagihan(jadwal, periode: periode, hariIni: hariIni, berikutnya: true)
-        let selesai = jadwal.filter(Hitung.selesai)
         HalamanIsian("Jadwal", kembali: { tutup() }) {
-            SegmentedControl(TabJadwal.allCases, terpilih: $tab)
-            if jadwal.isEmpty {
-                EmptyState(
-                    ikon: "bills", judul: masuk ? "Belum Ada Pemasukan" : "Belum Ada Bills",
-                    isi: masuk
-                        ? "Tambahkan gaji atau pemasukan lain yang ditunggu supaya ditanya kalau belum masuk."
-                        : "Tambahkan tagihan, cicilan, atau langganan supaya diingatkan sebelum jatuh tempo.")
-                .setinggi(0.7)
-            } else {
-                KartuRingkasan(
-                    label: masuk ? "Belum Masuk Periode Ini" : "Belum Dibayar Periode Ini",
-                    nilai: Rupiah.teks(
-                        masuk
-                            ? Hitung.belumMasuk(semua, di: periode, hariIni: hariIni)
-                            : Hitung.billsBelumLunas(semua, di: periode, hariIni: hariIni)),
-                    keterangan: periode.label)
-                if !baris.isEmpty {
-                    LazyVStack(spacing: 0) {
-                        ForEach(baris, id: \.item.id) { b in
-                            if !b.item.bills.terhapus {
-                                Button { dibuka = b.item } label: { kartu(b, pemisah: b.item.id != baris.last?.item.id) }
-                                    .buttonStyle(.baris)
-                            }
-                        }
-                    }
-                    .permukaan(Warna.card, elevasi: .satu)
-                }
-                if !selesai.isEmpty { bagianSelesai(selesai) }
-            }
+            IsiJadwal(tab: $tab, dibuka: $dibuka, periode: periode, hariIni: hariIni)
         } aksi: {
             Button("Tambah \(tab.rawValue)") { tambah = true }.buttonStyle(.utama)
         }
@@ -169,6 +131,56 @@ struct DaftarBills: View {
             FormBills(pemasukan: tab == .pemasukan, hariIni: hariIni) { pesan = $0 }
         }
         .toast($pesan)
+    }
+}
+
+/// Isi "Jadwal", di halamannya sendiri dan di Stats.
+struct IsiJadwal: View {
+    @Query(sort: \Bills.nama) private var semua: [Bills]
+    /// Status Lunas dibaca `Hitung` lewat query sendiri; ini yang membuat layar digambar ulang.
+    /// Tanpa `#Predicate`, seperti di `PocketSembunyi`: query bersaring di layar yang didorong membuat
+    /// NavigationStack menggambar ulang tanpa henti, dan app membeku.
+    @Query private var bayaran: [Transaksi]
+    @Binding var tab: TabJadwal
+    @Binding var dibuka: TempoBills?
+    let periode: Periode
+    let hariIni: Date
+
+    var body: some View {
+        let _ = bayaran.count
+        let masuk = tab == .pemasukan
+        let jadwal = masuk ? semua.jadwalPemasukan : semua.tagihan
+        let baris = urutTagihan(jadwal, periode: periode, hariIni: hariIni, berikutnya: true)
+        let selesai = jadwal.filter(Hitung.selesai)
+        SegmentedControl(TabJadwal.allCases, terpilih: $tab)
+        if jadwal.isEmpty {
+            EmptyState(
+                ikon: "bills", judul: masuk ? "Belum Ada Pemasukan" : "Belum Ada Bills",
+                isi: masuk
+                    ? "Tambahkan gaji atau pemasukan lain yang ditunggu supaya ditanya kalau belum masuk."
+                    : "Tambahkan tagihan, cicilan, atau langganan supaya diingatkan sebelum jatuh tempo.")
+            .setinggi(0.7)
+        } else {
+            KartuRingkasan(
+                label: masuk ? "Belum Masuk Periode Ini" : "Belum Dibayar Periode Ini",
+                nilai: Rupiah.teks(
+                    masuk
+                        ? Hitung.belumMasuk(semua, di: periode, hariIni: hariIni)
+                        : Hitung.billsBelumLunas(semua, di: periode, hariIni: hariIni)),
+                keterangan: periode.label)
+            if !baris.isEmpty {
+                LazyVStack(spacing: 0) {
+                    ForEach(baris, id: \.item.id) { b in
+                        if !b.item.bills.terhapus {
+                            Button { dibuka = b.item } label: { kartu(b, pemisah: b.item.id != baris.last?.item.id) }
+                                .buttonStyle(.baris)
+                        }
+                    }
+                }
+                .permukaan(Warna.card, elevasi: .satu)
+            }
+            if !selesai.isEmpty { bagianSelesai(selesai) }
+        }
     }
 
     @ViewBuilder private func bagianSelesai(_ selesai: [Bills]) -> some View {
@@ -877,80 +889,24 @@ struct FormBills: View {
     }
 }
 
-/// Tab "Jadwal" di Stats: Bills saja.
+/// Tab "Jadwal" di Stats: sama dengan halaman Jadwal, Periode-nya dari chip Stats.
 struct BillsStats: View {
-    @Query private var semua: [Bills]
-    /// Status Lunas dibaca `Hitung` lewat query sendiri; ini yang membuat layar digambar ulang.
-    /// Tanpa `#Predicate`, seperti di `PocketSembunyi`: query bersaring di layar yang didorong membuat
-    /// NavigationStack menggambar ulang tanpa henti, dan app membeku.
-    @Query private var bayaran: [Transaksi]
+    @State private var tab = TabJadwal.bills
     @State private var tambah = false
     @Binding var dibuka: TempoBills?
     @Binding var pesan: PesanToast?
-    @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
     let periode: Periode
     let hariIni: Date
 
     var body: some View {
-        let _ = bayaran.count
-        let tagihan = semua.tagihan
-        let baris = urutTagihan(tagihan, periode: periode, hariIni: hariIni, berikutnya: true)
-        VStack(spacing: Spasi.s8) {
-            Text("Bills").gaya(.subtitle).frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-            if baris.isEmpty {
-                EmptyState(
-                    ikon: "bills", judul: tagihan.isEmpty ? "Belum Ada Bills" : "Semua Bills Selesai",
-                    isi: tagihan.isEmpty
-                        ? "Tambahkan tagihan, cicilan, atau langganan supaya diingatkan sebelum jatuh tempo."
-                        : "Bills yang sudah selesai ada di halaman Jadwal. Tambahkan Bills baru supaya diingatkan sebelum jatuh tempo.")
-            }
-            LazyVStack(spacing: 0) {
-                ForEach(baris, id: \.item.id) { b in
-                    if !b.item.bills.terhapus {
-                        Button { dibuka = b.item } label: { kartu(b) }.buttonStyle(.baris)
-                            .overlay(alignment: .bottom) {
-                                if b.item.id != baris.last?.item.id { Warna.pemisah.frame(height: 1) }
-                            }
-                    }
-                }
-            }
-            Button("Tambah") { tambah = true }.buttonStyle(.kedua).accessibilityLabel("Tambah Bills")
+        // Satu tampilan, supaya transisi tab Stats menggeser semuanya bersama.
+        VStack(spacing: Spasi.s12) {
+            IsiJadwal(tab: $tab, dibuka: $dibuka, periode: periode, hariIni: hariIni)
+            Button("Tambah \(tab.rawValue)") { tambah = true }.buttonStyle(.utama)
         }
-        .padding(Spasi.s12)
-        .permukaan(Warna.card, elevasi: .satu)
-        .navigationDestination(isPresented: $tambah) { FormBills(hariIni: hariIni) { pesan = $0 } }
-    }
-
-    private func kartu(_ b: BarisTempo) -> some View {
-        let item = b.item
-        let hari = Calendar.renzo.dateComponents(
-            [.day], from: Calendar.renzo.startOfDay(for: hariIni), to: Calendar.renzo.startOfDay(for: item.tempo)).day!
-        let keterangan = switch b.status {
-        case .akanDatang: hari == 0 ? "Hari ini" : "\(hari) hari lagi"
-        case .terlewat: "Terlewat"
-        case .lunas: "Lunas"
+        .navigationDestination(isPresented: $tambah) {
+            FormBills(pemasukan: tab == .pemasukan, hariIni: hariIni) { pesan = $0 }
         }
-        let bertumpuk = ukuranHuruf.isAccessibilitySize
-        return HStack(spacing: Spasi.s12) {
-            Ubin(ikon: item.bills.ikon, ukuran: .baris)
-            Tumpuk(jarak: Spasi.s12) {
-                VStack(alignment: .leading, spacing: Spasi.s2) {
-                    Text(item.bills.nama).gaya(.body)
-                    Text(keteranganTempo(b)).gaya(.label, Warna.teksSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                // Lebar nominal didahulukan: angkanya tidak boleh patah, nama yang turun baris.
-                VStack(alignment: bertumpuk ? .leading : .trailing, spacing: Spasi.s2) {
-                    Text(JenisTransaksi.pengeluaran.teks(nominalBaris(b))).gaya(.body, Warna.pengeluaran).nominalUtuh()
-                    Text(keterangan).gaya(.label, Warna.teksSecondary)
-                }
-                .fixedSize(horizontal: !bertumpuk, vertical: false)
-            }
-        }
-        .padding(.vertical, Spasi.s8)
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
     }
 }

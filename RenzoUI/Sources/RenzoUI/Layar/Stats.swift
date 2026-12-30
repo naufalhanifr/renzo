@@ -7,19 +7,13 @@ public enum BagianStats: String, CaseIterable, Sendable { case ringkasan = "Ring
 
 /// Pilihan di kartu Tren dan Kategori.
 private enum Arus: String, CaseIterable {
-    case pengeluaran = "Pengeluaran", pemasukan = "Pemasukan", transfer = "Transfer"
+    case pengeluaran = "Pengeluaran", pemasukan = "Pemasukan"
 
-    var warna: Color {
-        self == .pengeluaran ? Warna.pengeluaran : self == .pemasukan ? Warna.pemasukan : Warna.teksPrimary
-    }
+    var warna: Color { self == .pengeluaran ? Warna.pengeluaran : Warna.pemasukan }
 
     func jumlah(_ transaksi: [Transaksi], di periode: Periode) -> Int {
-        switch self {
-        case .pengeluaran: Hitung.total(transaksi, di: periode).pengeluaran
-        case .pemasukan: Hitung.total(transaksi, di: periode).pemasukan
-        case .transfer:
-            transaksi.reduce(0) { $1.jenis == .transfer && periode.memuat($1.tanggal) ? $0 + $1.nominal : $0 }
-        }
+        let total = Hitung.total(transaksi, di: periode)
+        return self == .pengeluaran ? total.pengeluaran : total.pemasukan
     }
 
     /// Nilai per Pocket; Refund mengurangi Pocket asal Pengeluarannya.
@@ -214,8 +208,10 @@ private struct RingkasanStats: View {
     @Query private var bills: [Bills]
     @Query private var perluDicek: [PerluDicek]
     @State private var tren = Arus.pengeluaran
+    /// Hari, Minggu, Bulan, atau Tahun; pilihan terakhir diingat.
+    @AppStorage("satuanTren") private var satuan = SatuanTren.periode
     /// Titik Tren dan irisan donat yang sedang diketuk.
-    @State private var titikDipilih: Periode?
+    @State private var titikDipilih: TitikTren?
     @State private var irisanDipilih: Kategori.ID?
     @State private var kategori = Arus.pengeluaran
     /// Kategori yang Detail-nya terbuka.
@@ -290,33 +286,46 @@ private struct RingkasanStats: View {
     }
 
     private var kartuTren: some View {
-        // Enam Periode sampai yang dipilih, tidak lebih awal dari Transaksi pertama.
-        var daftar = [periode]
-        let paling = transaksi.map(\.tanggal).min() ?? periode.mulai
-        while daftar.count < 6, paling < daftar[0].mulai {
-            daftar.insert(Periode(tanggalMulai: tanggalMulai, memuat: daftar[0].mulai.addingTimeInterval(-1)), at: 0)
-        }
-        let titik = daftar.map { (periode: $0, nilai: tren.jumlah(transaksi, di: $0)) }
-        let rata = titik.reduce(0) { $0 + $1.nilai } / titik.count
+        let hasil = Hitung.tren(
+            transaksi, pemasukan: tren == .pemasukan, satuan: satuan, periode: periode, hariIni: hariIni)
+        let titik = hasil.titik
+        let dipilih = titik.first { $0 == titikDipilih }
+        // Hari: titiknya rapat, jadi hanya yang terakhir dan yang diketuk yang bertitik.
+        let bertitik = { (t: TitikTren) in satuan != .hari || t == hasil.ini || t == dipilih }
         return kartu("Tren") {
             SegmentedControl(Arus.allCases, terpilih: $tren)
-            let dipilih = titik.first { $0.periode == titikDipilih }
-            angkaKecil(dipilih?.periode.pendek ?? "Rata-Rata per Periode", Rupiah.teks(dipilih?.nilai ?? rata))
+            Alir(jarak: Spasi.s8) {
+                ForEach(SatuanTren.allCases, id: \.self) { s in
+                    Button {
+                        if s != satuan { Getar.pilih() }
+                        satuan = s
+                    } label: {
+                        LabelChip(nama: s.nama, ikon: nil, terpilih: s == satuan).animation(Gerak.pudar, value: satuan)
+                    }
+                    .buttonStyle(.kartu)
+                    .accessibilityAddTraits(s == satuan ? .isSelected : [])
+                }
+            }
+            angkaKecil(
+                dipilih.map { satuan.tanggal($0) } ?? "Rata-Rata per \(satuan.per)",
+                Rupiah.teks(dipilih?.nilai ?? hasil.rataRata))
             let dasar = batasGrafik(titik.map(\.nilai))
             Tumbuh("tren") { tumbuh in
                 Chart(Array(titik.enumerated()), id: \.offset) { i, t in
                     let nilai = tumbuh ? t.nilai : dasar.lowerBound
-                    LineMark(x: .value("Periode", i), y: .value("Nilai", nilai))
+                    LineMark(x: .value("Titik", i), y: .value("Nilai", nilai))
                         .foregroundStyle(Warna.teksPrimary)
-                    PointMark(x: .value("Periode", i), y: .value("Nilai", nilai))
-                        .foregroundStyle(t.periode == periode ? tren.warna : Warna.teksPrimary)
-                        .symbolSize(t.periode == titikDipilih ? 120 : 40)
+                    if bertitik(t) {
+                        PointMark(x: .value("Titik", i), y: .value("Nilai", nilai))
+                            .foregroundStyle(t == hasil.ini ? tren.warna : Warna.teksPrimary)
+                            .symbolSize(t == dipilih ? 120 : 40)
+                    }
                 }
                 .chartGesture { grafik in
                     SpatialTapGesture().onEnded { ketuk in
                         guard let x = grafik.value(atX: ketuk.location.x, as: Double.self) else { return }
-                        let p = titik[min(max(Int(x.rounded()), 0), titik.count - 1)].periode
-                        titikDipilih = p == titikDipilih ? nil : p
+                        let t = titik[min(max(Int(x.rounded()), 0), titik.count - 1)]
+                        titikDipilih = t == titikDipilih ? nil : t
                         Getar.pilih()
                     }
                 }
@@ -329,25 +338,34 @@ private struct RingkasanStats: View {
             .frame(height: 72)
             .accessibilityHidden(true)
             HStack(alignment: .top, spacing: 0) {
-                ForEach(titik, id: \.periode) { t in
+                ForEach(Array(titik.enumerated()), id: \.offset) { i, t in
                     VStack(spacing: Spasi.s2) {
-                        Text(Rupiah.ringkas(t.nilai)).gaya(.kecil, t.periode == periode ? tren.warna : Warna.teksPrimary)
-                        Text(Tanggal.bulan(t.periode.selesai)).gaya(.kecil, Warna.teksSecondary)
+                        if satuan != .hari {
+                            Text(Rupiah.ringkas(t.nilai)).gaya(.kecil, t == hasil.ini ? tren.warna : Warna.teksPrimary)
+                                .lineLimit(1).minimumScaleFactor(0.5)
+                        }
+                        // Hari: hanya tiap 7 hari, dan labelnya boleh lebih lebar dari kolomnya.
+                        if satuan != .hari || i % 7 == 0 {
+                            Text(satuan.label(t, tanggalMulai: tanggalMulai)).gaya(.kecil, Warna.teksSecondary)
+                                .lineLimit(1).minimumScaleFactor(satuan == .hari ? 1 : 0.5)
+                                .fixedSize(horizontal: satuan == .hari, vertical: false)
+                        }
                     }
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
                     .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .combine)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(satuan.tanggal(t))
+                    .accessibilityValue(Rupiah.teks(t.nilai))
                 }
             }
             // Batas yang sama dengan kisi Calendar, supaya label antarbulan tidak berdempetan.
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             Tumpuk(sejajar: .top) {
-                if titik.count > 1 { angkaKecil("Periode lalu", Rupiah.teks(titik[titik.count - 2].nilai)) }
-                angkaKecil("Periode Ini", Rupiah.teks(titik.last!.nilai), tren.warna)
+                angkaKecil(satuan.lalu, hasil.lalu.map { Rupiah.teks($0.nilai) } ?? "–")
+                angkaKecil(satuan.ini, Rupiah.teks(hasil.ini.nilai), tren.warna)
             }
         }
         .onChange(of: periode) { titikDipilih = nil }
+        .onChange(of: satuan) { titikDipilih = nil }
     }
 
     /// Semua Kategori, terbesar dulu; "Lainnya" lalu yang sudah dihapus di bawah.
@@ -367,8 +385,7 @@ private struct RingkasanStats: View {
         let jumlahPocket = perPocket.reduce(0) { $0 + $1.nilai }
         let dipilih = bagian.first { $0.kategori.id == irisanDipilih }
         return kartu("Kategori") {
-            // Transfer tidak punya Kategori.
-            SegmentedControl([Arus.pengeluaran, .pemasukan], terpilih: $kategori)
+            SegmentedControl(Arus.allCases, terpilih: $kategori)
             if bagian.isEmpty {
                 Text("Belum Ada Transaksi").gaya(.body, Warna.teksSecondary).frame(maxWidth: .infinity, minHeight: 62)
             } else {
@@ -507,4 +524,62 @@ private struct RingkasanStats: View {
                 terpilih: periode.memuat(hariIni) ? Calendar.renzo.startOfDay(for: hariIni) : nil, pilih: bukaKalender)
         }
     }
+}
+
+extension SatuanTren {
+    /// Di chip.
+    fileprivate var nama: String {
+        switch self {
+        case .hari: "Hari"
+        case .minggu: "Minggu"
+        case .periode: "Bulan"
+        case .tahun: "Tahun"
+        }
+    }
+
+    /// "Rata-Rata per …".
+    fileprivate var per: String { self == .periode ? "Periode" : nama }
+
+    fileprivate var lalu: String {
+        switch self {
+        case .hari: "Kemarin"
+        case .minggu: "Minggu Lalu"
+        case .periode: "Periode Lalu"
+        case .tahun: "Tahun Lalu"
+        }
+    }
+
+    fileprivate var ini: String { "\(per) Ini" }
+
+    /// Di bawah grafik: "8", "7–13", "Des", "2026".
+    fileprivate func label(_ t: TitikTren, tanggalMulai: Int) -> String {
+        let kalender = Calendar.renzo
+        let hari = { (d: Date) in kalender.component(.day, from: d) }
+        switch self {
+        case .hari: return "\(hari(t.mulai))"
+        case .minggu: return "\(hari(t.mulai))–\(hari(t.akhir))"
+        case .periode: return Tanggal.bulan(Periode(tanggalMulai: tanggalMulai, memuat: t.mulai).selesai)
+        case .tahun: return "\(kalender.component(.year, from: t.mulai))"
+        }
+    }
+
+    /// Titik yang diketuk: "Rab, 30 Des 2026", "21–27 Des 2026", "1 Des – 31 Des 2026", "2026".
+    fileprivate func tanggal(_ t: TitikTren) -> String {
+        let kalender = Calendar.renzo
+        switch self {
+        case .hari:
+            return Tanggal.hariPendek(t.mulai)
+        case .minggu where kalender.isDate(t.mulai, equalTo: t.akhir, toGranularity: .month):
+            return "\(kalender.component(.day, from: t.mulai))–\(Tanggal.tanpaHari(t.akhir))"
+        case .minggu, .periode:
+            return "\(Tanggal.pendek(t.mulai)) – \(Tanggal.tanpaHari(t.akhir))"
+        case .tahun:
+            return "\(kalender.component(.year, from: t.mulai))"
+        }
+    }
+}
+
+extension TitikTren {
+    /// Hari terakhir titik ini.
+    fileprivate var akhir: Date { Calendar.renzo.date(byAdding: .day, value: -1, to: batas)! }
 }
