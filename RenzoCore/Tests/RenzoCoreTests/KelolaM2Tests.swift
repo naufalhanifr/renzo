@@ -33,15 +33,37 @@ import Testing
         }
     }
 
-    @Test func sembunyikanMelepasAppDanHapusHanyaTanpaTransaksi() throws {
+    /// PRD §2 Hapus Pocket (keputusan pemilik 2026-12-31): yang ber-Transaksi ditandai Dihapus, Transaksinya tetap.
+    @Test func sembunyikanMelepasAppDanHapusSelaluBisa() throws {
         let gopay = try KelolaPocket.buat(nama: "GoPay", jenis: .ewallet, saldoAwal: 0, aplikasi: ["GoPay"], context)
-        _ = catat(gopay, nil)
+        let t = catat(gopay, nil)
         try context.save()
         try KelolaPocket.sembunyikan(gopay, context)
         #expect(gopay.disembunyikan && gopay.aplikasi.isEmpty)
-        #expect(try !KelolaPocket.hapus(gopay, context))
+        #expect(try KelolaPocket.hapus(gopay, context))
+        #expect(gopay.dihapus && gopay.disembunyikan && t.pocket === gopay)
+        try KelolaPocket.tampilkan(gopay, context)
+        #expect(gopay.disembunyikan)
+
+        // Nama boleh dipakai Pocket baru, selalu Pocket terpisah. CSV menandai yang lama.
+        let baru = try KelolaPocket.buat(nama: "GoPay", jenis: .ewallet, saldoAwal: 0, context)
+        #expect(baru !== gopay && !baru.dihapus)
+        #expect(String(decoding: try Cadangan.csv(context), as: UTF8.self).contains("\"GoPay (Dihapus)\""))
+
+        // Transaksi lamanya tetap bisa diubah tanpa mengganti Pocket.
+        t.judul = "Ubah"
+        try context.save()
+
+        // Cadangan membawa tandanya, dengan versi 7 supaya app lama menolaknya.
+        let data = try Cadangan.ekspor(context)
+        #expect(try (JSONSerialization.jsonObject(with: data) as? [String: Any])?["versi"] as? Int == 7)
+        try Cadangan.impor(data, context)
+        let pulih = try context.fetch(FetchDescriptor<Pocket>()).filter { $0.nama == "GoPay" }
+        #expect(pulih.count == 2 && pulih.filter(\.dihapus).count == 1 && pulih.allSatisfy { $0.disembunyikan == $0.dihapus })
+
         let kosong = try KelolaPocket.buat(nama: "Jago", jenis: .bank, saldoAwal: 0, context)
         #expect(try KelolaPocket.hapus(kosong, context))
+        #expect(try !context.fetch(FetchDescriptor<Pocket>()).contains { $0.nama == "Jago" })
     }
 
     @Test(arguments: [70_000, 130_000, -5_000])

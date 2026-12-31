@@ -176,7 +176,7 @@ struct KartuSnippet: SnippetIntent {
         let terpilih = tujuan ? hasil.pocketTujuan?.id : hasil.pocket?.id
         let boleh = try Pencatat.pocketBoleh(untuk: hasil, tujuan: tujuan, context)
         let semua = try (boleh ?? context.fetch(FetchDescriptor<Pocket>()))
-            .filter { !$0.disembunyikan && $0.id != kecuali }
+            .filter { $0.bisaDipilih && $0.id != kecuali }
         let tidakAda = bolehLewati && Pencatat.bolehTidakAda(untuk: hasil, tujuan: tujuan)
         let pengenal = Pencatat.pengenalSisi(untuk: hasil, tujuan: tujuan)
         // Empat baris Pocket ditambah satu baris aksi: lebih dari itu lewat 340 pt, batas tinggi popup iOS.

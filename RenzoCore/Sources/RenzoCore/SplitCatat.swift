@@ -164,7 +164,7 @@ extension SplitBill {
 
     /// Pocket tunai pertama; kalau tidak ada, Pocket terakhir dipakai.
     public static func pocketBawaan(_ pocket: [Pocket], terakhir: UUID?) -> Pocket? {
-        let aktif = pocket.filter { !$0.disembunyikan }.sorted { $0.urutan < $1.urutan }
+        let aktif = pocket.filter(\.bisaDipilih).sorted { $0.urutan < $1.urutan }
         return aktif.first { $0.jenis == .tunai } ?? aktif.first { $0.id == terakhir } ?? aktif.first
     }
 

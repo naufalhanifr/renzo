@@ -199,6 +199,43 @@ import Testing
         #expect(throws: GalatUrungan.berubah) { try urungan.kembalikan(context) }
     }
 
+    /// Keputusan pemilik 2026-12-31: Pocket ber-Transaksi ditandai Dihapus; Undo mengembalikan semuanya.
+    @Test func pocketBerTransaksiDitandaiDihapus() throws {
+        let lain = try KelolaPocket.buat(nama: "Dompet Uji", jenis: .ewallet, saldoAwal: 5_000, context)
+        try KelolaPocket.aturAplikasi(["DANA"], untuk: lain, context)
+        let b = try bills()
+        b.pocket = lain
+        context.insert(
+            PerluDicek(sumber: .notifikasi, nominal: 1_000, jenis: .pengeluaran, judul: "Uji", tanggal: jam, pocket: lain))
+        let t = Transaksi(jenis: .pengeluaran, nominal: 2_000, judul: "Belanja Uji", tanggal: jam, pocket: lain, kategori: sub)
+        context.insert(t)
+        try context.save()
+        // Total Saldo tidak berubah karena hapus atau Undo-nya: yang tampil tetap dihitung.
+        let total = Hitung.saldoTotal([bank, lain])
+        #expect(total == Hitung.saldo(bank) + 3_000)
+        try bulatBalik {
+            let terhapus = try KelolaPocket.hapus(lain, context)
+            #expect(terhapus)
+            #expect(lain.dihapus && !lain.disembunyikan && !lain.bisaDipilih && lain.aplikasi.isEmpty && b.pocket == nil)
+            #expect(t.pocket === lain && Hitung.saldoTotal([bank, lain]) == total)
+        }
+        #expect(lain.bisaDipilih && Hitung.saldoTotal([bank, lain]) == total)
+        // Yang disembunyikan tetap tidak dihitung, dan Undo mengembalikannya ke Pocket Disembunyikan.
+        try KelolaPocket.sembunyikan(lain, context)
+        let tersembunyi = Hitung.saldoTotal([bank, lain])
+        #expect(tersembunyi == Hitung.saldo(bank))
+        try bulatBalik {
+            _ = try KelolaPocket.hapus(lain, context)
+            #expect(lain.dihapus && lain.disembunyikan && Hitung.saldoTotal([bank, lain]) == tersembunyi)
+        }
+        #expect(lain.disembunyikan && !lain.dihapus && Hitung.saldoTotal([bank, lain]) == tersembunyi)
+        // Nama boleh dipakai lagi; Undo ditolak selama namanya dipakai Pocket lain.
+        try KelolaPocket.hapus(lain, context)
+        let urungan = try #require(Urungan.terakhir)
+        _ = try KelolaPocket.buat(nama: "dompet uji", jenis: .ewallet, saldoAwal: 0, context)
+        #expect(throws: GalatUrungan.berubah) { try urungan.kembalikan(context) }
+    }
+
     /// Satu app untuk dua Pocket (Mandiri dan Jago).
     @Test(arguments: [(0, false), (1, false), (0, true), (1, true)])
     func appYangJugaDipakaiPocketLain(ke: Int, sembunyikan: Bool) throws {

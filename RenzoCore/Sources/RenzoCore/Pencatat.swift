@@ -146,7 +146,7 @@ public enum Pencatat {
             let kenal = dariPocket ?? kePocket
             let adaLain =
                 kenal != nil && !lewatAsal && !lewatSampai
-                && tersambung.contains { $0.pocket.map { $0 !== kenal && !$0.disembunyikan } == true }
+                && tersambung.contains { $0.pocket.map { $0 !== kenal && $0.bisaDipilih } == true }
             if dariPocket != nil && kePocket == nil && adaLain {
                 // Yang kosong sisi penerima: pengenalnya yang ditunggu, jadi label dan "Tidak Ada di Renzo" di "Ke".
                 (jenis, pocket, lawan, masuk, kantong, kantongLawan) = (.transfer, nil, dariPocket, true, sampai, asal)
@@ -1919,7 +1919,7 @@ public enum Pencatat {
     }
 
     private static func pocketAktif(_ context: ModelContext) throws -> [Pocket] {
-        try context.fetch(FetchDescriptor<Pocket>(sortBy: [SortDescriptor(\.urutan)])).filter { !$0.disembunyikan }
+        try context.fetch(FetchDescriptor<Pocket>(sortBy: [SortDescriptor(\.urutan)])).filter(\.bisaDipilih)
     }
 
     /// "GoPay" atau "OVO Cash" di app-nya sendiri (juga GoPay di Gojek) bukan lawan transfer, kecuali ada
@@ -1936,7 +1936,7 @@ public enum Pencatat {
         guard pengenal.hasPrefix("Kantong ") else { return nil }
         let kata = Set(NamaTeks.kata(pengenal).dropFirst())
         let calon = tersambung.compactMap(\.pocket).filter {
-            !$0.disembunyikan && !kata.isEmpty && kata.isSubset(of: NamaTeks.kata($0.nama))
+            $0.bisaDipilih && !kata.isEmpty && kata.isSubset(of: NamaTeks.kata($0.nama))
         }
         return calon.count == 1 ? calon[0] : nil
     }

@@ -5,30 +5,44 @@ public enum SkemaV1: VersionedSchema {
     public static let versionIdentifier = Schema.Version(1, 0, 0)
     public static var models: [any PersistentModel.Type] {
         [
-            Pocket.self, AplikasiNotifikasi.self, Kategori.self, Transaksi.self, PerluDicek.self,
-            Bills.self, Budget.self, Pemberitahuan.self, Pengaturan.self, IngatanJenis.self,
+            SkemaV2.Pocket.self, SkemaV2.AplikasiNotifikasi.self, SkemaV2.Kategori.self, SkemaV2.Transaksi.self,
+            SkemaV2.PerluDicek.self, SkemaV2.Bills.self, SkemaV2.Budget.self, SkemaV2.Pemberitahuan.self,
+            SkemaV2.Pengaturan.self, SkemaV2.IngatanJenis.self,
         ]
     }
 }
 
-/// 0.5.0: hanya menambah model Split Bill. Model lama sama persis, jadi `SkemaV1` masih menggambarkan store 0.4.0;
-/// kalau model lama kelak diubah, bekukan dulu `SkemaV1` sebagai salinan kelas.
+/// 0.5.0: hanya menambah model Split Bill. Kedua skema lama memakai salinan beku di `SkemaLama.swift`.
 public enum SkemaV2: VersionedSchema {
     public static let versionIdentifier = Schema.Version(2, 0, 0)
-    public static var models: [any PersistentModel.Type] { SkemaV1.models + [BagianSplit.self, StrukSplit.self] }
+    public static var models: [any PersistentModel.Type] {
+        SkemaV1.models + [SkemaV2.BagianSplit.self, SkemaV2.StrukSplit.self]
+    }
+}
+
+/// 0.5.4: `Pocket.dihapus`.
+public enum SkemaV3: VersionedSchema {
+    public static let versionIdentifier = Schema.Version(3, 0, 0)
+    public static var models: [any PersistentModel.Type] {
+        [
+            Pocket.self, AplikasiNotifikasi.self, Kategori.self, Transaksi.self, PerluDicek.self,
+            Bills.self, Budget.self, Pemberitahuan.self, Pengaturan.self, IngatanJenis.self,
+            BagianSplit.self, StrukSplit.self,
+        ]
+    }
 }
 
 /// Tanpa `stages`: SwiftData bermigrasi ringan sendiri. Stage yang ditulis tangan membuat store yang lebih lama dari
 /// 0.4.0 ditolak ("unknown model version").
 public enum RencanaMigrasi: SchemaMigrationPlan {
-    public static var schemas: [any VersionedSchema.Type] { [SkemaV1.self, SkemaV2.self] }
+    public static var schemas: [any VersionedSchema.Type] { [SkemaV1.self, SkemaV2.self, SkemaV3.self] }
     public static var stages: [MigrationStage] { [] }
 }
 
 public enum RenzoStore {
     /// Tanpa iCloud: data hanya di HP.
     public static func container(inMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {
-        let skema = Schema(versionedSchema: SkemaV2.self)
+        let skema = Schema(versionedSchema: SkemaV3.self)
         let wadah = try ModelContainer(
             for: skema, migrationPlan: RencanaMigrasi.self,
             configurations: url.map { ModelConfiguration(schema: skema, url: $0, cloudKitDatabase: .none) }

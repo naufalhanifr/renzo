@@ -24,9 +24,9 @@ import Testing
         try #require(Bundle.module.url(forResource: nama, withExtension: akhiran, subdirectory: "Fixtures"))
     }
 
-    /// Membuka store tanpa menjalankan migrasi.
+    /// Membuka store tanpa menjalankan migrasi data. Model sekarang, supaya isinya bisa dibaca dan diubah.
     private func mentah() throws -> ModelContext {
-        let skema = Schema(versionedSchema: SkemaV1.self)
+        let skema = Schema(versionedSchema: SkemaV3.self)
         let wadah = try ModelContainer(
             for: skema, configurations: ModelConfiguration(schema: skema, url: store, cloudKitDatabase: .none))
         tertahanMigrasi.append(wadah)

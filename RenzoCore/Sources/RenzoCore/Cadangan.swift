@@ -10,7 +10,7 @@ public enum GalatCadangan: Error, Equatable {
 /// Cadangan data: satu file JSON berisi semua data, tidak terenkripsi. Layar yang membagikannya harus
 /// memberi tahu pemilik, dan menghapus file sementaranya setelah dibagikan atau dibatalkan.
 public enum Cadangan {
-    static let versi = 6
+    static let versi = 7
     /// Jauh di atas pemakaian wajar; lebih dari ini tiap notifikasi jadi lambat. Ekspor tidak pernah melewatinya.
     static let batasPerluDicek = 5_000, batasPemberitahuan = 10_000
     /// Lebih longgar daripada ekspor manual, supaya cadangan otomatis sebelum migrasi selalu bisa dipulihkan.
@@ -18,6 +18,8 @@ public enum Cadangan {
     /// Versi terendah yang memuat isinya, supaya build lama hanya menolak yang tidak bisa dibacanya utuh:
     /// 4 bila ada isian versi 4, 3 bila ada app yang tersambung ke lebih dari satu Pocket.
     private static func versiIsi(_ isi: Isi) -> Int {
+        // Versi lama memunculkan lagi Pocket yang dihapus, dan menolak dua Pocket bernama sama.
+        if isi.pocket.contains(where: { $0.dihapus == true }) { return 7 }
         // Versi lama membuang Split Bill diam-diam bila nomornya tidak dinaikkan.
         if isi.split != nil { return 6 }
         // Versi lama menolak jadwal Pemasukan; dengan nomor ini pesannya "versi lebih baru", bukan "rusak".
@@ -61,6 +63,7 @@ public enum Cadangan {
         struct I: Codable { var sidik: String, jenis: JenisTransaksi }
         struct P: Codable {
             var id: UUID, nama: String, jenis: JenisPocket, saldoAwal: Int, disembunyikan: Bool, urutan: Int, dibuat: Date
+            var dihapus: Bool?
         }
         struct A: Codable { var namaApp: String, pocket: UUID }
         struct K: Codable { var id: UUID, nama: String, jenis: JenisKategori, ikon: String, bawaan: Bool, urutan: Int
@@ -126,7 +129,7 @@ public enum Cadangan {
             pocket: try semua(Pocket.self, context).map {
                 .init(
                     id: $0.id, nama: $0.nama, jenis: $0.jenis, saldoAwal: $0.saldoAwal,
-                    disembunyikan: $0.disembunyikan, urutan: $0.urutan, dibuat: $0.dibuat)
+                    disembunyikan: $0.disembunyikan, urutan: $0.urutan, dibuat: $0.dibuat, dihapus: $0.dihapus ? true : nil)
             },
             aplikasi: aplikasi,
             kategori: try semua(Kategori.self, context).map {
@@ -384,7 +387,7 @@ public enum Cadangan {
         var transaksi: [UUID: Transaksi] = [:]
         for p in isi.pocket {
             let baru = Pocket(nama: p.nama, jenis: p.jenis, saldoAwal: p.saldoAwal, urutan: p.urutan)
-            (baru.id, baru.disembunyikan, baru.dibuat) = (p.id, p.disembunyikan, p.dibuat)
+            (baru.id, baru.disembunyikan, baru.dibuat, baru.dihapus) = (p.id, p.disembunyikan, p.dibuat, p.dihapus ?? false)
             context.insert(baru)
             pocket[p.id] = baru
         }
@@ -494,12 +497,13 @@ public enum Cadangan {
         format.locale = Locale(identifier: "en_US_POSIX")
         format.dateFormat = "yyyy-MM-dd HH:mm"
         func nama(_ k: Kategori) -> String { k.dihapus ? "\(k.nama) (Dihapus)" : k.nama }
+        func namaPocket(_ p: Pocket?) -> String { p.map { $0.dihapus ? "\($0.nama) (Dihapus)" : $0.nama } ?? "" }
         // Nama yang dihapus bisa dipakai lagi: ditandai supaya keduanya tidak tertukar.
         func jalur(_ k: Kategori) -> String { k.induk.map { "\(nama($0)) › \(nama(k))" } ?? nama(k) }
         let baris = try context.fetch(FetchDescriptor<Transaksi>(sortBy: [SortDescriptor(\.tanggal)])).map { t in
             [
                 format.string(from: t.tanggal), t.jenis.rawValue, sel(t.judul), String(t.nominal),
-                sel(t.pocket?.nama ?? ""), sel(t.pocketTujuan?.nama ?? ""), sel(t.kategori.map(jalur) ?? ""),
+                sel(namaPocket(t.pocket)), sel(namaPocket(t.pocketTujuan)), sel(t.kategori.map(jalur) ?? ""),
                 t.sumber.rawValue,
             ].joined(separator: ",")
         }

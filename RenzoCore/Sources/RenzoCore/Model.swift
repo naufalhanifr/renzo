@@ -28,6 +28,11 @@ public enum JenisPemberitahuan: String, Codable, CaseIterable, Sendable {
     public var disembunyikan: Bool
     public var urutan: Int
     public var dibuat: Date
+    /// Dihapus padahal sudah punya Transaksi: tetap ada untuk Transaksinya. `disembunyikan` tidak berubah, jadi Total
+    /// Saldo sama sebelum dan sesudah dihapus (PRD §2 Hapus Pocket).
+    public var dihapus: Bool = false
+    /// Tampil di daftar dan bisa dipilih: tidak disembunyikan dan tidak dihapus.
+    public var bisaDipilih: Bool { !disembunyikan && !dihapus }
 
     @Relationship(inverse: \Transaksi.pocket) public var transaksi: [Transaksi] = []
     @Relationship(inverse: \Transaksi.pocketTujuan) public var transferMasuk: [Transaksi] = []

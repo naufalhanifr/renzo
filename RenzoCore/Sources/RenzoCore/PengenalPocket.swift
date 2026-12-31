@@ -93,7 +93,7 @@ public enum PengenalPocket {
     static func cocok(_ pengenal: String, app: String, _ context: ModelContext) throws -> [Pocket] {
         let id = Set(ingatan[app]?[pengenal] ?? [])
         guard !id.isEmpty else { return [] }
-        return try context.fetch(FetchDescriptor<Pocket>()).filter { id.contains($0.id.uuidString) && !$0.disembunyikan }
+        return try context.fetch(FetchDescriptor<Pocket>()).filter { id.contains($0.id.uuidString) && $0.bisaDipilih }
     }
 
     /// Pocket tujuan dari pengenal di sisi penerima: hanya yang app-nya disebut teks, atau app yang sama.
@@ -104,7 +104,7 @@ public enum PengenalPocket {
         }
         let id = Set(ingatan.filter { sah($0.key) }.flatMap { $0.value[pengenal] ?? [] })
         guard !id.isEmpty else { return [] }
-        return try context.fetch(FetchDescriptor<Pocket>()).filter { id.contains($0.id.uuidString) && !$0.disembunyikan }
+        return try context.fetch(FetchDescriptor<Pocket>()).filter { id.contains($0.id.uuidString) && $0.bisaDipilih }
     }
 
     static func tunggu(

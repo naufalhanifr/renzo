@@ -292,8 +292,11 @@ public struct Urungan {
 
     // MARK: Pocket
 
-    /// Dipanggil sebelum dihapus atau disembunyikan.
-    static func pocket(_ p: Pocket, disembunyikan: Bool) -> Urungan {
+    enum LepasPocket { case sembunyikan, hapus, tandai }
+
+    /// Dipanggil sebelum disembunyikan, dihapus barisnya, atau ditandai dihapus.
+    static func pocket(_ p: Pocket, _ cara: LepasPocket) -> Urungan {
+        let disembunyikan = cara == .sembunyikan
         let s = Pocket(nama: p.nama, jenis: p.jenis, saldoAwal: p.saldoAwal, urutan: p.urutan)
         (s.id, s.dibuat, s.disembunyikan) = (p.id, p.dibuat, p.disembunyikan)
         let apps = p.aplikasi.map(\.app)
@@ -306,15 +309,25 @@ public struct Urungan {
             let petaBills = try peta(Bills.self, \.id, context)
             let petaDicek = try peta(PerluDicek.self, \.id, context)
             let sambungan = try semua(AplikasiNotifikasi.self, context)
-            guard disembunyikan ? pocket[s.id]?.disembunyikan == true : pocket[s.id] == nil,
-                !pocket.values.contains(where: { $0.id != s.id && NamaTeks.sama($0.nama, s.nama) }),
+            let masihLepas =
+                switch cara {
+                case .sembunyikan: pocket[s.id]?.disembunyikan == true && pocket[s.id]?.dihapus == false
+                case .tandai: pocket[s.id]?.dihapus == true
+                case .hapus: pocket[s.id] == nil
+                }
+            guard masihLepas,
+                !pocket.values.contains(where: { $0.id != s.id && !$0.dihapus && NamaTeks.sama($0.nama, s.nama) }),
                 bills.allSatisfy({ petaBills[$0].map { $0.pocket == nil } == true }),
                 dicek.allSatisfy({ petaDicek[$0].map { $0.pocket == nil } == true }),
                 tujuan.allSatisfy({ petaDicek[$0].map { $0.pocketTujuan == nil } == true })
             else { return nil }
             return {
                 let milik = pocket[s.id] ?? s
-                if disembunyikan { milik.disembunyikan = false } else { context.insert(s) }
+                switch cara {
+                case .sembunyikan: milik.disembunyikan = false
+                case .tandai: milik.dihapus = false
+                case .hapus: context.insert(s)
+                }
                 // Satu app boleh punya beberapa Pocket, dan kunci polosnya bisa sudah dipakai Pocket lain.
                 var terpakai = Set(sambungan.map(\.namaApp))
                 for app in apps where !sambungan.contains(where: { $0.pocket?.id == s.id && $0.app == app }) {

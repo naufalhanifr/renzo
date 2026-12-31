@@ -129,28 +129,40 @@ public enum KelolaPocket {
 
     /// Hilang dari daftar, pilihan, dan Saldo total; app notifikasinya dilepas. Transaksinya tetap ada.
     public static func sembunyikan(_ pocket: Pocket, _ context: ModelContext) throws {
-        let urungan = Urungan.pocket(pocket, disembunyikan: true)
+        let urungan = Urungan.pocket(pocket, .sembunyikan)
         pocket.disembunyikan = true
         pasang([], ke: pocket, context)
         try context.simpanAtauBatal()
         Urungan.terakhir = urungan
     }
 
+    /// Pocket yang dihapus tidak bisa ditampilkan lagi, kecuali lewat Undo.
     public static func tampilkan(_ pocket: Pocket, _ context: ModelContext) throws {
+        guard !pocket.dihapus else { return }
         pocket.disembunyikan = false
         try context.simpanAtauBatal()
     }
 
-    /// Pocket yang sudah punya Transaksi hanya bisa disembunyikan.
-    public static func bisaDihapus(_ pocket: Pocket) -> Bool { pocket.transaksi.isEmpty && pocket.transferMasuk.isEmpty }
+    /// Selalu bisa sejak keputusan pemilik 2026-12-31; tinggal untuk pemanggil lama.
+    public static func bisaDihapus(_ pocket: Pocket) -> Bool { true }
 
-    /// `false` bila tidak bisa dihapus.
+    /// Tanpa Transaksi: barisnya dihapus. Sudah punya Transaksi: ditandai `dihapus`, app dan pengenalnya dilepas, Bills
+    /// dan Perlu dicek dilepas dari Pocket ini; Transaksi dan `disembunyikan` tetap, jadi Total Saldo tidak berubah.
+    /// Selalu `true`.
     @discardableResult
     public static func hapus(_ pocket: Pocket, _ context: ModelContext) throws -> Bool {
-        guard bisaDihapus(pocket) else { return false }
         let id = pocket.id
-        let urungan = Urungan.pocket(pocket, disembunyikan: false)
-        context.delete(pocket)
+        let kosong = pocket.transaksi.isEmpty && pocket.transferMasuk.isEmpty
+        let urungan = Urungan.pocket(pocket, kosong ? .hapus : .tandai)
+        if kosong {
+            context.delete(pocket)
+        } else {
+            pocket.dihapus = true
+            pasang([], ke: pocket, context)
+            for b in pocket.bills { b.pocket = nil }
+            for p in pocket.perluDicek { p.pocket = nil }
+            for p in pocket.perluDicekTujuan { p.pocketTujuan = nil }
+        }
         try context.simpanAtauBatal()
         PengenalPocket.lupakan(id)
         Urungan.terakhir = urungan
@@ -198,8 +210,8 @@ public enum KelolaPocket {
         // Galatnya dipakai juga untuk di atas batas: isian di app tidak bisa melewati 12 digit.
         guard (0...Rupiah.maksimum).contains(saldoAwal) else { throw GalatPocket.saldoAwalNegatif }
         let semua = try context.fetch(FetchDescriptor<Pocket>())
-        // Nama dipakai mengenali Top up antar Pocket, jadi tidak boleh kembar.
-        guard !semua.contains(where: { $0 !== sendiri && NamaTeks.sama($0.nama, nama) }) else {
+        // Nama dipakai mengenali Top up antar Pocket, jadi tidak boleh kembar. Yang dihapus tidak ikut.
+        guard !semua.contains(where: { $0 !== sendiri && !$0.dihapus && NamaTeks.sama($0.nama, nama) }) else {
             throw GalatPocket.namaSudahDipakai
         }
         return (nama, semua)
