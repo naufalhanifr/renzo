@@ -175,6 +175,7 @@ public enum KelolaPocket {
     public static func sesuaikanSaldo(
         _ pocket: Pocket, menjadi sebenarnya: Int, tanggal: Date = .now, _ context: ModelContext
     ) throws -> Transaksi? {
+        guard !pocket.dihapus else { throw GalatCatat.pocketKosong }
         guard (-Rupiah.maksimum...Rupiah.maksimum).contains(sebenarnya) else { return nil }
         let selisih = sebenarnya - Hitung.saldo(pocket)
         guard selisih != 0 else { return nil }

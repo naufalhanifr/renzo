@@ -175,6 +175,7 @@ extension SplitBill {
     public static func tandaiSudahBayar(_ orang: UUID, ke pocket: Pocket, _ context: ModelContext) throws
         -> Transaksi
     {
+        guard !pocket.dihapus else { throw GalatCatat.pocketKosong }
         let (b, asal) = try satu(orang, context)
         let nominal = sisa(b, asal)
         guard nominal > 0 else { throw GalatSplit.sudahLunas }

@@ -819,8 +819,8 @@ public enum Pencatat {
         // Kembali ke Transfer memulihkan kedua sisinya, selama sisi app-nya belum diganti.
         if let asli, milik?.id == asli.0 || milik?.id == asli.1 {
             let semua = try context.fetch(FetchDescriptor<Pocket>())
-            perluDicek.pocket = semua.first { $0.id == asli.0 }
-            perluDicek.pocketTujuan = semua.first { $0.id == asli.1 }
+            perluDicek.pocket = semua.first { $0.id == asli.0 && !$0.dihapus }
+            perluDicek.pocketTujuan = semua.first { $0.id == asli.1 && !$0.dihapus }
         }
         perluDicek.refundDari = nil
         try SplitBill.lepas(id, context)
@@ -1172,10 +1172,13 @@ public enum Pencatat {
         }
         guard !perluDicek.belumPasti else { throw GalatCatat.jenisBelumPasti }
         guard let nominal = perluDicek.nominal, nominal > 0, nominal <= Rupiah.maksimum else { throw GalatCatat.nominalKosong }
-        guard let pocket = perluDicek.pocket else { throw GalatCatat.pocketKosong }
+        // Pocket yang dihapus diperlakukan seperti belum dipilih: pemilik memilih lagi, kartunya tetap.
+        guard let pocket = perluDicek.pocket, !pocket.dihapus else { throw GalatCatat.pocketKosong }
         let jenis = perluDicek.jenis
         let tujuan = jenis == .transfer ? perluDicek.pocketTujuan : nil
-        if jenis == .transfer, tujuan == nil || tujuan === pocket { throw GalatCatat.pocketTujuanKosong }
+        if jenis == .transfer, tujuan == nil || tujuan === pocket || tujuan?.dihapus == true {
+            throw GalatCatat.pocketTujuanKosong
+        }
         let asal = jenis == .refund && perluDicek.refundDari?.jenis == .pengeluaran ? perluDicek.refundDari : nil
         if jenis == .refund, asal == nil { throw GalatCatat.pengeluaranAsalKosong }
         // Pembayaran Split Bill boleh melewati sisa: uangnya nyata, hitungannya yang dibatasi.
@@ -1223,7 +1226,7 @@ public enum Pencatat {
             let n = anak.nominal, n > 0, n <= Rupiah.maksimum
         {
             // `jenisDipilih` pada biaya: dipindahkan dari kartu yang dilewati, Pocket pembayarnya tetap.
-            let pocket = anak.jenisDipilih ? anak.pocket ?? pocket : pocket
+            let pocket = anak.jenisDipilih && anak.pocket?.dihapus != true ? anak.pocket ?? pocket : pocket
             anak.pocket = pocket
             if try !biayaSudahTercatat(n, pocket, anak.tanggal, context) { try catatBiaya(anak, n, pocket, context) }
         }
@@ -1952,7 +1955,7 @@ public enum Pencatat {
     private static func sambungan(_ app: String, _ context: ModelContext) throws -> [AplikasiNotifikasi] {
         let tercentang = try context.fetch(FetchDescriptor<AplikasiNotifikasi>())
         let nama = AplikasiDidukung.cocokkan(app, tambahan: tercentang.map(\.app))
-        return tercentang.filter { $0.app == nama }
+        return tercentang.filter { $0.app == nama && $0.pocket?.dihapus != true }
     }
 
     private static func samaApp(_ a: String, _ b: String, _ context: ModelContext) throws -> Bool {

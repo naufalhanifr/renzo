@@ -300,7 +300,7 @@ public enum KelolaBills {
     ) throws -> Transaksi? {
         let tanggal = Pencatat.tanggalSah(tanggal)
         guard Hitung.statusBills(bills, jatuhTempo: jatuhTempo, hariIni: tanggal) != .lunas else { return nil }
-        guard let pocket = bills.pocket else { throw GalatBills.pocketKosong }
+        guard let pocket = bills.pocket, !pocket.dihapus else { throw GalatBills.pocketKosong }
         guard let kategori = bills.kategori else { throw GalatBills.kategoriKosong }
         let transaksi = Transaksi(
             jenis: bills.jenisTransaksi, nominal: bills.nominal, judul: judul(bills), tanggal: tanggal, pocket: pocket,

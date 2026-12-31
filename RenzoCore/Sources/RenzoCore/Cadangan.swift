@@ -399,9 +399,12 @@ public enum Cadangan {
         }
         for k in isi.kategori { kategori[k.id]!.induk = k.induk.flatMap { kategori[$0] } }
         try RenzoStore.namaiAdmin(context)
+        // Kaitan ke Pocket yang dihapus dilepas, sama seperti `KelolaPocket.hapus`; Transaksinya tetap.
+        func aktif(_ id: UUID?) -> Pocket? { id.flatMap { pocket[$0] }.flatMap { $0.dihapus ? nil : $0 } }
         var terpakai: Set<String> = []
         for a in isi.aplikasi {
-            context.insert(AplikasiNotifikasi.baris(a.namaApp, pocket[a.pocket]!, terpakai: &terpakai))
+            guard let p = aktif(a.pocket) else { continue }
+            context.insert(AplikasiNotifikasi.baris(a.namaApp, p, terpakai: &terpakai))
         }
         for b in isi.bills {
             let baru = Bills(
@@ -410,7 +413,7 @@ public enum Cadangan {
             (baru.id, baru.otomatis, baru.berakhirSetelah) = (b.id, b.otomatis, b.berakhirSetelah)
             (baru.sudahDibayarAwal, baru.namaDiingat) = (b.sudahDibayarAwal ?? 0, b.namaDiingat)
             context.insert(baru)
-            baru.pocket = b.pocket.flatMap { pocket[$0] }
+            baru.pocket = aktif(b.pocket)
             baru.kategori = b.kategori.flatMap { kategori[$0] }
             bills[b.id] = baru
         }
@@ -447,8 +450,8 @@ public enum Cadangan {
             (baru.sidik, baru.jenisDipilih, baru.sidikGambar) = (d.sidik, d.jenisDipilih, d.sidikGambar)
             baru.indukBiaya = d.indukBiaya
             context.insert(baru)
-            baru.pocket = d.pocket.flatMap { pocket[$0] }
-            baru.pocketTujuan = d.pocketTujuan.flatMap { pocket[$0] }
+            baru.pocket = aktif(d.pocket)
+            baru.pocketTujuan = aktif(d.pocketTujuan)
             baru.kategori = d.kategori.flatMap { kategori[$0] }
             baru.refundDari = d.refundDari.flatMap { transaksi[$0] }
         }

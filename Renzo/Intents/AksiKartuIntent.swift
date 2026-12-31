@@ -147,10 +147,12 @@ struct PilihIntent: AppIntent {
                 try Pencatat.pilihKategori(kategori, untuk: hasil, context)
             }
         case .pocket:
-            hasil.pocket = try context.fetch(FetchDescriptor<Pocket>()).first { $0.id == dipilih }
+            // Tombol kartu lama bisa membawa Pocket yang sudah dihapus.
+            hasil.pocket = try context.fetch(FetchDescriptor<Pocket>()).first { $0.id == dipilih && !$0.dihapus }
             try Pencatat.isiDariBills(hasil, context)
             if hasil.jenis == .transfer, hasil.pocketTujuan == nil { BukaPilihanIntent.minta(.pocketTujuan, id) }
-        case .pocketTujuan: hasil.pocketTujuan = try context.fetch(FetchDescriptor<Pocket>()).first { $0.id == dipilih }
+        case .pocketTujuan:
+            hasil.pocketTujuan = try context.fetch(FetchDescriptor<Pocket>()).first { $0.id == dipilih && !$0.dihapus }
         case .jenis:
             guard let baru = IsianPilihan.pilihanJenis.first(where: { $0.id == dipilih })?.jenis else { break }
             try Pencatat.ubahJenis(hasil, menjadi: baru, context)
