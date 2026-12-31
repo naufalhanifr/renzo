@@ -78,7 +78,7 @@ public struct Pembukaan: View {
                 judul("Hai, Selamat Datang di Renzo",
                       "Renzo mencatat uang keluar dan masuk dari notifikasi, screenshot, dan foto struk. Datamu disimpan di HP ini.")
             } aksi: {
-                Button("Mulai") { langkah = pocket.isEmpty ? .pocket : .periode }.buttonStyle(.utama)
+                Button("Mulai") { langkah = pocket.allSatisfy(\.dihapus) ? .pocket : .periode }.buttonStyle(.utama)
             }
         case .pocket:
             susunan(titik: 1) {

@@ -3,6 +3,11 @@ import SwiftData
 import SwiftUI
 import UserNotifications
 
+extension Pocket {
+    /// Di Detail dan form Transaksi: Pocket yang dihapus tetap disebut, bertanda (PRD §2 Hapus Pocket).
+    var namaTampil: String { dihapus ? "\(nama) · Dihapus" : nama }
+}
+
 extension View {
     /// Membuka "Detail transaksi". Penghapusan dilakukan setelah layarnya tertutup.
     func detailTransaksi(_ dibuka: Binding<Transaksi?>) -> some View {
@@ -122,14 +127,14 @@ struct DetailTransaksi: View {
             KartuBaris {
                 baris("Nama", t.judul)
                 if t.jenis == .transfer {
-                    baris("Dari", t.pocket?.nama)
-                    baris("Ke", t.pocketTujuan?.nama)
+                    baris("Dari", t.pocket?.namaTampil)
+                    baris("Ke", t.pocketTujuan?.namaTampil)
                 } else {
                     if t.jenis != .penyesuaian {
                         baris("Kategori", t.kategori?.utama.nama)
                         if let sub = t.kategori, sub.induk != nil { baris("Sub Kategori", sub.nama) }
                     }
-                    baris("Pocket", t.pocket?.nama)
+                    baris("Pocket", t.pocket?.namaTampil)
                 }
                 baris("Cara Catat", caraCatat)
                 baris("Tanggal", Tanggal.lengkap(t.tanggal), pemisah: bills != nil)

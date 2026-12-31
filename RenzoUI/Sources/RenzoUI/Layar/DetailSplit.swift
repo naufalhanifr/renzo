@@ -206,7 +206,7 @@ private struct LembarOrangSplit: View {
     @Environment(\.modelContext) private var context
     @Query private var bagian: [BagianSplit]
     @Query private var kartu: [PerluDicek]
-    @Query(filter: #Predicate<Pocket> { !$0.disembunyikan }, sort: \Pocket.urutan) private var semuaPocket: [Pocket]
+    @Query(filter: #Predicate<Pocket> { !$0.disembunyikan && !$0.dihapus }, sort: \Pocket.urutan) private var semuaPocket: [Pocket]
     let transaksi: Transaksi
     let orang: OrangSplit
     let buka: (Transaksi) -> Void
@@ -316,6 +316,9 @@ private struct LembarOrangSplit: View {
                     try SplitBill.tandaiSudahBayar(orang.id, ke: pocket, context)
                     Getar.tersimpan()
                     selesai(toastHapus("\(orang.nama) sudah bayar", context, tampil: selesai))
+                } catch GalatCatat.pocketKosong {
+                    // Pocket-nya baru saja dihapus: pilih lagi.
+                    self.pocket = nil
                 } catch {
                     selesai(PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya))
                 }

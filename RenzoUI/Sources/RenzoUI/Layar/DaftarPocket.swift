@@ -5,8 +5,9 @@ import SwiftUI
 /// Tab Pocket: Saldo total dan Pocket per jenis.
 public struct DaftarPocket: View {
     @Environment(\.modelContext) private var context
-    @Query(filter: #Predicate<Pocket> { !$0.disembunyikan }, sort: \Pocket.urutan) private var pocket: [Pocket]
-    @Query(filter: #Predicate<Pocket> { $0.disembunyikan }) private var tersembunyi: [Pocket]
+    /// Termasuk yang dihapus: Saldo-nya tetap di Total Saldo (PRD §2 Hapus Pocket).
+    @Query(filter: #Predicate<Pocket> { !$0.disembunyikan }, sort: \Pocket.urutan) private var dihitung: [Pocket]
+    @Query(filter: #Predicate<Pocket> { $0.disembunyikan && !$0.dihapus }) private var tersembunyi: [Pocket]
     @Query private var pengaturan: [Pengaturan]
     @State private var lihatTersembunyi = false
     @State private var dibuka: Pocket?
@@ -17,6 +18,7 @@ public struct DaftarPocket: View {
     public var body: some View {
         let sembunyi = pengaturan.first?.saldoDisembunyikan ?? false
         let teks = { (nilai: Int) in sembunyi ? "Rp ••••••" : Rupiah.teks(nilai) }
+        let pocket = dihitung.filter { !$0.dihapus }
         VStack(spacing: 0) {
             HeaderLayar(sub: sembunyi ? "Saldo disembunyikan" : "\(pocket.count) Pocket", judul: "Pocket", kanan: {
                 TombolIkon(ikon: sembunyi ? "eyeOff" : "eye", label: sembunyi ? "Tampilkan saldo" : "Sembunyikan saldo") {
@@ -27,7 +29,7 @@ public struct DaftarPocket: View {
             })
             ScrollView {
                 VStack(spacing: Spasi.s12) {
-                    KartuRingkasan(label: "Total Saldo", nilai: teks(Hitung.saldoTotal(pocket)), keterangan: "Semua Pocket")
+                    KartuRingkasan(label: "Total Saldo", nilai: teks(Hitung.saldoTotal(dihitung)), keterangan: "Semua Pocket")
                     ForEach([JenisPocket.tunai, .bank, .ewallet], id: \.self) { jenis in
                         let kelompok = pocket.filter { $0.jenis == jenis }
                         if !kelompok.isEmpty {
@@ -94,14 +96,14 @@ private struct AlurPocket: ViewModifier {
     @Environment(\.modelContext) private var context
     @Environment(\.billsBerubah) private var billsBerubah
     @Binding var dibuka: Pocket?
-    @State private var dibuang: Pocket?
+    @State private var dibuang: (pocket: Pocket, cara: CaraBuang)?
     @State private var pesan: PesanToast?
 
     func body(content: Content) -> some View {
         content
             .navigationDestination(item: $dibuka) { p in
                 DetailPocket(pocket: p) {
-                    dibuang = p
+                    dibuang = (p, $0)
                     dibuka = nil
                 }
                 // Baru dihapus setelah layarnya benar-benar tertutup.
@@ -111,13 +113,13 @@ private struct AlurPocket: ViewModifier {
     }
 
     private func buang() {
-        guard let p = dibuang else { return }
+        guard let d = dibuang else { return }
+        let (p, cara) = (d.pocket, d.cara)
         dibuang = nil
         do {
-            let terhapus = try KelolaPocket.hapus(p, context)
-            if !terhapus { try KelolaPocket.sembunyikan(p, context) }
+            if cara == .hapus { try KelolaPocket.hapus(p, context) } else { try KelolaPocket.sembunyikan(p, context) }
             pesan = toastHapus(
-                terhapus ? "Pocket dihapus" : "Pocket disembunyikan", context, tampil: { pesan = $0 },
+                cara == .hapus ? "Pocket dihapus" : "Pocket disembunyikan", context, tampil: { pesan = $0 },
                 sesudah: billsBerubah)
         } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)

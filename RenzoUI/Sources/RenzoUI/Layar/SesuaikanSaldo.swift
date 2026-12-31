@@ -68,6 +68,8 @@ struct SesuaikanSaldo: View {
                 tersimpan(PesanToast("Saldo disesuaikan"))
             }
             tutup()
+        } catch GalatCatat.pocketKosong {
+            pesan = PesanToast("Pilih Pocket dulu.", nada: .bahaya)
         } catch {
             pesan = PesanToast("Gagal menyimpan. Coba lagi.", nada: .bahaya)
         }

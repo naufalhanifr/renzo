@@ -24,7 +24,7 @@ struct CatatManual: View, @MainActor Equatable {
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var tutup
-    @Query(filter: #Predicate<Pocket> { !$0.disembunyikan }, sort: \Pocket.urutan) private var semuaPocket: [Pocket]
+    @Query(filter: #Predicate<Pocket> { !$0.disembunyikan && !$0.dihapus }, sort: \Pocket.urutan) private var semuaPocket: [Pocket]
     @State private var jenis = Jenis.pengeluaran
     @State private var nominal: Int?
     @State private var pocket: Pocket?
@@ -162,11 +162,11 @@ struct CatatManual: View, @MainActor Equatable {
 
     @ViewBuilder private var isian: some View {
         if jenis == .transfer {
-            baris("Dari", pocket?.nama ?? "Pilih Pocket", .pocket, kosong: pocket == nil)
-            baris("Ke", tujuan?.nama ?? "Pilih Pocket", .tujuan, kosong: tujuan == nil)
+            baris("Dari", pocket?.namaTampil ?? "Pilih Pocket", .pocket, kosong: pocket == nil)
+            baris("Ke", tujuan?.namaTampil ?? "Pilih Pocket", .tujuan, kosong: tujuan == nil)
         } else {
             BarisTeks("Nama", contoh: "Otomatis bila kosong", teks: $judul, pemisah: true)
-            baris("Pocket", pocket?.nama ?? "Pilih Pocket", .pocket, kosong: pocket == nil)
+            baris("Pocket", pocket?.namaTampil ?? "Pilih Pocket", .pocket, kosong: pocket == nil)
             BarisKategori(kategori: kategori) { lembar = $0 ? .subKategori : .kategori }
         }
         baris("Tanggal", Tanggal.lengkap(tanggal), .tanggal, pemisah: false)

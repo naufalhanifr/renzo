@@ -12,7 +12,7 @@ struct DetailPocket: View {
     @State private var pilihApp = false
     @State private var sesuaikan = false
     @State private var edit = false
-    @State private var dialog = false
+    @State private var dialog: CaraBuang?
     @State private var dilihat: Transaksi?
     @State private var pesan: PesanToast?
     @State private var notifikasi: Date?
@@ -22,7 +22,7 @@ struct DetailPocket: View {
     @Environment(\.hariIni) private var hariIni
     let pocket: Pocket
     /// Disembunyikan atau dihapus dilakukan setelah layar ini tertutup.
-    let buang: () -> Void
+    let buang: (CaraBuang) -> Void
 
     var body: some View {
         SelamaAda(data: pocket) { rincian }
@@ -57,6 +57,9 @@ struct DetailPocket: View {
                 }
             }
             if !pengenal.isEmpty { dikenali }
+            if !pocket.disembunyikan {
+                Button("Sembunyikan Pocket") { dialog = .sembunyikan }.buttonStyle(.kedua)
+            }
             if !milik.isEmpty { JudulBagian("Riwayat Pocket Ini") }
             if !milik.isEmpty, riwayat.isEmpty {
                 EmptyState(
@@ -65,9 +68,13 @@ struct DetailPocket: View {
             ForEach(riwayat) { KartuHari(hari: $0) { dilihat = $0 } }
         } kanan: {
             TombolIkon(ikon: "edit", label: "Edit Pocket") { edit = true }
-            TombolIkon(ikon: "trash", label: "Hapus Pocket") { dialog = true }
+            TombolIkon(ikon: "trash", label: "Hapus Pocket") { dialog = .hapus }
         }
-        .lapisan(dialog) { konfirmasi }
+        .lapisan(dialog != nil) {
+            if let cara = dialog {
+                DialogBuang(pocket: pocket, cara: cara, batal: { dialog = nil }) { buang(cara) }
+            }
+        }
         .lapisan(lupakan != nil) {
             if let item = lupakan {
                 Dialog(
@@ -157,28 +164,6 @@ struct DetailPocket: View {
         .permukaan(Warna.card, elevasi: .satu)
     }
 
-    private var konfirmasi: some View {
-        // Yang sudah punya Transaksi hanya bisa disembunyikan.
-        let hapus = KelolaPocket.bisaDihapus(pocket)
-        return Dialog(
-            hapus ? "Hapus \(pocket.nama)?" : "Sembunyikan \(pocket.nama)?",
-            isi: hapus
-                ? "Pocket ini belum punya Transaksi dan akan dihapus permanen."
-                : "Pocket hilang dari daftar dan Saldo total, app notifikasinya dilepas. Transaksinya tetap ada di Riwayat dan Stats.",
-            bahaya: true
-        ) {
-            Button("Batal") { dialog = false }.buttonStyle(.kedua)
-            Button {
-                if hapus { Getar.hapus() }
-                buang()
-            } label: {
-                // Satu kata: mengecil, tidak patah.
-                Text(hapus ? "Hapus" : "Sembunyikan").lineLimit(1).minimumScaleFactor(0.5)
-            }
-            .buttonStyle(.utama)
-        }
-    }
-
     private func ringkasan(_ periode: Periode) -> some View {
         // Refund milik Pengeluaran Pocket ini ikut dihitung walaupun masuk ke Pocket lain.
         let total = Hitung.total(semua.filter { ($0.refundDari?.pocket ?? $0.pocket) === pocket }, di: periode)
@@ -250,6 +235,41 @@ struct DetailPocket: View {
         let nilai = [0x3A3D45, 0x6B6F7A, 0x9A9EA8, 0xC9CCD3, 0xE4E6EA][min(i, 4)]
         return Color(
             red: Double(nilai >> 16) / 255, green: Double(nilai >> 8 & 0xFF) / 255, blue: Double(nilai & 0xFF) / 255)
+    }
+}
+
+enum CaraBuang { case hapus, sembunyikan }
+
+/// Konfirmasi hapus atau sembunyikan, dari Detail Pocket dan Pocket Disembunyikan.
+struct DialogBuang: View {
+    let pocket: Pocket
+    let cara: CaraBuang
+    let batal: () -> Void
+    let lanjut: () -> Void
+
+    var body: some View {
+        let hapus = cara == .hapus
+        // Termasuk Transfer masuk: semuanya tetap tersimpan.
+        let jumlah = pocket.transaksi.count + pocket.transferMasuk.count
+        Dialog(
+            hapus ? "Hapus \(pocket.nama)?" : "Sembunyikan \(pocket.nama)?",
+            isi: !hapus
+                ? "Pocket hilang dari daftar dan Saldo total, app notifikasinya dilepas. Transaksinya tetap ada di Riwayat dan Stats."
+                : jumlah == 0
+                ? "Pocket ini belum punya Transaksi dan akan dihapus permanen."
+                : "\(jumlah) Transaksi tetap tersimpan di Riwayat dan Stats, dan Total Saldo tidak berubah. Pocket ini tidak bisa ditampilkan lagi.",
+            bahaya: true
+        ) {
+            Button("Batal", action: batal).buttonStyle(.kedua)
+            Button {
+                if hapus { Getar.hapus() }
+                lanjut()
+            } label: {
+                // Satu kata: mengecil, tidak patah.
+                Text(hapus ? "Hapus" : "Sembunyikan").lineLimit(1).minimumScaleFactor(0.5)
+            }
+            .buttonStyle(.utama)
+        }
     }
 }
 

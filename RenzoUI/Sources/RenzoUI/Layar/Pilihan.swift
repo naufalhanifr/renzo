@@ -4,7 +4,7 @@ import SwiftUI
 
 /// "Pilih Pocket": dipakai kartu konfirmasi dan form.
 struct LembarPocket: View {
-    @Query(filter: #Predicate<Pocket> { !$0.disembunyikan }, sort: \Pocket.urutan) private var pocket: [Pocket]
+    @Query(filter: #Predicate<Pocket> { !$0.disembunyikan && !$0.dihapus }, sort: \Pocket.urutan) private var pocket: [Pocket]
     var judul = "Pilih Pocket"
     var terpilih: Pocket?
     var kecuali: Pocket?

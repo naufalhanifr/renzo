@@ -65,7 +65,7 @@ public struct Home: View {
                     pintasan(split: belumLunas.count)
                     if !mulaiSelesai {
                         MulaiDiSini(
-                            adaPocket: !pocket.isEmpty, adaNotifikasi: transaksi.contains { $0.sumber == .notifikasi },
+                            adaPocket: pocket.contains { !$0.dihapus }, adaNotifikasi: transaksi.contains { $0.sumber == .notifikasi },
                             buatPocket: { buatPocket = true }, sambungkan: { sambungkan = true },
                             hilangkan: {
                                 mulaiSelesai = true

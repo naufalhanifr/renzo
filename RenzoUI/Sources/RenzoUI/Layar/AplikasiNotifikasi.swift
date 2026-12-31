@@ -72,7 +72,7 @@ private func ringkas(_ pocket: [Pocket]) -> String? {
 struct AplikasiLangsung: View {
     @Environment(\.modelContext) private var context
     @Query private var aplikasi: [AplikasiNotifikasi]
-    @Query(filter: #Predicate<Pocket> { !$0.disembunyikan }, sort: \Pocket.urutan) private var pocket: [Pocket]
+    @Query(filter: #Predicate<Pocket> { !$0.disembunyikan && !$0.dihapus }, sort: \Pocket.urutan) private var pocket: [Pocket]
     @Query private var pengaturan: [Pengaturan]
     @State private var cari = ""
     @State private var dipilih: String?

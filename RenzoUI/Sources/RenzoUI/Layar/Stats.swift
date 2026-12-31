@@ -20,7 +20,8 @@ private enum Arus: String, CaseIterable {
     func perPocket(_ transaksi: [Transaksi], di periode: Periode) -> [(pocket: Pocket, nilai: Int)] {
         var per: [UUID: (pocket: Pocket, nilai: Int)] = [:]
         for t in transaksi {
-            guard let pocket = t.jenis == .refund ? t.refundDari?.pocket : t.pocket else { continue }
+            // Pocket yang dihapus tidak tampil di Stats per Pocket; Transaksinya tetap di total.
+            guard let pocket = t.jenis == .refund ? t.refundDari?.pocket : t.pocket, !pocket.dihapus else { continue }
             let nilai = jumlah([t], di: periode)
             if nilai != 0 { per[pocket.id, default: (pocket, 0)].nilai += nilai }
         }
