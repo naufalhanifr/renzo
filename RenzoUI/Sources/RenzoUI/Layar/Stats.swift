@@ -20,8 +20,7 @@ private enum Arus: String, CaseIterable {
     func perPocket(_ transaksi: [Transaksi], di periode: Periode) -> [(pocket: Pocket, nilai: Int)] {
         var per: [UUID: (pocket: Pocket, nilai: Int)] = [:]
         for t in transaksi {
-            // Pocket yang dihapus tidak tampil di Stats per Pocket; Transaksinya tetap di total.
-            guard let pocket = t.jenis == .refund ? t.refundDari?.pocket : t.pocket, !pocket.dihapus else { continue }
+            guard let pocket = t.jenis == .refund ? t.refundDari?.pocket : t.pocket else { continue }
             let nilai = jumlah([t], di: periode)
             if nilai != 0 { per[pocket.id, default: (pocket, 0)].nilai += nilai }
         }
@@ -464,10 +463,11 @@ private struct RingkasanStats: View {
                 BatangBagian(nilai: perPocket.map(\.nilai))
                 LazyVStack(spacing: 0) {
                     ForEach(perPocket, id: \.pocket.id) { p in
-                        Button { dilihat = p.pocket } label: {
-                            barisPocket(p.pocket, p.nilai, persen: Int((Double(p.nilai) / Double(max(1, jumlahPocket)) * 100).rounded()))
+                        let baris = barisPocket(p.pocket, p.nilai, persen: Int((Double(p.nilai) / Double(max(1, jumlahPocket)) * 100).rounded()))
+                        Group {
+                            // Pocket dihapus tidak punya Detail Pocket lagi.
+                            if p.pocket.dihapus { baris } else { Button { dilihat = p.pocket } label: { baris }.buttonStyle(.baris) }
                         }
-                        .buttonStyle(.baris)
                         .overlay(alignment: .bottom) {
                             if p.pocket !== perPocket.last?.pocket { Warna.pemisah.frame(height: 1) }
                         }
@@ -517,7 +517,8 @@ private struct RingkasanStats: View {
             Ubin(ikon: "pocket", ukuran: .baris)
             Tumpuk(jarak: Spasi.s12) {
                 VStack(alignment: .leading, spacing: Spasi.s2) {
-                    Text(pocket.nama).gaya(.body).lineLimit(ukuranHuruf.isAccessibilitySize ? nil : 1)
+                    Text("\(pocket.nama)\(Text(pocket.dihapus ? " · Dihapus" : "").foregroundStyle(Warna.teksSecondary))")
+                        .gaya(.body).lineLimit(ukuranHuruf.isAccessibilitySize ? nil : 1)
                     Text(pocket.jenis.label).gaya(.label, Warna.teksSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
