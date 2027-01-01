@@ -151,7 +151,7 @@ public struct BarisRadio: View {
                     .frame(width: 24, height: 24)
                 Text(judul).gaya(.body).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(minHeight: 44)
+            .frame(minHeight: 48)
             .contentShape(.rect)
         }
         .buttonStyle(.baris)

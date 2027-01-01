@@ -344,7 +344,7 @@ private struct NotifikasiBelumMasuk: View {
 private struct HalamanAplikasi: View {
     @Environment(\.dismiss) private var tutup
 
-    /// Di `UserDefaults`, tidak teramati: disalin ke sini supaya sakelarnya ikut bergerak.
+    /// Di `UserDefaults`, tidak teramati: disalin ke sini supaya pilihannya ikut bergerak.
     @State private var popup = PopupKonfirmasi.menyala
     @State private var dilewati: [(app: String, pengenal: String)] = []
     @State private var diingat: [Ingatan] = []
@@ -354,16 +354,27 @@ private struct HalamanAplikasi: View {
 
     var body: some View {
         HalamanIsian("Aplikasi Notifikasi", kembali: { tutup() }) {
-            // Hanya di More; pembukaan memakai `AplikasiLangsung` tanpa sakelar ini.
+            // Hanya di More; pembukaan memakai `AplikasiLangsung` tanpa pilihan ini.
             VStack(alignment: .leading, spacing: Spasi.s8) {
-                KartuBaris {
-                    BarisSakelar(
-                        "Popup Konfirmasi",
-                        nyala: Binding(get: { popup }, set: { (popup, PopupKonfirmasi.menyala) = ($0, $0) }))
+                JudulBagian("Popup Konfirmasi")
+                VStack(spacing: 0) {
+                    // `PopupKonfirmasi.menyala` true: Tiap Transaksi.
+                    ForEach([true, false], id: \.self) { tiap in
+                        BarisRadio(tiap ? "Tiap Transaksi" : "Hanya Back Tap", terpilih: popup == tiap) {
+                            (popup, PopupKonfirmasi.menyala) = (tiap, tiap)
+                        }
+                    }
                 }
-                Text("Kalau mati, transaksi dari notifikasi menunggu di Perlu Dicek.")
-                    .gaya(.label, Warna.teksSecondary)
-                    .padding(.horizontal, Spasi.s12)
+                .padding(.horizontal, Spasi.s16)
+                .padding(.vertical, Spasi.s4)
+                .permukaan(Warna.card, elevasi: .satu)
+                Text(
+                    popup
+                        ? "Popup muncul tiap ada transaksi dari notifikasi bank atau e-wallet. Transaksi tercatat sesudah Konfirmasi."
+                        : "Transaksi dari notifikasi menunggu di Perlu Dicek dan belum tercatat. Popup hanya muncul dari Back Tap atau screenshot yang dibagikan. Belum menyiapkan Back Tap? Siapkan di halaman Back Tap di More."
+                )
+                .gaya(.label, Warna.teksSecondary)
+                .padding(.horizontal, Spasi.s12)
             }
             if !dilewati.isEmpty { tidakDicatat }
             AplikasiLangsung()
