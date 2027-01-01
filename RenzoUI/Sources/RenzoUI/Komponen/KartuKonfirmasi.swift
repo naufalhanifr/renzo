@@ -132,6 +132,9 @@ public struct KartuKonfirmasi<Tombol: View>: View {
                         tombolPopup(.bedaSimpan, "Beda, simpan")
                     } else if adaMirip {
                         tombolPopup(.samaLewati, "Sama, lewati")
+                    } else {
+                        // Aksinya sama dengan "Sama, lewati": tidak dicatat dan hilang dari Perlu Dicek.
+                        tombolPopup(.samaLewati, "Jangan Dicatat", warna: Warna.peringatan)
                     }
                     tombolPopup(.ubahDiRenzo, "Ubah di Renzo")
                 }
@@ -334,8 +337,10 @@ public struct KartuKonfirmasi<Tombol: View>: View {
     /// Popup iOS juga rapat: baris "Jenis" dan "Ubah di Renzo" harus muat di batas tingginya.
     private var barisRingkas: Bool { ringkas || tombolSistem }
 
-    private func tombolPopup(_ aksi: AksiKartu, _ label: String) -> some View {
-        tombol(aksi, AnyView(Text(label).lineLimit(1).minimumScaleFactor(0.7)))
+    /// `warna`: hanya "Jangan Dicatat", senada dengan tombolnya di pilihan Pocket.
+    private func tombolPopup(_ aksi: AksiKartu, _ label: String, warna: Color? = nil) -> some View {
+        let teks = Text(label).lineLimit(1).minimumScaleFactor(0.7)
+        return tombol(aksi, warna.map { AnyView(teks.foregroundStyle($0)) } ?? AnyView(teks))
             .buttonStyle(GayaTombol(tipe: .secondary, tinggi: 44))
     }
 
