@@ -8,8 +8,6 @@ public struct KartuRingkasan: View {
     /// Tanpa keduanya, kartu hanya berisi satu angka.
     var pemasukan: String?
     var pengeluaran: String?
-    /// Satuan kecil di kanan angka, misalnya "per hari".
-    var satuan: String?
 
     @Environment(\.dynamicTypeSize) private var ukuranHuruf
 
@@ -20,8 +18,7 @@ public struct KartuRingkasan: View {
     }
 
     /// Satu angka saja: Saldo total dan saldo satu Pocket.
-    public init(label: String, nilai: String, satuan: String? = nil, keterangan: String) {
-        self.satuan = satuan
+    public init(label: String, nilai: String, keterangan: String) {
         self.label = label
         total = nilai
         self.keterangan = keterangan
@@ -34,31 +31,8 @@ public struct KartuRingkasan: View {
         VStack(alignment: .leading, spacing: Spasi.s12) {
             VStack(alignment: .leading, spacing: Spasi.s4) {
                 Text(label).gaya(.label, Warna.teksOnPrimary)
-                if let satuan {
-                    // Tidak muat sebaris: satuannya turun, angkanya tidak ikut mengecil.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .firstTextBaseline, spacing: Spasi.s4) {
-                            angka.fixedSize()
-                            Text(satuan).gaya(.label, Warna.teksOnPrimary).fixedSize()
-                        }
-                        VStack(alignment: .leading, spacing: 0) {
-                            angka
-                            Text(satuan).gaya(.label, Warna.teksOnPrimary)
-                        }
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(total) \(satuan)")
-                } else {
-                    angka
-                }
-                // Baris yang dipisah pemanggil masing-masing mengecil, tidak patah.
-                if keterangan.contains("\n") {
-                    ForEach(keterangan.components(separatedBy: "\n"), id: \.self) {
-                        Text($0).gaya(.label, Warna.teksOnPrimary).nominalUtuh()
-                    }
-                } else {
-                    Text(keterangan).gaya(.label, Warna.teksOnPrimary)
-                }
+                angka
+                Text(keterangan).gaya(.label, Warna.teksOnPrimary)
             }
             .accessibilityElement(children: .combine)
             if let pemasukan, let pengeluaran {

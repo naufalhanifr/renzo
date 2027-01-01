@@ -205,7 +205,6 @@ struct BatangBagian: View {
 private struct RingkasanStats: View {
     @Environment(\.dynamicTypeSize) private var ukuranHuruf
     @Query private var transaksi: [Transaksi]
-    @Query private var bills: [Bills]
     @Query private var perluDicek: [PerluDicek]
     @State private var tren = Arus.pengeluaran
     /// Hari, Minggu, Bulan, atau Tahun; pilihan terakhir diingat.
@@ -225,31 +224,9 @@ private struct RingkasanStats: View {
     let bukaKalender: (Date) -> Void
 
     var body: some View {
-        if periode.memuat(hariIni) { aman }
-        kartuTren
         kartuKategori
+        kartuTren
         kalender
-    }
-
-    @ViewBuilder private var aman: some View {
-        let belum = Hitung.billsBelumLunas(bills, di: periode, hariIni: hariIni)
-        let angka = Hitung.amanDibelanjakan(
-            total: Hitung.total(transaksi, di: periode).total, billsBelumLunas: belum, periode: periode,
-            hariIni: hariIni)
-        let terpakai = RiwayatHari.susun(transaksi, [], di: periode)
-            .first { $0.id == Calendar.renzo.startOfDay(for: hariIni) }?.keluar ?? 0
-        KartuRingkasan(
-            label: "Aman Dibelanjakan Hari Ini", nilai: Rupiah.teks(angka.perHari), satuan: "per hari",
-            // Huruf sangat besar: nominalnya sebaris sendiri supaya bisa mengecil utuh.
-            keterangan: ukuranHuruf.isAccessibilitySize
-                ? "\(angka.sisaHari) hari lagi\n\(Rupiah.teks(terpakai))\nterpakai"
-                : "\(angka.sisaHari) hari lagi · \(Rupiah.teks(terpakai).rpUtuh) terpakai")
-        Tumpuk(sejajar: .top, jarak: Spasi.s12) {
-            angkaKecil("Bebas Periode", Rupiah.teks(angka.bebasPeriode))
-            angkaKecil("Bills", Rupiah.teks(belum))
-        }
-        .padding(Spasi.s12)
-        .permukaan(Warna.card, elevasi: .satu)
     }
 
     private func angkaKecil(_ label: String, _ nilai: String, _ warna: Color = Warna.teksPrimary) -> some View {
