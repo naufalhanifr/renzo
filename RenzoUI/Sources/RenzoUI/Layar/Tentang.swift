@@ -11,6 +11,7 @@ public let yangBaru: [(versi: String, perubahan: [String])] = [
             "Stats kini dibuka dengan Kategori, lalu Tren. Aman Dibelanjakan dan Bebas Periode dihapus.",
             "Popup Konfirmasi bisa dipilih: Tiap Transaksi atau Hanya Back Tap.",
             "Back Tap membuka kartu yang sudah menunggu di Perlu Dicek, bukan membuat kartu kedua.",
+            "Popup konfirmasi kini punya tombol Jangan Dicatat.",
         ]
     ),
     (
