@@ -6,6 +6,14 @@ let versiApp = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionStr
 /// Isi "Yang Baru", versi terbaru di atas. Isi saat menaikkan `MARKETING_VERSION`; diperiksa tes app.
 public let yangBaru: [(versi: String, perubahan: [String])] = [
     (
+        "0.5.5",
+        [
+            "Stats kini dibuka dengan Kategori, lalu Tren. Aman Dibelanjakan dan Bebas Periode dihapus.",
+            "Popup Konfirmasi bisa dipilih: Tiap Transaksi atau Hanya Back Tap.",
+            "Back Tap membuka kartu yang sudah menunggu di Perlu Dicek, bukan membuat kartu kedua.",
+        ]
+    ),
+    (
         "0.5.4",
         [
             "Pocket yang sudah punya Transaksi kini bisa dihapus. Transaksinya tetap tersimpan dan Total Saldo tidak berubah.",
