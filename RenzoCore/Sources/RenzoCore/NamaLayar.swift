@@ -164,11 +164,17 @@ extension Pencatat {
         }
         let keOrang = Pembaca.keOrang(baris.joined(separator: "\n"))
         // Tepat satu calon dalam 5 menit, dan yang dilengkapi paling jauh 2 menit dari waktu di gambar.
-        guard calon.count == 1, let tanggal = calon[0].tanggal, abs(tanggal.timeIntervalSince(waktu)) <= 120,
-            calon[0].tanpaNama, !NamaDiketik.ada(calon[0].id), try judulOtomatis(calon[0].judul, context) else { return nil }
+        guard calon.count == 1, let tanggal = calon[0].tanggal, abs(tanggal.timeIntervalSince(waktu)) <= 120
+        else { return nil }
         let id: UUID
         let lengkap: NamaLengkap
-        if let p = calon[0].menunggu {
+        if let p = calon[0].menunggu, let sudah = p.namaTerbaca ?? (NamaDiketik.ada(p.id) ? p.judul : nil) {
+            // Sudah bernama: kartunya sendiri yang dibuka, isinya tidak diubah. Nama lain atau ragu: Mirip seperti biasa.
+            guard namaSama(sudah, nama) else { return nil }
+            (id, lengkap) = (p.id, .menunggu(p))
+        } else if try !calon[0].tanpaNama || NamaDiketik.ada(calon[0].id) || !judulOtomatis(calon[0].judul, context) {
+            return nil
+        } else if let p = calon[0].menunggu {
             try isiNama(nama, p, keOrang: keOrang, context)
             (id, lengkap) = (p.id, .menunggu(p))
         } else if let t = calon[0].tercatat, t.bills == nil {
@@ -206,6 +212,11 @@ extension Pencatat {
             p.sidik = Kebiasaan.tandai(p.sidik, masuk: false)
         }
         if kosong { try isiDariBills(p, context) } else { try context.simpanAtauBatal() }
+    }
+
+    /// Nama kartu, atau Judul yang diketik pemilik ("Bayar ..." atau "Transfer ke ..."), sama dengan nama di gambar.
+    private static func namaSama(_ sudah: String, _ nama: String) -> Bool {
+        NamaTeks.sama(sudah, nama) || [false, true].contains { NamaTeks.sama(sudah, judulNama(nama, keOrang: $0)) }
     }
 
     /// Pindahan ke rekening sendiri: tanpa nama, supaya tetap dipasangkan jadi Transfer.

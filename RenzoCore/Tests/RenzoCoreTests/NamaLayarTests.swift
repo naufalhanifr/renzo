@@ -506,3 +506,97 @@ func namaDuaBarisDiBawahLabel(kedua: String, gabung: String?) {
     let hasil = PembacaGambar.susun([k("Penerima", 0.53), k("Warung Contoh", 0.5), k(kedua, 0.473)])
     #expect(hasil == (gabung.map { ["Penerima", $0] } ?? ["Penerima", "Warung Contoh", kedua]))
 }
+
+/// Hanya Back Tap (PRD §4.2): notifikasi yang sudah menyebut nama menunggu di Perlu Dicek, lalu halaman hasilnya
+/// membuka kartu itu sendiri, bukan kartu kedua yang tampil sebagai Mirip.
+extension NamaLayarTests {
+    private func bernama(_ nama: String = "Warung Contoh", menit: Double = 0, isi: String = "berhasil") throws
+        -> PerluDicek
+    {
+        _ = try catat("Pembayaran Rp45.000 ke \(nama) \(isi).", menit: menit)
+        let p = try #require(try context.fetch(FetchDescriptor<PerluDicek>()).first { $0.namaTerbaca == nama })
+        #expect(p.judul == "Bayar \(nama)")
+        return p
+    }
+
+    private func isi(_ p: PerluDicek) -> [String?] { [p.judul, p.namaTerbaca, p.kategori?.nama] }
+
+    @Test func bernamaCocokMembukaKartunyaTanpaDiubah() throws {
+        let p = try bernama()
+        p.kategori = try Pencatat.kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Belanja", context)
+        try context.save()
+        let sebelum = isi(p)
+        guard case .menunggu(let q) = try lengkapi(halaman) else { Issue.record("kartu kedua"); return }
+        #expect(q === p && isi(p) == sebelum)
+        #expect(try jumlah() == 1)
+    }
+
+    @Test func bernamaBerbedaTetapMirip() throws {
+        let p = try bernama("Kedai Uji")
+        let sebelum = isi(p)
+        #expect(try lengkapi(halaman) == nil)
+        #expect(isi(p) == sebelum)
+    }
+
+    @Test func duaCalonBernamaTidakDitebak() throws {
+        let p = try bernama()
+        _ = try catat("Pembayaran Rp45.000 ke Warung Contoh sukses.", menit: 1)
+        #expect(try lengkapi(halaman) == nil)
+        #expect(p.judul == "Bayar Warung Contoh")
+    }
+
+    @Test(arguments: [("Warung Contoh", true), ("Kopi Tim", false)])
+    func namaDiketikDicocokkan(_ ketikan: String, _ kena: Bool) throws {
+        try NamaDiketik.$suite.withValue(UUID().uuidString) {
+            let p = try kartu()
+            #expect(try Pencatat.ketikNama(ketikan, untuk: p, context))
+            let sebelum = isi(p)
+            switch try lengkapi(halaman) {
+            case .menunggu(let q): #expect(kena && q === p)
+            case nil: #expect(!kena)
+            default: Issue.record("bukan kartu yang menunggu")
+            }
+            #expect(isi(p) == sebelum && p.namaTerbaca == nil)
+        }
+    }
+
+    @Test func gambarBernamaDuaKaliTetapSatuKartu() throws {
+        let p = try bernama()
+        let hasil = try #require(Pembaca.baca(baris: halaman, diterima: .now))
+        try NamaLayarTerpakai.$suite.withValue(UUID().uuidString) {
+            for _ in 0..<2 {
+                guard case .menunggu(let q) = try Pencatat.lengkapiDariGambar(hasil, baris: halaman, context) else {
+                    Issue.record("kartu kedua")
+                    return
+                }
+                #expect(q === p)
+            }
+        }
+        #expect(try jumlah() == 1)
+    }
+
+    @Test func bernamaTercatatTetapSepertiSekarang() throws {
+        let p = try bernama()
+        p.kategori = try Pencatat.kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Makan di Luar", context)
+        let t = try Pencatat.konfirmasi(p, context)
+        #expect(try lengkapi(halaman) == nil)
+        #expect(t.judul == "Bayar Warung Contoh")
+    }
+
+    @Test func kabarPerluDicekSelesaiSesudahBackTap() throws {
+        let p = try bernama()
+        Kabar.perluDicek(p, context)
+        guard case .menunggu(let q) = try lengkapi(halaman) else { Issue.record("kartu kedua"); return }
+        q.kategori = try Pencatat.kategoriDisarankan(nama: nil, jenis: .pengeluaran, tebakan: "Makan di Luar", context)
+        let id: UUID? = p.id
+        let ditarik = Mutex<[String]>([])
+        try Kabar.$tarik.withValue({ baru in ditarik.withLock { $0 += baru } }) {
+            _ = try Pencatat.konfirmasi(q, context)
+        }
+        let kabar = try context.fetch(FetchDescriptor<Pemberitahuan>(predicate: #Predicate { $0.sasaran == id }))
+            .filter { $0.jenis == .perluDicek }
+        #expect(ditarik.withLock { $0 }.contains(id!.uuidString))
+        #expect(!kabar.isEmpty && kabar.allSatisfy(\.dibaca))
+        #expect(try context.fetchCount(FetchDescriptor<PerluDicek>()) == 0)
+    }
+}
