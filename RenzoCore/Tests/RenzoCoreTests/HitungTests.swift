@@ -87,16 +87,4 @@ import Testing
         #expect(Hitung.statusBills(b, jatuhTempo: tempo, hariIni: tgl(2026, 12, 26)) == .lunas)
         #expect(Hitung.billsBelumLunas([b], di: Periode(tanggalMulai: 1, memuat: tempo)) == 0)
     }
-
-    @Test(arguments: [
-        (1_000_000, 0, 19, 83_000), (1_000_000, 0, 31, 1_000_000), (1_000_000, 0, 30, 1_000_000),
-        (100_000, 200_000, 19, 0), (11_999, 0, 19, 0),
-    ])
-    func amanDibelanjakan(total: Int, bills: Int, hari: Int, perHari: Int) {
-        let hariIni = tgl(2026, 12, hari, 20)
-        let aman = Hitung.amanDibelanjakan(
-            total: total, billsBelumLunas: bills, periode: Periode(tanggalMulai: 1, memuat: hariIni), hariIni: hariIni)
-        #expect(aman.perHari == perHari)
-        #expect(aman.bebasPeriode == total - bills)
-    }
 }

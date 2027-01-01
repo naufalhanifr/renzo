@@ -87,15 +87,9 @@ func tgl(_ tahun: Int, _ bulan: Int, _ hari: Int, _ jam: Int = 0, _ menit: Int =
         #expect(Hitung.saldo(pocket.first { $0.nama == "BNI" }!) == 1_200_000)
     }
 
-    @Test func billsDanAmanDibelanjakan() throws {
+    @Test func bills() throws {
         let bills = try context.fetch(FetchDescriptor<Bills>())
-        let belum = Hitung.billsBelumLunas(bills, di: des, hariIni: ContohData.hariIni)
-        #expect(belum == 1_240_000)
-        let aman = Hitung.amanDibelanjakan(
-            total: 9_854_000, billsBelumLunas: belum, periode: des, hariIni: ContohData.hariIni)
-        #expect(aman.perHari == 717_000)
-        #expect(aman.bebasPeriode == 8_614_000)
-        #expect(aman.sisaHari == 12)
+        #expect(Hitung.billsBelumLunas(bills, di: des, hariIni: ContohData.hariIni) == 1_240_000)
 
         func status(_ nama: String) -> StatusBills {
             let b = bills.first { $0.nama == nama }!

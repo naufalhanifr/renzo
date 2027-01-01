@@ -124,7 +124,7 @@ public enum Hitung {
         return bills.sudahDibayarAwal + ((try? bills.modelContext?.fetchCount(query)) ?? bills.pembayaran.count)
     }
 
-    /// Sudah dibayar sebanyak `berakhirSetelah`: tanpa tempo, pengingat, atau pengaruh ke Aman Dibelanjakan.
+    /// Sudah dibayar sebanyak `berakhirSetelah`: tanpa tempo, pengingat, atau pengaruh ke Bills belum lunas.
     public static func selesai(_ bills: Bills) -> Bool { sisaBayar(bills) == 0 }
 
     private static func sisaBayar(_ bills: Bills) -> Int {
@@ -348,24 +348,5 @@ public enum Hitung {
         if selesai(bills) { return true }
         let rentang = kalender.dateInterval(of: bills.ulang.perTanggal ? .day : .month, for: jatuhTempo)!
         return !terbayar(bills, dari: rentang.start, sampai: rentang.end, kalender).isEmpty
-    }
-
-    // MARK: Aman dibelanjakan
-
-    public struct AmanDibelanjakan: Equatable, Sendable {
-        public let perHari: Int
-        public let bebasPeriode: Int
-        public let sisaHari: Int
-    }
-
-    /// Sisa hari tidak menghitung hari ini, seperti di Figma (19 Des, Periode sampai 31 Des: 12 hari).
-    /// Di hari terakhir pembaginya 1.
-    public static func amanDibelanjakan(
-        total: Int, billsBelumLunas: Int, periode: Periode, hariIni: Date, kalender: Calendar = .renzo
-    ) -> AmanDibelanjakan {
-        let bebas = total - billsBelumLunas
-        let sisa = kalender.dateComponents([.day], from: kalender.startOfDay(for: hariIni), to: periode.selesai).day!
-        let perHari = max(0, bebas) / max(1, sisa) / 1_000 * 1_000
-        return AmanDibelanjakan(perHari: perHari, bebasPeriode: bebas, sisaHari: max(0, sisa))
     }
 }

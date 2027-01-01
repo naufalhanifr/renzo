@@ -209,7 +209,6 @@ import Testing
         let mulai = ContinuousClock.now
         for b in semua { _ = Hitung.ringkasBills(b, di: periode(hariIni), hariIni: hariIni) }
         let belum = Hitung.billsBelumLunas(semua, di: periode(hariIni), hariIni: hariIni)
-        _ = Hitung.amanDibelanjakan(total: 0, billsBelumLunas: belum, periode: periode(hariIni), hariIni: hariIni)
         _ = Kabar.jadwal(semua, sekarang: hariIni)
         let lama = ContinuousClock.now - mulai
         print("UKUR total", lama)
